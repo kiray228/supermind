@@ -571,21 +571,24 @@ struct FocusButtons: View {
     let s: FocusAttributes.ContentState
     let a: FocusAttributes
     var body: some View {
-        HStack(spacing: 8) {
-            Button(intent: FocusControlIntent(action: s.running ? "pause" : "resume")) {
-                Label(s.running ? a.pauseLabel : a.resumeLabel, systemImage: s.running ? "pause.fill" : "play.fill")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 36, height: 36)
+        // строгий фокус: без паузы и «Стоп» — иначе его можно обойти с экрана блокировки
+        if s.strict != true {
+            HStack(spacing: 8) {
+                Button(intent: FocusControlIntent(action: s.running ? "pause" : "resume")) {
+                    Label(s.running ? a.pauseLabel : a.resumeLabel, systemImage: s.running ? "pause.fill" : "play.fill")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .background(Circle().fill(Color.white.opacity(0.18)))
+                Button(intent: FocusControlIntent(action: "stop")) {
+                    Label(a.stopLabel, systemImage: "stop.fill")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .background(Circle().fill(Color.white.opacity(0.18)))
             }
-            .buttonStyle(.plain)
-            .background(Circle().fill(Color.white.opacity(0.18)))
-            Button(intent: FocusControlIntent(action: "stop")) {
-                Label(a.stopLabel, systemImage: "stop.fill")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .background(Circle().fill(Color.white.opacity(0.18)))
         }
     }
 }

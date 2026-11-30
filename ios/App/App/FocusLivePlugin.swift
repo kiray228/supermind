@@ -31,7 +31,8 @@ public class FocusLivePlugin: CAPPlugin, CAPBridgedPlugin {
             elapsed: call.getDouble("elapsed").map { $0 / 1000 },
             total: (call.getDouble("total") ?? 0) / 1000,
             doneTitle: call.getString("doneTitle") ?? "",
-            doneBody: call.getString("doneBody") ?? ""
+            doneBody: call.getString("doneBody") ?? "",
+            strict: call.getBool("strict")
         )
         // виджет «Фокус» на экране «Домой» — и без Live Activity
         FocusWidgetState.save(state)

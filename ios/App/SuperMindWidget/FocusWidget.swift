@@ -83,23 +83,26 @@ struct FocusWidgetView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Button(intent: FocusControlIntent(action: s.running ? "pause" : "resume")) {
-                    Image(systemName: s.running ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(Capsule().fill(tint.opacity(0.22)))
+            // строгий фокус: без паузы и «Стоп»
+            if s.strict != true {
+                HStack(spacing: 8) {
+                    Button(intent: FocusControlIntent(action: s.running ? "pause" : "resume")) {
+                        Image(systemName: s.running ? "pause.fill" : "play.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .background(Capsule().fill(tint.opacity(0.22)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(s.running ? L(l, "Пауза", "Pause", "Кідірту") : L(l, "Продолжить", "Resume", "Жалғастыру"))
+                    Button(intent: FocusControlIntent(action: "stop")) {
+                        Image(systemName: "stop.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .background(Capsule().fill(Color.secondary.opacity(0.2)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L(l, "Стоп", "Stop", "Тоқтату"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(s.running ? L(l, "Пауза", "Pause", "Кідірту") : L(l, "Продолжить", "Resume", "Жалғастыру"))
-                Button(intent: FocusControlIntent(action: "stop")) {
-                    Image(systemName: "stop.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(Capsule().fill(Color.secondary.opacity(0.2)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L(l, "Стоп", "Stop", "Тоқтату"))
             }
         }
     }

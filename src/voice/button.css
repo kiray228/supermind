@@ -8,7 +8,7 @@
     display: grid; place-items: center; flex: 0 0 auto; width: 62px; height: 62px; margin: 0 2px; transform: translateY(-14px);
     border-radius: 50%; border: 0; padding: 0; cursor: pointer; color: #fff; background: var(--accent);
     box-shadow: 0 0 0 5px var(--bg), 0 8px 22px color-mix(in srgb, var(--accent) 45%, transparent);
-    transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+    transition: transform .25s var(--ease-spring);
     -webkit-touch-callout: none; user-select: none;
   }
   .vc-fab:active { transform: translateY(-14px) scale(.9); }
@@ -19,7 +19,7 @@
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   gap: 12px; padding-bottom: calc(96px + var(--safe-bottom)); background: rgba(0, 0, 0, 0.36); animation: fade .18s ease;
 }
-.vc-create { display: grid; grid-template-columns: repeat(3, 92px); gap: 10px; animation: vc-pop .26s cubic-bezier(.2, .9, .25, 1.12); }
+.vc-create { display: grid; grid-template-columns: repeat(3, 92px); gap: 10px; animation: vc-pop .26s var(--ease-pop); }
 .vc-create-item {
   display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px; border: none; border-radius: 18px;
   background: var(--lg-sheet, var(--surface)); color: var(--text); font-size: 13px; font-weight: 500; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
@@ -102,6 +102,13 @@
 @keyframes orb-spin { to { transform: rotate(1turn); } }
 @keyframes orb-core { 50% { transform: scale(1.35); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .orb span { animation: none !important; } }
+
+/* лёгкий режим: неподвижная сфера без размытия и смешивания слоёв; слушает, думает, говорит — пульсирует одно ядро */
+:root[data-motion='lite'] .orb-swirl { filter: none; animation: none; will-change: auto; }
+:root[data-motion='lite'] .orb-s2 { display: none; }
+:root[data-motion='lite'] .orb-core { filter: none; }
+:root[data-motion='lite'] .orb.is-idle .orb-core { animation: none; }
+:root[data-motion='lite'] .orb.is-thinking .orb-core { animation-duration: .9s; }
 
 /* кнопка в центре панели вкладок — сама сфера */
 @media (max-width: 760px) {

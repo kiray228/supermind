@@ -7,6 +7,7 @@ import { type Folder, FOLDER_COLORS, FOLDER_EMOJIS, type NoteMeta, noteDate } fr
 import { addFolder, deleteFolder, restoreNote, trashNote, updateFolder } from '../store';
 import { mergeHandlers, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
+import { hapticSelect } from '../../ui/haptics';
 
 /** Долгое нажатие (iOS не присылает contextmenu) */
 export function useLongPress(onLong: (p: { x: number; y: number }) => void, ms = 480) {
@@ -27,7 +28,7 @@ export function useLongPress(onLong: (p: { x: number; y: number }) => void, ms =
         clear();
         timer.current = setTimeout(() => {
           fired.current = true;
-          navigator.vibrate?.(10);
+          hapticSelect();
           onLong(start.current!);
         }, ms);
       },

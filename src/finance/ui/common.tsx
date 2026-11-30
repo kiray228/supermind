@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowsLeftRight, CaretLeft, CaretRight, X } from '@phosphor-icons/react';
 import { addDaysYmd, fromYmd, todayYmd } from '../../utils/mapTasks';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
+import { useSheetMotion } from '../../ui/sheetMotion';
 import { SwipeBg } from '../../ui/SwipeBg';
 import '../../ui/dialogs.css';
 import { deleteTransaction } from '../store';
@@ -22,13 +23,14 @@ import {
   type Transaction,
 } from '../model';
 
-/** Окно (на телефоне — шторка снизу). Закрывается по затемнению, Escape и кнопке «Назад» Android */
-export function Sheet(props: { title: ReactNode; onClose: () => void; children: ReactNode; className?: string; actions?: ReactNode; head?: ReactNode }) {
-  const { title, onClose, children, className, actions, head } = props;
+/** Окно (на телефоне — шторка снизу). Закрывается по затемнению, Escape и кнопке «Назад» Android; motion — плавно и смахиванием вниз; held — есть несохранённый ввод, смахнуть нельзя */
+export function Sheet(props: { title: ReactNode; onClose: () => void; children: ReactNode; className?: string; actions?: ReactNode; head?: ReactNode; motion?: boolean; held?: boolean }) {
+  const { title, onClose, children, className, actions, head, motion, held } = props;
+  const backdrop = useSheetMotion<HTMLDivElement>(onClose, !motion, held);
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={backdrop} className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={'modal fn-modal ' + (className ?? '')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row fn-modal-head">
+        <div className="row fn-modal-head" data-sheet-head>
           <h2 className="grow ellipsis">{title}</h2>
           {head}
           <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>

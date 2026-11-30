@@ -5,6 +5,7 @@ import { Fingerprint, ScanFace } from 'lucide-react';
 import type { BioKind } from '../native/system';
 import { onBack } from './dialogs';
 import { t } from '../i18n/index';
+import { hapticTick, hapticWarn } from './haptics';
 import './lock.css';
 
 /** Поле ввода кода: точки и цифровая клавиатура (и клавиатура компьютера) */
@@ -20,6 +21,7 @@ export function PinPad({ title, hint, error, errorN = 0, onDone, busy }: { title
     if (errKey) {
       setPin('');
       setShake(true);
+      hapticWarn();
     }
   }
 
@@ -27,7 +29,7 @@ export function PinPad({ title, hint, error, errorN = 0, onDone, busy }: { title
     if (busy) return;
     setPin((p) => {
       const next = (p + d).slice(0, 6);
-      navigator.vibrate?.(5);
+      hapticTick();
       return next;
     });
   };

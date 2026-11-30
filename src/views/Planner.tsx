@@ -34,6 +34,7 @@ import { activeHabits, cleanHabit, countOn, doneOn, dueOn, isCounter, reminderTi
 import { HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers } from '../habits/freezeActions';
+import { hapticSuccess } from '../ui/haptics';
 import './views.css';
 
 // ---------- Константы ----------
@@ -291,7 +292,7 @@ export default function Planner() {
       return next;
     });
     if (date === today) syncSoon(1500);
-    if (nowDone) navigator.vibrate?.(10);
+    if (nowDone) hapticSuccess();
     // все привычки дня выполнены — маленький праздник
     const after = dataRef.current!;
     const allNow = dueHabits.length > 0 && dueHabits.every((x) => doneOn(after.days, x, date));

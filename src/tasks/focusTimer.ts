@@ -3,6 +3,12 @@ import { isNative } from '../platform';
 import { DEFAULT_PREFS, type FocusSession } from './model';
 import { t } from '../i18n/index';
 import { addFocusSession, ensureTasks, useTasks } from './store';
+import { guardCaps } from '../native/focusGuard';
+import { afterShield, AwayGate, judgeAway, shieldReady, steadyEnd, workedMinutes, type Away } from '../focus/strict';
+import { MIN_FULL_MIN, MIN_PLANET_MIN, pickPlanet, planetName, planetType, totalMinutes } from '../focus/planets';
+import { readCopy, saveCopy, type Stamped } from '../focus/backup';
+import { toast } from '../store/appStore';
+import { todayYmd } from '../utils/mapTasks';
 
 // ================= Глобальный таймер фокуса (помодоро / секундомер) =================
 // Живёт вне компонентов: переход между разделами его не останавливает,
@@ -11,6 +17,28 @@ import { addFocusSession, ensureTasks, useTasks } from './store';
 export type FocusMode = 'pomo' | 'stopwatch';
 export type FocusPhase = 'work' | 'short' | 'long';
 export type NoiseKind = 'none' | 'white' | 'pink' | 'brown' | 'rain';
+
+/** Чем кончилась сессия: экран «Планета открыта» или «Планета рассыпалась» */
+export interface FocusResult {
+  kind: 'done' | 'broken';
+  /** рассыпалась: вышел из приложения или сдался сам */
+  reason?: 'left' | 'gaveUp';
+  start: number;
+  /** момент конца: фаза закончилась, ушёл, сдался */
+  at: number;
+  /** когда фаза должна была кончиться (для «Щита») */
+  endAt: number;
+  total: number;
+  minutes: number;
+  planet: string;
+  taskId?: string;
+  /** сколько отсутствовал, мс */
+  away?: number;
+  /** можно спасти «Щитом»: сессия ещё не записана и ждёт решения */
+  held?: boolean;
+  /** когда итог появился */
+  shownAt: number;
+}
 
 export interface FocusState {
   mode: FocusMode;
@@ -36,10 +64,30 @@ export interface FocusState {
   volume: number;
   /** «тик» для перерисовки, обновляется раз в секунду, пока таймер идёт */
   now: number;
+  /** идёт строгая рабочая фаза: уход из приложения рассыпает планету, паузы нет */
+  strict?: boolean;
+  /** «Строгий режим» — выбор на этом устройстве; не выбирали — включён там, где телефон его поддерживает */
+  strictOn?: boolean;
+  /** тип планеты для следующих сессий; нет — «Случайная» */
+  pick?: string;
+  /** планета идущей сессии */
+  planet?: string;
+  /** полноэкранный режим свёрнут */
+  small?: boolean;
+  result?: FocusResult | null;
+  /** день, когда потрачен «Щит» */
+  shieldDay?: string;
+  /** отсутствия, начавшиеся до этого момента, прощены «Щитом» */
+  forgiven?: number;
+  /** когда человек вернулся вовремя — показать, что планета цела */
+  graceAt?: number;
+  /** последний выбранный звук — для кнопки «Звук» */
+  lastNoise?: NoiseKind;
 }
 
 /** Действия доступны и как функции модуля, и через useFocus.getState() */
 export interface FocusActions {
+  /** старт из открытого приложения самим человеком (строгий, если включён «Строгий режим») */
   start: () => void;
   pause: () => void;
   resume: () => void;
@@ -54,16 +102,35 @@ export interface FocusActions {
 const KEY = 'sm-focus';
 const NID = 777001;
 
+/** Повреждённая запись не должна запереть человека в полноэкранном режиме: непонятные сессию и итог отбрасываем */
+export function saneState(raw: Partial<FocusState>): Partial<FocusState> {
+  const num = (...v: unknown[]) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  const s = { ...raw };
+  const r = s.result;
+  if (r && !((r.kind === 'done' || r.kind === 'broken') && num(r.start, r.at, r.endAt, r.total, r.minutes, r.shownAt) && planetType(r.planet))) s.result = null;
+  if (s.sessionStart != null) {
+    const ok = s.mode === 'stopwatch' ? num(s.sessionStart, s.acc) && (!s.running || num(s.startedAt)) : num(s.sessionStart, s.total, s.running ? s.endAt : s.remaining) && s.total! > 0;
+    if (!ok) Object.assign(s, { running: false, endAt: null, remaining: null, startedAt: null, acc: 0, sessionStart: null, strict: false, total: DEFAULT_PREFS.pomo.work * 60000 });
+  }
+  return s;
+}
+
+/** Номер последней записи (см. focus/backup) */
+let rev = 0;
+
 function load(): Partial<FocusState> {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<FocusState>;
-    return raw && typeof raw === 'object' ? raw : {};
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<FocusState> & { rev?: number };
+    if (!raw || typeof raw !== 'object') return {};
+    const { rev: n, ...state } = raw;
+    if (Number.isSafeInteger(n) && n! > 0) rev = n!;
+    return saneState(state);
   } catch {
     return {};
   }
 }
 
-const initial: FocusState & FocusActions = {
+const DEFAULTS = {
   mode: 'pomo',
   phase: 'work',
   running: false,
@@ -76,6 +143,10 @@ const initial: FocusState & FocusActions = {
   completedPomos: 0,
   noise: 'none',
   volume: 0.5,
+} satisfies Partial<FocusState>;
+
+const initial: FocusState & FocusActions = {
+  ...DEFAULTS,
   ...load(),
   now: Date.now(),
   start,
@@ -96,21 +167,58 @@ const put = (p: Partial<FocusState>) => useFocus.setState(p);
 
 // ---------- Сохранение ----------
 
-let lastSaved = '';
-useFocus.subscribe((s) => {
+/** Всё, кроме «тика» и действий */
+const plain = (s: FocusState) => {
   const { now: _now, ...rest } = s;
   void _now;
-  const str = JSON.stringify(rest);
+  return JSON.stringify(rest);
+};
+
+let lastSaved = plain(initial);
+/** копию прошлого запуска уже сверили — можно писать новую */
+let copyReady = false;
+/** состояние меняли после запуска: копия прошлого запуска больше не нужна */
+let touched = false;
+
+/** Записать в localStorage и (в приложении на телефоне) в копию */
+function write() {
+  rev++;
+  const data = JSON.parse(lastSaved) as object;
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...data, rev }));
+  } catch {
+    /* хранилище недоступно */
+  }
+  if (copyReady && isNative()) void saveCopy({ rev, data });
+}
+
+useFocus.subscribe((s) => {
+  const str = plain(s);
   if (str !== lastSaved) {
     lastSaved = str;
-    try {
-      localStorage.setItem(KEY, str);
-    } catch {
-      /* хранилище недоступно */
-    }
+    touched = true;
+    write();
   }
   syncNoise();
 });
+
+/** Сверить состояние с копией прошлого запуска (null — копии нет): взять её, если она новее и ничего ещё не меняли */
+export function applyCopy(copy: Stamped | null) {
+  copyReady = true;
+  if (copy && copy.rev > rev) {
+    rev = copy.rev;
+    if (!touched) {
+      // полей, которых нет в копии, не должно остаться и здесь
+      const s = g();
+      const blank = Object.fromEntries(Object.entries(s).filter(([k, v]) => k !== 'now' && typeof v !== 'function').map(([k]) => [k, undefined]));
+      put({ ...blank, ...DEFAULTS, ...saneState(copy.data as Partial<FocusState>), now: Date.now() });
+      booting = isStrictWork(g());
+      return;
+    }
+  }
+  // копии нет или она старее — обновить её
+  if (touched || (copy?.rev ?? 0) < rev) write();
+}
 
 // ---------- Вычисления ----------
 
@@ -139,6 +247,23 @@ export function elapsedMs(s: FocusState, now = Date.now()): number {
   return s.acc + (s.running && s.startedAt != null ? Math.max(0, now - s.startedAt) : 0);
 }
 
+/** Идёт строгая рабочая фаза */
+export const isStrictWork = (s: FocusState): boolean => s.strict === true && s.mode === 'pomo' && s.phase === 'work' && s.running && s.endAt != null && s.sessionStart != null;
+
+/** Рабочая часть сессии (идёт или на паузе) — растёт планета */
+export const isGrowing = (s: FocusState): boolean => isFocusActive(s) && (s.mode === 'stopwatch' || s.phase === 'work');
+
+/** Насколько выросла планета 0..1: помодоро — доля фазы, секундомер — доля часа */
+export function growthOf(s: FocusState, now = Date.now()): number {
+  if (!isGrowing(s)) return 0;
+  return s.mode === 'stopwatch' ? Math.min(1, elapsedMs(s, now) / 3600000) : focusProgress(s, now);
+}
+
+/** «Строгий режим» сработает при следующем старте */
+export const strictWanted = (s: FocusState = g()): boolean => guardCaps().leave && (s.strictOn ?? true);
+
+const onScreen = () => typeof document === 'undefined' || document.visibilityState === 'visible';
+
 /** Доля выполнения текущей фазы 0..1 (для секундомера — оборот за час) */
 export function focusProgress(s: FocusState, now = Date.now()): number {
   if (s.mode === 'stopwatch') return (elapsedMs(s, now) % 3600000) / 3600000;
@@ -158,11 +283,133 @@ export function formatMs(ms: number): string {
 
 export const PHASE_LABEL: Record<FocusPhase, string> = { work: t('Фокус'), short: t('Короткий перерыв'), long: t('Длинный перерыв') };
 
-function record(start: number, minutes: number, taskId: string | undefined, kind: FocusSession['kind']) {
+type Extra = Pick<FocusSession, 'planet' | 'broken' | 'planned'>;
+
+function record(start: number, minutes: number, taskId: string | undefined, kind: FocusSession['kind'], extra: Extra = {}) {
   if (minutes < 1) return;
   void ensureTasks()
-    .then(() => addFocusSession(taskId ? { start, minutes, taskId, kind } : { start, minutes, kind }))
+    .then(() => addFocusSession({ start, minutes, ...(taskId ? { taskId } : {}), kind, ...extra }))
     .catch(() => {});
+}
+
+// ---------- Планета сессии ----------
+
+const choosePlanet = (start: number) => pickPlanet(g().pick, totalMinutes(useTasks.getState().data?.focus ?? []), start);
+
+/** Записать рабочую сессию s; full — фаза пройдена целиком. Вернёт итог, если выросла планета */
+function recordWork(s: FocusState, minutes: number, at: number, full: boolean): FocusResult | null {
+  const start = s.sessionStart ?? at - s.total;
+  const kind = s.mode === 'stopwatch' ? 'stopwatch' : 'pomo';
+  const grown = minutes >= (full ? MIN_FULL_MIN : MIN_PLANET_MIN);
+  const planet = planetType(s.planet)?.id ?? choosePlanet(start);
+  record(start, minutes, s.taskId, kind, { ...(grown ? { planet } : {}), ...(kind === 'pomo' ? { planned: Math.round(s.total / 60000) } : {}) });
+  if (!grown) return null;
+  return { kind: 'done', start, at, endAt: at, total: s.total, minutes, planet, ...(s.taskId ? { taskId: s.taskId } : {}), shownAt: Date.now() };
+}
+
+/** Планета выросла: в полноэкранном режиме — экран «Планета открыта», в свёрнутом — не мешаем, только строка */
+function reveal(r: FocusResult | null) {
+  if (!r) return;
+  if (!g().small) put({ result: r });
+  else toast(t('Планета открыта: {name}', { name: planetName({ type: planetType(r.planet)!.id, start: r.start }) }));
+}
+
+const saveBroken = (r: FocusResult) =>
+  record(r.start, r.minutes, r.taskId, 'pomo', { planet: r.planet, broken: true, planned: Math.round(r.total / 60000) });
+
+/** Закрыть итог. Если «Щит» не понадобился — записать рассыпавшуюся сессию */
+export function dropResult() {
+  const r = g().result;
+  if (!r) return;
+  put({ result: null });
+  if (r.held) saveBroken(r);
+}
+
+// ---------- Строгий режим ----------
+
+const gate = new AwayGate();
+/** приложение перезапустили посреди строгой фазы: ждём, не было ли отсутствия (focus/guard) */
+let booting = isStrictWork(initial);
+
+/** Охрана разобралась с отсутствием до перезапуска */
+export function guardBooted() {
+  booting = false;
+  gate.resolved(Date.now());
+  tick();
+}
+
+/** Вернулись из другого приложения — решить, цела ли планета. Повторное событие ничего не меняет */
+export function resolveAway(a: Away) {
+  const now = Date.now();
+  gate.resolved(now);
+  const s = g();
+  if (!isStrictWork(s) || (s.forgiven != null && a.from <= s.forgiven)) return;
+  const v = judgeAway({ start: s.sessionStart!, endAt: s.endAt!, total: s.total }, a, now);
+  if (v.kind === 'broken') return breakWork(v.at, 'left', a.to - a.from);
+  if (v.kind === 'shift') {
+    put({ endAt: v.endAt });
+    scheduleNative();
+  } else if (v.kind === 'grace') put({ graceAt: now });
+  tick();
+}
+
+/** Строгая фаза прервана в момент at: планета рассыпалась */
+function breakWork(at: number, reason: 'left' | 'gaveUp', away?: number) {
+  const s = g();
+  if (!isStrictWork(s)) return;
+  const work = { start: s.sessionStart!, endAt: s.endAt!, total: s.total };
+  const result: FocusResult = {
+    kind: 'broken',
+    reason,
+    ...work,
+    at,
+    minutes: workedMinutes(work, at),
+    planet: planetType(s.planet)?.id ?? choosePlanet(work.start),
+    ...(s.taskId ? { taskId: s.taskId } : {}),
+    ...(away ? { away } : {}),
+    ...(reason === 'left' && shieldReady(s.shieldDay, todayYmd()) ? { held: true } : {}),
+    shownAt: Date.now(),
+  };
+  put({ running: false, endAt: null, remaining: null, sessionStart: null, strict: false, forgiven: undefined, phase: 'work', total: phaseMs('work'), result, now: Date.now() });
+  cancelNative();
+  if (!result.held) saveBroken(result);
+}
+
+/** «Сдаться» — единственный выход из строгой фазы */
+export function giveUp() {
+  breakWork(Date.now(), 'gaveUp');
+}
+
+/** «Щит»: время отсутствия не нарушает — таймер продолжается, а если время вышло, сессия засчитана */
+export function spendShield() {
+  const r = g().result;
+  const today = todayYmd();
+  if (!r?.held || !shieldReady(g().shieldDay, today)) return;
+  const now = Date.now();
+  const next = afterShield(r, now);
+  ensureTicker();
+  armStrict(now);
+  put({
+    mode: 'pomo',
+    phase: 'work',
+    running: true,
+    strict: true,
+    endAt: next.done ? r.endAt : next.endAt,
+    remaining: null,
+    total: r.total,
+    sessionStart: r.start,
+    planet: r.planet,
+    taskId: r.taskId,
+    small: false,
+    result: null,
+    shieldDay: today,
+    forgiven: now,
+    graceAt: undefined,
+    now,
+  });
+  // время уже вышло — tick засчитает сессию
+  if (next.done) tick();
+  else scheduleNative();
 }
 
 /** Сессия фокуса завершена — маленький праздник (модуль подгружается только тогда) */
@@ -173,26 +420,64 @@ function cheer() {
 // ---------- Управление ----------
 
 export function start() {
+  begin(true);
+}
+
+/** Старт с виджета, экрана блокировки или через Siri — всегда обычный, без строгости */
+export function startPlain() {
+  begin(false);
+}
+
+/** Ещё одна рабочая сессия (перерыв, если он был, пропускается) */
+export function startAnother() {
+  dropResult();
+  if (g().mode === 'pomo' && g().phase !== 'work') skip();
+  start();
+}
+
+function begin(byHand: boolean) {
   const s = g();
   if (isFocusActive(s)) {
     if (!s.running) resume();
     return;
   }
+  dropResult();
   const now = Date.now();
   askPermission();
   ensureTicker();
   if (s.mode === 'stopwatch') {
-    put({ running: true, startedAt: now, acc: 0, sessionStart: now, now });
+    put({ running: true, startedAt: now, acc: 0, sessionStart: now, strict: false, planet: choosePlanet(now), small: false, now });
     return;
   }
   const total = phaseMs(s.phase);
-  put({ running: true, endAt: now + total, total, remaining: null, sessionStart: now, now });
+  const work = s.phase === 'work';
+  const strict = work && byHand && onScreen() && strictWanted(s);
+  if (strict) armStrict(now);
+  put({ running: true, endAt: now + total, total, remaining: null, sessionStart: now, now, strict, forgiven: undefined, graceAt: undefined, ...(work ? { planet: choosePlanet(now), small: false } : {}) });
   scheduleNative();
+}
+
+/** Новая строгая фаза: прошлых отсутствий нет, охрана включится сама по состоянию таймера */
+function armStrict(now: number) {
+  booting = false;
+  gate.resolved(now);
+  void startGuard();
+}
+
+let guardStarted: Promise<void> | null = null;
+/** Подключить охрану (один раз); не загрузилась — таймер работает как обычный */
+function startGuard(): Promise<void> {
+  return (guardStarted ??= import('../focus/guard')
+    .then((m) => m.initGuard())
+    .catch(() => {
+      guardStarted = null;
+      if (booting) guardBooted();
+    }));
 }
 
 export function pause() {
   const s = g();
-  if (!s.running) return;
+  if (!s.running || isStrictWork(s)) return;
   const now = Date.now();
   if (s.mode === 'stopwatch') put({ running: false, acc: elapsedMs(s, now), startedAt: null, now });
   else {
@@ -213,40 +498,42 @@ export function resume() {
   }
 }
 
-/** Остановить без вопросов; если отработана хотя бы минута — записать сессию */
+/** Остановить без вопросов; если отработана хотя бы минута — записать сессию. В строгой фазе это «Сдаться» */
 export function stop() {
   const s = g();
+  if (isStrictWork(s)) return giveUp();
   const now = Date.now();
   if (s.mode === 'stopwatch') {
-    if (s.sessionStart != null) record(s.sessionStart, Math.floor(elapsedMs(s, now) / 60000), s.taskId, 'stopwatch');
+    const r = s.sessionStart != null ? recordWork(s, Math.floor(elapsedMs(s, now) / 60000), now, false) : null;
     if (s.sessionStart != null && elapsedMs(s, now) >= 15 * 60000) cheer();
     put({ running: false, startedAt: null, acc: 0, sessionStart: null, now });
+    reveal(r);
     return;
   }
-  if (s.phase === 'work' && s.sessionStart != null) {
-    record(s.sessionStart, Math.floor((s.total - remainingMs(s, now)) / 60000), s.taskId, 'pomo');
-  }
+  const grown = s.phase === 'work' && s.sessionStart != null ? recordWork(s, Math.floor((s.total - remainingMs(s, now)) / 60000), now, false) : null;
   put({
     running: false,
     endAt: null,
     remaining: null,
     sessionStart: null,
+    strict: false,
     phase: 'work',
     total: phaseMs('work'),
     completedPomos: s.phase === 'long' ? 0 : s.completedPomos,
     now,
   });
   cancelNative();
+  reveal(grown);
 }
 
 /** Перейти к следующей фазе */
 export function skip() {
   const s = g();
-  if (s.mode !== 'pomo') return;
+  if (s.mode !== 'pomo' || isStrictWork(s)) return;
   const now = Date.now();
   cancelNative();
   if (s.phase === 'work') {
-    if (s.sessionStart != null) record(s.sessionStart, Math.floor((s.total - remainingMs(s, now)) / 60000), s.taskId, 'pomo');
+    if (s.sessionStart != null) recordWork(s, Math.floor((s.total - remainingMs(s, now)) / 60000), now, false);
     enterPhase('short', pomoPrefs().autoNext && isFocusActive(s), now);
   } else {
     if (s.phase === 'long') put({ completedPomos: 0 });
@@ -260,12 +547,36 @@ export function setTask(id: string | undefined) {
 
 export function setMode(m: FocusMode) {
   if (g().mode === m) return;
+  // смена режима — не повод для полноэкранного поздравления (спасаемая «Щитом» сессия запишется)
   if (isFocusActive(g())) stop();
-  put({ mode: m, phase: 'work', total: phaseMs('work'), remaining: null, endAt: null, acc: 0, startedAt: null });
+  dropResult();
+  put({ mode: m, phase: 'work', total: phaseMs('work'), remaining: null, endAt: null, acc: 0, startedAt: null, strict: false });
+}
+
+/** Снять строгость, не трогая таймер: вышли из аккаунта — полноэкранный режим закрыт экраном входа */
+export function relaxStrict() {
+  if (isStrictWork(g())) put({ strict: false });
+}
+
+export function setStrictOn(on: boolean) {
+  put({ strictOn: on });
+}
+/** Тип планеты для следующих сессий; undefined — «Случайная» */
+export function setPick(id: string | undefined) {
+  put({ pick: id });
+}
+/** Свернуть или снова открыть полноэкранный режим (строгий свернуть нельзя) */
+export function setSmall(small: boolean) {
+  if (!isStrictWork(g())) put({ small });
 }
 
 export function setNoise(n: NoiseKind) {
-  put({ noise: n });
+  put(n === 'none' ? { noise: n } : { noise: n, lastNoise: n });
+}
+/** Кнопка «Звук»: выключить или вернуть последний выбранный (по умолчанию — дождь) */
+export function toggleNoise() {
+  const s = g();
+  setNoise(s.noise === 'none' ? (s.lastNoise ?? 'rain') : 'none');
 }
 export function setVolume(v: number) {
   put({ volume: Math.min(1, Math.max(0, v)) });
@@ -273,11 +584,18 @@ export function setVolume(v: number) {
 
 function enterPhase(phase: FocusPhase, autoStart: boolean, base: number) {
   const total = phaseMs(phase);
+  const off = { strict: false, forgiven: undefined, graceAt: undefined };
   if (autoStart) {
-    put({ phase, total, running: true, endAt: base + total, remaining: null, sessionStart: base, now: Date.now() });
+    const now = Date.now();
+    // следующая рабочая фаза запустилась сама: строгая, только если человек перед экраном
+    const strict = phase === 'work' && onScreen() && strictWanted();
+    if (strict) armStrict(now);
+    // прошлый итог уступает место новой сессии
+    if (phase === 'work') dropResult();
+    put({ ...off, phase, total, running: true, endAt: base + total, remaining: null, sessionStart: base, now, strict, ...(phase === 'work' ? { planet: choosePlanet(base) } : {}) });
     scheduleNative();
   } else {
-    put({ phase, total, running: false, endAt: null, remaining: null, sessionStart: null, now: Date.now() });
+    put({ ...off, phase, total, running: false, endAt: null, remaining: null, sessionStart: null, now: Date.now() });
   }
 }
 
@@ -287,8 +605,9 @@ function finishPhase(s: FocusState, now: number) {
   const late = now - endAt;
   const prefs = pomoPrefs();
   let next: FocusPhase;
+  let grown: FocusResult | null = null;
   if (s.phase === 'work') {
-    record(s.sessionStart ?? endAt - s.total, Math.round(s.total / 60000), s.taskId, 'pomo');
+    grown = recordWork(s, Math.round(s.total / 60000), endAt, true);
     const n = s.completedPomos + 1;
     next = n % Math.max(1, prefs.longEvery) === 0 ? 'long' : 'short';
     put({ completedPomos: n });
@@ -312,12 +631,30 @@ function finishPhase(s: FocusState, now: number) {
   }
   // после долгого отсутствия следующий этап сам не запускаем
   enterPhase(next, prefs.autoNext && late < 600000, late < 5000 ? endAt : now);
+  // закончилась давно, пока приложение было закрыто, — планета уже в галактике, без экрана (кроме спасённой «Щитом»)
+  if (late < RESULT_TTL || s.forgiven != null) reveal(grown);
 }
+
+/** Сколько оставалось в этой строгой фазе на прошлой секунде (перевод часов назад не продлевает её) */
+let steady = { start: 0, left: 0 };
+
+/** Итог живёт столько: дальше поздравлять или спасать «Щитом» поздно */
+const RESULT_TTL = 6 * 3600000;
 
 function tick() {
   const s = g();
   if (!s.running) return;
   const now = Date.now();
+  // строгая фаза: сначала — не уходил ли человек, и только потом «засчитано»
+  if (isStrictWork(s)) {
+    if (booting || !gate.tick(now, onScreen())) return put({ now });
+    const endAt = steadyEnd(s.endAt!, steady.start === s.sessionStart ? Math.min(steady.left, s.total) : s.total, now);
+    steady = { start: s.sessionStart!, left: (endAt ?? s.endAt!) - now };
+    if (endAt != null) {
+      put({ endAt, now });
+      return scheduleNative();
+    }
+  }
   if (s.mode === 'pomo' && s.endAt != null && now >= s.endAt) {
     // настройки помодоро ещё не загружены — подождать
     if (!useTasks.getState().data) {
@@ -334,7 +671,11 @@ let ticker: ReturnType<typeof setInterval> | null = null;
 function ensureTicker() {
   if (ticker) return;
   ticker = setInterval(tick, 1000);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tick());
+  document.addEventListener('visibilitychange', () => {
+    if (!onScreen()) return gate.hide();
+    gate.show(Date.now());
+    tick();
+  });
   window.addEventListener('focus', tick);
 }
 
@@ -360,7 +701,7 @@ async function acquireWake() {
   }
 }
 
-/** Таймер идёт — держать экран включённым (как в Forest); пауза или стоп — отпустить */
+/** Таймер идёт — держать экран включённым; пауза или стоп — отпустить */
 function syncWake() {
   const want = g().running;
   if (want === wakeWanted) return;
@@ -385,9 +726,22 @@ function initWake() {
   syncWake();
 }
 
+let inited = false;
 export function initFocusTimer() {
+  if (inited) return;
+  inited = true;
   initWake();
+  // сначала — самое новое состояние, потом таймер и охрана
+  if (isNative()) void readCopy().then(applyCopy).then(boot);
+  else boot();
+}
+
+function boot() {
   ensureTicker();
+  const r = g().result;
+  if (r && Math.abs(Date.now() - r.shownAt) > RESULT_TTL) dropResult();
+  // охрана нужна и без сессии: снять то, что осталось от прошлого запуска
+  if (guardCaps().leave || booting) void startGuard();
   void ensureTasks()
     .catch(() => {})
     .then(tick);
@@ -419,6 +773,9 @@ function askPermission() {
     void Notification.requestPermission().catch(() => {});
   }
 }
+
+/** Вернуть уведомление «Помодоро завершён» (его могла снять кнопка с экрана блокировки) */
+export const rescheduleNative = () => scheduleNative();
 
 function scheduleNative() {
   nativeOp(async () => {

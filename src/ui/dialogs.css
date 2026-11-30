@@ -23,7 +23,7 @@
 
 /* --- лист действий (телефон) --- */
 .dlg-as-backdrop { align-items: flex-end; padding: 0 8px calc(8px + var(--safe-bottom)) !important; }
-.dlg-as { width: 100%; max-width: 500px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; animation: sheet .4s cubic-bezier(.2, .9, .25, 1.04); }
+.dlg-as { width: 100%; max-width: 500px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; animation: sheet var(--dur-3) var(--ease-out); }
 .dlg-as-group, .dlg-as-cancel {
   border-radius: 18px; overflow: hidden;
   background: var(--lg-sheet);

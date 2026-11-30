@@ -5,7 +5,7 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative } from '../platform';
-import { resume, start, stop, useFocus } from '../tasks/focusTimer';
+import { isStrictWork, rescheduleNative, resume, startPlain, stop, useFocus } from '../tasks/focusTimer';
 import { liveState, type LiveState } from './focusLiveCore';
 import { useTasks } from '../tasks/store';
 
@@ -17,6 +17,8 @@ const FocusLive = registerPlugin<FocusLivePlugin>('FocusLive');
 
 let started = false;
 let last = '';
+/** отправить состояние ещё раз, даже если оно не менялось */
+let resend = () => {};
 
 export function initFocusLive() {
   const platform = Capacitor.getPlatform();
@@ -33,8 +35,12 @@ export function initFocusLive() {
     if (st) void FocusLive.update(st).catch(() => {});
     else void FocusLive.end().catch(() => {});
   };
+  resend = () => {
+    last = '';
+    push();
+  };
   useFocus.subscribe((s, prev) => {
-    if (s.running !== prev.running || s.sessionStart !== prev.sessionStart || s.phase !== prev.phase || s.endAt !== prev.endAt || s.taskId !== prev.taskId || s.mode !== prev.mode || s.startedAt !== prev.startedAt) push();
+    if (s.strict !== prev.strict || s.running !== prev.running || s.sessionStart !== prev.sessionStart || s.phase !== prev.phase || s.endAt !== prev.endAt || s.taskId !== prev.taskId || s.mode !== prev.mode || s.startedAt !== prev.startedAt) push();
   });
   push();
 }
@@ -50,6 +56,13 @@ function freezeAt(at: number) {
 /** Кнопка на экране блокировки → таймер приложения */
 export async function applyFocusAction(action: string, at = Date.now()) {
   const when = Math.min(at, Date.now());
+  if (isStrictWork(useFocus.getState())) {
+    // строгая фаза идёт до конца: кнопка могла остаться от старого уведомления. Таймер не трогаем,
+    // экрану блокировки возвращаем настоящее состояние, а уведомление о конце ставим заново
+    resend();
+    rescheduleNative();
+    return;
+  }
   if (action === 'pause') {
     freezeAt(when);
     // уведомление «Помодоро завершён» больше не нужно
@@ -59,7 +72,7 @@ export async function applyFocusAction(action: string, at = Date.now()) {
     }
   } else if (action === 'resume') resume();
   // виджет «Фокус» и Siri «Начни фокус»: запустить (идёт уже — просто продолжить)
-  else if (action === 'start') start();
+  else if (action === 'start') startPlain();
   else if (action === 'stop') {
     freezeAt(when);
     stop();

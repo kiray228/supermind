@@ -75,6 +75,7 @@ public class FocusWidget extends AppWidgetProvider {
             rv.setViewVisibility(R.id.w_fc_clock, View.VISIBLE);
             rv.setTextViewText(R.id.w_fc_clock, sw ? "00:00" : String.format(java.util.Locale.ROOT, "%02d:00", min));
             rv.setViewVisibility(R.id.w_fc_stop, View.GONE);
+            rv.setViewVisibility(R.id.w_fc_main, View.VISIBLE);
             rv.setTextViewText(R.id.w_fc_main, "▶  " + Lang.str(ctx, R.string.w_focus_start));
             PendingIntent start = startIntent(ctx);
             rv.setOnClickPendingIntent(R.id.w_fc_main, start);
@@ -102,7 +103,10 @@ public class FocusWidget extends AppWidgetProvider {
             }
             rv.setTextViewText(R.id.w_fc_main, running ? "❚❚  " + Lang.str(ctx, R.string.w_focus_pause) : "▶  " + Lang.str(ctx, R.string.w_focus_resume));
             rv.setOnClickPendingIntent(R.id.w_fc_main, controlIntent(ctx, running ? "pause" : "resume"));
-            rv.setViewVisibility(R.id.w_fc_stop, View.VISIBLE);
+            // строгий фокус: без паузы и «Стоп»
+            int buttons = FocusLivePlugin.strict(s) ? View.GONE : View.VISIBLE;
+            rv.setViewVisibility(R.id.w_fc_main, buttons);
+            rv.setViewVisibility(R.id.w_fc_stop, buttons);
             rv.setTextViewText(R.id.w_fc_stop, "■  " + Lang.str(ctx, R.string.w_focus_stop));
             rv.setOnClickPendingIntent(R.id.w_fc_stop, controlIntent(ctx, "stop"));
             rv.setOnClickPendingIntent(R.id.w_fc_body, SmWidgets.activityIntent(ctx, 4200, "open_view", null, "focus"));

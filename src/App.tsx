@@ -11,12 +11,14 @@ import { AuthGate } from './ui/AuthGate';
 import Home from './views/Home';
 import { flushSave } from './store/docStore';
 import { ensureTasks, flushTasks, useTasks } from './tasks/store';
-import { UpdateBanner } from './ui/UpdateBanner';
+import { UpdatePrompt } from './ui/UpdateDialog';
 import { initAppUpdates } from './ui/appUpdate';
 import { isActive } from './tasks/model';
 import { todayYmd } from './utils/mapTasks';
 import { SearchHost, SearchNavButton } from './search/SearchHost';
 import { applyAppearance } from './ui/appearance';
+import { initMotion } from './ui/motionMode';
+import { Skeleton } from './ui/Skeleton';
 import { initLargeTitles } from './ui/navbar';
 import { VoiceFab, VoiceNavButton } from './voice/VoiceButton';
 import { SyncDot, SyncNavButton } from './ui/SyncBadge';
@@ -35,6 +37,8 @@ import { t } from './i18n/index';
 
 // код-пароль — до первой отрисовки: содержимое не мелькнёт перед экраном блокировки
 initLock();
+// и лёгкий режим движения: тяжёлый фон и размытие не мелькнут
+initMotion();
 
 const Today = lazy(() => import('./views/Today'));
 const More = lazy(() => import('./views/More'));
@@ -52,7 +56,6 @@ const Finance = lazy(() => import('./views/Finance'));
 const Assistant = lazy(() => import('./views/Assistant'));
 const Progress = lazy(() => import('./views/Progress'));
 const Health = lazy(() => import('./views/Health'));
-const LevelBadge = lazy(() => import('./progress/LevelBadge').then((m) => ({ default: m.LevelBadge })));
 const VoiceHost = lazy(() => import('./voice/VoiceSheet'));
 const AiDoHost = lazy(() => import('./tasks/ui/AiDoSheet'));
 const OnboardingHost = lazy(() => import('./onboarding/OnboardingHost'));
@@ -61,6 +64,17 @@ const ProgressWatcher = lazy(() => import('./progress/ProgressWatcher'));
 // окна задач и напоминаний — отдельными модулями: при запуске не нужны
 const TaskDetailHost = lazy(() => import('./tasks/ui/TaskDetail').then((m) => ({ default: m.TaskDetailHost })));
 const QuickAddHost = lazy(() => import('./tasks/ui/QuickAdd').then((m) => ({ default: m.QuickAddHost })));
+// полноэкранный фокус; посреди строгой сессии нужен сразу, не дожидаясь отложенного запуска
+const FocusHost = lazy(() => import('./focus/FocusHost'));
+const strictOnStart = (() => {
+  try {
+    return !!localStorage.getItem('sm-focus')?.includes('"strict":true');
+  } catch {
+    return false;
+  }
+})();
+// сам экран — сразу, а не после FocusHost: иначе на медленном телефоне долго видна заглушка
+if (strictOnStart) void import('./focus/FocusLayer').catch(() => {});
 const SupportHost = lazy(() => import('./ui/Support').then((m) => ({ default: m.SupportHost })));
 const ReminderStack = lazy(() => import('./tasks/ui/Reminders').then((m) => ({ default: m.ReminderStack })));
 
@@ -91,6 +105,9 @@ const NAV: { id: Extract<View, SectionId>; label: string }[] = [
   { id: 'settings', label: t('Настройки') },
 ];
 
+
+/** Разделы из карточек: у остальных заготовка на время загрузки — список */
+const CARD_VIEWS = new Set<View>(['today', 'home', 'board', 'habits', 'focus', 'goals', 'finance', 'progress', 'health']);
 
 let welcomeStarted = false;
 /** Второстепенное (напоминания, виджеты, push, таймер фокуса, окна задач) уже запущено — после первой отрисовки */
@@ -179,7 +196,7 @@ export default function App() {
       import('./views/Calendar');
       import('./views/Habits');
     }, 2500);
-    // новая версия: сайт — «Обновить», Android с APK — «Скачать» (Play и iPhone обновляет магазин)
+    // новая версия: окно «Доступно обновление» (сайт, APK, Google Play, App Store)
     initAppUpdates();
     // Escape закрывает верхнее окно или меню
     const onEsc = (e: KeyboardEvent) => {
@@ -236,12 +253,6 @@ export default function App() {
             <img src="./icon.svg" alt="" width={30} height={30} />
             <span>SuperMind</span>
           </div>
-          {/* значок уровня считает опыт по всем разделам — только на широком экране (на телефоне скрыт) и после запуска */}
-          {wide && deferred && (
-            <Suspense fallback={null}>
-              <LevelBadge className="nav-level" />
-            </Suspense>
-          )}
           <SearchNavButton />
           <VoiceNavButton />
           {/* неотправленные в облако изменения — только когда есть повод */}
@@ -282,7 +293,8 @@ export default function App() {
       )}
       <main className="app-main">
         <ViewBoundary key={view}>
-        <Suspense fallback={<div className="loading"><div className="spinner" /></div>}>
+        {/* карта открывается сразу холстом — ей заготовка не подходит */}
+        <Suspense fallback={view === 'editor' ? <div className="loading"><div className="spinner" /></div> : <Skeleton page kind={CARD_VIEWS.has(view) ? 'cards' : 'list'} />}>
           {view === 'today' && <Today />}
           {view === 'more' && <More />}
           {view === 'home' && <Home />}
@@ -337,6 +349,11 @@ export default function App() {
       )}
       <AuthGate />
       <DialogHost />
+      {(deferred || strictOnStart) && (
+        <Suspense fallback={null}>
+          <FocusHost />
+        </Suspense>
+      )}
       <LockScreen />
       {deferred && (
         <Suspense fallback={null}>
@@ -352,8 +369,8 @@ export default function App() {
       <div className="sr-only" role="status" aria-live="polite">
         {toastMsg ?? ''}
       </div>
-      {/* в редакторе не мешает: появится, когда выйдете к списку */}
-      {view !== 'editor' && <UpdateBanner />}
+      {/* «Доступно обновление»: всплывает при заходе; в редакторе, фокусе, при входе и т. п. ждёт */}
+      <UpdatePrompt />
       {toastMsg && (
         <div className={`toast${toastAction ? ' has-action' : ''}`} onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocus={() => holdToast(true)} onBlur={() => holdToast(false)}>
           <span aria-hidden="true">{toastMsg}</span>

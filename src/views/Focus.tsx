@@ -1,7 +1,7 @@
 import { LOCALE, t, tn } from '../i18n/index';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Pause, Play, Plus, SkipForward, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trash, Trophy, WarningCircle, Watch, X } from '@phosphor-icons/react';
+import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SkipForward, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trash, Trophy, WarningCircle, Watch, X } from '@phosphor-icons/react';
 import type { Countdown, TasksData } from '../tasks/model';
 import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
 import { deleteCountdown, ensureTasks, saveCountdown, setPrefs, toggleDone, useTasks } from '../tasks/store';
@@ -11,6 +11,7 @@ import {
   focusProgress,
   formatMs,
   isFocusActive,
+  isGrowing,
   pause,
   PHASE_LABEL,
   remainingMs,
@@ -30,9 +31,11 @@ import { toast } from '../store/appStore';
 import { confirmDialog } from '../ui/dialogs';
 import './focus.css';
 import { IconTile } from '../ui/icons';
+import { setFocusTab, useFocusTab } from '../focus/tab';
+import { ExpandButton, FocusSetup, RingPlanet, TimePresets, TimeSteps } from '../focus/TimerParts';
 
-type Tab = 'pomo' | 'stats' | 'countdown';
-const TAB_KEY = 'sm-focus-tab';
+// галактика с её графикой — отдельным файлом, когда откроют вкладку
+const Galaxy = lazy(() => import('../focus/Galaxy'));
 
 const NOISES: { v: NoiseKind; label: string }[] = [
   { v: 'none', label: t('Нет') },
@@ -49,33 +52,15 @@ const dayOf = (ms: number) => toYmd(new Date(ms));
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const lastDays = (today: string, n: number) => Array.from({ length: n }, (_, i) => addDaysYmd(today, i - (n - 1)));
 
-function readTab(): Tab {
-  try {
-    const t = localStorage.getItem(TAB_KEY);
-    return t === 'stats' || t === 'countdown' ? t : 'pomo';
-  } catch {
-    return 'pomo';
-  }
-}
-
 // ================= Страница =================
 
 export default function Focus() {
   const data = useTasks((s) => s.data);
-  const [tab, setTabState] = useState<Tab>(readTab);
+  const tab = useFocusTab((s) => s.tab);
 
   useEffect(() => {
     void ensureTasks();
   }, []);
-
-  const setTab = (t: Tab) => {
-    setTabState(t);
-    try {
-      localStorage.setItem(TAB_KEY, t);
-    } catch {
-      /* без сохранения */
-    }
-  };
 
   return (
     <div className="page fx-page">
@@ -84,13 +69,16 @@ export default function Focus() {
         <h1>{t('Фокус')}</h1>
         <div className="grow" />
         <div className="segmented fx-tabs">
-          <button className={tab === 'pomo' ? 'active' : ''} onClick={() => setTab('pomo')}>
+          <button className={tab === 'pomo' ? 'active' : ''} onClick={() => setFocusTab('pomo')}>
             {t('Таймер')}
           </button>
-          <button className={tab === 'stats' ? 'active' : ''} onClick={() => setTab('stats')}>
+          <button className={tab === 'galaxy' ? 'active' : ''} onClick={() => setFocusTab('galaxy')}>
+            {t('Галактика')}
+          </button>
+          <button className={tab === 'stats' ? 'active' : ''} onClick={() => setFocusTab('stats')}>
             {t('Статистика')}
           </button>
-          <button className={tab === 'countdown' ? 'active' : ''} onClick={() => setTab('countdown')}>
+          <button className={tab === 'countdown' ? 'active' : ''} onClick={() => setFocusTab('countdown')}>
             {t('Отсчёт')}
           </button>
         </div>
@@ -100,6 +88,10 @@ export default function Focus() {
           <div className="empty">{t('Загрузка…')}</div>
         ) : tab === 'pomo' ? (
           <PomodoroTab data={data} />
+        ) : tab === 'galaxy' ? (
+          <Suspense fallback={<div className="loading"><div className="spinner" /></div>}>
+            <Galaxy data={data} />
+          </Suspense>
         ) : tab === 'stats' ? (
           <StatsTab data={data} />
         ) : (
@@ -121,6 +113,9 @@ function PomodoroTab({ data }: { data: TasksData }) {
   const pomo = data.prefs.pomo;
   const isWatch = f.mode === 'stopwatch';
   const isBreak = !isWatch && f.phase !== 'work';
+  const growing = isGrowing(f);
+  // время меняется только до старта
+  const canSet = !active && !isWatch && !isBreak;
   const progress = focusProgress(f, now);
   const timeText = isWatch ? formatMs(elapsedMs(f, now)) : formatMs(remainingMs(f, now) + 999);
   const task = f.taskId ? data.tasks.find((t) => t.id === f.taskId && !t.deleted) : undefined;
@@ -130,7 +125,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
 
   const today = todayYmd();
   const todaySessions = useMemo(() => data.focus.filter((s) => dayOf(s.start) === today).sort((a, b) => b.start - a.start), [data.focus, today]);
-  const todayPomos = todaySessions.filter((s) => s.kind === 'pomo').length;
+  const todayPomos = todaySessions.filter((s) => s.kind === 'pomo' && !s.broken).length;
   const todayMin = todaySessions.reduce((a, s) => a + s.minutes, 0);
   const titleOf = (id?: string) => (id ? data.tasks.find((t) => t.id === id)?.title || t('Без названия') : '');
 
@@ -175,6 +170,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
           />
         </svg>
         <div className="fx-ring-center">
+          {growing && <RingPlanet now={now} />}
           <div className="fx-time">{timeText}</div>
           <div className="fx-phase">{isWatch ? t('Секундомер') : PHASE_LABEL[f.phase]}</div>
           {!isWatch && (
@@ -188,7 +184,14 @@ function PomodoroTab({ data }: { data: TasksData }) {
       </div>
 
       <div className="fx-controls">
-        {!active ? (
+        {canSet ? (
+          <TimeSteps work={pomo.work}>
+            <button className="btn btn-primary fx-main-btn" onClick={start}>
+              <Play size={22} weight="fill" />
+              <span>{t('Старт')}</span>
+            </button>
+          </TimeSteps>
+        ) : !active ? (
           <>
             <button className="btn btn-primary fx-main-btn" onClick={start}>
               <Play size={22} weight="fill" />
@@ -228,6 +231,10 @@ function PomodoroTab({ data }: { data: TasksData }) {
         )}
       </div>
 
+      {canSet && <TimePresets work={pomo.work} />}
+      {growing && <ExpandButton />}
+      {!active && !isBreak && <FocusSetup data={data} strict={!isWatch} />}
+
       {task && isActive(task) && (
         <button className="btn btn-sm btn-ghost fx-complete" onClick={completeTask}>
           <Check size={15} weight="bold" /> {t('Выполнить задачу')}
@@ -265,11 +272,11 @@ function PomodoroTab({ data }: { data: TasksData }) {
           <div className="fx-sessions">
             {todaySessions.map((s) => (
               <div key={s.id} className="fx-session">
-                {s.kind === 'pomo' ? <Timer size={17} weight="fill" className="fx-session-ic" /> : <Watch size={17} weight="fill" className="fx-session-ic" />}
+                {s.broken ? <Meteor size={17} weight="fill" className="fx-session-ic is-broken" /> : s.kind === 'pomo' ? <Timer size={17} weight="fill" className="fx-session-ic" /> : <Watch size={17} weight="fill" className="fx-session-ic" />}
                 <span className="fx-session-time">
                   {hhmm(s.start)}–{hhmm(s.start + s.minutes * 60000)}
                 </span>
-                <span className="grow ellipsis muted small">{titleOf(s.taskId) || (s.kind === 'pomo' ? t('Помодоро') : t('Секундомер'))}</span>
+                <span className="grow ellipsis muted small">{[s.broken ? t('Планета рассыпалась') : '', titleOf(s.taskId)].filter(Boolean).join(' · ') || (s.kind === 'pomo' ? t('Помодоро') : t('Секундомер'))}</span>
                 <span className="small bold">{durationLabel(s.minutes)}</span>
               </div>
             ))}

@@ -3,6 +3,8 @@ import { create } from 'zustand';
 
 export const WHATSNEW_KEY = 'sm-whatsnew';
 export const ONBOARDED_KEY = 'sm-onboarded';
+/** знакомство закончилось (экран под ним уже открыт) */
+export const ONBOARDED_EVENT = 'sm-onboarded';
 
 interface WhatsNewState {
   /** null — закрыто; 'auto' — после обновления; 'all' — вся история */

@@ -1,0 +1,58 @@
+/* ---------- Экран таймера: время, планета, строгий режим (fp-*) ---------- */
+.fp-step {
+  width: 56px; height: 56px; padding: 0; border: none; border-radius: 50%; background: var(--fill-3); color: var(--text);
+  font: inherit; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; order: 0;
+}
+.fp-step.after { order: 2; }
+.fp-step:active:not(:disabled) { background: var(--fill-2); }
+.fp-step:disabled { opacity: .4; cursor: default; }
+
+.fp-presets { width: 100%; max-width: 440px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.fp-presets button {
+  height: 42px; padding: 0; border: none; border-radius: 13px; background: var(--fill-3); color: var(--text);
+  font: inherit; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.fp-presets button.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+.fp-setup { width: 100%; border-radius: var(--radius-group); background: var(--surface); overflow: hidden; }
+.fp-row {
+  width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 7px 16px; border: none; background: none;
+  color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.fp-row:active { background: var(--fill-4); }
+.fp-caret { color: var(--text-3); flex-shrink: 0; }
+.fp-ico {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 36%, #2a3570, #0a0d24 85%); color: #cfd8ff;
+}
+.fp-strict { padding: 4px 16px 13px; border-top: var(--hairline) solid var(--separator); }
+.fp-strict label { min-height: 54px; font-size: 16px; }
+.fp-strict-name { display: flex; align-items: center; gap: 12px; }
+.fp-strict p { margin: 4px 0 0; font-size: 13px; line-height: 1.42; color: var(--text-2); }
+.fp-note { margin: 0; padding: 11px 16px 13px; border-top: var(--hairline) solid var(--separator); font-size: 13px; line-height: 1.42; color: var(--text-2); }
+
+.fp-picker { max-width: 520px; }
+.fp-picker p { margin: 2px 0 12px; }
+.fp-planets { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; max-height: min(64vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.fp-planet { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 138px; padding: 10px 6px 12px; cursor: pointer; }
+.fp-planet.active { box-shadow: 0 0 0 2px var(--accent); }
+.fp-planet:disabled { cursor: default; }
+.fp-planet b { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fp-planet > span:not(.fp-any) { font-size: 12px; line-height: 1.25; color: rgba(226, 230, 255, .72); }
+.fp-any { width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; color: #cfd8ff; }
+.fp-mark { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; }
+
+/* планета в кольце: тёмный «иллюминатор» — видно и в светлой теме */
+.fp-ring-planet {
+  width: 92px; height: 92px; padding: 0; border: none; border-radius: 50%; overflow: hidden; cursor: pointer;
+  background: radial-gradient(circle at 50% 45%, #1c2350, #070920 78%);
+}
+.fx-ring:has(.fp-ring-planet) .fx-time { font-size: clamp(40px, 13vw, 52px); }
+.fx-ring:has(.fp-ring-planet) .fx-dots { display: none; }
+.fp-expand { gap: 8px; min-height: 42px; border-radius: 999px; }
+@media (max-width: 350px) {
+  .fp-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 340px) {
+  .fp-ring-planet { transform: scale(.82); margin: -8px 0; }
+}

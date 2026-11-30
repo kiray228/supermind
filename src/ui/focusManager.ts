@@ -17,7 +17,7 @@ export function installFocusManager() {
   };
   const prepare = (ov: HTMLElement) => {
     const active = document.activeElement as HTMLElement | null;
-    if (active && !ov.contains(active)) back.set(ov, active);
+    if (active && active !== document.body && !ov.contains(active)) back.set(ov, active);
     const box = ov.querySelector<HTMLElement>('.modal, .dlg-as, [role=dialog], [role=alertdialog]') ?? ov;
     if (!box.getAttribute('role')) box.setAttribute('role', 'dialog');
     if (!box.hasAttribute('aria-modal')) box.setAttribute('aria-modal', 'true');
@@ -34,7 +34,16 @@ export function installFocusManager() {
   };
   const restore = (ov: Element) => {
     const el = back.get(ov);
-    if (el?.isConnected && !topOverlay()) el.focus({ preventScroll: true });
+    if (!el?.isConnected) return;
+    const top = topOverlay();
+    if (!top) el.focus({ preventScroll: true });
+    else if (!top.contains(el)) {
+      // окно сразу сменилось другим — вернуть фокус предстоит уже ему
+      if (!back.has(top)) back.set(top, el);
+    } else if (!top.contains(document.activeElement) && !(coarse() && el.matches('input, textarea, select'))) {
+      // закрылось окно поверх окна — фокус обратно в то, что под ним
+      el.focus({ preventScroll: true });
+    }
   };
   new MutationObserver((list) => {
     for (const m of list) {

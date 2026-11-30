@@ -1,5 +1,5 @@
 import type { ID } from '../types';
-import { isEn, isRu, LOCALE, t, tn } from '../i18n/index';
+import { isEn, isKk, isRu, LOCALE, t, tn } from '../i18n/index';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 
 // ================= Модель задач (как в TickTick) =================
@@ -136,6 +136,12 @@ export interface FocusSession {
   minutes: number;
   taskId?: ID;
   kind: 'pomo' | 'stopwatch';
+  /** какая планета выросла за сессию (focus/planets); нет — старая сессия, тип вычисляется */
+  planet?: string;
+  /** планета рассыпалась: вышли из приложения или сдались. Минуты считаются, завершённой сессией — нет */
+  broken?: boolean;
+  /** сколько минут планировали */
+  planned?: number;
 }
 
 export interface Countdown {
@@ -590,8 +596,13 @@ const MONTHS_GEN = ['января', 'февраля', 'марта', 'апрел�
 export const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t('Апрель'), t('Май'), t('Июнь'), t('Июль'), t('Август'), t('Сентябрь'), t('Октябрь'), t('Ноябрь'), t('Декабрь')];
 export const WEEKDAYS = [t('Воскресенье'), t('Понедельник'), t('Вторник'), t('Среда'), t('Четверг'), t('Пятница'), t('Суббота')];
 
+// казахских дат нет в части браузеров (Chromium пишет «M11 27») — названия месяцев свои
+const KK_MONTHS = isKk ? [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')] : [];
+const KK_SHORT = isKk ? [t('янв'), t('фев'), t('мар'), t('апр'), t('май'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')] : [];
+
 /** «5 марта» / «March 5» / «5 наурыз» (с годом, если задан) */
 function dayMonth(d: Date, withYear = false, short = false): string {
+  if (isKk) return `${d.getDate()} ${(short ? KK_SHORT : KK_MONTHS)[d.getMonth()]}${withYear ? ` ${d.getFullYear()} ж.` : ''}`;
   if (!isRu) return d.toLocaleDateString(LOCALE, { month: short ? 'short' : 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
   const m = MONTHS_GEN[d.getMonth()];
   return `${d.getDate()} ${short ? m.slice(0, 3) : m}${withYear ? ` ${d.getFullYear()}` : ''}`;

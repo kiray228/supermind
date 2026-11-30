@@ -28,27 +28,32 @@ interface FinUi {
   debt: { id?: string; kind?: 'owe' | 'lent'; edit?: boolean } | null;
 }
 
-const TAB_KEY = 'sm-fin-tab';
-const TABS: FinTab[] = ['overview', 'ops', 'budget', 'debts', 'analytics', 'more'];
+/** вкладка больше не запоминается между запусками: «Финансы» всегда открываются с «Обзора» (там кольцо) */
+const OLD_TAB_KEY = 'sm-fin-tab';
+/** открыт ли сейчас раздел и не выбрал ли кто-то вкладку, пока он закрыт (showOps/openMore из других разделов) */
+let shown = false;
+let chosen = false;
 
-function readTab(): FinTab {
-  try {
-    const t = localStorage.getItem(TAB_KEY) as FinTab | null;
-    return t && TABS.includes(t) ? t : 'overview';
-  } catch {
-    return 'overview';
-  }
-}
-
-export const useFinUi = create<FinUi>(() => ({ tab: readTab(), sheet: null, filter: DEFAULT_FILTER, more: '', debt: null }));
+export const useFinUi = create<FinUi>(() => ({ tab: 'overview', sheet: null, filter: DEFAULT_FILTER, more: '', debt: null }));
 
 export function setFinTab(tab: FinTab) {
+  if (!shown) chosen = true;
   useFinUi.setState({ tab, ...(tab === 'more' ? { more: '' } : {}) });
+}
+
+/** Вход в раздел: «Обзор», если другой код сам не выбрал вкладку (showOps/openMore/…). Возвращает «выход» — для эффекта */
+export function enterFinance(): () => void {
   try {
-    localStorage.setItem(TAB_KEY, tab);
+    localStorage.removeItem(OLD_TAB_KEY);
   } catch {
-    /* без сохранения */
+    /* не страшно */
   }
+  shown = true;
+  if (!chosen) useFinUi.setState({ tab: 'overview', more: '' });
+  chosen = false;
+  return () => {
+    shown = false;
+  };
 }
 
 export function openTxSheet(opts: { tx?: Transaction; preset?: Partial<TxDraft> } = {}) {

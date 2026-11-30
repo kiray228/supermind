@@ -39,12 +39,14 @@ import { langPref, setLangPref, t, type LangPref } from '../i18n/index';
 import { TabsEditor } from '../ui/TabsEditor';
 import { AppIconPicker } from '../ui/AppIconPicker';
 import { openExternal, PRIVACY_URL } from '../ui/links';
-import { applyUpdate, checkForUpdate, updatesSupported, useAppUpdate } from '../ui/appUpdate';
+import { applyUpdate, checkForUpdate, updatesSupported, updateSource, useAppUpdate } from '../ui/appUpdate';
 import { errorReportsOn, setErrorReports } from '../ui/errorReport';
 import { APP_VERSION } from '../store/safety';
 import { IconTile } from '../ui/icons';
+import { setMotionPref, useMotion, type MotionPref, type MotionState } from '../ui/motionMode';
 import { ListCell, ListRow, ListSection, SelectRow, SwitchRow } from '../ui/list';
 import { celebrate, celebrationsOn, setCelebrations } from '../ui/celebrate';
+import { haptic, hapticsOn, hapticsSupported, setHaptics } from '../ui/haptics';
 import { prefsShared, setPrefsShared } from '../store/sharedPrefs';
 import {
   Alarm,
@@ -65,10 +67,22 @@ import {
   Image as ImageIcon,
   CircleHalf,
   Confetti,
+  Wind,
   Desktop,
+  Vibrate,
   WindowsLogo,
   ArrowsClockwise,
 } from '@phosphor-icons/react';
+
+/** Подпись к «Движению»: обещаем только то, что это устройство умеет узнать (iPhone не сообщает ни память, ни заряд) */
+function motionHint(m: MotionState): string {
+  if (m.pref === 'lite') return t('Неподвижный фон, без размытия и лишних анимаций. Только на этом устройстве');
+  if (m.pref === 'full') return t('Все эффекты. «Уменьшение движения» в настройках системы всё равно действует');
+  if (m.knowsBattery && m.knowsDevice) return t('Лёгкий — на слабом устройстве, при заряде до 20% и по настройке системы');
+  if (m.knowsBattery) return t('Лёгкий — при заряде до 20% и по настройке системы');
+  if (m.knowsDevice) return t('Лёгкий — на слабом устройстве и по настройке системы');
+  return t('Лёгкий — если в системе включено «Уменьшение движения»');
+}
 
 export default function Settings() {
   const settings = useApp((s) => s.settings);
@@ -76,10 +90,12 @@ export default function Settings() {
   const support = useSupportAdmin();
   const [editTabs, setEditTabs] = useState(false);
   const [canUpdate, setCanUpdate] = useState(false);
+  const [fromStore, setFromStore] = useState(false);
   const checking = useAppUpdate((s) => s.checking);
   const found = useAppUpdate((s) => s.update);
   useEffect(() => {
     void updatesSupported().then(setCanUpdate);
+    void updateSource().then((m) => setFromStore(m === 'store'));
   }, []);
   const checkUpdates = async () => {
     const u = await checkForUpdate(true);
@@ -98,7 +114,9 @@ export default function Settings() {
   const [show, setShow] = useState(false);
   const [testing, setTesting] = useState(false);
   const [cheers, setCheers] = useState(celebrationsOn);
+  const [buzz, setBuzz] = useState(hapticsOn);
   const [shared, setShared] = useState(prefsShared);
+  const motion = useMotion();
   // настройки изменили на другом устройстве
   useEffect(() => {
     const on = () => setCheers(celebrationsOn());
@@ -238,6 +256,18 @@ export default function Settings() {
               ]}
               onChange={(v) => setSettings({ backdrop: v as 'aurora' | 'gradient' | 'plain' })}
             />
+            <SelectRow
+              icon={<IconTile icon={Wind} tone="cyan" size="list" />}
+              title={t('Движение')}
+              subtitle={motionHint(motion)}
+              value={motion.pref}
+              options={[
+                { value: 'auto', label: t('Авто') },
+                { value: 'full', label: t('Полный') },
+                { value: 'lite', label: t('Лёгкий') },
+              ]}
+              onChange={(v) => setMotionPref(v as MotionPref)}
+            />
             <SwitchRow
               icon={<IconTile icon={Confetti} tone="rose" size="list" />}
               title={t('Анимации успехов')}
@@ -249,6 +279,19 @@ export default function Settings() {
                 if (v) celebrate();
               }}
             />
+            {hapticsSupported() && (
+              <SwitchRow
+                icon={<IconTile icon={Vibrate} tone="rose" size="list" />}
+                title={t('Вибрация при нажатиях')}
+                subtitle={t('Лёгкий отклик при отметках, долгом нажатии, перетаскивании и неверном PIN')}
+                checked={buzz}
+                onChange={(v) => {
+                  setHaptics(v);
+                  setBuzz(v);
+                  if (v) haptic('select', true);
+                }}
+              />
+            )}
             <AppIconPicker />
           </ListSection>
 
@@ -356,10 +399,14 @@ export default function Settings() {
                   found
                     ? found.kind === 'apk'
                       ? t('Ставится поверх — карты и задачи останутся')
-                      : t('Несохранённое сохранится само')
+                      : found.kind === 'store'
+                        ? t('Откроется магазин приложений — всё останется на месте')
+                        : t('Несохранённое сохранится само')
                     : isDesktopApp()
                       ? t('Программа для Windows обновляется сама при запуске')
-                      : isNative()
+                      : fromStore
+                        ? t('Обновления приходят из магазина приложений')
+                        : isNative()
                         ? t('Новые версии приходят с GitHub')
                         : t('Сайт обновляется сам; открытое окно — по кнопке')
                 }

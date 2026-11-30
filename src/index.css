@@ -56,6 +56,17 @@
   --radius-group: 14px;
   --hairline: 0.5px;
 
+  /* движение: длительности и кривые — одни на всё приложение.
+     Свои кривые — только у праздников (уровень, достижения, конфетти) и непрерывных эффектов */
+  --dur-1: 120ms;   /* нажатие, смена цвета */
+  --dur-2: 200ms;   /* появление раздела, меню, отклик кнопки */
+  --dur-3: 320ms;   /* окно, лист снизу, уведомление */
+  --dur-4: 520ms;   /* кольца и полосы прогресса */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);      /* обычное движение и появление */
+  --ease-in: cubic-bezier(.4, 0, 1, 1);         /* уход с экрана (короче входа) */
+  --ease-pop: cubic-bezier(.2, .9, .25, 1.1);   /* появление окна, меню, уведомления: чуть дальше и назад */
+  --ease-spring: cubic-bezier(.3, 1.5, .5, 1);  /* нажатия, галочки, переключатели */
+
   /* шкала текста iOS: Large Title 34 / Title2 22 / Headline 17 / Body 17 / Footnote 13 */
   --fs-title: 30px;
   --fs-title-tight: 26px;
@@ -137,7 +148,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   height: var(--h-btn); padding: 0 16px; border-radius: 999px;
   border: none; background: var(--fill-3); color: var(--text);
   font-weight: 590; font-size: 15px; letter-spacing: -0.012em; white-space: nowrap;
-  transition: background .15s, opacity .15s, transform .18s cubic-bezier(.3, 1.4, .5, 1);
+  transition: background .15s, opacity .15s, transform var(--dur-2) var(--ease-spring);
 }
 .btn svg { flex-shrink: 0; }
 @media (hover: hover) { .btn:hover { background: var(--fill-2); } }
@@ -157,7 +168,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: var(--h-icon-btn); height: var(--h-icon-btn); border-radius: 50%; border: none; background: transparent; color: var(--text);
-  flex-shrink: 0; transition: background .15s, transform .18s cubic-bezier(.3, 1.4, .5, 1), opacity .15s;
+  flex-shrink: 0; transition: background .15s, transform var(--dur-2) var(--ease-spring), opacity .15s;
 }
 @media (hover: hover) { .icon-btn:hover { background: var(--fill-3); } }
 .icon-btn:active { transform: scale(.9); }
@@ -224,7 +235,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 :root[data-theme='dark'] .modal-backdrop { background: rgba(0, 0, 0, .5); }
 .modal {
   position: relative; width: min(520px, 100%); max-height: min(86vh, 900px); overflow: auto; background: var(--surface);
-  border-radius: 26px; box-shadow: var(--shadow-lg); padding: 22px; animation: pop .32s cubic-bezier(.2, .9, .25, 1.08);
+  border-radius: 26px; box-shadow: var(--shadow-lg); padding: 22px; animation: pop var(--dur-3) var(--ease-pop);
 }
 .modal h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
@@ -232,7 +243,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal {
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; width: 100%; padding: 26px 20px calc(20px + var(--safe-bottom));
-    animation: sheet .42s cubic-bezier(.2, .9, .25, 1.04);
+    animation: sheet var(--dur-3) var(--ease-out);
   }
   /* «ручка» листа */
   .modal:not(.qa-modal):not(.sr-modal)::before {
@@ -246,7 +257,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 /* ---------- Меню (контекстное меню iOS) ---------- */
 .menu {
   position: fixed; z-index: 120; min-width: 230px; padding: 6px; background: var(--surface);
-  border: none; border-radius: 16px; box-shadow: var(--shadow-lg); animation: pop .22s cubic-bezier(.2, .9, .25, 1.1);
+  border: none; border-radius: 16px; box-shadow: var(--shadow-lg); animation: pop var(--dur-2) var(--ease-pop);
 }
 .menu button {
   display: flex; align-items: center; gap: 11px; width: 100%; height: 38px; padding: 0 12px; border: none; background: none;
@@ -260,7 +271,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); z-index: 200;
   color: #fff; padding: 12px 20px; border-radius: 999px; box-shadow: var(--shadow-lg); font-size: 15px; font-weight: 500;
-  animation: toastIn .38s cubic-bezier(.2, .9, .25, 1.12); max-width: calc(100vw - 32px);
+  animation: toastIn var(--dur-3) var(--ease-pop); max-width: calc(100vw - 32px);
 }
 
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 48px 16px; color: var(--text-2); text-align: center; font-size: 15px; }
@@ -280,11 +291,11 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   position: relative; z-index: 20; display: flex; align-items: center; gap: 10px;
   min-height: calc(68px + var(--safe-top)); padding: calc(14px + var(--safe-top)) 24px 10px;
   border-bottom: var(--hairline) solid transparent; background: transparent;
-  transition: min-height .28s cubic-bezier(.2, .8, .2, 1), padding .28s cubic-bezier(.2, .8, .2, 1), background-color .25s, border-color .25s;
+  transition: min-height .28s var(--ease-out), padding .28s var(--ease-out), background-color .25s, border-color .25s;
 }
 .page-header h1 {
   margin: 0; font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: var(--ls-title); line-height: 1.15; min-width: 0;
-  transition: font-size .28s cubic-bezier(.2, .8, .2, 1), letter-spacing .28s;
+  transition: font-size .28s var(--ease-out), letter-spacing .28s;
 }
 .page-header > h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 24px 28px; -webkit-overflow-scrolling: touch; }
@@ -332,7 +343,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 .switch::before, label > input[type='checkbox']::before {
   content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 999px; background: #fff;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  transition: transform .32s cubic-bezier(.3, 1.35, .5, 1), width .2s ease;
+  transition: transform .32s var(--ease-spring), width .2s ease;
 }
 .switch:active::before, label > input[type='checkbox']:active::before { width: 33px; }
 .switch:checked, label > input[type='checkbox']:checked { background: var(--ios-green); }
@@ -349,10 +360,10 @@ label:not(.ls-row):has(> input[type='checkbox']) {
 }
 
 /* только для экранного диктора (объявления, подписи) */
-/* второстепенный текст — контрастнее системного «третичного» (0.3 читался плохо) */
-:root { --text-3: rgba(60, 60, 67, 0.55); }
-:root[data-theme='dark'] { --text-3: rgba(235, 235, 245, 0.48); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --text-3: rgba(235, 235, 245, 0.48); } }
+/* второстепенный текст: контраст не ниже 4,5:1 на --bg и --surface (tests/textContrast.test.ts); --text-2 заметнее --text-3 */
+:root { --text-2: rgba(60, 60, 67, 0.88); --text-3: rgba(60, 60, 67, 0.75); }
+:root[data-theme='dark'] { --text-2: rgba(235, 235, 245, 0.74); --text-3: rgba(235, 235, 245, 0.56); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --text-2: rgba(235, 235, 245, 0.74); --text-3: rgba(235, 235, 245, 0.56); } }
 /* маленькие кнопки-отметки — на сенсорном экране зона нажатия больше, чем видно */
 @media (pointer: coarse) {
   .gl-check, .gl-check-lg, .pl-check, .home-search-x, .ol-toggle, .sp-shot-x, .nt-nav-sec .icon-btn, .tk-pick { position: relative; }

@@ -2,7 +2,7 @@
 .lvl-ring { position: relative; display: inline-grid; place-items: center; flex: none; }
 .lvl-ring svg { position: absolute; inset: 0; overflow: visible; }
 .lvl-ring-track { color: color-mix(in srgb, var(--text-3) 22%, transparent); }
-.lvl-ring-bar { transition: stroke-dasharray .8s cubic-bezier(.2, .8, .2, 1); }
+.lvl-ring-bar { transition: stroke-dasharray .8s var(--ease-out); }
 .lvl-ring-inner { position: relative; display: grid; place-items: center; text-align: center; line-height: 1; }
 
 .lvl-badge {
@@ -23,3 +23,29 @@
   color: var(--ios-orange, #ff9f0a); background: color-mix(in srgb, var(--ios-orange, #ff9f0a) 14%, transparent);
 }
 .lvl-badge.compact .lvl-badge-streak { margin-left: 2px; padding: 2px 5px 2px 3px; }
+
+/* ---------- Анимация нового уровня (LevelUp) ---------- */
+.lu-host { position: fixed; z-index: 260; left: 0; right: 0; top: calc(14% + var(--safe-top, 0px)); display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.lu-card {
+  pointer-events: auto; display: flex; align-items: center; gap: 16px; padding: 18px 26px 18px 18px; border: var(--hairline) solid var(--separator);
+  border-radius: 28px; background: var(--surface); color: var(--text); font: inherit; text-align: left; max-width: 100%;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .28); animation: lu-in .5s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+.lu-card.is-out { animation: lu-out .4s ease both; }
+.lu-card .lvl-ring-inner b { font-size: 34px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.lu-card .lvl-ring-bar { transition-duration: .9s; }
+.lu-num { display: grid; place-items: center; }
+.lu-new { animation: lu-pop .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+.lu-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; opacity: 0; transform: translateY(6px); transition: opacity .45s ease, transform .45s ease; }
+.lu-text.on { opacity: 1; transform: none; }
+.lu-text small { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.lu-text b { font-size: 21px; font-weight: 750; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+@keyframes lu-in { from { opacity: 0; transform: translateY(-14px) scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes lu-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@keyframes lu-pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lu-card, .lu-card.is-out, .lu-new { animation: none; }
+  .lu-card.is-out { opacity: 0; transition: opacity .3s; }
+  .lu-text { transition: none; opacity: 1; transform: none; }
+  .lu-card .lvl-ring-bar { transition: none; }
+}

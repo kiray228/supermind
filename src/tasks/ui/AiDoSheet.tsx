@@ -8,6 +8,7 @@ import { whenLabel } from '../model';
 import { toast } from '../../store/appStore';
 import { Markdown } from '../../assistant/Markdown';
 import { Orb } from '../../voice/Orb';
+import { ReportAI } from '../../ui/ReportAI';
 import { t } from '../../i18n/index';
 import '../../views/assistant.css';
 import './aido.css';
@@ -141,6 +142,7 @@ function AiDoSheet({ taskId }: { taskId: string }) {
                 <Sparkle size={16} /> {t('Ещё вариант')}
               </button>
             </div>
+            <ReportAI text={out} where={t('Сделать с ИИ')} />
             {!task.done && (
               <button
                 className="aid-link"

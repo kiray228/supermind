@@ -99,14 +99,29 @@ public class FocusLivePlugin extends Plugin {
             long left = running ? Math.max(0, s.optLong("endAt", now) - now) : s.optLong("left", 0);
             b.setProgress(1000, (int) Math.min(1000, Math.max(0, (total - left) * 1000 / total)), false);
         }
-        b.addAction(new Notification.Action.Builder(null, running ? s.optString("pauseLabel", Lang.t(ctx, "Пауза", "Pause", "Кідірту")) : s.optString("resumeLabel", Lang.t(ctx, "Продолжить", "Resume", "Жалғастыру")),
-            actionIntent(ctx, running ? "pause" : "resume")).build());
-        b.addAction(new Notification.Action.Builder(null, s.optString("stopLabel", Lang.t(ctx, "Стоп", "Stop", "Тоқтату")), actionIntent(ctx, "stop")).build());
+        // строгий фокус: без кнопок — иначе его можно обойти с экрана блокировки
+        if (strict(s)) {
+            // кнопки «Стоп» нет: если приложение закрыто, уведомление само уйдёт вскоре после конца фазы
+            if (Build.VERSION.SDK_INT >= 26 && running && !stopwatch) b.setTimeoutAfter(Math.max(0, s.optLong("endAt", now) - now) + 60_000);
+        } else {
+            addButtons(ctx, b, s, running);
+        }
         try {
             nm.notify(NID, b.build());
         } catch (SecurityException ignored) {
             // нет разрешения на уведомления — таймер работает и без них
         }
+    }
+
+    /** Строгий фокус: паузы и «Стоп» вне приложения нет */
+    static boolean strict(JSONObject s) {
+        return s.optBoolean("strict");
+    }
+
+    private static void addButtons(Context ctx, Notification.Builder b, JSONObject s, boolean running) {
+        b.addAction(new Notification.Action.Builder(null, running ? s.optString("pauseLabel", Lang.t(ctx, "Пауза", "Pause", "Кідірту")) : s.optString("resumeLabel", Lang.t(ctx, "Продолжить", "Resume", "Жалғастыру")),
+            actionIntent(ctx, running ? "pause" : "resume")).build());
+        b.addAction(new Notification.Action.Builder(null, s.optString("stopLabel", Lang.t(ctx, "Стоп", "Stop", "Тоқтату")), actionIntent(ctx, "stop")).build());
     }
 
     private static String clock(long ms) {
@@ -115,7 +130,7 @@ public class FocusLivePlugin extends Plugin {
         return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, ss) : String.format(java.util.Locale.ROOT, "%02d:%02d", m, ss);
     }
 
-    private static PendingIntent openIntent(Context ctx) {
+    static PendingIntent openIntent(Context ctx) {
         Intent i = new Intent(ctx, MainActivity.class);
         i.setAction("app.twomind.mindmap.widget.open_view");
         i.putExtra(TodayWidget.EXTRA_ACTION, "open_view");
@@ -138,7 +153,15 @@ public class FocusLivePlugin extends Plugin {
             String action = intent.getStringExtra("sm_focus");
             if (action == null) return;
             long now = System.currentTimeMillis();
+            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             try {
+                // кнопка, оставшаяся на экране с обычного таймера: в строгом фокусе не работает — только перерисовать
+                JSONObject cur = new JSONObject(p.getString(KEY, "{}"));
+                if (strict(cur)) {
+                    show(ctx, cur);
+                    FocusWidget.refreshAll(ctx);
+                    return;
+                }
                 JSONObject o = new JSONObject();
                 o.put("type", "focus");
                 o.put("action", action);
@@ -147,7 +170,6 @@ public class FocusLivePlugin extends Plugin {
             } catch (JSONException ignored) {
                 return;
             }
-            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             if ("stop".equals(action)) cancel(ctx);
             else {
                 try {

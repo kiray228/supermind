@@ -3,6 +3,7 @@
  * едет за пальцем, место под пальцем подсвечивается, у края экрана список сам прокручивается.
  * Приёмники — группы, колонки канбана, квадранты матрицы (DropZone в Tasks.tsx регистрирует себя здесь).
  */
+import { hapticTick } from '../../ui/haptics';
 
 interface Zone {
   el: HTMLElement;
@@ -78,7 +79,7 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     over = z;
     if (z) {
       z.setOver(true);
-      navigator.vibrate?.(6);
+      hapticTick();
     }
   };
 

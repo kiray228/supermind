@@ -71,6 +71,7 @@ import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers, freezeStatus, hasPauseAhead } from '../habits/freezeActions';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../ui/gestures';
 import { SwipeBg } from '../ui/SwipeBg';
+import { hapticSelect, hapticSuccess } from '../ui/haptics';
 import './habits-page.css';
 
 type Days = PlannerData['days'];
@@ -144,13 +145,7 @@ function dayScore(days: Days, habits: Habit[], ymd: string): { done: number; due
   return { done, due, frozen };
 }
 
-const haptic = () => {
-  try {
-    navigator.vibrate?.(10);
-  } catch {
-    /* нет вибрации */
-  }
-};
+const haptic = () => hapticSelect();
 
 // ---------- Данные: ежедневник из IDB ----------
 
@@ -372,7 +367,7 @@ export default function Habits() {
     });
     if (date === today) syncSoon(1500);
     if (nowDone) {
-      haptic();
+      hapticSuccess();
       clearTimeout(burstTimer.current);
       setBurst(h.id);
       burstTimer.current = setTimeout(() => setBurst(null), 750);

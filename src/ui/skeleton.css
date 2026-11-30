@@ -1,0 +1,30 @@
+/* ================= Заготовка раздела на время загрузки (ui/Skeleton.tsx) ================= */
+.skl-page { position: absolute; inset: 0; overflow: hidden; padding: calc(20px + var(--safe-top)) 24px 0; }
+/* мерцание — только прозрачность и конечное: долгая загрузка не греет телефон */
+.skl-in { animation: skl-pulse 1.4s ease-in-out 20; }
+@keyframes skl-pulse { 50% { opacity: .55; } }
+.skl-title { width: min(190px, 46%); height: 28px; margin: 0 0 24px; border-radius: 9px; background: var(--fill-3); }
+.skl-item { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.skl-item > i { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--fill-3); }
+.skl-item > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.skl-item b { display: block; height: 11px; width: 68%; border-radius: 6px; background: var(--fill-3); }
+.skl-item b + b { width: 42%; background: var(--fill-4); }
+.skl-item:nth-child(even) b { width: 54%; }
+.skl-item:nth-child(even) b + b { width: 33%; }
+
+.skl-list { max-width: 820px; border-radius: var(--radius-card); background: var(--surface); }
+.skl-list .skl-item { min-height: 64px; padding: 0 16px; }
+.skl-list .skl-item + .skl-item { border-top: var(--hairline) solid var(--separator); }
+
+.skl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.skl-cards .skl-item { min-height: 124px; padding: 16px; align-items: flex-start; border-radius: var(--radius-card); background: var(--surface); }
+.skl-cards .skl-item > i { border-radius: 10px; }
+
+@media (max-width: 760px) {
+  .skl-page { padding: calc(14px + var(--safe-top)) 16px 0; }
+  .skl-title { height: 32px; margin-bottom: 20px; }
+  /* раздел внутри вкладки: слева вверху кнопка «назад», заголовок под ней */
+  .app:has(> .phone-back) .skl-title { margin-top: 44px; }
+}
+:root[data-motion='lite'] .skl-in { animation: none; }
+@media (prefers-reduced-motion: reduce) { .skl-in { animation: none; } }

@@ -8,6 +8,8 @@ export interface LiveState {
   phase: FocusState['phase'];
   title: string;
   task?: string;
+  /** строгая рабочая фаза: без кнопок «Пауза» и «Стоп» на экране блокировки и в виджете */
+  strict?: boolean;
   /** помодоро идёт: когда закончится фаза, мс */
   endAt?: number;
   /** секундомер идёт: момент «нуля», мс */
@@ -43,6 +45,7 @@ export function liveState(s: FocusState, taskTitle: string | undefined, now = Da
     phase: s.phase,
     title: phaseTitle(s),
     ...(taskTitle ? { task: taskTitle } : {}),
+    ...(s.strict && !stopwatch && work && s.running ? { strict: true } : {}),
     total: stopwatch ? 0 : s.total,
     pauseLabel: t('Пауза'),
     resumeLabel: t('Продолжить'),

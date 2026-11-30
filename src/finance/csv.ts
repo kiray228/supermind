@@ -198,6 +198,8 @@ export const normDesc = (s: string) => s.toLowerCase().replace(/\d+/g, '').repla
 export function historyIndex(d: FinanceData): Map<string, string> {
   const m = new Map<string, string>();
   for (const t of [...d.transactions].sort((a, b) => a.updatedAt - b.updatedAt)) {
+    // часть разделённой покупки (комментарий у неё тот же) — не образец для следующих таких покупок
+    if (t.splitId && t.splitId !== t.id) continue;
     if (t.note && t.categoryId) m.set(`${t.type}|${normDesc(t.note)}`, t.categoryId);
   }
   return m;

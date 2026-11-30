@@ -21,9 +21,23 @@ public class WidgetBridgePlugin extends Plugin {
 
     private static WeakReference<WidgetBridgePlugin> instance = new WeakReference<>(null);
 
+    /** Цвет окна под системными панелями; null — ещё не задан */
+    private volatile Integer windowColor;
+
     @Override
     public void load() {
         instance = new WeakReference<>(this);
+    }
+
+    /** Поворот, смена темы телефона: SystemBars возвращает окну системный фон — после него ставим свой */
+    @Override
+    protected void handleOnConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.handleOnConfigurationChanged(newConfig);
+        android.app.Activity a = getActivity();
+        if (a == null || windowColor == null) return;
+        android.view.View decor = a.getWindow().getDecorView();
+        // плагины узнают о повороте по очереди — ждём, пока закончат все
+        decor.post(() -> decor.setBackgroundColor(windowColor));
     }
 
     @PluginMethod
@@ -121,6 +135,7 @@ public class WidgetBridgePlugin extends Plugin {
             return;
         }
         int color = android.graphics.Color.parseColor(c);
+        windowColor = color;
         getActivity().runOnUiThread(() -> {
             getActivity().getWindow().getDecorView().setBackgroundColor(color);
             call.resolve();

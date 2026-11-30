@@ -5,6 +5,8 @@
 
 .fx-tabs button { padding: 0 12px; }
 @media (max-width: 760px) {
+  /* четыре вкладки: ширина — по слову, на узком телефоне шрифт чуть меньше */
+  .fx-page .page-header:not(.cv-header) > .segmented.fx-tabs > button { flex: 1 1 auto; padding: 0 5px; }
   .fx-page input, .fx-page select, .fx-page textarea { font-size: 16px; }
 }
 
@@ -15,6 +17,7 @@
 .fx-pomo-top .segmented button { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; }
 @media (max-width: 420px) {
   .fx-pomo-top { justify-content: flex-start; }
+  .fx-page .page-header:not(.cv-header) > .segmented.fx-tabs > button { padding: 0 2px; font-size: clamp(12px, 3.7vw, 14px); }
 }
 
 .fx-task-pick {
@@ -80,6 +83,7 @@
 .fx-session { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; min-width: 0; }
 .fx-session + .fx-session::before { content: ''; position: absolute; top: 0; left: 45px; right: 0; height: var(--hairline); background: var(--separator); }
 .fx-session-ic { flex-shrink: 0; color: var(--accent); }
+.fx-session-ic.is-broken { color: var(--text-2); }
 .fx-session-time { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fx-session .small { font-size: 15px; }
 

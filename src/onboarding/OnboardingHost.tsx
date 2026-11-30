@@ -10,7 +10,7 @@ import { APP_VERSION } from '../store/safety';
 import { useCloud } from '../store/cloud';
 import { LOCAL_ONLY_EVENT, localOnly } from '../ui/AuthGate';
 import { get } from '../store/kv';
-import { useWhatsNew, lsGet, lsSet, touchLastOpen, AWAY_DAYS, ONBOARDED_KEY, WHATSNEW_KEY } from './state';
+import { useWhatsNew, lsGet, lsSet, touchLastOpen, AWAY_DAYS, ONBOARDED_EVENT, ONBOARDED_KEY, WHATSNEW_KEY } from './state';
 import { entriesFor, isRealVersion } from './changelog';
 import Onboarding from './Onboarding';
 import WhatsNew from './WhatsNew';
@@ -106,6 +106,7 @@ export default function OnboardingHost() {
 
   const doneOnboarding = () => {
     lsSet(ONBOARDED_KEY, String(Date.now()));
+    window.dispatchEvent(new Event(ONBOARDED_EVENT));
     lsSet(WHATSNEW_KEY, APP_VERSION);
     setOnboarding(false);
   };

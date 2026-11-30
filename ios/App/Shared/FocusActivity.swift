@@ -27,6 +27,8 @@ struct FocusAttributes: ActivityAttributes {
         var total: Double
         var doneTitle: String
         var doneBody: String
+        /// строгий фокус: без кнопок «Пауза» и «Стоп» (нет у Live Activity, начатых в прежней версии приложения)
+        var strict: Bool?
     }
 
     var pauseLabel: String
@@ -89,6 +91,8 @@ struct FocusControlIntent: LiveActivityIntent {
     init(action: String) { self.action = action }
 
     func perform() async throws -> some IntentResult {
+        // кнопка, оставшаяся на экране с обычного таймера: в строгом фокусе не работает
+        if FocusWidgetState.load()?.strict == true { return .result() }
         let now = Date()
         FocusQueue.push(action, at: now)
         FocusWidgetState.apply(action, at: now)

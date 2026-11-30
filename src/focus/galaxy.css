@@ -1,0 +1,87 @@
+/* ---------- Галактика (gx-*) ---------- */
+.gx { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.gx-periods { align-self: center; width: 100%; max-width: 460px; }
+.gx-periods > button { flex: 1 1 0; min-height: 36px; padding: 0 4px; }
+
+/* сцена — космос в любой теме */
+.gx-scene {
+  position: relative; height: clamp(330px, 92vw, 480px); overflow: hidden; border-radius: 24px; color: #f5f6ff; isolation: isolate;
+  background: radial-gradient(90% 70% at 50% 52%, color-mix(in srgb, var(--accent) 24%, #0b1030) 0%, #070920 60%, #04050f 100%);
+}
+.gx-space, .gx-sky, .gx-orbits { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gx-sky { color: var(--accent); }
+.gx-orbits { cursor: pointer; touch-action: pan-y; }
+.gx-nav { position: absolute; top: 6px; left: 8px; right: 8px; display: flex; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+.gx-nav b { min-width: 150px; text-align: center; font-size: 15px; font-weight: 600; text-shadow: 0 1px 8px #04050f; }
+.gx-nav b::first-letter { text-transform: uppercase; }
+.gx-nav b { display: inline-block; }
+.gx-nav button {
+  width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: none; color: inherit; cursor: pointer; pointer-events: auto;
+}
+.gx-nav button:disabled { opacity: .25; cursor: default; }
+.gx-empty {
+  position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center;
+  font-size: 14px; line-height: 1.4; text-wrap: balance; text-shadow: 0 1px 10px #04050f;
+}
+.gx-empty b { font-size: 18px; font-weight: 700; }
+.gx-empty span { color: rgba(226, 230, 255, .75); }
+.gx-empty button {
+  margin-top: 8px; min-height: 42px; padding: 0 18px; border: none; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(255, 255, 255, .95); color: #0a0d22; font: inherit; font-size: 15px; font-weight: 600; text-shadow: none; cursor: pointer;
+}
+
+.gx-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--hairline); overflow: hidden;
+  background: var(--separator); border-radius: var(--radius-group); box-shadow: none;
+}
+.gx-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px 13px; background: var(--surface); }
+.gx-stat b { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-stat span { display: flex; align-items: flex-start; gap: 5px; font-size: 13px; line-height: 1.3; color: var(--text-2); }
+.gx-stat svg { flex-shrink: 0; color: var(--accent); margin-top: 1px; }
+
+.gx-panel { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: none; border-radius: var(--radius-group); }
+.gx-panel h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; }
+.gx-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.gx-panel-head > span { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* маленькие планеты — на тёмных плитках: свечение и кольца видны и в светлой теме */
+.gx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.gx-list button, .gx-type, .fp-planet {
+  border: none; border-radius: 16px; color: #f5f6ff; font: inherit; text-align: center;
+  background: radial-gradient(circle at 50% 36%, #1c2350, #0a0d24 78%);
+}
+.gx-list button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px; cursor: pointer; transition: transform .12s; }
+.gx-list button:active { transform: scale(.96); }
+.gx-list span { font-size: 12px; font-weight: 500; color: rgba(226, 230, 255, .82); font-variant-numeric: tabular-nums; }
+.gx-more { align-self: center; }
+
+.gx-next { display: flex; flex-direction: column; gap: 7px; font-size: 14px; color: var(--text-2); }
+.gx-track { height: 6px; border-radius: 6px; overflow: hidden; background: var(--fill-3); }
+.gx-track i { display: block; height: 100%; border-radius: 6px; background: var(--accent); transform-origin: 0 50%; }
+.gx-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.gx-type { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 6px 12px; }
+.gx-type b { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.gx-type span { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; font-size: 12px; line-height: 1.25; color: rgba(226, 230, 255, .72); }
+/* ещё не открыта — силуэт */
+.gx-type.locked canvas, .fp-planet.locked canvas { filter: brightness(0) invert(1); opacity: .15; }
+
+.gx-card { max-width: 400px; }
+.gx-card-sky {
+  position: relative; display: flex; align-items: center; justify-content: center; margin: -4px -4px 12px; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(circle at 50% 46%, #1c2350, #070920 76%);
+}
+.gx-card-sky .icon-btn { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; color: #f5f6ff; background: rgba(190, 200, 255, .16); border-radius: 50%; }
+.gx-card h2 { margin: 0 0 2px; }
+.gx-card p { margin: 0 0 10px; }
+.gx-card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 15px; }
+.gx-card dt { color: var(--text-2); }
+.gx-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .gx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .gx-periods > button { font-size: 13px; }
+  .gx-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

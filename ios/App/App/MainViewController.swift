@@ -11,5 +11,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppIconPlugin())
         bridge?.registerPluginInstance(SmSystemPlugin())
         bridge?.registerPluginInstance(SpotlightPlugin())
+        bridge?.registerPluginInstance(FocusGuardPlugin())
     }
 }

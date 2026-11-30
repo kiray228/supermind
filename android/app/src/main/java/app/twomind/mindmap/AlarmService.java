@@ -69,6 +69,7 @@ public class AlarmService extends Service {
         }
         handler.removeCallbacks(timeout);
         handler.postDelayed(timeout, TIMEOUT_MS);
+        FocusGuard.onAlarm();
         // экран будильника; если система не даёт показать его сама (полноэкранные уведомления запрещены) —
         // будильник всё равно звенит, а экран откроется по нажатию на уведомление
         try {

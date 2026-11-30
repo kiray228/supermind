@@ -15,6 +15,7 @@ export function focusSheet(sheet: Sheet, id: ID | null): Sheet | null {
   // ветка — центральная тема вида: всегда раскрыта, стороны главных тем — заново
   const root: Topic = { ...topic, collapsed: false };
   delete root.side;
+  delete root.pos;
   return {
     ...sheet,
     id: `${sheet.id}~${id}`,

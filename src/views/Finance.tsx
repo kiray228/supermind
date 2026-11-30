@@ -1,5 +1,5 @@
 import { t } from '../i18n/index';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { ChartLineUp, DotsThree, Plus } from '@phosphor-icons/react';
 import { ensureFinance, refreshRates, useFinance } from '../finance/store';
 import { usedCurrencies } from '../finance/rates';
@@ -10,10 +10,11 @@ import { Analytics } from '../finance/ui/Analytics';
 import { More } from '../finance/ui/More';
 import { TxSheet } from '../finance/ui/TxSheet';
 import { DebtSheets, DebtsTab } from '../finance/ui/Debts';
-import { openDebt, openTxSheet, setFinTab, useFinUi, type FinTab } from '../finance/ui/state';
+import { enterFinance, openDebt, openTxSheet, setFinTab, useFinUi, type FinTab } from '../finance/ui/state';
 import { toast } from '../store/appStore';
 import './finance.css';
 import { IconTile } from '../ui/icons';
+import { Skeleton } from '../ui/Skeleton';
 
 /** Сегменты в шапке; «Аналитика» и «Ещё» — круглые кнопки справа, как в приложениях Apple */
 const TABS: [FinTab, string][] = [
@@ -29,6 +30,8 @@ export default function Finance() {
   const tab = useFinUi((s) => s.tab);
   const moreSection = useFinUi((s) => s.more);
 
+  // каждый заход — с «Обзора», где кольцо трат
+  useLayoutEffect(() => enterFinance(), []);
   useEffect(() => {
     ensureFinance().catch(() => toast(t('Не удалось загрузить финансы')));
   }, []);
@@ -62,7 +65,7 @@ export default function Finance() {
       </div>
       <div className="page-body fn-body">
         {!data ? (
-          <div className="empty">{t('Загрузка…')}</div>
+          <Skeleton kind="cards" />
         ) : (
           <div className="fn-wrap-page" key={tab}>
             {(tab === 'analytics' || (tab === 'more' && !moreSection)) && <h2 className="fn-page-title">{tab === 'analytics' ? t('Аналитика') : t('Счета и настройки')}</h2>}

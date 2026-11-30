@@ -6,6 +6,7 @@ import type { DocMeta, PlannerData } from '../types';
 import type { TasksData } from '../tasks/model';
 import type { View } from '../store/appStore';
 import { lsGet, lsSet, ONBOARDED_KEY } from './state';
+import { toYmd } from '../utils/mapTasks';
 import { t } from '../i18n/index';
 
 export const HIDDEN_KEY = 'sm-firststeps-hidden';
@@ -62,12 +63,29 @@ export function firstSteps({ tasks, planner, docs, notifications }: ChecklistInp
   ];
 }
 
-/** Показывать ли чек-лист: только новичкам, первые 14 дней, пока не скрыт */
-export function checklistWindowOpen(now = Date.now()): boolean {
-  if (lsGet(HIDDEN_KEY)) return false;
+/** Первые 14 дней после знакомства на этом устройстве */
+export function newcomerWindow(now = Date.now()): boolean {
   // 'existing' — у пользователя уже были данные до знакомства: чек-лист ему не нужен
   const since = Number(lsGet(ONBOARDED_KEY));
   return since > 0 && now - since < SHOW_DAYS * 86400000;
+}
+
+export const checklistHidden = () => !!lsGet(HIDDEN_KEY);
+
+/**
+ * Человек уже не новичок, даже если на этом устройстве знакомство было только что:
+ * есть записи старше первых 14 дней (данные пришли с другого устройства или из копии)
+ */
+export function hasHistory({ tasks, planner, docs }: Pick<ChecklistInput, 'tasks' | 'planner' | 'docs'>, now = Date.now()): boolean {
+  const edge = now - SHOW_DAYS * 86400000;
+  const old = (at: number | undefined) => !!at && at < edge;
+  const edgeDay = toYmd(new Date(edge));
+  return (
+    !!tasks?.tasks.some((x) => old(x.createdAt)) ||
+    !!tasks?.log.some((x) => old(x.at)) ||
+    !!docs?.some((d) => !d.trashed && !WELCOME_TITLES.includes(d.title) && old(d.createdAt)) ||
+    Object.entries(planner?.days ?? {}).some(([day, d]) => day < edgeDay && (!!d?.habits?.length || !!d?.mood || !!d?.journal))
+  );
 }
 
 export const hideChecklist = () => lsSet(HIDDEN_KEY, '1');

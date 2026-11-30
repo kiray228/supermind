@@ -29,7 +29,7 @@ import {
   SquareCheck as CheckSquare,
   LayoutTemplate,
 } from 'lucide-react';
-import { useApp, toast } from '../store/appStore';
+import { useApp } from '../store/appStore';
 import { loadAllDocs } from '../store/db';
 import { addDaysYmd, collectMapTasks, fromYmd, todayYmd, updateMapTask, PRIORITY_META, type MapTask } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -62,6 +62,7 @@ import {
   openQuickAdd,
   openTask,
   renameTag,
+  rescheduleTasks,
   saveFilter,
   setPrefs,
   updateList,
@@ -473,8 +474,7 @@ export default function Tasks() {
                       className="tk-group-act"
                       onClick={(e) => {
                         e.stopPropagation();
-                        for (const t of g.tasks) updateTask(t.id, { date: today });
-                        toast(t('Перенесено на сегодня: {n}', { n: g.tasks.length }));
+                        rescheduleTasks(g.tasks.map((x) => x.id), 'today');
                       }}
                     >
                       {t('Перенести на сегодня')}

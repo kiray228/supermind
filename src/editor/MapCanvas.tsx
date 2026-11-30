@@ -2,14 +2,16 @@ import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { ArrowElbowDownRight, Check, Plus } from '@phosphor-icons/react';
 import type { ID, Sheet, Topic } from '../types';
-import { layoutSheet, subtreeBounds, type LayoutResult, type LNode } from '../layout/layout';
+import { layoutSheet, mapSides, subtreeBounds, type LayoutResult, type LNode } from '../layout/layout';
+import { dragBase, findGuides, planDrop, previewDrop, type DropPlan, type Guide } from '../layout/drop';
 import { useDoc, flushSave, takeDroppedEdit } from '../store/docStore';
-import { AddHandle, BoundaryView, NodeView, RelationshipView, SummaryView, Toggle } from './render';
+import { AddHandle, BoundaryView, DropGhost, NodeView, RelationshipView, SummaryView, Toggle } from './render';
 import { FONT_FAMILY } from '../layout/measure';
 import { findInSheet } from '../utils/tree';
 import { primeKeyboard } from '../ui/keyboard';
 import { haptic, isTouchUI, keyboardInset, useKeyboardInset, visibleViewport } from './touch';
 import { t } from '../i18n/index';
+import { hapticSelect } from '../ui/haptics';
 
 const viewTransform = (v: View) => `translate(${v.x},${v.y}) scale(${v.k})`;
 
@@ -58,6 +60,9 @@ type Drag =
   | { kind: 'topic'; id: ID; sx: number; sy: number; wx: number; wy: number; offX: number; offY: number; active: boolean; floating: boolean; armed?: boolean; cx?: number; cy?: number }
   | { kind: 'pinch'; d0: number; k0: number; cx: number; cy: number; vx: number; vy: number }
   | { kind: 'select'; sx: number; sy: number; x: number; y: number };
+
+/** Предпросмотр переноса: будущая раскладка и направляющие — или «ветка отсоединится» */
+type Ghost = { detach: true; lay?: undefined } | { detach?: undefined; lay: LayoutResult; id: ID; moved: LNode[]; guides: Guide[] };
 
 export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(props, ref) {
   const { sheet, relMode, onRelTarget, onContextMenu, onOpenNote, onOpenLink, pitchFocus, readOnly, searchHits, onViewChange } = props;
@@ -115,6 +120,58 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
   };
   /** перетаскиваемая ветвь (нельзя бросить тему внутрь самой себя) */
   const dragExclude = useRef<Set<ID> | null>(null);
+  // полусвободный перенос: где ветка встанет, если отпустить её на пустом месте
+  const base = useRef<LayoutResult | null>(null);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const ghostRef = useRef<{ key: string; snap: string } | null>(null);
+  const ghostAt = useRef<{ id: ID; x: number; y: number } | null>(null);
+  const ghostRaf = useRef(0);
+  const planFor = (id: ID, x: number, y: number): DropPlan | null => {
+    const n = lay.nodes.get(id);
+    return n && base.current ? planDrop(base.current, sheet, n, x, y, !!useDoc.getState().focusId) : null;
+  };
+  const clearGhost = () => {
+    if (ghostRaf.current) cancelAnimationFrame(ghostRaf.current);
+    ghostRaf.current = 0;
+    ghostAt.current = null;
+    ghostRef.current = null;
+    setGhost(null);
+  };
+  /** предпросмотр — раз в кадр, раскладка — только когда место изменилось */
+  const showGhost = (id: ID, x: number, y: number) => {
+    ghostAt.current = { id, x, y };
+    if (ghostRaf.current) return;
+    ghostRaf.current = requestAnimationFrame(() => {
+      ghostRaf.current = 0;
+      const at = ghostAt.current;
+      const plan = at && planFor(at.id, at.x, at.y);
+      if (!at || !plan) return clearGhost();
+      if (plan.kind === 'detach') {
+        if (ghostRef.current?.key !== 'detach') {
+          ghostRef.current = { key: 'detach', snap: '' };
+          setGhost({ detach: true });
+          haptic();
+        }
+        return;
+      }
+      const key = plan.kind === 'auto' ? `${plan.index} ${plan.side}` : JSON.stringify([...plan.pos]);
+      if (ghostRef.current?.key === key) return;
+      const next = layoutSheet(previewDrop(sheet, at.id, plan), lay);
+      const guides = findGuides(next, at.id);
+      // «примагнитилось» к новому месту в ряду или к новой направляющей — лёгкая вибрация
+      const snap = plan.kind === 'auto' ? 'auto' + key : guides.map((g) => g.kind + Math.round(g.x1 === g.x2 ? g.x1 : g.y1)).join();
+      if (snap && snap !== ghostRef.current?.snap) haptic(6);
+      ghostRef.current = { key, snap };
+      const parent = next.nodes.get(plan.parentId);
+      const moved = (parent?.topic.children ?? []).flatMap((c) => {
+        const a = lay.nodes.get(c.id);
+        const b = next.nodes.get(c.id);
+        return a && b && c.id !== at.id && Math.hypot(a.x - b.x, a.y - b.y) > 2 ? [b] : [];
+      });
+      setGhost({ lay: next, id: at.id, moved, guides });
+    });
+  };
+  useEffect(() => () => cancelAnimationFrame(ghostRaf.current), []);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const lastTap = useRef<{ id: string; t: number }>({ id: '', t: 0 });
   const pendingAdd = useRef<{ id: string; side?: 'left' | 'right' } | null>(null);
@@ -421,7 +478,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
 
   const zoneFor = (n: LNode, wx: number, wy: number): 'child' | 'before' | 'after' => {
     if (!n.parentId) return 'child';
-    const vertical = sheet.structure === 'org' || (sheet.structure === 'tree' && n.depth === 1) || (sheet.structure === 'timeline' && n.depth === 1);
+    const vertical = n.att
+      ? n.att === 'v'
+      : sheet.structure === 'org' || (sheet.structure === 'tree' && n.depth === 1) || (sheet.structure === 'timeline' && n.depth === 1);
     const t = vertical ? (wx - n.x) / n.w : (wy - n.y) / n.h;
     if (t < 0.28) return 'before';
     if (t > 0.72) return 'after';
@@ -462,6 +521,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
         vy: viewRef.current.y,
       });
       setDropTarget(null);
+      clearGhost();
       return;
     }
     if (e.button === 2) return;
@@ -544,7 +604,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
             return;
           }
           // «взяли» тему: можно тянуть; если отпустить — откроется меню
-          navigator.vibrate?.(12);
+          hapticSelect();
           setDrag({ kind: 'topic', id, sx: d.sx, sy: d.sy, wx: w.x, wy: w.y, offX: w.x - n.x, offY: w.y - n.y, active: false, floating, armed: true, cx: e.clientX, cy: e.clientY });
         }, 420);
       }
@@ -652,6 +712,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
         const dn = lay.nodes.get(d.id);
         if (dn) rec(dn.topic);
         dragExclude.current = ex;
+        base.current = dn ? dragBase(sheet, dn, lay) : null;
         useDoc.getState().setEditing(null);
         setDrag({ ...d });
       }
@@ -660,6 +721,10 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
         setDragWorld(w);
         const t = hitTopic(w.x, w.y, dragExclude.current);
         setDropTarget(t ? { id: t.id, zone: zoneFor(t, w.x, w.y) } : null);
+        const dn = lay.nodes.get(d.id);
+        if (t || !dn || !base.current) {
+          if (ghostRef.current || ghostAt.current) clearGhost();
+        } else showGhost(d.id, w.x - d.offX + dn.w / 2, w.y - d.offY + dn.h / 2);
         // автопрокрутка у краёв
         const r = rect();
         const m = 30;
@@ -751,30 +816,19 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
         if (dt.zone === 'child') st.move(d.id, dt.id, tn.topic.children.length);
         else if (tn.parentId) {
           // рядом с основной темой карты — встать на её сторону
-          const side = tn.parentId === sheet.root.id && sheet.structure === 'map' ? (tn.side < 0 ? 'left' : 'right') : undefined;
+          const side = tn.parentId === sheet.root.id && sheet.structure === 'map' ? mapSides(sheet.root).get(tn.id) : undefined;
           st.move(d.id, tn.parentId, tn.index + (dt.zone === 'after' ? 1 : 0), side);
         }
       } else {
         const n = lay.nodes.get(d.id)!;
         const nx = w.x - d.offX + n.w / 2;
         const ny = w.y - d.offY + n.h / 2;
-        const rootN = lay.nodes.get(sheet.root.id)!;
-        if (!d.floating && n.parentId === sheet.root.id && sheet.structure === 'map') {
-          // основную тему перетащили на пустое место — переносим на нужную сторону карты
-          const side: 'left' | 'right' = nx < rootN.x + rootN.w / 2 ? 'left' : 'right';
-          const sameSide = sheet.root.children.filter((c) => c.id !== d.id && (lay.nodes.get(c.id)!.side < 0 ? 'left' : 'right') === side);
-          const before = sameSide.find((c) => {
-            const cn = lay.nodes.get(c.id)!;
-            return cn.y + cn.h / 2 > ny;
-          });
-          // move() сам учитывает сдвиг индекса при перестановке внутри одного родителя
-          const idx = before ? sheet.root.children.indexOf(before) : sameSide.length ? sheet.root.children.indexOf(sameSide[sameSide.length - 1]) + 1 : sheet.root.children.length;
-          st.move(d.id, sheet.root.id, idx, side);
-        } else if (d.floating) {
-          const f = sheet.floating.find((x) => x.id === d.id)!;
-          // плавающая хранит центр корня; сдвигаем на разницу
-          st.moveFloating(d.id, f.x + (nx - (n.x + n.w / 2)), f.y + (ny - (n.y + n.h / 2)));
-        } else if (!useDoc.getState().focusId) st.detach(d.id, nx, ny);
+        const plan = planFor(d.id, nx, ny);
+        // плавающая хранит центр корня
+        if (d.floating) st.moveFloating(d.id, nx, ny);
+        // ветка остаётся у родителя и встаёт туда, где был призрак
+        else if (plan) st.place(d.id, plan);
+        else if (!useDoc.getState().focusId) st.detach(d.id, nx, ny);
         // в фокусе на ветке плавающих тем нет: оторванная тема пропала бы из вида — остаётся на месте
       }
       st.select(d.id);
@@ -783,6 +837,8 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     setDropTarget(null);
     setDragWorld(null);
     dragExclude.current = null;
+    base.current = null;
+    clearGhost();
   };
 
   const onContext = (e: React.MouseEvent) => {
@@ -867,6 +923,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
             <AddHandle k={v.k} n={selNode} structure={selNode.level === 'floating' || lay.nodes.get(selNode.rootId)?.level === 'floating' ? 'logic-right' : sheet.structure} />
           )}
           <Relations lay={lay} rels={sheet.relationships} selectedRel={selectedRel} color={theme.relColor} />
+          {dragNode && ghost?.lay && <DropGhost lay={ghost.lay} id={ghost.id} moved={ghost.moved} guides={ghost.guides} />}
           {dragNode && dragWorld && drag?.kind === 'topic' && (
             <g className="no-export" transform={`translate(${dragWorld.x - drag.offX - dragNode.x},${dragWorld.y - drag.offY - dragNode.y})`} opacity={0.75} pointerEvents="none">
               <NodeView n={dragNode} selected editing={false} />
@@ -882,6 +939,11 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
           </marker>
         </defs>
       </svg>
+      {dragNode && ghost?.detach && (
+        <div className="drag-hint" role="status">
+          {t('Отпустите — ветка отсоединится')}
+        </div>
+      )}
       {zoomBadge && <div className="zoom-badge">{Math.round(v.k * 100)}%</div>}
       {showAdd && touchUI && !moving && !animating && !searchHits?.size && wrapRef.current && (
         <QuickAdd
@@ -994,9 +1056,13 @@ function QuickAdd({ n, view, isRoot, wrap, onAdd }: { n: LNode; view: View; isRo
   const gap = 12;
   // тема за пределами экрана — панель не нужна
   if (sx + sw < 0 || sx > W || sy + sh < top || sy > H - bottomBar) return null;
+  // ветка растёт вверх — сверху кнопка свёртки, её не закрываем
+  const up = !!n.grow && !!n.toggle && n.toggle.y < n.y;
+  const below = sy + sh + gap;
   let y = sy - gap - capH;
-  if (y < top) y = sy + sh + gap;
-  if (y + capH > H - bottomBar) return null;
+  if (up) y = below + capH <= H - bottomBar ? below : y - 24;
+  else if (y < top) y = below;
+  if (y + capH > H - bottomBar || (up && y < top)) return null;
   const x = Math.max(8, Math.min(W - capW - 8, sx + sw / 2 - capW / 2));
   return (
     <div

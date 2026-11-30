@@ -20,6 +20,7 @@ import { useTaskActions } from '../tasks/ui/TaskRow';
 import './calendar.css';
 import { IconTile } from '../ui/icons';
 import { ensureNotes, useNotes } from '../notes/store';
+import { hapticSelect } from '../ui/haptics';
 
 // ---------- Константы ----------
 
@@ -74,7 +75,7 @@ const utcYmd = (ms: number) => {
 // ---------- Элементы календаря ----------
 
 /** Одна запись в календаре: задача (или её повтор), событие телефона, задача из карты, привычка или срок цели */
-interface Item {
+export interface Item {
   key: string;
   kind: 'task' | 'phone' | 'map' | 'habit' | 'goal' | 'note';
   date: string;
@@ -99,7 +100,7 @@ interface Item {
   noteId?: string;
 }
 
-type ByDay = Record<string, Item[]>;
+export type ByDay = Record<string, Item[]>;
 
 type GoalsDueFn = (data: GoalsData, from: string, to: string) => GoalDue[];
 
@@ -108,7 +109,7 @@ const minutes = (t: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-function buildItems(
+export function buildItems(
   data: TasksData,
   maps: MapTask[],
   events: PhoneEvent[],
@@ -341,7 +342,7 @@ function openGoalDue(g: GoalDue) {
 }
 
 /** Нажатие на запись: задача — карточка, карта — тема, событие телефона — подсказка */
-function activate(it: Item) {
+export function activate(it: Item) {
   if (it.noteId) void openDaily(it.date);
   else if (it.habit) void tapHabit(it);
   else if (it.goal) openGoalDue(it.goal);
@@ -949,7 +950,7 @@ function TimeGrid({
     const begin = () => {
       active = true;
       busy.current = true;
-      if (touch) navigator.vibrate?.(12);
+      if (touch) hapticSelect();
       setDrag(calc());
     };
     const move = (ev: PointerEvent) => {

@@ -31,6 +31,7 @@ import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
 import './views.css';
 import { IconTile } from '../ui/icons';
+import { hapticSelect } from '../ui/haptics';
 
 // ---------- Типы и константы ----------
 
@@ -568,11 +569,7 @@ export default function Board() {
     setDrag(info);
     setMenu(null);
     computeDrop(x, y);
-    try {
-      navigator.vibrate?.(8);
-    } catch {
-      /* не поддерживается */
-    }
+    hapticSelect();
   }, [computeDrop]);
 
   // актуальные обработчики для глобальных слушателей

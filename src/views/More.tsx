@@ -65,18 +65,19 @@ export default function More() {
       </div>
       <div className="page-body">
         <div className="mr-wrap">
-          <button className="mr-profile" onClick={() => openSettingsAt(t('Синхронизация'))}>
-            <span className="mr-ava" aria-hidden="true">
-              {account ? (name.trim()[0] ?? '?').toUpperCase() : <UserCircle size={30} weight="fill" />}
-            </span>
-            <span className="mr-profile-x">
-              <b>{name}</b>
-              <small className={status === 'error' ? 'is-err' : ''}>{sync}</small>
-            </span>
-            <span onClick={(e) => e.stopPropagation()} role="presentation">
-              <LevelBadge compact />
-            </span>
-          </button>
+          {/* профиль: открывает аккаунт; уровень — отдельная кнопка рядом (не вложенная) */}
+          <div className="mr-profile">
+            <button className="mr-profile-main" onClick={() => openSettingsAt(t('Синхронизация'))}>
+              <span className="mr-ava" aria-hidden="true">
+                {account ? (name.trim()[0] ?? '?').toUpperCase() : <UserCircle size={30} weight="fill" />}
+              </span>
+              <span className="mr-profile-x">
+                <b>{name}</b>
+                <small className={status === 'error' ? 'is-err' : ''}>{sync}</small>
+              </span>
+            </button>
+            <LevelBadge compact />
+          </div>
 
           {/* разделы, которых нет в нижней панели */}
           <ListSection header={t('Разделы')}>

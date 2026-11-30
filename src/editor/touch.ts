@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
+import { haptic as hapticFeedback } from '../ui/haptics';
+import { kindForMs } from '../ui/hapticsCore';
 
 /** Сенсорный экран (палец, а не мышь) */
 export const isTouchUI = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-/** Лёгкий тактильный отклик (Android; на iPhone в браузере вибрации нет — тихо пропускается) */
+/** Лёгкий тактильный отклик: тонкая обёртка над ui/haptics (ms ≥ 11 — «выбор», короче — лёгкое касание) */
 export function haptic(ms = 8) {
-  if (!isTouchUI()) return;
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    /* ignore */
-  }
+  hapticFeedback(kindForMs(ms));
 }
 
 /** Насколько экранная клавиатура перекрывает низ окна (px). 0 — клавиатуры нет или окно уже ужато системой */

@@ -103,7 +103,6 @@ const d: Record<string, string> = {
   'Ввести код': 'Enter passcode',
   'Пожаловаться на ответ ИИ': 'Report this AI answer',
   Пожаловаться: 'Report',
-  'Новая версия {version}': 'New version {version}',
   'Доступно обновление': 'Update available',
   'Ставится поверх — карты и задачи останутся': 'Installs over the current app — your maps and tasks will stay',
   'Несохранённое сохранится само': 'Unsaved changes will be saved automatically',

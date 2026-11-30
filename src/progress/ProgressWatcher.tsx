@@ -1,5 +1,5 @@
 /**
- * Поздравления в любом разделе: новый уровень, достижения, вехи серии (3, 7, 14… дней),
+ * Поздравления в любом разделе: новый уровень (анимация LevelUp), достижения, вехи серии (3, 7, 14… дней),
  * изредка — конфетти за выполненную задачу. Ничего не рисует; подключается в App один раз.
  */
 import { useEffect } from 'react';
@@ -8,38 +8,75 @@ import { useTasks } from '../tasks/store';
 import { daysBetween } from '../tasks/model';
 import { t, tn } from '../i18n/index';
 import { todayYmd } from '../utils/mapTasks';
-import { celebrate, celebrateTask } from '../ui/celebrate';
+import { celebrate, celebrateTask, celebrationsOn } from '../ui/celebrate';
 import { achievementStates } from './achievements';
 import { useProgress } from './hooks';
 import type { ProgressStats } from './model';
+import { LevelUpHost } from './LevelUp';
+import { LEVELUP_MS, showLevelUp } from './levelUpState';
 import { addFresh, readMilestones, readSeen, STREAK_MILESTONES, writeMilestones, writeSeen } from './seen';
 
 // ---------- Очередь поздравлений: не перебивать «Отменить» и друг друга ----------
 
-const queue: (() => void)[] = [];
+interface Cheer {
+  run: () => void;
+  /** сколько держится до следующего поздравления, мс */
+  ms: number;
+}
+const queue: Cheer[] = [];
 let busy = false;
+
+/** идёт рабочая фаза фокуса или открыт его полноэкранный режим (он закрыл бы анимацию уровня) — поздравления ждут */
+async function focusing(): Promise<boolean> {
+  if (document.querySelector('.foz-layer')) return true;
+  try {
+    const { useFocus } = await import('../tasks/focusTimer');
+    const f = useFocus.getState();
+    return f.running && f.phase === 'work';
+  } catch {
+    return false;
+  }
+}
 
 function pump() {
   if (busy) return;
   const next = queue.shift();
   if (!next) return;
   busy = true;
-  const run = (tries: number) => {
+  const run = async (tries: number) => {
     // открыто уведомление с кнопкой («Отменить») — подождать, пока закроется
-    if (useApp.getState().toastAction && tries < 16) return void setTimeout(() => run(tries + 1), 500);
-    next();
+    if (useApp.getState().toastAction && tries < 16) return void setTimeout(() => void run(tries + 1), 500);
+    // фокус: не мешать, пока идёт рабочая фаза
+    if (await focusing()) return void setTimeout(() => void run(tries), 2000);
+    next.run();
     setTimeout(() => {
       busy = false;
       pump();
-    }, 2800);
+    }, next.ms);
   };
-  run(0);
+  void run(0);
 }
 
 function cheer(msg: string, big = false) {
-  queue.push(() => {
-    toast(msg);
-    celebrate({ big });
+  queue.push({
+    run: () => {
+      toast(msg);
+      celebrate({ big });
+    },
+    ms: 2800,
+  });
+  pump();
+}
+
+/** Новый уровень — анимация (если анимации успехов выключены — обычное уведомление) */
+function cheerLevel(from: number, p: ProgressStats) {
+  const { level, title, pct } = p.level;
+  queue.push({
+    run: () => {
+      if (celebrationsOn()) showLevelUp({ from, to: level, title, pct });
+      else toast(t('🎉 Новый уровень {n} — «{title}»!', { n: level, title }));
+    },
+    ms: celebrationsOn() ? LEVELUP_MS + 300 : 2800,
   });
   pump();
 }
@@ -78,9 +115,8 @@ function check(p: ProgressStats) {
   if (newAch.length) addFresh(newAch.map((s) => s.a.id));
   const up = p.level.level > seen.level;
   const many = (n: number) => `${n} ${tn(n, 'новое достижение', 'новых достижения', 'новых достижений')}`;
-  if (up && newAch.length) cheer(t('🎉 Уровень {n} — «{title}»! И {more}', { n: p.level.level, title: p.level.title, more: many(newAch.length) }), true);
-  else if (up) cheer(t('🎉 Новый уровень {n} — «{title}»!', { n: p.level.level, title: p.level.title }), true);
-  else if (newAch.length === 1) cheer(t('🏆 Достижение получено: «{title}»', { title: newAch[0].a.title }));
+  if (up) cheerLevel(seen.level, p);
+  if (newAch.length === 1) cheer(t('🏆 Достижение получено: «{title}»', { title: newAch[0].a.title }));
   else if (newAch.length > 1) cheer(`🏆 ${many(newAch.length)}!`);
   if (hit.length) cheer(streakText(Math.max(...hit)), true);
 }
@@ -107,5 +143,5 @@ export default function ProgressWatcher() {
     if (p) check(p);
   }, [p]);
   useEffect(watchTasks, []);
-  return null;
+  return <LevelUpHost />;
 }

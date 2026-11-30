@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Brain, CalendarClock, Check, ChevronDown, CircleAlert, Flame, GraduationCap, Plus, RefreshCw, Sparkles, Target, Wallet } from 'lucide-react';
-import { useApp, toast } from '../store/appStore';
+import { useApp } from '../store/appStore';
 import { useCloud } from '../store/cloud';
 import { get } from '../store/kv';
-import { ensureTasks, openQuickAdd, openTask, toggleDone, updateTask, useTasks } from '../tasks/store';
+import { ensureTasks, openQuickAdd, openTask, rescheduleTasks, toggleDone, useTasks } from '../tasks/store';
 import { ensureGoals, openGoal, useGoals } from '../goals/store';
 import { ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
@@ -96,16 +96,7 @@ export function BriefingCard({ hasKey, onCollapse }: { hasKey: boolean; onCollap
     }
   };
 
-  const moveOverdue = () => {
-    const prev = b.overdue.map((task) => ({ id: task.id, date: task.date }));
-    for (const task of prev) updateTask(task.id, { date: b.today });
-    toast(t('Перенесено на сегодня: {n}', { n: prev.length }), {
-      label: t('Отменить'),
-      run: () => {
-        for (const task of prev) updateTask(task.id, { date: task.date });
-      },
-    });
-  };
+  const moveOverdue = () => void rescheduleTasks(b.overdue.map((task) => task.id), 'today');
 
   const runAi = async () => {
     if (aiBusy) return;

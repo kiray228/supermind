@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FocusLivePlugin.class);
         registerPlugin(AppIconPlugin.class);
         registerPlugin(SmSpeechPlugin.class);
+        registerPlugin(FocusGuardPlugin.class);
+        registerPlugin(StoreUpdatePlugin.class);
         restored = savedInstanceState != null;
         // от края до края и на Android 14 и старше — как в Android 15+ (рекомендация Google Play):
         // приложение само рисует фон под панелями, отступы берёт из safe-area. После super: окно AppCompat уже создано

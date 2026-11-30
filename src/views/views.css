@@ -275,7 +275,7 @@
     left: 0; right: 0; bottom: 0; top: auto; width: 100%; min-width: 0; max-width: none;
     max-height: min(80vh, calc(var(--vvh, 100vh) - var(--safe-top) - 40px)); overflow-y: auto; overscroll-behavior: contain;
     border-radius: 28px 28px 0 0; padding: 6px calc(10px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(10px + var(--safe-left));
-    animation: sheet .28s cubic-bezier(.2, .9, .25, 1.04);
+    animation: sheet var(--dur-3) var(--ease-out);
   }
   .kb-sheet-grip { width: 36px; height: 5px; border-radius: 3px; background: var(--fill); margin: 2px auto 8px; }
   .kb-sheet-title { padding: 0 12px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-2); }

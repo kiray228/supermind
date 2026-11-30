@@ -1,8 +1,8 @@
 /** Окно «С возвращением!» — после перерыва от 3 дней: без упрёков, с одним простым шагом */
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Flame, Sprout, X } from 'lucide-react';
-import { toast, useApp } from '../store/appStore';
-import { ensureTasks, updateTask, useTasks } from '../tasks/store';
+import { useApp } from '../store/appStore';
+import { ensureTasks, rescheduleTasks, useTasks } from '../tasks/store';
 import { isActive } from '../tasks/model';
 import { t, tn } from '../i18n/index';
 import { todayYmd } from '../utils/mapTasks';
@@ -21,18 +21,8 @@ export default function WelcomeBack({ onClose }: { onClose: () => void }) {
 
   const overdue = useMemo(() => (tasks?.tasks ?? []).filter((x) => isActive(x) && !!x.date && x.date < today), [tasks, today]);
 
-  const moveOverdue = () => {
-    const prev = overdue.map((x) => ({ id: x.id, date: x.date }));
-    for (const x of prev) updateTask(x.id, { date: today });
-    setMoved(prev.length);
-    toast(t('Перенесено на сегодня: {n}', { n: prev.length }), {
-      label: t('Отменить'),
-      run: () => {
-        for (const x of prev) updateTask(x.id, { date: x.date });
-        setMoved(null);
-      },
-    });
-  };
+  // отмена — в уведомлении; после неё просроченные снова здесь, и кнопка снова работает
+  const moveOverdue = () => setMoved(rescheduleTasks(overdue.map((x) => x.id), 'today') || null);
 
   const startHabit = () => {
     onClose();
@@ -76,11 +66,11 @@ export default function WelcomeBack({ onClose }: { onClose: () => void }) {
         </ul>
         <div className="wb-actions">
           {overdue.length > 0 || moved !== null ? (
-            <button className="btn btn-block wb-btn" onClick={moveOverdue} disabled={moved !== null}>
+            <button className="btn btn-block wb-btn" onClick={moveOverdue} disabled={!overdue.length}>
               <CalendarCheck size={18} />
-              {moved !== null
-                ? t('Перенесено на сегодня: {n}', { n: moved })
-                : t('Перенести просроченные на сегодня ({n})', { n: overdue.length })}
+              {overdue.length > 0
+                ? t('Перенести просроченные на сегодня ({n})', { n: overdue.length })
+                : t('Перенесено на сегодня: {n}', { n: moved ?? 0 })}
             </button>
           ) : null}
           <button className="btn btn-primary btn-block wb-btn" onClick={startHabit}>

@@ -7,6 +7,7 @@ import { addTask, defaultReminders, useTasks } from '../store';
 import { askNotifyIfNeeded } from '../sync';
 import { DatePicker, type When } from './DatePicker';
 import { registerQuickInput } from '../../ui/keyboard';
+import { playExit } from '../../ui/sheetMotion';
 import { Popover } from './Popover';
 import { t } from '../../i18n/index';
 import './tasks.css';
@@ -19,7 +20,11 @@ export function QuickAddHost() {
   const [added, setAdded] = useState(0);
   const [round, setRound] = useState(0);
   const open = !!preset;
+  const box = useRef<HTMLDivElement>(null);
   const close = () => {
+    if (!useTasks.getState().quickAdd) return;
+    // окно не исчезает из DOM, а прячется — уходит его снимок, пока введённое ещё на месте
+    if (box.current) playExit(box.current, 'drop');
     (document.activeElement as HTMLElement | null)?.blur?.();
     useTasks.setState({ quickAdd: null });
     setAdded(0);
@@ -28,6 +33,7 @@ export function QuickAddHost() {
   };
   return (
     <div
+      ref={box}
       className={open ? 'modal-backdrop qa-backdrop' : 'qa-hidden'}
       aria-hidden={!open}
       onPointerDown={(e) => open && e.target === e.currentTarget && close()}

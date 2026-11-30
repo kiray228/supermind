@@ -3,7 +3,7 @@ import { get, set } from '../store/kv';
 import { blobSync } from '../store/blobSync';
 import type { ID, PlannerData } from '../types';
 import { uid } from '../utils/tree';
-import { todayYmd, toYmd, updateMapTask } from '../utils/mapTasks';
+import { addDaysYmd, todayYmd, toYmd, updateMapTask } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
 import {
@@ -26,6 +26,7 @@ import {
   type TaskPrefs,
   type TasksData,
 } from './model';
+import { planMove, undoMove } from './reschedule';
 import { t } from '../i18n/index';
 
 const KEY = 'tasks';
@@ -41,6 +42,12 @@ const MSG = {
   skippedNext: (next: string) => t('Пропущено. Следующий — {day}', { day: dayLabelInline(next) }),
   lastDeleted: () => t('Это был последний повтор — задача удалена'),
   moved: (to: string) => t('Повтор перенесён на {day}', { day: dayLabelInline(to) }),
+  movedAll: {
+    today: (n: number) => t('Перенесено на сегодня: {n}', { n }),
+    tomorrow: (n: number) => t('Перенесено на завтра: {n}', { n }),
+    none: (n: number) => t('Дата убрана: {n}', { n }),
+  },
+  keptAfterMove: (n: number) => t('Оставлены как есть, вы их уже изменили: {n}', { n }),
   wontDo: () => t('Отмечено «Не буду делать»'),
   copy: (title: string) => t('{title} (копия)', { title }),
   saveFailed: () => t('Не удалось сохранить задачи'),
@@ -409,6 +416,40 @@ export function moveOccurrence(id: ID, from: string, to: string): TaskItem | nul
     },
   });
   return copy;
+}
+
+/**
+ * Перенести сразу несколько задач (разбор просроченных) с одной кнопкой «Отменить» на всех.
+ * День считается в момент нажатия. Возвращает, сколько задач перенесено.
+ */
+export function rescheduleTasks(ids: ID[], to: 'today' | 'tomorrow' | 'none'): number {
+  const cur = useTasks.getState().data;
+  if (!cur) return 0;
+  const today = todayYmd();
+  const day = to === 'none' ? null : to === 'today' ? today : addDaysYmd(today, 1);
+  const { tasks, undo } = planMove(cur.tasks, ids, day, today);
+  if (!undo.length) return 0;
+  useTasks.setState({ data: { ...cur, tasks } });
+  store.schedule();
+  let used = false;
+  toast(MSG.movedAll[to](undo.length), {
+    label: MSG.undo(),
+    run: () => {
+      const d = useTasks.getState().data;
+      if (used || !d) return;
+      used = true;
+      const now = Date.now();
+      const r = undoMove(d.tasks, undo, now);
+      if (r.restored) {
+        const gone = { ...(d.gone ?? {}), ...Object.fromEntries(r.gone.map((id) => [id, now])) };
+        useTasks.setState({ data: { ...d, tasks: r.tasks, gone } });
+        store.schedule();
+      }
+      // чуть позже: после нажатия «Отменить» текущее уведомление закрывается
+      if (r.kept) setTimeout(() => toast(MSG.keptAfterMove(r.kept)), 50);
+    },
+  });
+  return undo.length;
 }
 
 /** «Не буду делать»: у повторяющейся задачи пропускается только этот повтор */

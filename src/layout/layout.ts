@@ -1,6 +1,8 @@
 import type { ID, LineStyle, ShapeType, Sheet, StructureType, Topic } from '../types';
 import { getTheme, type LevelStyle, type Theme } from '../themes';
 import { fontString, textWidth, wrapText } from './measure';
+import { frameX, frameY, gapDown, gapSide, isFreeStructure, layoutFree, topicPos, type Grow } from './free';
+import { clearShift, isSideways, mirrorPos, type Rect } from './tidy';
 
 export type Level = 'central' | 'main' | 'sub' | 'floating';
 
@@ -54,6 +56,14 @@ export interface LNode {
   hidden: number;
   /** где рисовать кнопку свёртки */
   toggle?: { x: number; y: number };
+  // поля ниже — только в дереве, где есть ветки, поставленные вручную
+  /** как растут автоматические подтемы */
+  grow?: Grow;
+  /** как тема подвешена к родителю: сбоку, сверху/снизу, отступом; ad — в какую сторону от родителя */
+  att?: 'h' | 'v' | 'i';
+  ad?: 1 | -1;
+  /** стоит на месте, выбранном вручную */
+  manual?: boolean;
 }
 
 export interface LEdge {
@@ -220,9 +230,21 @@ function measure(n: LNode) {
   n.content = c;
 }
 
+/** Размер темы уже посчитан в прошлой раскладке, и ничего из того, от чего он зависит, не изменилось */
+function sameSize(n: LNode, was: LNode): boolean {
+  const a = n.topic;
+  const b = was.topic;
+  return (
+    n.level === was.level && a.text === b.text && a.markers === b.markers && a.task === b.task && a.note === b.note && a.link === b.link &&
+    a.labels === b.labels && a.image === b.image && n.style.fontSize === was.style.fontSize && n.style.bold === was.style.bold &&
+    n.style.italic === was.style.italic && n.style.shape === was.style.shape
+  );
+}
+
 // ---------- Основная функция ----------
 
-export function layoutSheet(sheet: Sheet): LayoutResult {
+/** reuse — прошлая раскладка этого же листа: размеры неизменившихся тем берутся из неё (предпросмотр переноса) */
+export function layoutSheet(sheet: Sheet, reuse?: LayoutResult): LayoutResult {
   const theme = getTheme(sheet.themeId);
   const sp = sheet.spacing ?? 1;
   const nodes = new Map<ID, LNode>();
@@ -230,6 +252,9 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
   const edges: LEdge[] = [];
   const extras: LExtra[] = [];
   const lineStyleDefault: LineStyle = sheet.lineStyle ?? theme.lineStyle;
+  /** корни деревьев, где есть ветки на выбранных вручную местах */
+  const free = new Set<ID>();
+  const canFree = isFreeStructure(sheet.structure);
 
   const build = (t: Topic, parent: LNode | null, depth: number, index: number, rootLevel: Level, rootId: ID): LNode => {
     const level: Level = depth === 0 ? rootLevel : depth === 1 ? 'main' : 'sub';
@@ -272,11 +297,22 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
       content: { textCX: 0, textY: 0, lineH: 0, markers: [], icons: [], labels: [] },
       hidden: 0,
     };
-    measure(n);
+    const was = reuse?.nodes.get(n.id);
+    if (was && sameSize(n, was)) {
+      n.w = was.w;
+      n.h = was.h;
+      n.lines = was.lines;
+      n.content = was.content;
+    } else measure(n);
     nodes.set(n.id, n);
     order.push(n);
-    if (t.collapsed) n.hidden = countDesc(t);
-    else t.children.forEach((c, i) => build(c, n, depth + 1, i, rootLevel, rootId));
+    const inMap = rootLevel === 'central' && sheet.structure === 'map';
+    if (canFree && parent && topicPos(t, depth === 1 && inMap)) free.add(rootId);
+    if (t.collapsed) {
+      n.hidden = countDesc(t);
+      // ветки на своих местах просто свёрнуты: кнопка свёртки не должна перескочить
+      if (canFree && t.children.some((c) => topicPos(c, depth === 0 && inMap))) free.add(rootId);
+    } else t.children.forEach((c, i) => build(c, n, depth + 1, i, rootLevel, rootId));
     return n;
   };
 
@@ -374,7 +410,7 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
   }
 
   // ---------- горизонтальное дерево ----------
-  const hGap = (n: LNode) => (n.depth === 0 ? 64 : 34) * sp;
+  const hGap = (n: LNode) => gapSide(n.depth, sp);
   const vGap = (n: LNode) => (n.depth === 0 ? 22 : n.depth === 1 ? 12 : 8) * sp;
   const shCache = new Map<ID, number>();
   const subH = (n: LNode): number => {
@@ -428,7 +464,7 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
     if (!ks.length) return;
     const total = ks.reduce((s, c) => s + subW(c), 0) + sibGapV * (ks.length - 1);
     let x = cx - total / 2;
-    const gy = (n.depth === 0 ? 56 : 40) * sp;
+    const gy = gapDown(n.depth, sp);
     for (const c of ks) {
       const w = subW(c);
       placeV(c, x + w / 2, n.y + n.h + gy);
@@ -490,6 +526,20 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
 
   // ---------- раскладка корня по структуре ----------
   const layoutRoot = (root: LNode, structure: StructureType, cx: number, cy: number) => {
+    if (free.has(root.id)) {
+      const sides = structure === 'map' ? mapSides(root.topic) : null;
+      layoutFree(root, cx, cy, { structure, sp, kids, hGap, vGap, indent, iGap, sides });
+      const link = (n: LNode) => {
+        for (const c of kids(n)) {
+          if (c.att === 'h') edgeH(n, c, c.ad!, n.grow === 'm');
+          else if (c.att === 'v') edgeV(n, c, c.ad!);
+          else edgeIndent(n, c, indent, c.ad!);
+          link(c);
+        }
+      };
+      link(root);
+      return;
+    }
     root.x = cx - root.w / 2;
     root.y = cy - root.h / 2;
     const ks = kids(root);
@@ -625,6 +675,12 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
     return v;
   };
 
+  /** тема стоит на выбранном вручную месте или внутри такой ветки */
+  const inManual = (n: LNode): boolean => {
+    for (let p: LNode | undefined = n; p; p = p.parentId ? nodes.get(p.parentId) : undefined) if (p.manual) return true;
+    return false;
+  };
+
   // центральная тема
   const root = build(sheet.root, null, 0, 0, 'central', sheet.root.id);
   layoutRoot(root, sheet.structure, 0, 0);
@@ -633,7 +689,21 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
   for (const f of sheet.floating) {
     const fr = build(f, null, 0, 0, 'floating', f.id);
     const st: StructureType = sheet.structure === 'org' || sheet.structure === 'tree' ? 'org' : sheet.structure === 'logic-left' ? 'logic-left' : 'logic-right';
+    const mark = edges.length;
     layoutRoot(fr, st, f.x, f.y);
+    if (!free.size) continue;
+    // поставленная вручную ветка и плавающая тема не накладываются: плавающая отходит на ближайшее свободное место
+    const own: Rect[] = [];
+    const obs: Rect[] = [];
+    for (const n of order) {
+      if (n.rootId === f.id) own.push(n);
+      else if (free.has(f.id) || inManual(n)) obs.push(n);
+    }
+    const [dx, dy] = nearestFree(own, obs, 8 * sp);
+    if (dx || dy) {
+      edges.length = mark;
+      layoutRoot(fr, st, f.x + dx, f.y + dy);
+    }
   }
 
   // кнопки свёртки
@@ -648,7 +718,17 @@ export function layoutSheet(sheet: Sheet): LayoutResult {
       : sheet.structure;
     const below = { x: n.x + n.w / 2, y: n.y + n.h + 9 };
     const indentPos = (up: boolean) => ({ x: n.x + Math.min(indent * 0.55, n.w / 2), y: up ? n.y - 9 : n.y + n.h + 9 });
-    if (structure === 'org') n.toggle = below;
+    if (n.grow) {
+      // все подтемы стоят вручную — кнопка с той стороны, куда уходит первая
+      // (по самим темам, а не по раскладке: у свёрнутой ветки кнопка остаётся там же)
+      const places = n.topic.children.map((c) => topicPos(c, n.grow === 'm'));
+      const lead = places[0] && places.every(Boolean) ? mirrorPos(places[0], frameX(n.grow, n.side), frameY(n.grow, n.vdir)).dir : null;
+      const way = lead ? (isSideways(lead) ? 'h' : 'v') : n.grow;
+      const dir = lead ? (lead === 'left' || lead === 'up' ? -1 : 1) : way === 'h' ? n.side : n.vdir;
+      if (way === 'i') n.toggle = indentPos(dir < 0);
+      else if (way === 'v') n.toggle = dir < 0 ? { x: n.x + n.w / 2, y: n.y - 9 } : below;
+      else n.toggle = { x: dir > 0 ? n.x + n.w + 9 : n.x - 9, y: n.style.shape === 'underline' ? n.y + n.h : n.y + n.h / 2 };
+    } else if (structure === 'org') n.toggle = below;
     else if (structure === 'tree') n.toggle = n.depth === 0 ? below : indentPos(false);
     else if (structure === 'timeline' && n.depth >= 1) {
       const main = n.depth === 1 ? n : null;
@@ -687,6 +767,20 @@ export function mapSides(root: Topic): Map<ID, 'left' | 'right'> {
   free.forEach((c, i) => res.set(c.id, i < needRight ? 'right' : 'left'));
   kids.forEach((c) => c.side && res.set(c.id, c.side));
   return res;
+}
+
+/** Наименьший сдвиг по горизонтали или вертикали, после которого набор блоков ни на что не налезает */
+export function nearestFree(own: readonly Rect[], obs: readonly Rect[], m: number): [number, number] {
+  let best: [number, number] = [0, 0];
+  let min = Infinity;
+  for (const [ax, sg] of [['y', 1], ['y', -1], ['x', 1], ['x', -1]] as const) {
+    const s = clearShift(own, obs, ax, sg, m);
+    if (s < min) {
+      min = s;
+      best = ax === 'x' ? [sg * s, 0] : [0, sg * s];
+    }
+  }
+  return best;
 }
 
 function countDesc(t: Topic): number {

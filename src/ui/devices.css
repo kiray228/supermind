@@ -19,7 +19,6 @@
 }
 
 /* закреплённые у краёв элементы */
-:root .upd-banner { right: calc(16px + var(--safe-right)); }
 @media (max-width: 760px) {
   :root .tabbar { left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right)); }
   :root .phone-back { left: calc(8px + var(--safe-left)); }

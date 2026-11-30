@@ -6,6 +6,11 @@ import finance from './finance.ts';
 import tasks from './tasks.ts';
 import editor from './editor.ts';
 import ui from './ui.ts';
+import focus from './focus.ts';
+import maps from './maps.ts';
+import daily from './daily.ts';
+import money from './money.ts';
+import motion from './motion.ts';
 
-const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui };
+const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion };
 export default en;

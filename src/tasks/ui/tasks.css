@@ -71,7 +71,7 @@
 .tk-row-wrap.sw-wrap { border-radius: 0; }
 .tk-row {
   position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 16px 11px; cursor: pointer;
-  background: var(--surface); transition: background .15s, transform .22s cubic-bezier(.2, .9, .3, 1), opacity .25s;
+  background: var(--surface); transition: background .15s, transform var(--dur-2) var(--ease-out), opacity .25s;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 /* тонкий разделитель от текста до края, как в iOS */
@@ -81,8 +81,10 @@
 .tk-row:active { background: color-mix(in srgb, var(--surface) 82%, var(--text-3)); }
 @media (hover: hover) { .tk-row:hover { background: color-mix(in srgb, var(--surface) 94%, var(--text-3)); } }
 .tk-row.is-done .tk-title { color: var(--text-2); }
-.tk-row.completing { opacity: .5; }
+/* отметка ставится: галочка яркая, остальное гаснет; дальше схлопывается копия строки (doneMotion.ts) */
 .tk-row.completing .tk-title { color: var(--text-2); }
+.tk-row :is(.tk-body, .tk-list-dot) { transition: opacity var(--dur-2) var(--ease-out); }
+.tk-row.completing :is(.tk-body, .tk-list-dot) { opacity: .5; }
 .tk-body { flex: 1; min-width: 0; padding-top: 1px; }
 .tk-title { font-size: 16px; line-height: 1.32; letter-spacing: -0.022em; word-break: break-word; }
 .tk-pin { color: var(--ios-orange); margin-right: 4px; vertical-align: -1px; }
@@ -103,18 +105,38 @@
   --pc: var(--text-3);
   flex-shrink: 0; width: 22px; height: 22px; margin-top: -1px; border-radius: 50%; border: 1.5px solid var(--pc);
   background: transparent; color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0;
-  transition: background .2s, transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s;
+  transition: background .2s, transform var(--dur-2) var(--ease-spring), box-shadow .2s;
   position: relative;
 }
 .tk-check[style] { border-width: 2px; }
 .tk-check::after { content: ''; position: absolute; inset: -11px; }
 .tk-check:active { transform: scale(.85); }
-.tk-check.on { background: var(--pc); border-color: var(--pc); box-shadow: inset 0 0 0 2.5px var(--surface); }
-.tk-check.on svg { display: none; }
+.tk-check.on { background: var(--pc); border-color: var(--pc); }
 .tk-check.on:not([style]) { --pc: var(--accent); }
 .tk-check.wont { background: repeating-linear-gradient(45deg, var(--fill), var(--fill) 3px, transparent 3px, transparent 6px); }
-.tk-check.static { --pc: var(--ok); background: var(--ok); border-color: var(--ok); cursor: default; box-shadow: none; }
-.tk-check.static svg { display: inline; }
+.tk-check.static { --pc: var(--ok); background: var(--ok); border-color: var(--ok); cursor: default; }
+/* галочка рисуется по линии (и в строке «Сегодня») */
+.tkd-tick { display: block; flex-shrink: 0; }
+.tkd-tick.draw { animation: tkd-pop var(--dur-2) var(--ease-spring); }
+.tkd-tick.draw path { animation: tkd-draw 180ms var(--ease-out); }
+@keyframes tkd-pop { from { transform: scale(.7); } }
+@keyframes tkd-draw { from { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+.tkd-ghost { box-sizing: border-box; min-height: 0 !important; overflow: hidden !important; flex-shrink: 0; pointer-events: none; }
+.tkd-ghost, .tkd-ghost *, .tkd-ghost *::before, .tkd-ghost *::after { animation: none !important; transition: none !important; }
+:root[data-motion='lite'] :is(.tkd-tick.draw, .tkd-tick.draw path) { animation: none; }
+:root[data-motion='lite'] .tk-row :is(.tk-body, .tk-list-dot, .tk-check) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tkd-tick.draw, .tkd-tick.draw path { animation: none; } }
+
+/* разовая подсказка о свайпах */
+.tkd-hint {
+  display: flex; align-items: center; gap: 8px; padding: 2px 6px 2px 16px; background: var(--fill-4);
+  font-size: 13px; line-height: 1.3; color: var(--text-2);
+}
+.tkd-hint span { flex: 1; min-width: 0; padding: 6px 0; }
+.tkd-hint button { flex-shrink: 0; min-height: 40px; padding: 0 10px; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; }
+/* «Первые шаги» на экране — не показывать две подсказки сразу */
+.page-body:has(.fs-card) .tkd-hint { display: none; }
+.td-group .tkd-hint { border-radius: 10px; padding-left: 10px; }
 
 .tk-empty { padding: 60px 16px; }
 .tk-empty-ico { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill-3); color: var(--text-2); }
@@ -144,7 +166,7 @@
   position: absolute; right: 24px; bottom: 24px; z-index: 40; width: 56px; height: 56px; border-radius: 50%; border: none; color: #fff;
   background: var(--lg-sheen), var(--accent);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .45), inset 0 0 0 0.5px rgba(255, 255, 255, .2), 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent);
-  display: inline-flex; align-items: center; justify-content: center; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+  display: inline-flex; align-items: center; justify-content: center; transition: transform .25s var(--ease-spring);
 }
 .tk-fab:active { transform: scale(.88); }
 
@@ -153,7 +175,7 @@
 .tk-drawer {
   width: min(310px, 84vw); height: 100%; overflow: auto; padding-top: var(--safe-top); padding-bottom: calc(20px + var(--safe-bottom));
   background: var(--lg-sheet); border-radius: 0 28px 28px 0;
-  box-shadow: inset -0.5px 0 0 var(--lg-border), var(--shadow-lg); animation: drawer .32s cubic-bezier(.2, .9, .25, 1);
+  box-shadow: inset -0.5px 0 0 var(--lg-border), var(--shadow-lg); animation: drawer var(--dur-3) var(--ease-out);
 }
 @keyframes drawer { from { transform: translateX(-30px); opacity: 0; } }
 .tk-drawer .tk-nav-item { height: 44px; font-size: 15px; }
@@ -250,7 +272,7 @@
 .dp-q.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .mm-head { display: flex; align-items: center; gap: 6px; padding: 2px 2px 4px; }
 .mm-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.mm-wd { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-3); padding: 4px 0; }
+.mm-wd { text-align: center; font-size: 12px; font-weight: 700; color: var(--text-3); padding: 4px 0; }
 .mm-day {
   position: relative; height: 38px; border: none; background: none; border-radius: 50%; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums;
   aspect-ratio: 1; max-width: 40px; justify-self: center; width: 100%; padding: 0;
@@ -403,7 +425,7 @@
 .dp-modal { padding: 18px 16px; }
 .dp-q { border: none; background: var(--fill-3); color: var(--text); font-weight: 500; font-size: 12px; border-radius: 14px; padding: 10px 2px; }
 .dp-q.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-.mm-wd { font-weight: 600; color: var(--text-3); text-transform: uppercase; font-size: 11px; }
+.mm-wd { font-weight: 600; color: var(--text-3); text-transform: uppercase; font-size: 12px; }
 .mm-day { font-size: 17px; letter-spacing: -0.02em; }
 .mm-day.today { color: var(--accent); font-weight: 600; }
 .mm-day.sel { box-shadow: none; font-weight: 600; }
@@ -438,7 +460,7 @@
   width: min(560px, calc(100vw - 24px)); padding: 8px 10px 10px; border-radius: 22px;
   background: var(--lg-sheet, var(--surface)); box-shadow: inset 0 0 0 0.5px var(--lg-border, var(--border)), var(--shadow-lg);
   backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  animation: tk-bulk-in .24s cubic-bezier(.2, .9, .25, 1);
+  animation: tk-bulk-in .24s var(--ease-out);
 }
 @keyframes tk-bulk-in { from { transform: translate(-50%, 16px); opacity: 0; } }
 .tk-bulk-top { display: flex; align-items: center; gap: 6px; padding: 0 2px 6px; }

@@ -33,7 +33,7 @@
 .ob-skip { color: var(--text-2); }
 
 .ob-viewport { flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.ob-track { display: flex; height: 100%; transition: transform .42s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
+.ob-track { display: flex; height: 100%; transition: transform .42s var(--ease-out); will-change: transform; }
 .ob-track.dragging { transition: none; }
 .ob-slide {
   flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain;
@@ -247,6 +247,8 @@
 }
 .wn-ok { height: 44px; flex-shrink: 0; }
 
+:root[data-motion='lite'] :is(.ob-glow, .ob-hero-ring, .ob-hero-logo, .ob-cloud-main) { animation: none; }
+:root[data-motion='lite'] .ob-hero-ring { filter: none; opacity: .25; }
 @media (prefers-reduced-motion: reduce) {
   .ob-root, .ob-root *, .wn-sheet { animation: none !important; transition: none !important; }
 }
@@ -275,6 +277,7 @@
 .fs-text b { font-size: 14px; font-weight: 600; }
 .fs-step.done .fs-text b { color: var(--text-2); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--text-3); }
 .fs-text small { font-size: 12.5px; color: var(--text-2); }
+.fs-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 40px; border: none; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 500; }
 .fs-chev { color: var(--text-3); flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .fs-bar span { transition: none; } }
 

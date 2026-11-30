@@ -11,7 +11,7 @@
 .ed-save {
   display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; height: var(--h-icon-btn); padding: 0 12px 0 10px;
   border: none; border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 550; cursor: pointer;
-  transition: background .15s, transform .18s cubic-bezier(.3, 1.4, .5, 1);
+  transition: background .15s, transform var(--dur-2) var(--ease-spring);
 }
 .ed-save svg { width: 18px; height: 18px; }
 .ed-save .ed-save-lock { width: 13px; height: 13px; color: var(--text-3); }
@@ -244,6 +244,17 @@
   user-select: none;
 }
 
+/* перенос ветки: где она встанет и по чему выровнялась */
+.drop-ghost rect { fill-opacity: 0.14; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.drop-ghost .drop-ghost-main { fill-opacity: 0.28; stroke-width: 2; }
+.drop-ghost .drop-ghost-near { fill: none; stroke-opacity: 0.55; }
+.drop-ghost .drop-guide { stroke-width: 1.25; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.drag-hint {
+  position: absolute; top: calc(74px + var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none;
+  width: max-content; max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 18px; font-weight: 600; font-size: 14px; text-align: center;
+  color: var(--text); background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: var(--shadow);
+}
+
 .zoom-badge {
   position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none;
   padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--text);
@@ -283,7 +294,7 @@
 
 /* стекло панелей в цвет карты: на светлой карте — светлое, на тёмной — тёмное (независимо от темы приложения) */
 .editor.chrome-light :is(.ed-top, .ed-toolbar, .ed-sheets, .zoom-badge, .ed-search) {
-  --text: #16181d; --text-2: #5b6170; --text-3: #9097a6;
+  --text: #16181d; --text-2: #5b6170; --text-3: #666d7c;
   --surface: #ffffff; --surface-2: #f1f2f5; --surface-3: #e7e9ee; --border: #e3e5ea;
   --lg-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.6));
   --lg-border: rgba(255, 255, 255, 0.8); --lg-edge: rgba(15, 23, 42, 0.1);
@@ -293,7 +304,7 @@
   color: var(--text);
 }
 .editor.chrome-dark :is(.ed-top, .ed-toolbar, .ed-sheets, .zoom-badge, .ed-search) {
-  --text: #f1f2f4; --text-2: #a7adba; --text-3: #6e7584;
+  --text: #f1f2f4; --text-2: #a7adba; --text-3: #8c93a2;
   --surface: #17191e; --surface-2: #1f2228; --surface-3: #2a2e36; --border: #2c3038;
   --lg-bg: linear-gradient(135deg, rgba(48, 52, 62, 0.78), rgba(24, 26, 32, 0.66));
   --lg-border: rgba(255, 255, 255, 0.14); --lg-edge: rgba(0, 0, 0, 0.4);
@@ -338,7 +349,7 @@
 
 /* ================= iOS 26: парящие панели Liquid Glass ================= */
 .editor.chrome-light :is(.ed-top, .ed-toolbar, .ed-sheets, .zoom-badge, .ed-search, .zen-exit, .pitch-bar) {
-  --text: #000000; --text-2: rgba(60, 60, 67, 0.6); --text-3: rgba(60, 60, 67, 0.3);
+  --text: #000000; --text-2: rgba(60, 60, 67, 0.88); --text-3: rgba(60, 60, 67, 0.75);
   --surface: #ffffff; --surface-2: #eeeef0; --surface-3: #e3e3e8; --border: rgba(60, 60, 67, 0.16); --separator: rgba(60, 60, 67, 0.29);
   --fill-3: rgba(118, 118, 128, 0.12); --fill-4: rgba(116, 116, 128, 0.08);
   --lg-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.6));
@@ -348,7 +359,7 @@
   --lg-solid: rgba(255, 255, 255, 0.94);
 }
 .editor.chrome-dark :is(.ed-top, .ed-toolbar, .ed-sheets, .zoom-badge, .ed-search, .zen-exit, .pitch-bar) {
-  --text: #ffffff; --text-2: rgba(235, 235, 245, 0.6); --text-3: rgba(235, 235, 245, 0.3);
+  --text: #ffffff; --text-2: rgba(235, 235, 245, 0.74); --text-3: rgba(235, 235, 245, 0.56);
   --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c; --border: rgba(84, 84, 88, 0.5); --separator: rgba(84, 84, 88, 0.6);
   --fill-3: rgba(118, 118, 128, 0.24); --fill-4: rgba(118, 118, 128, 0.18);
   --lg-bg: linear-gradient(180deg, rgba(58, 58, 62, 0.66), rgba(34, 34, 38, 0.6));
@@ -401,7 +412,7 @@
 /* «+» у выбранной темы (сенсорный экран) */
 .quick-add {
   position: absolute; z-index: 16; height: 44px; display: flex; align-items: stretch; padding: 3px;
-  border-radius: 999px; box-shadow: var(--lg-highlight), var(--lg-shadow); animation: qa-in .18s cubic-bezier(.2, .9, .25, 1.15);
+  border-radius: 999px; box-shadow: var(--lg-highlight), var(--lg-shadow); animation: qa-in .18s var(--ease-pop);
   -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
 .quick-add button {
@@ -425,6 +436,12 @@
   --lg-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.2), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
   --lg-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
+/* лёгкий режим: размытия нет, поэтому и своё стекло панелей — плотное, иначе сквозь кнопки видна карта */
+:root[data-motion='lite'] .editor:is(.chrome-light, .chrome-dark) :is(.ed-top, .ed-toolbar, .ed-sheets, .zoom-badge, .ed-search, .zen-exit, .pitch-bar) {
+  --lg-bg: linear-gradient(var(--surface), var(--surface)); --glass: var(--surface);
+}
+:root[data-motion='lite'] .editor.chrome-light .quick-add { --lg-bg: linear-gradient(#fff, #fff); }
+:root[data-motion='lite'] .editor.chrome-dark .quick-add { --lg-bg: linear-gradient(#2c2c2e, #2c2c2e); }
 
 /* панель над клавиатурой во время ввода текста темы */
 .edit-accessory {
@@ -453,7 +470,7 @@
   /* лист «Формат»/«ИИ» с положениями (половина / почти весь экран) */
   .ed-panel.ed-sheet {
     flex-direction: column; height: auto; max-height: calc(var(--vvh, 100vh) - var(--safe-top) - 8px);
-    transition: height .34s cubic-bezier(.2, .9, .25, 1), bottom .25s ease; will-change: height;
+    transition: height .34s var(--ease-out), bottom .25s ease; will-change: height;
     padding-bottom: 0; overflow: hidden;
   }
   .ed-panel.ed-sheet.dragging { transition: none; }

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, Check, CornerDownRight, ListChecks, Network, Pin, Repeat, Timer, AlignLeft, Undo2 } from 'lucide-react';
 import { PRIORITY_META, addDaysYmd, todayYmd } from '../../utils/mapTasks';
@@ -12,24 +12,37 @@ import { SwipeBg } from '../../ui/SwipeBg';
 import { DatePicker } from './DatePicker';
 import { t } from '../../i18n/index';
 import '../../ui/dialogs.css';
+import { hapticSuccess, hapticTick } from '../../ui/haptics';
+import { doneQueue, registerRow } from './doneMotion';
+import { hideSwipeHint, SwipeHint } from './SwipeHint';
 import './tasks.css';
 
 const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
-/** Кружок-чекбокс в цвете приоритета */
-export function TaskCheck({ task, onToggle }: { task: Pick<TaskItem, 'done' | 'priority' | 'wontDo'>; onToggle: () => void }) {
+/** Галочка выполненной задачи; draw — только что отметили, рисуется по линии */
+export function Tick({ draw }: { draw?: boolean }) {
+  return (
+    <svg className={`tkd-tick${draw ? ' draw' : ''}`} width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path pathLength={1} d="M5 12.6 10 17.5 19.5 7" />
+    </svg>
+  );
+}
+
+/** Кружок-чекбокс в цвете приоритета; completing — отметка ставится сейчас */
+export function TaskCheck({ task, completing, onToggle }: { task: Pick<TaskItem, 'done' | 'priority' | 'wontDo'>; completing?: boolean; onToggle: () => void }) {
+  const on = task.done || completing;
   const color = task.priority ? PRIORITY_META[task.priority].color : undefined;
   return (
     <button
-      className={`tk-check${task.done ? ' on' : ''}${task.wontDo ? ' wont' : ''}`}
+      className={`tk-check${on ? ' on' : ''}${task.wontDo ? ' wont' : ''}`}
       style={color ? ({ '--pc': color } as CSSProperties) : undefined}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
       }}
-      aria-label={task.done ? t('Отметить невыполненной') : t('Выполнить')}
+      aria-label={on ? t('Отметить невыполненной') : t('Выполнить')}
     >
-      {task.done && <Check size={13} strokeWidth={3.2} />}
+      {on && <Tick draw={completing} />}
     </button>
   );
 }
@@ -37,12 +50,11 @@ export function TaskCheck({ task, onToggle }: { task: Pick<TaskItem, 'done' | 'p
 /**
  * Жесты и меню задачи (строки списков, ежедневника и календаря): свайп вправо — выполнить (в корзине — вернуть),
  * влево — удалить с «Вернуть» (в корзине — навсегда), долгое нажатие / правая кнопка — лист действий.
- * Разметка: обёртка ref={swipe.wrap} className={swipe.wrapClass}, первым — bg, строка — класс sw-row, style={swipe.style}, {...handlers}; overlays — после строки.
+ * Разметка: обёртка ref={swipe.wrap} className={swipe.wrapClass}, первым — bg, строка — класс sw-row, style={swipe.style}, {...handlers}; overlays — после строки; hint (разовая подсказка о свайпах) — после обёртки.
  */
 /** dragRow — строку можно перетащить пальцем (долгое нажатие и повести) */
 export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: RefObject<HTMLElement | null>, selectable = false) {
   const [picking, setPicking] = useState(false);
-  const [completing, setCompleting] = useState(false);
   const [menu, setMenu] = useState(false);
   const today = todayYmd();
   const tomorrow = addDaysYmd(today, 1);
@@ -52,20 +64,20 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
   /** показанный повтор (у обычной задачи — её дата) */
   const occ = occurrence ?? task.date;
   const repeating = !!task.repeat && !!occ && !trashed;
+  const completing = useSyncExternalStore(doneQueue.subscribe, () => !future && doneQueue.has(task.id));
   const done = () => {
-    if (completing) return;
+    if (doneQueue.busy(task.id)) return;
     if (future) {
+      hapticTick();
       toast(t('Сначала отметьте повтор {day}', { day: dayLabelInline(task.date!) }));
       return;
     }
-    if (task.done) return toggleDone(task.id);
-    // короткая анимация «вычёркивания» перед исчезновением из списка, лёгкий отклик на телефоне
-    navigator.vibrate?.(10);
-    setCompleting(true);
-    setTimeout(() => {
-      setCompleting(false);
-      toggleDone(task.id);
-    }, 260);
+    if (task.done || task.wontDo) {
+      hapticTick();
+      return toggleDone(task.id);
+    }
+    // сначала видна галочка, потом меняется список (doneMotion.ts); повторное нажатие ничего не меняет
+    if (doneQueue.begin(task.id)) hapticSuccess();
   };
   /** удалить всю серию повторов (или обычную задачу) */
   const removeAll = () => {
@@ -87,9 +99,20 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
     toast(t('Задача удалена'), { label: t('Вернуть'), run: () => restoreTask(task.id) });
   };
 
+  const swipeDone = () => {
+    hideSwipeHint();
+    done();
+  };
   // сенсорный экран: вправо — выполнить (в корзине — восстановить), влево — удалить; долгое нажатие — меню
   // долгое нажатие: отпустили — меню; повели — перетаскивание (если строку можно перетаскивать)
-  const swipe = useSwipeActions({ onDelete: remove, onRight: trashed ? () => restoreTask(task.id) : future ? undefined : done });
+  const swipe = useSwipeActions({ onDelete: remove, onRight: trashed ? () => restoreTask(task.id) : future ? undefined : swipeDone });
+  const { wrap } = swipe;
+  useEffect(() => registerRow(task.id, wrap), [task.id, wrap]);
+  // строку сдвинули влево до «Удалить» — про свайп уже знают
+  const swiped = !!swipe.dx && !swipe.dragging && !trashed;
+  useEffect(() => {
+    if (swiped) hideSwipeHint();
+  }, [swiped]);
   const press = useLongPressDrag(
     () => setMenu(true),
     dragRow && !task.deleted
@@ -207,7 +230,8 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
       )}
     </>
   );
-  return { swipe, handlers, bg, overlays, done, completing, future };
+  const hint = !task.done && !task.wontDo && !trashed && !future && <SwipeHint skip={repeating} />;
+  return { swipe, handlers, bg, overlays, hint, done, completing, future };
 }
 
 /** «Сегодня, 10:00» → «10:00» */
@@ -256,85 +280,88 @@ export function TaskRow({
   // подзадача: название родительской задачи
   const parentTitle = useTasks((s) => (task.parentId ? s.data?.tasks.find((t) => t.id === task.parentId && !t.deleted)?.title : undefined));
   const rowRef = useRef<HTMLDivElement>(null);
-  const { swipe, handlers, bg, overlays, done, completing, future } = useTaskActions(task, occurrence, draggable && !finePointer ? rowRef : undefined, selectable);
+  const { swipe, handlers, bg, overlays, hint, done, completing, future } = useTaskActions(task, occurrence, draggable && !finePointer ? rowRef : undefined, selectable);
   // режим выбора нескольких задач (tasks/bulk.ts): нажатие — выбрать, жесты и перетаскивание выключены
   const picking = useBulk((s) => selectable && s.ids !== null);
   const picked = useBulk((s) => !!s.ids?.includes(task.id));
 
   return (
-    <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}`}>
-      {bg}
-      <div
-        ref={rowRef}
-        className={`tk-row sw-row${task.done ? ' is-done' : ''}${completing ? ' completing' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}`}
-        style={picking ? undefined : swipe.style}
-        onClick={(e) => {
-          if (picking) return toggleSelect(task.id);
-          // Ctrl/⌘ + щелчок — начать выбор нескольких
-          if (selectable && (e.ctrlKey || e.metaKey) && !task.deleted) return startSelect(task.id);
-          openTask(task.id);
-        }}
-        aria-selected={picking ? picked : undefined}
-        {...(picking ? {} : handlers)}
-        // мышь — drag-and-drop браузера; палец — долгое нажатие и повести (touchDrag.ts)
-        draggable={draggable && finePointer && !picking}
-        onDragStart={(e) => {
-          e.dataTransfer.setData('text/sm-task', task.id);
-          e.dataTransfer.effectAllowed = 'move';
-        }}
-      >
-        {picking ? (
-          <span className={`tk-pick${picked ? ' on' : ''}`} aria-hidden>
-            {picked && <Check size={13} strokeWidth={3.2} />}
-          </span>
-        ) : (
-          <span className={future ? 'tk-check-future' : undefined}>
-            <TaskCheck task={completing ? { ...task, done: true } : task} onToggle={done} />
-          </span>
-        )}
-        <div className="tk-body">
-          <div className="tk-title">
-            {task.pinned && <Pin size={12} className="tk-pin" />}
-            {task.title || <span className="faint">{t('Без названия')}</span>}
-          </div>
-          {(when || task.repeat || task.reminders.length > 0 || task.checklist.length > 0 || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
-            <div className="tk-meta">
-              {parentTitle !== undefined && (
-                <span className="tk-mi-text tk-parent">
-                  <CornerDownRight size={12} /> <span className="ellipsis">{parentTitle || t('Без названия')}</span>
-                </span>
-              )}
-              {showDate && when && <span className={`tk-when${overdue ? ' overdue' : task.date === today ? ' today' : ''}`}>{when}</span>}
-              {task.repeat && <Repeat size={12} className="tk-mi" />}
-              {task.date && task.reminders.length > 0 && !task.done && <Bell size={12} className="tk-mi" />}
-              {task.checklist.length > 0 && (
-                <span className="tk-mi-text">
-                  <ListChecks size={12} /> {checklistDone}/{task.checklist.length}
-                </span>
-              )}
-              {task.notes?.trim() && <AlignLeft size={12} className="tk-mi" />}
-              {!!task.focusMinutes && (
-                <span className="tk-mi-text">
-                  <Timer size={12} /> {t('{n}м', { n: task.focusMinutes })}
-                </span>
-              )}
-              {task.source && <Network size={12} className="tk-mi" />}
-              {task.tags.map((g) => (
-                <span key={g} className="tk-tag" style={tagColors?.[g] ? ({ '--tc': tagColors[g] } as CSSProperties) : undefined}>
-                  #{g}
-                </span>
-              ))}
+    <>
+      <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}`}>
+        {bg}
+        <div
+          ref={rowRef}
+          className={`tk-row sw-row${task.done ? ' is-done' : ''}${completing ? ' completing' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}`}
+          style={picking ? undefined : swipe.style}
+          onClick={(e) => {
+            if (picking) return toggleSelect(task.id);
+            // Ctrl/⌘ + щелчок — начать выбор нескольких
+            if (selectable && (e.ctrlKey || e.metaKey) && !task.deleted) return startSelect(task.id);
+            openTask(task.id);
+          }}
+          aria-selected={picking ? picked : undefined}
+          {...(picking ? {} : handlers)}
+          // мышь — drag-and-drop браузера; палец — долгое нажатие и повести (touchDrag.ts)
+          draggable={draggable && finePointer && !picking}
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/sm-task', task.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+        >
+          {picking ? (
+            <span className={`tk-pick${picked ? ' on' : ''}`} aria-hidden>
+              {picked && <Check size={13} strokeWidth={3.2} />}
+            </span>
+          ) : (
+            <span className={future ? 'tk-check-future' : undefined}>
+              <TaskCheck task={task} completing={completing} onToggle={done} />
+            </span>
+          )}
+          <div className="tk-body">
+            <div className="tk-title">
+              {task.pinned && <Pin size={12} className="tk-pin" />}
+              {task.title || <span className="faint">{t('Без названия')}</span>}
             </div>
+            {(when || task.repeat || task.reminders.length > 0 || task.checklist.length > 0 || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
+              <div className="tk-meta">
+                {parentTitle !== undefined && (
+                  <span className="tk-mi-text tk-parent">
+                    <CornerDownRight size={12} /> <span className="ellipsis">{parentTitle || t('Без названия')}</span>
+                  </span>
+                )}
+                {showDate && when && <span className={`tk-when${overdue ? ' overdue' : task.date === today ? ' today' : ''}`}>{when}</span>}
+                {task.repeat && <Repeat size={12} className="tk-mi" />}
+                {task.date && task.reminders.length > 0 && !task.done && <Bell size={12} className="tk-mi" />}
+                {task.checklist.length > 0 && (
+                  <span className="tk-mi-text">
+                    <ListChecks size={12} /> {checklistDone}/{task.checklist.length}
+                  </span>
+                )}
+                {task.notes?.trim() && <AlignLeft size={12} className="tk-mi" />}
+                {!!task.focusMinutes && (
+                  <span className="tk-mi-text">
+                    <Timer size={12} /> {t('{n}м', { n: task.focusMinutes })}
+                  </span>
+                )}
+                {task.source && <Network size={12} className="tk-mi" />}
+                {task.tags.map((g) => (
+                  <span key={g} className="tk-tag" style={tagColors?.[g] ? ({ '--tc': tagColors[g] } as CSSProperties) : undefined}>
+                    #{g}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {showList && list && (
+            <span className="tk-list-dot" title={list.name}>
+              <i style={{ background: list.color }} />
+              <span className="ellipsis">{list.name}</span>
+            </span>
           )}
         </div>
-        {showList && list && (
-          <span className="tk-list-dot" title={list.name}>
-            <i style={{ background: list.color }} />
-            <span className="ellipsis">{list.name}</span>
-          </span>
-        )}
+        {overlays}
       </div>
-      {overlays}
-    </div>
+      {!picking && hint}
+    </>
   );
 }

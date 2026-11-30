@@ -29,7 +29,7 @@
 .pg-xpbar > span {
   display: block; height: 100%; border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent));
-  transition: width .8s cubic-bezier(.2, .8, .2, 1);
+  transition: width .8s var(--ease-out);
 }
 .pg-xpbar.thin { height: 5px; }
 
@@ -76,7 +76,7 @@
 .pg-area-name { flex: 1; font-weight: 500; font-size: 16px; letter-spacing: -0.02em; }
 .pg-area-xp { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pg-area-track { height: 6px; border-radius: 999px; background: var(--fill-4); overflow: hidden; }
-.pg-area-track > span { display: block; height: 100%; border-radius: inherit; min-width: 0; background: var(--c); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.pg-area-track > span { display: block; height: 100%; border-radius: inherit; min-width: 0; background: var(--c); transition: width .6s var(--ease-out); }
 .pg-area.zero .pg-area-ic { filter: grayscale(1); opacity: .45; }
 .pg-area.zero .pg-area-xp { color: var(--text-3); font-weight: 400; }
 
@@ -91,7 +91,7 @@
 .pg-col-bar {
   width: 100%; max-width: 28px; min-height: 4px; border-radius: 6px; overflow: hidden;
   display: flex; flex-direction: column-reverse; background: var(--fill-3);
-  transition: height .5s cubic-bezier(.2, .8, .2, 1);
+  transition: height var(--dur-4) var(--ease-out);
 }
 .pg-chart.dense .pg-col-bar { border-radius: 3px; }
 .pg-col-bar > span { display: block; flex-basis: 0; min-height: 0; }

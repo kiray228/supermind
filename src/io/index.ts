@@ -3,6 +3,7 @@
  */
 import type { Boundary, FloatingTopic, MindDoc, Relationship, Sheet, StructureType, Summary, Topic } from '../types';
 import { uid } from '../utils/tree';
+import { readPos } from '../layout/tidy';
 import { safeUrl } from '../utils/url';
 import { DEFAULT_ROOT_TEXT, fileExt, makeDoc, makeSheet, stripExt } from './common';
 import { markdownToTopic } from './markdown';
@@ -50,6 +51,11 @@ function normTopic(v: unknown, ids: Set<string>): Topic {
   if (!t.markers?.length) delete t.markers;
   if (!t.labels?.length) delete t.labels;
   if (t.side !== undefined && t.side !== 'left' && t.side !== 'right') delete t.side;
+  if (t.pos !== undefined) {
+    const pos = readPos(t.pos);
+    if (pos) t.pos = pos;
+    else delete t.pos;
+  }
   if (t.collapsed !== undefined && typeof t.collapsed !== 'boolean') delete t.collapsed;
   if (t.note != null && typeof t.note !== 'string') delete t.note;
   // ссылки — только безопасные (файл карты мог прийти откуда угодно)

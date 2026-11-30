@@ -12,7 +12,7 @@
 .nav-sync-dot {
   --sync-tint: var(--ios-orange);
   position: absolute; top: 0; right: -3px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--sync-tint); animation: sync-pop .35s cubic-bezier(.3, 1.6, .5, 1);
+  background: var(--sync-tint); animation: sync-pop .35s var(--ease-spring);
 }
 
 /* телефон: строка в меню «Ещё» */
@@ -21,7 +21,7 @@
   grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px; margin-top: -6px;
   border: none; border-radius: 12px; background: color-mix(in srgb, var(--sync-tint) 13%, transparent);
   color: var(--text); font-size: 15px; font-weight: 500; letter-spacing: -0.015em; text-align: left;
-  -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
+  -webkit-tap-highlight-color: transparent; transition: transform var(--dur-2) var(--ease-spring);
 }
 .sync-sheet-row:active { transform: scale(.97); }
 .sync-sheet-row > svg { flex-shrink: 0; color: var(--sync-tint); }

@@ -278,7 +278,8 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
     const focusDay = new Map<string, number>();
     for (const s of t.focus) {
       if (!(s.minutes > 0)) continue;
-      c.focusSessions++;
+      // рассыпавшаяся планета — не завершённая сессия, но минуты честные
+      if (!s.broken) c.focusSessions++;
       c.focusMinutes += s.minutes;
       const day = dayOf(s.start);
       focusDay.set(day, (focusDay.get(day) ?? 0) + s.minutes);

@@ -27,7 +27,7 @@
 .cv-chip:hover { background: color-mix(in srgb, var(--c) 24%, var(--surface)); }
 .cv-chip.movable { cursor: grab; }
 .cv-chip svg { flex-shrink: 0; color: var(--c); }
-.cv-chip-time { flex-shrink: 0; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cv-chip-time { flex-shrink: 0; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .cv-chip.done { opacity: .5; }
 .cv-chip.done .ellipsis { text-decoration: line-through; }
 .cv-chip.overdue { color: var(--danger); }
@@ -44,7 +44,7 @@
   flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(92px, 1fr);
   gap: 1px; background: var(--border); border: var(--hairline) solid var(--separator); border-radius: var(--radius); overflow: hidden;
 }
-.cv-wd { background: var(--surface); text-align: center; font-size: 11.5px; font-weight: 650; color: var(--text-3); padding: 6px 0; text-transform: uppercase; }
+.cv-wd { background: var(--surface); text-align: center; font-size: 12px; font-weight: 650; color: var(--text-3); padding: 6px 0; text-transform: uppercase; }
 .cv-wd.we { color: color-mix(in srgb, var(--accent) 60%, var(--text-3)); }
 .cv-cell {
   background: var(--surface); min-width: 0; padding: 4px 4px 3px; display: flex; flex-direction: column; gap: 2px;
@@ -126,7 +126,7 @@
   border: none; background: none; color: var(--text-2); border-radius: 8px;
 }
 .cv-tg-head:hover { background: var(--surface-2); }
-.cv-tg-wd { font-size: 11px; font-weight: 650; text-transform: uppercase; }
+.cv-tg-wd { font-size: 11.5px; font-weight: 650; text-transform: uppercase; }
 .cv-tg-head.we .cv-tg-wd { color: color-mix(in srgb, var(--accent) 60%, var(--text-3)); }
 .cv-tg-date {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
@@ -135,14 +135,14 @@
 .cv-tg-head.today .cv-tg-wd { color: var(--accent); }
 .cv-tg-head.today .cv-tg-date { background: var(--accent); color: #fff; }
 .cv-tg-allday { border-top: var(--hairline) solid var(--separator); max-height: 96px; overflow-y: auto; }
-.cv-tg-gut { padding: 6px 6px 0 0; font-size: 10.5px; line-height: 1.15; color: var(--text-3); text-align: right; }
+.cv-tg-gut { padding: 6px 6px 0 0; font-size: 11.5px; line-height: 1.15; color: var(--text-3); text-align: right; }
 /* «весь день» — в две строки и с отступом слева: в одну строку подпись вплотную к краю колонки */
 .cv-tg-allday .cv-tg-gut { padding-left: 4px; }
 .cv-tg-adcell { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 30px; padding: 3px 2px; border-left: var(--hairline) solid var(--separator); cursor: pointer; }
 .cv-tg-body { position: relative; }
 .cv-tg-hours { position: relative; }
 .cv-tg-hours span {
-  position: absolute; right: 6px; transform: translateY(-50%); font-size: 10.5px; color: var(--text-3);
+  position: absolute; right: 6px; transform: translateY(-50%); font-size: 11.5px; color: var(--text-3);
   font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .cv-tg-col {
@@ -168,7 +168,7 @@
 .cv-block-title svg { color: var(--c); vertical-align: -1px; margin-right: 3px; }
 .cv-block-title .cv-block-time { margin-right: 4px; }
 .cv-block > .cv-block-time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-block-time { flex-shrink: 0; font-size: 11px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cv-block-time { flex-shrink: 0; font-size: 11.5px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .cv-block.done { opacity: .5; }
 .cv-block.done .cv-block-title { text-decoration: line-through; }
 .cv-block.overdue .cv-block-title { color: var(--danger); }
@@ -220,10 +220,10 @@
   .cv-agenda-empty { padding-bottom: calc(96px + var(--safe-bottom)); }
 
   .cv-tg { --cv-gutter: 36px; padding-bottom: calc(84px + var(--safe-bottom)); }
-  .cv-tg-hours span { right: 4px; font-size: 9.5px; }
-  .cv-tg-gut { padding-right: 3px; font-size: 9px; }
+  .cv-tg-hours span { right: 4px; font-size: 10.5px; }
+  .cv-tg-gut { padding-right: 3px; font-size: 10.5px; }
   .cv-tg-date { width: 26px; height: 26px; font-size: 15px; }
-  .cv-tg-wd { font-size: 10px; }
+  .cv-tg-wd { font-size: 11px; }
   .cv-block { padding: 1px 3px; font-size: 11px; border-left-width: 2px; }
   .cv-tg-7 .cv-block-time { display: none; }
   .cv-tg-7 .cv-block-title svg, .cv-tg-7 .cv-chip svg, .cv-tg-7 .cv-chip-time { display: none; }
@@ -243,11 +243,11 @@
 .cv-fab {
   background: var(--lg-sheen), var(--accent);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .45), inset 0 0 0 0.5px rgba(255, 255, 255, .2), 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent);
-  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+  transition: transform .25s var(--ease-spring);
 }
 .cv-fab:active { transform: scale(.88); }
 .cv-mgrid { border: none; border-radius: var(--radius-group); background: var(--separator); }
-.cv-wd { font-weight: 600; font-size: 11px; color: var(--text-2); }
+.cv-wd { font-weight: 600; font-size: 12px; color: var(--text-2); }
 .cv-wd.we { color: var(--text-3); }
 .cv-cell.out { background: var(--surface); }
 .cv-cell.out .cv-num { color: var(--text-3); font-weight: 400; }

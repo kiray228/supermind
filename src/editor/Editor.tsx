@@ -3,7 +3,7 @@ import {
   CaretLeft, ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, ArrowElbowDownRight, Trash, BezierCurve, Selection,
   BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, CaretRight,
   Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Check, Palette, ArrowsLeftRight,
-  Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, type Icon,
+  Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, ArrowUUpLeft, LinkBreak, AlignCenterHorizontal, type Icon,
 } from '@phosphor-icons/react';
 import { focusPath, focusSheet } from './focus';
 import { useDoc, topicSide, saveNow } from '../store/docStore';
@@ -20,6 +20,8 @@ import { primeKeyboard } from '../ui/keyboard';
 import { findInSheet, sheetRoots, shownLevel, treeDepth, walkSheet } from '../utils/tree';
 import { safeUrl } from '../utils/url';
 import { subtreeBounds } from '../layout/layout';
+import { isFreeStructure, topicPos } from '../layout/free';
+import { detachSpot, hasManual } from '../layout/drop';
 import { downloadBlob, downloadText, safeFilename } from '../io/download';
 import { sheetToMarkdown } from '../io/markdown';
 import { sheetToOpml } from '../io/opml';
@@ -365,6 +367,12 @@ export default function Editor() {
     }
   };
 
+  /** «Выровнять карту» — только если какие-то ветки стоят не автоматически */
+  const tidyItem = (): MenuItem[] =>
+    !viewOnly && sheet && hasManual(sheet, focusId)
+      ? [{ icon: <AlignCenterHorizontal size={16} />, label: t('Выровнять карту'), onClick: () => { st.tidyMap(); haptic(); } }]
+      : [];
+
   const openMoreMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = Math.max(8, Math.min(r.right - 240, window.innerWidth - 256));
@@ -386,6 +394,7 @@ export default function Editor() {
         { icon: <PresentationChart size={16} />, label: t('Презентация'), onClick: startPitch },
         { icon: <ArrowsOutSimple size={16} />, label: t('Режим Zen'), kbd: 'Ctrl+E', onClick: () => setZen(true) },
         { icon: <Stack size={16} />, label: t('Уровни…'), onClick: () => openLevelsMenu(x, y) },
+        ...tidyItem(),
         // у чужой карты история версий и пароль — у владельца
         ...(shared ? [] : [{ icon: <ShareNetwork size={16} />, label: t('Поделиться ссылкой'), onClick: () => setShareOpen(true) }]),
         ...(shared ? [] : [{ icon: <ClockCounterClockwise size={16} />, label: t('История версий'), onClick: () => setHistory(true) }]),
@@ -398,6 +407,15 @@ export default function Editor() {
     });
   };
 
+  const detachTopic = (id: string) => {
+    const n = canvas.current?.layout()?.nodes.get(id);
+    if (!sheet || !n) return;
+    const { x, y } = detachSpot(sheet, n);
+    st.detach(id, x, y);
+    st.focusTopic(id);
+    haptic();
+  };
+
   const topicMenu = (x: number, y: number, topicId: string | null, wx: number, wy: number) => {
     if (!sheet) return;
     if (!topicId) {
@@ -408,6 +426,7 @@ export default function Editor() {
           { icon: <ClipboardText size={16} />, label: t('Вставить в центральную'), kbd: 'Ctrl+V', onClick: () => st.paste(sheet.root.id) },
           'sep',
           { icon: <CornersOut size={16} />, label: t('Вписать в экран'), kbd: 'Ctrl+0', onClick: () => canvas.current?.fit() },
+          ...tidyItem(),
           { icon: <Stack size={16} />, label: t('Показать уровни…'), onClick: () => openLevelsMenu(x, y) },
           { icon: <ArrowsOutSimple size={16} />, label: t('Развернуть всё'), onClick: () => st.collapseAll(false) },
         ],
@@ -430,6 +449,11 @@ export default function Editor() {
         ...(f?.parent?.id === sheet.root.id && sheet.structure === 'map'
           ? [{ icon: <ArrowsLeftRight size={16} />, label: topicSide(sheet, topicId) === 'left' ? t('Перенести направо') : t('Перенести налево'), onClick: () => st.setSide(topicId, topicSide(sheet, topicId) === 'left' ? 'right' : 'left') }]
           : []),
+        ...(!isRoot && f?.parent && isFreeStructure(sheet.structure) && topicPos(f.topic, f.parent === sheet.root && sheet.structure === 'map')
+          ? [{ icon: <ArrowUUpLeft size={16} />, label: t('Вернуть на место'), onClick: () => { st.resetPos([topicId]); haptic(); } }]
+          : []),
+        // в фокусе на ветке плавающих тем не видно
+        ...(!isRoot && f?.parent && !focusId ? [{ icon: <LinkBreak size={16} />, label: t('Отсоединить от ветки'), onClick: () => detachTopic(topicId) }] : []),
         ...(topicId !== sheet.root.id && f?.topic.children.length
           ? [{ icon: <Crosshair size={16} />, label: topicId === focusId ? t('Показать всю карту') : t('Фокус на ветке'), kbd: 'Alt+F', onClick: () => st.setFocus(topicId === focusId ? null : topicId) }]
           : focusId === topicId
@@ -1046,7 +1070,7 @@ const KEYS: [string, string][] = [
   ['Ctrl+S', t('Сохранить карту')],
   ['Ctrl+E', t('Режим Zen')],
   [t('Двойной клик по фону'), t('Плавающая тема')],
-  [t('Перетаскивание темы'), t('Переместить (на тему — вложить, на пустое место — открепить)')],
+  [t('Перетаскивание темы'), t('На тему — вложить, рядом с темой — переставить, на пустое место — поставить там (выровняется само), далеко — отсоединить')],
   [t('Shift + перетаскивание по фону'), t('Выделить рамкой')],
   [t('Колесо / Ctrl+колесо'), t('Прокрутка / масштаб')],
 ];

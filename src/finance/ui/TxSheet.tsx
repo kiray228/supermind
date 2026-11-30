@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Plus, Trash, X } from '@phosphor-icons/react';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
-import { toast } from '../../store/appStore';
+import { toast, useApp } from '../../store/appStore';
 import { curSymbol, dateShort, fmtMoney, parseMoneyInput, r2, sortedAccounts, sortedCategories, type CatKind, type FinanceData, type TxType, fmtInputNum, convertAmount, CURRENCIES, rateText } from '../model';
 import { addTransaction, deleteTransaction, mergeSplit, refreshRates, splitParts, splitTransaction, updateTransaction } from '../store';
 import { autoRatesOn } from '../rates';
+import { historyIndex } from '../csv';
+import { suggestCategory } from '../suggest';
+import { isTouchUI } from '../../editor/touch';
 import { AmountInput, Sheet } from './common';
 import { closeTxSheet, openMore, useFinUi } from './state';
 import { t, tn } from '../../i18n/index';
@@ -45,9 +48,31 @@ function TxForm({ data }: { data: FinanceData }) {
 
   const kind: CatKind = type === 'income' ? 'income' : 'expense';
   const cats = useMemo(() => sortedCategories(data, kind), [data, kind]);
+  // подсказка категории по заметке из прошлых операций: только в новой операции, пока человек сам не выбрал
+  const [sug, setSug] = useState<Record<CatKind, string>>({ expense: '', income: '' });
+  const touched = useRef<Record<CatKind, boolean>>({ expense: false, income: false });
+  const histRef = useRef<{ tx: unknown; map: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (edit || type === 'transfer' || touched.current[kind]) return;
+    const cur = catByKind[kind];
+    // уже стоит не наша подсказка (выбор человека или заготовка) — не трогаем
+    if (cur && cur !== sug[kind]) return;
+    let id: string | undefined;
+    if (note.trim().length >= 3) {
+      // индекс строится один раз на набор операций, а не на каждую букву
+      if (histRef.current?.tx !== data.transactions) histRef.current = { tx: data.transactions, map: historyIndex(data) };
+      id = suggestCategory(histRef.current.map, cats, note, kind);
+    }
+    if ((id ?? '') === sug[kind]) return;
+    setSug((s) => ({ ...s, [kind]: id ?? '' }));
+    setCatByKind((c) => ({ ...c, [kind]: id ?? '' }));
+  }, [edit, type, kind, note, cats, data, catByKind, sug]);
   const acc = accounts.find((a) => a.id === accountId);
   /** валюта ввода суммы: по умолчанию — валюта счёта; другая — пересчёт по курсу в валюту счёта */
   const [cur, setCur] = useState(init.orig?.currency ?? acc?.currency ?? data.prefs.mainCurrency);
+  // введённое руками: пока оно не сохранено, окно не закрыть случайным смахиванием
+  const form = JSON.stringify([type, amount, toAmount, date, time, note, tags, parts]);
+  const [firstForm] = useState(form);
   const inCur = type === 'transfer' || !acc ? (acc?.currency ?? cur) : cur;
   const foreign = !!acc && inCur !== acc.currency;
   const typed = parseMoneyInput(amount) || 0;
@@ -75,14 +100,16 @@ function TxForm({ data }: { data: FinanceData }) {
 
   if (!accounts.length) {
     return (
-      <Sheet title={t('Нет счетов')} onClose={closeTxSheet}>
+      <Sheet title={t('Нет счетов')} onClose={closeTxSheet} motion>
         <p className="muted">{t('Сначала добавьте счёт — наличные, карту или вклад.')}</p>
         <div className="modal-actions">
           <button
             className="btn btn-primary"
             onClick={() => {
               closeTxSheet();
+              // окно открывают и из «Сегодня» — счета живут в разделе «Финансы»
               openMore('accounts');
+              if (useApp.getState().view !== 'finance') useApp.getState().go('finance');
             }}
           >
             {t('Добавить счёт')}
@@ -149,6 +176,8 @@ function TxForm({ data }: { data: FinanceData }) {
       title={edit ? t('Операция') : t('Новая операция')}
       onClose={closeTxSheet}
       className="fn-tx-sheet"
+      motion
+      held={form !== firstForm}
       head={
         edit && (
           <button className="icon-btn fn-danger" onClick={remove} aria-label={t('Удалить')} title={t('Удалить')}>
@@ -220,8 +249,38 @@ function TxForm({ data }: { data: FinanceData }) {
         </div>
       )}
 
+      <label className="label">{t('Комментарий')}</label>
+      <input
+        className="input"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder={t('Например: обед с коллегами')}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          // категория ниже этого поля: на телефоне, пока её нет, Enter только убирает клавиатуру
+          if (!edit && type !== 'transfer' && !catByKind[kind] && isTouchUI()) e.currentTarget.blur();
+          else save();
+        }}
+      />
+
       {type !== 'transfer' ? (
         <>
+          {sug[kind] && catByKind[kind] === sug[kind] && (
+            <div className="fn-sug" role="status">
+              <span className="grow">{t('По прошлым операциям: {cat}', { cat: cats.find((c) => c.id === sug[kind])?.name ?? '' })}</span>
+              <button
+                type="button"
+                className="fn-link fn-sug-undo"
+                onClick={() => {
+                  touched.current[kind] = true;
+                  setSug((s) => ({ ...s, [kind]: '' }));
+                  setCatByKind((c) => ({ ...c, [kind]: '' }));
+                }}
+              >
+                {t('Убрать')}
+              </button>
+            </div>
+          )}
           <div className="fn-cat-grid">
             {cats.map((c) => (
               <button
@@ -229,7 +288,10 @@ function TxForm({ data }: { data: FinanceData }) {
                 key={c.id}
                 className={'fn-cat-cell' + (catByKind[kind] === c.id ? ' active' : '')}
                 style={{ '--c': c.color } as CSSProperties}
-                onClick={() => setCatByKind({ ...catByKind, [kind]: catByKind[kind] === c.id ? '' : c.id })}
+                onClick={() => {
+                  touched.current[kind] = true;
+                  setCatByKind({ ...catByKind, [kind]: catByKind[kind] === c.id ? '' : c.id });
+                }}
               >
                 <span className="fn-cat-cell-ic">{c.emoji}</span>
                 <span className="fn-cat-cell-name">{c.name}</span>
@@ -330,8 +392,6 @@ function TxForm({ data }: { data: FinanceData }) {
         )}
       </div>
 
-      <label className="label">{t('Комментарий')}</label>
-      <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Например: обед с коллегами')} onKeyDown={(e) => e.key === 'Enter' && save()} />
       <label className="label">{t('Теги')}</label>
       <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t('через запятую')} />
     </Sheet>

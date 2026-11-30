@@ -1,5 +1,23 @@
 .app-main { flex: 1; min-width: 0; height: 100%; position: relative; }
 
+/* ---------- Вход раздела ----------
+   Играет один раз — когда раздел появился на экране. На самом разделе только прозрачность: transform
+   сдвинул бы закреплённые кнопки (position: fixed). Редактор (это не .page) и «Доска» открываются сразу.
+   Без fill-mode: после входа не остаётся слоя, под которым терялись бы меню. */
+.app-main > .page:not(.kb-page) { animation: sec-in var(--dur-2) var(--ease-out); }
+@keyframes sec-in { from { opacity: 0; } }
+/* небольшой подъём — только у содержимого, внутри которого нет закреплённых кнопок */
+.app-main > .page > .page-body > :is(.settings, .mr-wrap, .hl-wrap) { animation: sec-rise var(--dur-3) var(--ease-out); }
+@keyframes sec-rise { from { transform: translateY(6px); } }
+/* длительность 0, а не animation: none — иначе при выходе из лёгкого режима (настройка, зарядка)
+   вход сыграл бы заново и открытый раздел мигнул */
+:root[data-motion='lite'] .app-main > .page,
+:root[data-motion='lite'] .app-main > .page > .page-body > :is(.settings, .mr-wrap, .hl-wrap) { animation-duration: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .app-main > .page:not(.kb-page),
+  .app-main > .page > .page-body > :is(.settings, .mr-wrap, .hl-wrap) { animation-duration: 0s; }
+}
+
 /* ================= Боковая панель (компьютер) — как в iPadOS: плавающее стекло ================= */
 .sidebar {
   width: 248px; flex-shrink: 0; display: flex; flex-direction: column; gap: 1px;
@@ -20,7 +38,7 @@
 .nav-item.active { background: var(--fill-3); font-weight: 600; }
 /* иконки меню: акцентные (как в боковой панели iPadOS), у выбранного пункта — залитые */
 .nav-ico { position: relative; display: inline-flex; flex-shrink: 0; color: var(--accent); }
-.nav-ico svg { width: 22px; height: 22px; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.nav-ico svg { width: 22px; height: 22px; transition: transform .25s var(--ease-spring); }
 .sr-nav .nav-ico svg { stroke-width: 2.1; width: 20px; height: 20px; margin: 1px; } /* lucide-поиск рядом с Phosphor */
 .nav-item:active .nav-ico svg { transform: scale(.88); }
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -41,7 +59,7 @@
   .tab-item {
     flex: 1 1 0; min-width: 0; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     border: none; background: none; border-radius: 999px; padding: 0 2px; color: var(--text);
-    font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; transition: background .25s cubic-bezier(.2, .8, .2, 1), color .2s;
+    font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; transition: background .25s var(--ease-out), color .2s;
   }
   .tab-item > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-item .nav-ico { color: inherit; }
@@ -113,7 +131,7 @@
   .page.is-scrolled .page-header:not(.cv-header) > :is(h1, .tk-title-btn, .nt-title-btn) {
     position: absolute; top: calc(4px + var(--safe-top)); left: 50%; transform: translateX(-50%);
     width: max-content; max-width: var(--nb-max, 56%); min-height: 44px; margin: 0; justify-content: center;
-    animation: nb-in .28s cubic-bezier(.2, .8, .2, 1);
+    animation: nb-in .28s var(--ease-out);
   }
   .page.is-scrolled .page-header.nb-left:not(.cv-header) > :is(h1, .tk-title-btn, .nt-title-btn) { left: 16px; transform: none; justify-content: flex-start; animation: none; }
   .page.is-scrolled .page-header:not(.cv-header) h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.024em; line-height: 44px; }
@@ -180,11 +198,6 @@
 .nudge-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: inherit; }
 .nudge-text span { font-size: 13px; color: var(--text-2); }
 
-/* значок уровня в меню */
-.nav-level { margin: -6px 6px 10px; }
-.nav-sheet-level { grid-column: 1 / -1; justify-self: stretch; margin-bottom: 4px; }
-@media (max-width: 760px) { .sidebar .lvl-badge.nav-level { display: none; } }
-
 /* значки карточек из других модулей (lucide) — тоже плиткой */
 .set-card h3 > svg:first-child {
   box-sizing: content-box; width: 18px; height: 18px; padding: 5.5px; border-radius: 7px; flex-shrink: 0;
@@ -207,29 +220,3 @@
   background: none; font-size: 12px; color: var(--text-3); cursor: pointer;
 }
 .ai-report:hover { background: var(--surface-2); color: var(--text-2); }
-
-/* ================= Новая версия ================= */
-.upd-banner {
-  position: fixed; z-index: 190; top: calc(14px + var(--safe-top)); right: 16px; width: min(400px, calc(100vw - 24px));
-  display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-radius: 18px; box-shadow: var(--shadow-lg);
-  background: var(--surface); border: var(--hairline) solid var(--separator); color: var(--text);
-  animation: updIn .38s cubic-bezier(.2, .9, .25, 1.12);
-}
-@keyframes updIn { from { opacity: 0; translate: 0 -12px; scale: .96; } }
-.upd-icon {
-  width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
-}
-.upd-icon svg { width: 19px; height: 19px; }
-.upd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.upd-text b { font-size: 15px; font-weight: 600; }
-.upd-text span { font-size: 12.5px; color: var(--text-2); }
-.upd-go {
-  border: none; background: var(--accent); color: #fff; font: inherit; font-size: 14px; font-weight: 600;
-  height: 34px; padding: 0 15px; border-radius: 999px; white-space: nowrap; cursor: pointer; flex-shrink: 0;
-}
-.upd-go:active { transform: scale(.96); }
-.upd-close { width: 30px; height: 30px; color: var(--text-2); flex-shrink: 0; }
-/* на телефоне — над нижней панелью разделов, не закрывая заголовок и «+» */
-@media (max-width: 760px) { .upd-banner { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(92px + var(--safe-bottom)); } }
-@media (prefers-reduced-motion: reduce) { .upd-banner { animation: none; } }

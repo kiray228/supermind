@@ -78,7 +78,7 @@
 .hp-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .hp-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hp-ring-track { stroke: var(--surface-3); }
-.hp-ring-bar { stroke: var(--accent); transition: stroke-dashoffset 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.hp-ring-bar { stroke: var(--accent); transition: stroke-dashoffset var(--dur-4) var(--ease-out); }
 .hp-ring-in { position: relative; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- Неделя ---------- */

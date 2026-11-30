@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { Boundary, Relationship, Summary } from '../types';
+import type { Guide } from '../layout/drop';
 import { type LayoutResult, type LNode, bracePath, formatDue, subtreeBounds } from '../layout/layout';
 import { FONT_FAMILY } from '../layout/measure';
 import { MARKER_MAP } from '../markers';
@@ -288,8 +289,9 @@ export function AddHandle({ n, structure, k = 1 }: { n: LNode; structure: string
       </>
     );
   }
-  const vertical = structure === 'org' || (structure === 'tree' && n.depth === 0);
-  const indented = (structure === 'tree' || structure === 'timeline') && n.depth >= 1;
+  // ветки стоят по-своему — направление роста у каждой темы своё
+  const vertical = n.grow ? n.grow === 'v' : structure === 'org' || (structure === 'tree' && n.depth === 0);
+  const indented = n.grow ? n.grow === 'i' : (structure === 'tree' || structure === 'timeline') && n.depth >= 1;
   const hasKids = n.topic.children.length > 0 && !n.topic.collapsed;
   let x: number, y: number;
   if (vertical || indented) {
@@ -302,12 +304,48 @@ export function AddHandle({ n, structure, k = 1 }: { n: LNode; structure: string
     y = n.y + n.h + 16 * sc;
   } else {
     const gap = (n.toggle ? 34 : 18) * sc;
-    const side = n.depth === 0 ? (structure === 'logic-left' ? -1 : 1) : n.side;
+    const side = n.depth === 0 && !n.grow ? (structure === 'logic-left' ? -1 : 1) : n.side;
     x = side > 0 ? n.x + n.w + gap : n.x - gap;
     y = cy;
   }
+  // ветки стоят по-своему, и там уже кнопка свёртки — «+» с другой стороны темы
+  if (n.grow && n.toggle && Math.hypot(x - n.toggle.x, y - n.toggle.y) < 20 * sc) {
+    x = 2 * n.x + n.w - x;
+    y = 2 * cy - y;
+  }
   return <PlusButton id={n.id} x={x} y={y} sc={sc} />;
 }
+
+// ---------- Предпросмотр переноса ----------
+
+/** Куда встанет ветка после автокоррекции: контуры темы и подтем, линии, сдвинувшиеся соседи и направляющие */
+export const DropGhost = memo(function DropGhost({ lay, id, moved, guides }: { lay: LayoutResult; id: string; moved: LNode[]; guides: Guide[] }) {
+  const own = new Map<string, LNode>();
+  // в большой ветке — первые темы: контура достаточно, чтобы понять место
+  const add = (n: LNode | undefined) => {
+    if (!n || own.size >= 120) return;
+    own.set(n.id, n);
+    if (!n.topic.collapsed) for (const c of n.topic.children) add(lay.nodes.get(c.id));
+  };
+  add(lay.nodes.get(id));
+  const box = (n: LNode) => ({ x: n.x, y: n.y, width: n.w, height: n.h, rx: Math.min(10, n.h / 2.6) });
+  return (
+    <g className="no-export drop-ghost" pointerEvents="none">
+      {moved.map((n) => (
+        <rect key={n.id} {...box(n)} className="drop-ghost-near" stroke={n.color} />
+      ))}
+      {lay.edges.map((e) =>
+        own.has(e.to) ? <path key={e.to} d={e.d} fill={e.filled ? e.color : 'none'} stroke={e.filled ? 'none' : e.color} strokeWidth={e.width} opacity={0.55} /> : null,
+      )}
+      {[...own.values()].map((n) => (
+        <rect key={n.id} {...box(n)} className={n.id === id ? 'drop-ghost-main' : 'drop-ghost-sub'} stroke={n.color} fill={n.color} />
+      ))}
+      {guides.map((g) => (
+        <line key={g.kind} x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2} className="drop-guide" stroke={ACCENT} />
+      ))}
+    </g>
+  );
+});
 
 // ---------- Связи ----------
 
@@ -404,13 +442,17 @@ export function SummaryView({ lay, s, vertical }: { lay: LayoutResult; s: Summar
   const col = s.color ?? n.color;
   const text = s.text || t('Итог');
   const tw = Math.min(260, text.length * 8 + 24);
-  if (vertical) {
-    const y = bb.y + bb.h + 10;
-    const d = `M${bb.x},${y} Q${bb.x},${y + 10} ${bb.x + 10},${y + 10} H${bb.x + bb.w / 2 - 8} Q${bb.x + bb.w / 2},${y + 10} ${bb.x + bb.w / 2},${y + 18} Q${bb.x + bb.w / 2},${y + 10} ${bb.x + bb.w / 2 + 8},${y + 10} H${bb.x + bb.w - 10} Q${bb.x + bb.w},${y + 10} ${bb.x + bb.w},${y}`;
+  // ветки стоят по-своему — итог с той стороны, куда растёт эта ветка
+  if (n.grow ? n.grow === 'v' || n.grow === 'i' : vertical) {
+    const s1 = n.grow && n.vdir < 0 ? -1 : 1;
+    const y = s1 > 0 ? bb.y + bb.h + 10 : bb.y - 10;
+    const y1 = y + 10 * s1;
+    const y2 = y + 18 * s1;
+    const d = `M${bb.x},${y} Q${bb.x},${y1} ${bb.x + 10},${y1} H${bb.x + bb.w / 2 - 8} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2},${y2} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2 + 8},${y1} H${bb.x + bb.w - 10} Q${bb.x + bb.w},${y1} ${bb.x + bb.w},${y}`;
     return (
       <g data-summary={s.id}>
         <path d={d} fill="none" stroke={col} strokeWidth={1.8} />
-        <g transform={`translate(${bb.x + bb.w / 2 - tw / 2},${y + 26})`}>
+        <g transform={`translate(${bb.x + bb.w / 2 - tw / 2},${s1 > 0 ? y + 26 : y - 54})`}>
           <rect width={tw} height={28} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
           <text x={tw / 2} y={18.5} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{text}</text>
         </g>

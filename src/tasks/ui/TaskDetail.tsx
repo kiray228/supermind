@@ -32,6 +32,7 @@ import { allTags, childTasks, promoteChecklistItem, updateChecklist, duplicateTa
 import { addTaskToCalendar, askNotifyIfNeeded } from '../sync';
 import { saveTaskTemplate } from '../templates';
 import { askText } from '../../ui/dialogs';
+import { useSheetMotion } from '../../ui/sheetMotion';
 import { DatePicker } from './DatePicker';
 import { TaskCheck } from './TaskRow';
 import { Popover } from './Popover';
@@ -59,7 +60,7 @@ const PRIORITIES: { p: Priority; label: string; color: string }[] = [
   { p: 0, label: t('Без приоритета'), color: 'var(--text-3)' },
 ];
 
-function TaskDetail({ task, onClose }: { task: TaskItem; onClose: () => void }) {
+function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () => void }) {
   const data = useTasks((s) => s.data)!;
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
@@ -83,6 +84,14 @@ function TaskDetail({ task, onClose }: { task: TaskItem; onClose: () => void }) 
     },
     [],
   );
+
+  // подзадача и тег записываются, когда курсор уходит из поля: при закрытии — тоже (крестик, фон, «назад», смахивание)
+  const onClose = () => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el.closest('.td-backdrop')) el.blur();
+    closeNow();
+  };
+  const backdrop = useSheetMotion<HTMLDivElement>(onClose);
 
   const save = (p: Partial<TaskItem>) => updateTask(task.id, p);
   const commitTitle = () => title.trim() && title.trim() !== task.title && save({ title: title.trim() });
@@ -139,13 +148,13 @@ function TaskDetail({ task, onClose }: { task: TaskItem; onClose: () => void }) 
   };
 
   return (
-    <div className="modal-backdrop td-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={backdrop} className="modal-backdrop td-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className="modal td-modal"
+        className="modal td-modal shm-grab"
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
         {/* верхняя строка: выполнено, дата, приоритет, меню */}
-        <div className="td-top">
+        <div className="td-top" data-sheet-head>
           <TaskCheck task={task} onToggle={() => toggleDone(task.id)} />
           <button className={`td-when${overdue ? ' overdue' : ''}${task.date ? ' set' : ''}`} onClick={() => setPicking(true)}>
             <CalendarDays size={16} />

@@ -1,36 +1,39 @@
 /**
- * «Сегодня» — главный экран телефона: неделя, «Сейчас» с фокусом, привычки дня, деньги за день и план дня.
- * Каждый блок открывает свой раздел целиком (календарь, привычки, финансы, задачи, прогресс).
+ * «Сегодня» — главный экран телефона: календарь с планом выбранного дня, «Сейчас» с фокусом, привычки дня и деньги за день.
+ * Блоки открывают свой раздел целиком (календарь, привычки, финансы, задачи).
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { CaretRight, Flame, MagnifyingGlass, Play, Plus, Wallet } from '@phosphor-icons/react';
+import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Plant, Play, Wallet } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
-import { ensureTasks, openQuickAdd, openTask, toggleDone, useTasks } from '../tasks/store';
+import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
 import { autoDrafts, helpable } from '../tasks/aiAuto';
 import { openAiDo } from '../tasks/aiDoState';
 import { openAiNote } from '../tasks/aiRun';
 import { Orb } from '../voice/Orb';
-import { isActive, minutesOf, mondayOf, whenLabel, WEEKDAYS, type TaskItem } from '../tasks/model';
-import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
+import { openVoice } from '../voice/state';
+import { FirstSteps } from '../onboarding/FirstSteps';
+import { useFirstSteps } from '../onboarding/useFirstSteps';
+import { createThing } from '../ui/createActions';
+import { activeHabits } from '../habits/model';
+import { isActive, minutesOf, whenLabel, type TaskItem } from '../tasks/model';
+import { todayYmd } from '../utils/mapTasks';
 import { loadPlanner } from '../store/db';
 import type { Habit, PlannerData } from '../types';
 import { habitsForDay, type BriefHabit } from '../assistant/briefing';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
 import { ensureFinance, useFinance } from '../finance/store';
-import { fmtMoney, MONTHS_GEN, MONTHS_SHORT, summarize } from '../finance/model';
+import { fmtMoney, summarize } from '../finance/model';
 import { openTxSheet } from '../finance/ui/state';
 import { openSearch } from '../search/state';
-import { LevelRing } from '../progress/LevelBadge';
-import { useProgress } from '../progress/hooks';
-import { LOCALE, t, tn } from '../i18n/index';
+import { t } from '../i18n/index';
 import { toast } from '../store/appStore';
 import { haptic } from '../editor/touch';
+import { CalendarCard } from './today/CalendarCard';
 import './today.css';
 import './finance.css';
 
 const TxSheet = lazy(() => import('../finance/ui/TxSheet').then((m) => ({ default: m.TxSheet })));
 
-const WD = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 const nowMin = () => {
   const d = new Date();
   return d.getHours() * 60 + d.getMinutes();
@@ -74,21 +77,21 @@ export default function Today() {
   const todays = useMemo(() => tasks.filter((t) => t.date === today), [tasks, today]);
   const timed = useMemo(() => todays.filter((t) => t.time).sort((a, b) => minutesOf(a.time!) - minutesOf(b.time!)), [todays]);
   const allDay = useMemo(() => todays.filter((t) => !t.time).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.order - b.order), [todays]);
-  const doneToday = useMemo(
-    () => (data ? data.tasks.filter((t) => t.done && !t.deleted && t.completedAt && toYmd(new Date(t.completedAt)) === today).length : 0),
-    [data, today],
-  );
   const now = useMemo(() => pickNow(timed, allDay, overdue), [timed, allDay, overdue]);
   const habits = useMemo(() => habitsForDay(planner, today), [planner, today]);
   const spent = useMemo(() => (fin ? summarize(fin, { from: today, to: today }).expense : 0), [fin, today]);
   const aiHelp = useMemo(() => helpable(tasks, today).slice(0, 2), [tasks, today]);
+  // новичку в пустой день — кнопки; карточка «Первые шаги» тогда свёрнута, чтобы не повторять их
+  const { newcomer, card } = useFirstSteps();
+  const [dayEmpty, setDayEmpty] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const noHabits = !!planner && activeHabits(planner.habits).length === 0;
   // черновики заранее (если включены в настройках) — когда задачи загрузились
   useEffect(() => {
     if (data) void autoDrafts(data.tasks.filter(isActive), today);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!data, today]);
 
-  const d = fromYmd(today);
   return (
     <div className="page td-page">
       <div className="page-header">
@@ -99,10 +102,13 @@ export default function Today() {
       </div>
       <div className="page-body">
         <div className="td-wrap">
-          <p className="td-date">
-            {t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] })}
-          </p>
-          <Week today={today} tasks={tasks} />
+          <CalendarCard
+            today={today}
+            tasks={tasks}
+            onEmpty={setDayEmpty}
+            starter={newcomer && !(card && stepsOpen) ? <Starter today={today} withHabit={noHabits} /> : undefined}
+          />
+          {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
           {aiHelp.length > 0 && <AiHelpCard tasks={aiHelp} />}
           {habits.length > 0 && <HabitsRow habits={habits} planner={planner} today={today} />}
@@ -134,8 +140,6 @@ export default function Today() {
             </span>
             <CaretRight size={16} weight="bold" className="td-chev" />
           </button>
-          <Plan timed={timed} allDay={allDay} overdue={overdue} doneToday={doneToday} today={today} />
-          <ProgressCard />
         </div>
       </div>
       {fin && (
@@ -143,6 +147,26 @@ export default function Today() {
           <TxSheet data={fin} />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+/** Пустой день новичка: с чего начать */
+function Starter({ today, withHabit }: { today: string; withHabit: boolean }) {
+  return (
+    <div className="td-start">
+      <p>{t('На сегодня задач нет. С чего начнём?')}</p>
+      <button className="btn btn-primary" onClick={() => openQuickAdd({ date: today })}>
+        <CheckCircle size={19} weight="bold" /> {t('Добавить задачу')}
+      </button>
+      {withHabit && (
+        <button className="btn btn-tinted" onClick={() => void createThing('habit')}>
+          <Plant size={19} weight="bold" /> {t('Завести привычку')}
+        </button>
+      )}
+      <button className="btn btn-tinted" onClick={openVoice}>
+        <Microphone size={19} weight="bold" /> {t('Сказать голосом')}
+      </button>
     </div>
   );
 }
@@ -155,26 +179,6 @@ function pickNow(timed: TaskItem[], allDay: TaskItem[], overdue: TaskItem[]): Ta
   const pool = [...overdue, ...allDay];
   if (!pool.length) return timed.find((t) => minutesOf(t.time!) >= m) ?? null;
   return pool.reduce((a, b) => ((b.priority || 0) > (a.priority || 0) ? b : a));
-}
-
-function Week({ today, tasks }: { today: string; tasks: TaskItem[] }) {
-  const start = mondayOf(today);
-  const days = Array.from({ length: 7 }, (_, i) => addDaysYmd(start, i));
-  const busy = new Set(tasks.map((t) => t.date).filter(Boolean));
-  const open = (day: string) => void import('./Calendar').then((m) => m.openCalendarAt(day, 'day'));
-  return (
-    <div className="td-card td-week-card">
-      <div className="td-week" role="list" aria-label={t('Неделя')}>
-        {days.map((day, i) => (
-          <button key={day} role="listitem" className={`td-day${day === today ? ' is-today' : ''}`} onClick={() => open(day)} aria-label={t('Открыть {day} число в календаре', { day: fromYmd(day).getDate() })}>
-            <span>{WD[i]}</span>
-            <b>{fromYmd(day).getDate()}</b>
-            <i className={busy.has(day) ? 'on' : ''} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /** Срок близко, а задачу может сделать ИИ (презентация, текст, письмо…) — предложить */
@@ -281,111 +285,5 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
         })}
       </div>
     </section>
-  );
-}
-
-function TaskRow({ t: task, time, late }: { t: TaskItem; time?: string; late?: boolean }) {
-  return (
-    <div className={`td-task${late ? ' is-late' : ''}`}>
-      {time !== undefined && <span className="td-time">{time}</span>}
-      <button
-        className="td-check"
-        onClick={() => {
-          haptic(10);
-          toggleDone(task.id);
-        }}
-        aria-label={t('Выполнено: {name}', { name: task.title })}
-      />
-      <button className="td-task-x" onClick={() => openTask(task.id)}>
-        <span className="ellipsis">{task.title || t('Без названия')}</span>
-        {late && task.date && <small>{t('просрочено · {day} {month}', { day: fromYmd(task.date).getDate(), month: MONTHS_SHORT[fromYmd(task.date).getMonth()] })}</small>}
-      </button>
-    </div>
-  );
-}
-
-function Plan({ timed, allDay, overdue, doneToday, today }: { timed: TaskItem[]; allDay: TaskItem[]; overdue: TaskItem[]; doneToday: number; today: string }) {
-  const go = useApp((s) => s.go);
-  const total = timed.length + allDay.length;
-  const openDay = () => void import('./Calendar').then((m) => m.openCalendarAt(today, 'day'));
-  return (
-    <section className="td-card td-plan">
-      <div className="td-card-h">
-        <span>
-          {t('План дня')}{total + doneToday > 0 ? t(' · {done} из {total}', { done: doneToday, total: total + doneToday }) : ''}
-        </span>
-        <button className="td-link" onClick={openDay}>
-          {t('Календарь')}
-        </button>
-      </div>
-      {overdue.length > 0 && (
-        <div className="td-group">
-          {overdue.slice(0, 3).map((t) => (
-            <TaskRow key={t.id} t={t} late />
-          ))}
-          {overdue.length > 3 && (
-            <button className="td-more" onClick={() => go('tasks')}>
-              {t('Ещё просроченных: {n}', { n: overdue.length - 3 })}
-            </button>
-          )}
-        </div>
-      )}
-      {timed.length > 0 && (
-        <div className="td-group td-timeline">
-          {timed.map((t) => (
-            <TaskRow key={t.id} t={t} time={t.time} />
-          ))}
-        </div>
-      )}
-      {allDay.length > 0 && (
-        <div className="td-group">
-          {timed.length > 0 && <div className="td-sub">{t('Без времени')}</div>}
-          {allDay.map((t) => (
-            <TaskRow key={t.id} t={t} />
-          ))}
-        </div>
-      )}
-      {total === 0 && overdue.length === 0 && <p className="td-empty">{doneToday ? t('Всё на сегодня сделано 🎉') : t('На сегодня задач нет')}</p>}
-      <div className="td-plan-foot">
-        <button className="td-link" onClick={() => openQuickAdd({ date: today })}>
-          <Plus size={14} weight="bold" /> {t('Задача на сегодня')}
-        </button>
-        <button className="td-link" onClick={() => go('tasks')}>
-          {t('Все задачи')} <CaretRight size={13} weight="bold" />
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/** Уровень и серия дней — нажатие открывает «Прогресс» */
-function ProgressCard() {
-  const p = useProgress();
-  const go = useApp((s) => s.go);
-  if (!p) return null;
-  const lv = p.level;
-  const streak = p.counters.streak;
-  return (
-    <button className="td-card td-prog" onClick={() => go('progress')}>
-      <LevelRing pct={lv.pct} size={44} stroke={4}>
-        <b>{lv.level}</b>
-      </LevelRing>
-      <span className="td-prog-x">
-        <b>
-          {t('Уровень {level} · {title}', { level: lv.level, title: lv.title })}
-        </b>
-        <small>
-          {t('{cur} из {need} XP', { cur: lv.cur.toLocaleString(LOCALE), need: lv.need.toLocaleString(LOCALE) })}
-          {streak > 0 ? t(' · серия {n} {days}', { n: streak, days: tn(streak, 'день', 'дня', 'дней') }) : ''}
-        </small>
-      </span>
-      {streak > 0 && (
-        <span className="td-streak">
-          <Flame size={15} weight="fill" />
-          {streak}
-        </span>
-      )}
-      <CaretRight size={16} weight="bold" className="td-chev" />
-    </button>
   );
 }

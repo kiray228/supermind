@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowsClockwise, BellRinging, CloudArrowUp, CloudCheck, CloudSlash, CloudWarning, PaperPlaneTilt, Password, User } from '@phosphor-icons/react';
 import { changePassword, deleteAccount, login, logout, register, syncNow, useCloud } from '../store/cloud';
 import { enablePush, disablePush, isStandalone, pushActive, pushSupported, testPush } from '../store/push';
@@ -10,6 +10,9 @@ import { askPassword, askText, confirmDialog } from './dialogs';
 import { isNative } from '../platform';
 import { IconTile } from './icons';
 import { ListCell, ListRow, ListSection, SwitchRow } from './list';
+
+// уровень считает опыт по всем разделам — грузится отдельно, карточка аккаунта его не ждёт
+const LevelBadge = lazy(() => import('../progress/LevelBadge').then((m) => ({ default: m.LevelBadge })));
 
 function ago(ms?: number): string {
   if (!ms) return t('ещё не было');
@@ -83,6 +86,11 @@ export function AccountCard() {
             icon={<span className="acc-avatar on">{who[0]?.toUpperCase()}</span>}
             title={who}
             subtitle={account.user.name ? t('{email} · аккаунт SuperMind', { email: account.user.email }) : t('Аккаунт SuperMind')}
+            trailing={
+              <Suspense fallback={null}>
+                <LevelBadge compact />
+              </Suspense>
+            }
           />
         </ListSection>
         <ListSection

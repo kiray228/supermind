@@ -1,0 +1,359 @@
+/**
+ * Календарь на «Сегодня»: неделя (свайп, ‹ ›), раскрываемая сетка месяца и план выбранного дня —
+ * по времени, без времени, просроченные (для сегодняшнего). Касание дня выбирает его здесь же.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode, TouchEvent as RTouchEvent } from 'react';
+import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus } from '@phosphor-icons/react';
+import { useApp } from '../../store/appStore';
+import { openQuickAdd, openTask, useTasks } from '../../tasks/store';
+import { Tick, useTaskActions } from '../../tasks/ui/TaskRow';
+import { MONTHS, timeOf, WEEKDAYS } from '../../tasks/model';
+import type { TaskItem } from '../../tasks/model';
+import { fromYmd } from '../../utils/mapTasks';
+import { MONTHS_GEN, MONTHS_SHORT } from '../../finance/model';
+import { haptic } from '../../editor/touch';
+import { t } from '../../i18n/index';
+import { activate, openCalendarAt } from '../Calendar';
+import type { Item } from '../Calendar';
+import { OverdueSheet } from './OverdueSheet';
+import { useDayItems } from './useDayItems';
+import { dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
+
+const WD = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
+const MONTH_KEY = 'sm-today-month';
+
+const loadMonth = () => {
+  try {
+    return localStorage.getItem(MONTH_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** Строка плана: запись календаря или просроченная задача */
+interface Line {
+  key: string;
+  title: string;
+  color: string;
+  start?: number;
+  end?: number;
+  done: boolean;
+  late?: boolean;
+  /** подпись под названием (просрочено · дата) */
+  note?: string;
+  task?: TaskItem;
+  /** день, на котором показан повтор */
+  date: string;
+  /** это не будущий повтор — отметка работает сразу */
+  base: boolean;
+  open: () => void;
+}
+
+function lineOf(it: Item): Line {
+  const timedEnd = it.start != null && ((it.task && it.task.duration) || it.ev) ? it.start + it.dur : undefined;
+  return {
+    key: it.key,
+    title: it.title,
+    color: it.listColor ?? it.color,
+    start: it.start,
+    end: timedEnd,
+    done: it.done,
+    late: it.overdue,
+    task: it.task,
+    date: it.date,
+    base: it.base,
+    open: () => activate(it),
+  };
+}
+
+function lateLine(task: TaskItem): Line {
+  const d = fromYmd(task.date!);
+  return {
+    key: 'late:' + task.id,
+    title: task.title || t('Без названия'),
+    color: 'var(--danger)',
+    done: false,
+    late: true,
+    note: t('просрочено · {day} {month}', { day: d.getDate(), month: MONTHS_SHORT[d.getMonth()] }),
+    task,
+    date: task.date!,
+    base: true,
+    open: () => openTask(task.id),
+  };
+}
+
+interface Props {
+  today: string;
+  tasks: TaskItem[];
+  /** новичку: что показать вместо «На сегодня задач нет» */
+  starter?: ReactNode;
+  /** пуст ли сегодняшний день (вызывается, пока выбран он) */
+  onEmpty?: (empty: boolean) => void;
+}
+
+export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
+  const go = useApp((s) => s.go);
+  const loaded = useTasks((s) => !!s.data);
+  const [pick, setPick] = useState<string | null>(null);
+  const [month, setMonth] = useState(loadMonth);
+  const [sorting, setSorting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const sel = pick ?? today;
+  const isToday = sel === today;
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const week = useMemo(() => weekOf(sel), [sel]);
+  const grid = useMemo(() => (month ? monthGrid(sel) : []), [month, sel]);
+  const shown = month ? grid : week;
+  const by = useDayItems(shown[0], shown[shown.length - 1], today, now);
+  const dots = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const d of shown) m.set(d, dayDots((by[d] ?? []).map((it) => ({ color: it.listColor ?? it.color, done: it.done }))));
+    return m;
+  }, [by, shown]);
+
+  // дела выбранного дня и просроченные (только для сегодняшнего)
+  const dayLines = useMemo(() => (by[sel] ?? []).map(lineOf), [by, sel]);
+  const late = useMemo(
+    () => (isToday ? tasks.filter((x) => x.date && x.date < today).sort((a, b) => a.date!.localeCompare(b.date!)) : []),
+    [isToday, tasks, today],
+  );
+  const nowMin = isToday ? new Date(now).getHours() * 60 + new Date(now).getMinutes() : null;
+  const { timed, untimed, nowAt } = useMemo(() => splitDay(dayLines, nowMin), [dayLines, nowMin]);
+  // «сделано из всего» — только дела: встречи телефона и сроки целей здесь не отметить
+  const { total, done } = useMemo(() => dayProgress(by[sel]), [by, sel]);
+
+  const setMonthOpen = (v: boolean) => {
+    setMonth(v);
+    try {
+      localStorage.setItem(MONTH_KEY, v ? '1' : '0');
+    } catch {
+      /* не страшно */
+    }
+  };
+  const choose = (day: string) => {
+    haptic(6);
+    setPick(day === today ? null : day);
+  };
+  const shift = (dir: number) => setPick((p) => {
+    const next = shiftDay(p ?? today, dir, month);
+    return next === today ? null : next;
+  });
+  const onTouchStart = (e: RTouchEvent) => {
+    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const onTouchEnd = (e: RTouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    const dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) shift(dx < 0 ? 1 : -1);
+  };
+
+  const sd = fromYmd(sel);
+  // день недели коротко: рядом счётчик и «Календарь», на телефоне всё в одну строку
+  const dateLabel = t('{weekday}, {day} {month}', { weekday: WD[(sd.getDay() + 6) % 7], day: sd.getDate(), month: MONTHS_GEN[sd.getMonth()] });
+  const monthLabel = `${MONTHS[sd.getMonth()]}${sd.getFullYear() !== fromYmd(today).getFullYear() ? ' ' + sd.getFullYear() : ''}`;
+  const cell = (day: string, big: boolean) => {
+    const d = fromYmd(day);
+    const dd = dots.get(day) ?? [];
+    return (
+      <button
+        key={day}
+        type="button"
+        className={`td-day${big ? '' : ' is-cell'}${day === sel ? ' is-sel' : ''}${day === today ? ' is-today' : ''}${!big && d.getMonth() !== sd.getMonth() ? ' is-out' : ''}`}
+        onClick={() => choose(day)}
+        aria-pressed={day === sel}
+        aria-label={t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] })}
+      >
+        {big && <span>{WD[(d.getDay() + 6) % 7]}</span>}
+        <b>{d.getDate()}</b>
+        <i className="td-dots" aria-hidden="true">
+          {dd.map((c, k) => (
+            <u key={k} style={{ background: c }} />
+          ))}
+        </i>
+      </button>
+    );
+  };
+
+  const row = (l: Line) => <PlanRow key={l.key} l={l} />;
+  const empty = loaded && dayLines.length === 0 && late.length === 0;
+  const showStarter = empty && isToday && !!starter;
+  // до отрисовки: карточка «Первые шаги» сразу нужного вида
+  useLayoutEffect(() => {
+    if (isToday && loaded) onEmpty?.(empty);
+  }, [isToday, loaded, empty, onEmpty]);
+  return (
+    <section className="td-card td-cal">
+      <div className="td-cal-bar">
+        <button className="td-nav" onClick={() => shift(-1)} aria-label={month ? t('Предыдущий месяц') : t('Предыдущая неделя')}>
+          <CaretLeft size={18} weight="bold" />
+        </button>
+        <b className="td-cal-month">{monthLabel}</b>
+        <button className="td-nav" onClick={() => shift(1)} aria-label={month ? t('Следующий месяц') : t('Следующая неделя')}>
+          <CaretRight size={18} weight="bold" />
+        </button>
+        <span className="grow" />
+        {!isToday && (
+          <button className="td-chip" onClick={() => setPick(null)}>
+            {t('Сегодня')}
+          </button>
+        )}
+        <button className="td-nav" onClick={() => setMonthOpen(!month)} aria-expanded={month} aria-label={month ? t('Свернуть месяц') : t('Показать месяц')} title={month ? t('Свернуть месяц') : t('Показать месяц')}>
+          {month ? <CaretUp size={18} weight="bold" /> : <CalendarBlank size={19} weight="bold" />}
+        </button>
+      </div>
+
+      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {month ? (
+          <>
+            <div className="td-wds" aria-hidden="true">
+              {WD.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
+            </div>
+            <div className="td-grid">{grid.map((d) => cell(d, false))}</div>
+          </>
+        ) : (
+          <div className="td-week" role="group" aria-label={t('Неделя')}>
+            {week.map((d) => cell(d, true))}
+          </div>
+        )}
+      </div>
+
+      <div className="td-cal-head">
+        <b>{dateLabel}</b>
+        {total > 0 && <small>{t('{done} из {total}', { done, total })}</small>}
+        <span className="grow" />
+        <button className="td-link" onClick={() => openCalendarAt(sel, 'day')} aria-label={t('Открыть календарь')}>
+          {t('Календарь')} <CaretRight size={13} weight="bold" />
+        </button>
+      </div>
+
+      {late.length > 0 && (
+        <div className="td-group">
+          <div className="td-late-h">
+            <span className="td-sub">
+              {t('Просрочено')} · {late.length}
+            </span>
+            <button className="td-link" onClick={() => setSorting(true)} aria-label={t('Разобрать просроченные')}>
+              {t('Разобрать…')}
+            </button>
+          </div>
+          {late.slice(0, 3).map((x) => row(lateLine(x)))}
+          {late.length > 3 && (
+            <button className="td-more" onClick={() => go('tasks')}>
+              {t('Ещё просроченных: {n}', { n: late.length - 3 })}
+            </button>
+          )}
+        </div>
+      )}
+      {timed.length > 0 && (
+        <div className="td-group">
+          {timed.map((l, i) => (
+            <div key={l.key} className="td-seq">
+              {i === nowAt && <NowLine min={nowMin!} />}
+              {row(l)}
+            </div>
+          ))}
+          {nowAt === timed.length && <NowLine min={nowMin!} />}
+        </div>
+      )}
+      {untimed.length > 0 && (
+        <div className="td-group">
+          {(timed.length > 0 || late.length > 0) && <div className="td-sub">{t('Без времени')}</div>}
+          {untimed.map(row)}
+        </div>
+      )}
+      {showStarter ? starter : empty && <p className="td-empty">{isToday ? t('На сегодня задач нет') : t('На этот день задач нет')}</p>}
+
+      <div className="td-plan-foot">
+        {/* у новичка «Добавить задачу» уже есть выше */}
+        {showStarter ? (
+          <span />
+        ) : (
+          <button className="td-link" onClick={() => openQuickAdd({ date: sel })}>
+            <Plus size={14} weight="bold" /> {t('Задача')}
+          </button>
+        )}
+        <button className="td-link" onClick={() => go('tasks')}>
+          {t('Все задачи')} <CaretRight size={13} weight="bold" />
+        </button>
+      </div>
+      {sorting && <OverdueSheet tasks={late} onClose={() => setSorting(false)} />}
+    </section>
+  );
+}
+
+/** Отметка «сейчас» между делами сегодняшнего дня */
+function NowLine({ min }: { min: number }) {
+  return (
+    <div className="td-nowline" aria-hidden="true">
+      <span>{timeOf(min)}</span>
+      <i />
+    </div>
+  );
+}
+
+function PlanRow({ l }: { l: Line }) {
+  // у дел без задачи (событие телефона, дело из карты, срок цели) отметки нет
+  return l.task ? <TaskPlanRow l={l} task={l.task} /> : <RowBody l={l} />;
+}
+
+/** Задача: свайп вправо — выполнить, влево — удалить; отметка у будущего повтора объясняет, что делать */
+function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
+  const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date);
+  return (
+    <>
+      <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`}>
+        {bg}
+        <RowBody l={l} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={done} />
+        {overlays}
+      </div>
+      {hint}
+    </>
+  );
+}
+
+function RowBody({ l, completing, swipeStyle, handlers, onCheck }: { l: Line; completing?: boolean; swipeStyle?: CSSProperties; handlers?: object; onCheck?: () => void }) {
+  const isDone = l.done || !!completing;
+  return (
+    <div className={`td-row sw-row${isDone ? ' is-done' : ''}${completing ? ' completing' : ''}${l.late ? ' is-late' : ''}`} style={swipeStyle} onClick={l.open} {...handlers}>
+      <span className="td-t" aria-hidden={l.start == null}>
+        {l.start != null && (
+          <>
+            <b>{timeOf(l.start)}</b>
+            {l.end != null && <i>{timeOf(l.end)}</i>}
+          </>
+        )}
+      </span>
+      <span className="td-bar" style={{ background: l.color }} aria-hidden="true" />
+      {/* кнопка — чтобы открыть дело с клавиатуры; нажатие обрабатывает строка */}
+      <button type="button" className="td-ttl">
+        <span className="ellipsis">{l.title}</span>
+        {l.note && <small>{l.note}</small>}
+      </button>
+      {onCheck && (
+        <button
+          className={`td-check${isDone ? ' on' : ''}${l.base ? '' : ' is-future'}`}
+          style={{ '--c': l.late ? 'var(--danger)' : 'var(--accent)' } as CSSProperties}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCheck();
+          }}
+          aria-label={t('Выполнено: {name}', { name: l.title })}
+        >
+          {isDone && <Tick draw={completing} />}
+        </button>
+      )}
+    </div>
+  );
+}

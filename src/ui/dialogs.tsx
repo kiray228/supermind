@@ -1,28 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, useId } from 'react';
-import { create } from 'zustand';
 import { t } from '../i18n/index';
+import { pushDialog as push, settleDialog, useDialogs, type DialogReq } from './dialogQueue';
+import { OVERLAYS, useSheetMotion } from './sheetMotion';
 import './dialogs.css';
-
-interface DialogReq {
-  kind: 'prompt' | 'confirm' | 'password';
-  title: string;
-  message?: string;
-  value?: string;
-  placeholder?: string;
-  okText?: string;
-  cancelText?: string;
-  danger?: boolean;
-  multiline?: boolean;
-  resolve: (v: string | boolean | null) => void;
-}
-
-const useDialogs = create<{ queue: DialogReq[] }>(() => ({ queue: [] }));
-
-function push(req: Omit<DialogReq, 'resolve'>): Promise<string | boolean | null> {
-  return new Promise((resolve) => {
-    useDialogs.setState((s) => ({ queue: [...s.queue, { ...req, resolve }] }));
-  });
-}
 
 /** Запросить строку у пользователя. null — отмена */
 export function askText(
@@ -40,16 +20,31 @@ export function confirmDialog(title: string, message?: string, opts: { okText?: 
   return push({ kind: 'confirm', title, message, ...opts }).then((v) => v === true);
 }
 
-const OVERLAYS = '.modal-backdrop, .menu-layer, .kb-menu-backdrop';
-
+/** Полноэкранный слой (фокус) перекрывает окна: Escape и «назад» достаются ему, а окна под ним не закрываются */
+let cover: (() => void) | null = null;
+export function coverScreen(fn: () => void): () => void {
+  cover = fn;
+  return () => {
+    if (cover === fn) cover = null;
+  };
+}
+/** Слой перекрыт экраном замка или входа — Escape и «назад» не для него */
+export const coverHidden = () => !!document.querySelector('.lock-screen, .auth-gate');
+/** Экран замка выше всех окон: пока он открыт, окна под ним не закрываются (иначе пропал бы недописанный ввод) */
+const underLock = () => !!document.querySelector('.lock-screen');
 
 /** Есть ли открытое окно/меню поверх экрана */
 export function hasOverlay(): boolean {
-  return !!document.querySelector(OVERLAYS);
+  return !!cover || !!document.querySelector(OVERLAYS);
 }
 
 /** Закрыть верхнее окно/меню (как нажатие на затемнение). true — если что-то закрыли */
 export function closeTopOverlay(): boolean {
+  if (underLock()) return false;
+  if (cover && !coverHidden()) {
+    cover();
+    return true;
+  }
   const all = document.querySelectorAll<HTMLElement>(OVERLAYS);
   const top = all[all.length - 1];
   if (!top) return false;
@@ -67,6 +62,7 @@ export function onBack(fn: () => boolean): () => void {
   };
 }
 export function runBack(): boolean {
+  if (underLock()) return true;
   if (closeTopOverlay()) return true;
   for (let i = backHandlers.length - 1; i >= 0; i--) if (backHandlers[i]()) return true;
   return false;
@@ -76,7 +72,7 @@ export function DialogHost() {
   const queue = useDialogs((s) => s.queue);
   const req = queue[0];
   if (!req) return null;
-  return <Dialog key={queue.length + req.title} req={req} />;
+  return <Dialog key={req.id} req={req} />;
 }
 
 const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
@@ -98,12 +94,10 @@ function Dialog({ req }: { req: DialogReq }) {
       }
     }, 30);
   }, [req.kind, req.danger]);
-  const done = (v: string | boolean | null) => {
-    useDialogs.setState((s) => ({ queue: s.queue.slice(1) }));
-    req.resolve(v);
-  };
-  const cancel = () => done(req.kind === 'confirm' ? false : null);
-  const ok = () => done(req.kind === 'confirm' ? true : value);
+  // ответ — сразу, уход окна его не задерживает
+  const cancel = () => settleDialog(req, req.kind === 'confirm' ? false : null);
+  const ok = () => settleDialog(req, req.kind === 'confirm' ? true : value);
+  const backdrop = useSheetMotion<HTMLDivElement>(cancel, false, req.kind !== 'confirm' && value !== (req.value ?? ''));
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
   const okText = req.okText ?? (req.kind === 'confirm' ? 'OK' : t('Готово'));
   const cancelText = req.cancelText ?? t('Отмена');
@@ -111,10 +105,10 @@ function Dialog({ req }: { req: DialogReq }) {
   // подтверждение на телефоне — «лист действий» iOS снизу
   if (req.kind === 'confirm' && phone)
     return (
-      <div className="modal-backdrop dlg-backdrop dlg-as-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
+      <div ref={backdrop} className="modal-backdrop dlg-backdrop dlg-as-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
         <div className="dlg-as" role="alertdialog" aria-label={req.title} aria-describedby={req.message ? msgId : undefined} onKeyDown={onKey}>
           <div className="dlg-as-group">
-            <div className="dlg-as-head">
+            <div className="dlg-as-head" data-sheet-head>
               <div className="dlg-as-title">{req.title}</div>
               {req.message && (
                 <div className="dlg-as-msg" id={msgId}>
@@ -153,9 +147,9 @@ function Dialog({ req }: { req: DialogReq }) {
   // ввод на телефоне — лист с панелью «Отмена · Заголовок · Готово»
   if (phone)
     return (
-      <div className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
+      <div ref={backdrop} className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
         <div className="modal dlg-sheet" role="dialog" aria-label={req.title} onKeyDown={onKey}>
-          <div className="dlg-bar">
+          <div className="dlg-bar" data-sheet-head>
             <button className="dlg-bar-btn" onClick={cancel}>
               {cancelText}
             </button>
@@ -172,7 +166,7 @@ function Dialog({ req }: { req: DialogReq }) {
 
   // компьютер — окно-предупреждение iOS/macOS по центру
   return (
-    <div className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
+    <div ref={backdrop} className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
       <div className={`modal dlg-alert${req.kind !== 'confirm' ? ' has-field' : ''}`} role={req.kind === 'confirm' ? 'alertdialog' : 'dialog'} aria-label={req.title} aria-describedby={req.message ? msgId : undefined} onKeyDown={onKey}>
         <div className="dlg-alert-body">
           <h2>{req.title}</h2>

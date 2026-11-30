@@ -5,7 +5,9 @@ import type {
 import { clone, findInSheet, isAncestor, newTopic, reId, uid, visibleOrder, pathTo } from '../utils/tree';
 import { focusSheet } from '../editor/focus';
 import { saveDoc, saveLocked } from './db';
-import { mapSides } from '../layout/layout';
+import { layoutSheet, mapSides } from '../layout/layout';
+import { applyDrop, clearManual, freezeMainSides, hasManual, isNoop, joinLine, leaveLine, type DropPlan } from '../layout/drop';
+import { navigateByPlace } from '../layout/nav';
 import { encryptDoc } from '../utils/crypto';
 import { get as kvGet, remoteRev } from './kv';
 import { deleteHistory, maybeSnapshot, snapshot } from './mapHistory';
@@ -101,6 +103,12 @@ interface DocState {
   move(id: ID, newParentId: ID, index: number, side?: 'left' | 'right'): void;
   moveFloating(id: ID, x: number, y: number): void;
   detach(id: ID, x: number, y: number): void;
+  /** Ветку отпустили на пустом месте: поставить по плану (полусвободный режим) */
+  place(id: ID, plan: DropPlan): void;
+  /** Вернуть ветки на автоматическое место */
+  resetPos(ids: ID[]): void;
+  /** Выровнять карту: сбросить все места, выбранные вручную (в фокусе на ветке — внутри неё) */
+  tidyMap(): void;
   reorder(id: ID, dir: -1 | 1): void;
   indent(id: ID): void;
   outdent(id: ID): void;
@@ -522,7 +530,11 @@ export const useDoc = create<DocState>((set, get) => {
       get().mutate((s) => {
         freezeMainSides(s);
         const f = findInSheet(s, id);
-        if (f) f.topic.side = side;
+        if (!f) return;
+        f.topic.side = side;
+        // сторону выбрали явно — место, выбранное раньше, больше не нужно
+        if (f.parent) leaveLine(f.parent.children, id);
+        delete f.topic.pos;
       });
     },
     addChild(id, text, side) {
@@ -560,6 +572,8 @@ export const useDoc = create<DocState>((set, get) => {
         const ff = findInSheet(sh, tid);
         if (!ff || !ff.parent) return;
         if (t.side) freezeMainSides(sh);
+        // сосед ветки, поставленной вручную, встаёт в её ряд
+        joinLine(ff.parent.children, ff.topic, t, !!before);
         ff.parent.children.splice(ff.index + (before ? 0 : 1), 0, t);
       });
       set({ selection: [t.id], editingId: t.id });
@@ -579,6 +593,11 @@ export const useDoc = create<DocState>((set, get) => {
         if (ff.parent.id === sh.root.id && sh.structure === 'map') {
           nt.side = ff.topic.side ?? topicSide(sh, ff.topic.id);
           delete ff.topic.side;
+        }
+        // место, выбранное вручную, тоже переходит к новому родителю
+        if (ff.topic.pos) {
+          nt.pos = ff.topic.pos;
+          delete ff.topic.pos;
         }
         const [moved] = ff.parent.children.splice(ff.index, 1, nt);
         nt.children.push(moved);
@@ -601,7 +620,14 @@ export const useDoc = create<DocState>((set, get) => {
         const f = findInSheet(s, parentId);
         if (!f) return;
         f.topic.collapsed = false;
-        f.topic.children.push(...topics.map(reId));
+        // место выбиралось у прежнего родителя — здесь вставленные ветки встают сами
+        f.topic.children.push(
+          ...topics.map((x) => {
+            const c = reId(x);
+            delete c.pos;
+            return c;
+          }),
+        );
       });
     },
     deleteTopics(ids) {
@@ -627,6 +653,7 @@ export const useDoc = create<DocState>((set, get) => {
           }
           const f = findInSheet(sh, id);
           if (f?.parent) {
+            leaveLine(f.parent.children, id);
             f.parent.children.splice(f.index, 1);
             collectIds(f.topic, removed);
           }
@@ -703,10 +730,13 @@ export const useDoc = create<DocState>((set, get) => {
           if (!f?.parent) return;
           oldParent = f.parent;
           oldIndex = f.index;
+          leaveLine(f.parent.children, id);
           node = f.parent.children.splice(f.index, 1)[0];
         }
         const p = findInSheet(sh, newParentId);
         if (!p || !node) return;
+        // новый родитель или новый порядок — место, выбранное вручную, сбрасывается
+        delete node.pos;
         let idx = index;
         if (oldParent && oldParent.id === p.topic.id && oldIndex < idx) idx--;
         p.topic.collapsed = false;
@@ -734,9 +764,31 @@ export const useDoc = create<DocState>((set, get) => {
       get().mutate((sh) => {
         const f = findInSheet(sh, id);
         if (!f?.parent) return;
+        leaveLine(f.parent.children, id);
         const [node] = f.parent.children.splice(f.index, 1);
+        delete node.pos;
         sh.floating.push({ ...node, x, y });
       });
+    },
+    place(id, plan) {
+      if (plan.kind === 'detach') return get().detach(id, plan.x, plan.y);
+      const s = get().sheet();
+      if (!s || isNoop(s, id, plan)) return;
+      get().mutate((sh) => applyDrop(sh, id, plan));
+    },
+    resetPos(ids) {
+      get().mutate((sh) => {
+        for (const id of ids) {
+          const f = findInSheet(sh, id);
+          if (!f?.topic.pos) continue;
+          if (f.parent) leaveLine(f.parent.children, id);
+          delete f.topic.pos;
+        }
+      });
+    },
+    tidyMap() {
+      const from = get().focusId;
+      get().mutate((sh) => clearManual(sh, from));
     },
     reorder(id, dir) {
       get().mutate((s) => {
@@ -796,7 +848,9 @@ export const useDoc = create<DocState>((set, get) => {
       const copy = reId(f.topic);
       get().mutate((sh) => {
         const ff = findInSheet(sh, tid!);
-        ff?.parent?.children.splice(ff.index + 1, 0, copy);
+        if (!ff?.parent) return;
+        joinLine(ff.parent.children, ff.topic, copy, false);
+        ff.parent.children.splice(ff.index + 1, 0, copy);
       });
       set({ selection: [copy.id] });
     },
@@ -808,6 +862,14 @@ export const useDoc = create<DocState>((set, get) => {
       if (!s || !cur) return;
       const f = findInSheet(s, cur);
       if (!f) return;
+      // ветки стоят по-своему — стрелки идут по тому, что видно на экране
+      // (только в таком дереве: в обычном раскладка не отмечает, с какой стороны подвешена тема)
+      const lay = hasManual(s) ? layoutSheet(s) : null;
+      if (lay?.nodes.get(cur)?.grow) {
+        const id = navigateByPlace(lay, cur, dir);
+        if (id) set({ selection: [id] });
+        return;
+      }
       const side = topicSide(s, cur);
       let next: Topic | undefined;
       const goParent = () => f.parent ?? undefined;
@@ -905,6 +967,8 @@ export const useDoc = create<DocState>((set, get) => {
 
     setSheetProps(patch) {
       get().mutate((s) => {
+        // в другой структуре прежние места веток не подходят (одно «Отменить» вернёт и структуру, и места)
+        if (patch.structure && patch.structure !== s.structure) clearManual(s);
         Object.assign(s, patch);
       });
     },
@@ -972,13 +1036,6 @@ export const useDoc = create<DocState>((set, get) => {
     },
   };
 });
-
-/** Зафиксировать текущие стороны основных тем, чтобы при ручном выборе стороны остальные не «перескакивали» */
-function freezeMainSides(s: Sheet) {
-  if (s.structure !== 'map') return;
-  const m = mapSides(s.root);
-  for (const c of s.root.children) if (!c.side) c.side = m.get(c.id);
-}
 
 /** Оставить в выделении только существующие и видимые темы */
 function cleanSelection(d: MindDoc, sel: ID[]): ID[] {

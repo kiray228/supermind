@@ -13,6 +13,27 @@ export const isIOSApp = () => isNative() && Capacitor.getPlatform() === 'ios';
 export const isDesktopApp = () => '__SUPERMIND_DESKTOP__' in window || navigator.userAgent.includes('SuperMind-Desktop');
 export const WINDOWS_SETUP_URL = 'https://github.com/kiray228/supermind/releases/download/windows/SuperMind-Setup.exe';
 
+/** Цвет тёмного экрана, который сейчас закрывает приложение целиком (фокус); null — панели по теме */
+let barCover: string | null = null;
+
+/** Системные панели под тему или под экран поверх неё */
+function applyBars() {
+  if (!isNative()) return;
+  const dark = document.documentElement.dataset.theme === 'dark';
+  void import('@capacitor/core')
+    .then(({ SystemBars, SystemBarsStyle }) => SystemBars.setStyle({ style: dark || barCover ? SystemBarsStyle.Dark : SystemBarsStyle.Light }))
+    .catch(() => {})
+    // строго после setStyle: он возвращает окну системный фон, и полосы под панелями светлеют
+    .then(() => (isAndroidApp() ? import('./native/widget').then((m) => m.setWindowColor(barCover ?? (dark ? '#000000' : '#f2f2f7'))) : undefined))
+    .catch(() => {});
+}
+
+/** Тёмный экран поверх приложения: панели под него, пока он открыт */
+export function coverBars(color: string | null) {
+  barCover = color;
+  applyBars();
+}
+
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 let installPrompt: InstallPrompt | null = null;
 let pwaInstalled = false;
@@ -118,15 +139,8 @@ export function setupPlatform() {
     });
     // значки системных панелей под тему; цвет панелей не задаём — приложение рисует фон под ними само (от края до края).
     // SystemBars встроен в Capacitor: плагин status-bar убран — Google Play отмечал его устаревшие вызовы цвета панелей
-    import('@capacitor/core').then(({ SystemBars, SystemBarsStyle }) => {
-      const apply = () => {
-        const dark = document.documentElement.dataset.theme === 'dark';
-        SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
-        if (Capacitor.getPlatform() === 'android') void import('./native/widget').then((m) => m.setWindowColor(dark ? '#000000' : '#f2f2f7'));
-      };
-      apply();
-      new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    });
+    applyBars();
+    new MutationObserver(applyBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     import('@capacitor/splash-screen').then(({ SplashScreen }) => SplashScreen.hide().catch(() => {}));
   } else {
     window.addEventListener('beforeinstallprompt', (e) => {

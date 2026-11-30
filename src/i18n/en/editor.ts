@@ -421,7 +421,6 @@ const d: Record<string, string> = {
   "Вписать / увеличить / уменьшить": "Fit / zoom in / zoom out",
   "Двойной клик по фону": "Double-click the background",
   "Перетаскивание темы": "Drag a topic",
-  "Переместить (на тему — вложить, на пустое место — открепить)": "Move (onto a topic: nest, onto empty space: detach)",
   "Shift + перетаскивание по фону": "Shift + drag on the background",
   "Выделить рамкой": "Box select",
   "Колесо / Ctrl+колесо": "Wheel / Ctrl+wheel",

@@ -159,6 +159,11 @@
             android:name=".FocusLivePlugin$Receiver"
             android:exported="false" />
 
+        <!-- Строгий фокус: конец льготного времени, если процесс закрыли или заморозили -->
+        <receiver
+            android:name=".FocusGuard$Receiver"
+            android:exported="false" />
+
         <!-- Виджет «SuperMind — Календарь» -->
         <receiver
             android:name=".CalendarWidget"

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import './tsResolve.ts';
 
-const { newer, apkUpdate, webUpdate } = await import('../src/ui/updateCheck.ts');
+const { newer, apkUpdate, webUpdate, shouldPrompt, parseLater, restoreFound, promptBlocked, updateKey, PROMPT_EVERY } = await import('../src/ui/updateCheck.ts');
 
 const apk = (tag: string, extra: object = {}) => ({
   tag_name: tag,
@@ -62,6 +62,70 @@ describe('сайт: version.json', () => {
     assert.equal(webUpdate({ version: '1.49.0', build: 'b1' }, 'b1', '1.49.0'), null);
     assert.equal(webUpdate({ version: '1.48.0', build: 'b0' }, 'b1', '1.49.0'), null);
     assert.equal(webUpdate({}, 'b1', '1.49.0'), null);
+  });
+});
+
+describe('найденное в прошлый раз', () => {
+  test('Google Play без номера версии — верно, пока приложение не обновилось', () => {
+    const raw = JSON.stringify({ kind: 'store', version: '', from: '1.55' });
+    assert.deepEqual(restoreFound(raw, 'store', '1.55'), { kind: 'store', version: '' });
+    assert.equal(restoreFound(raw, 'store', '1.56'), null);
+  });
+  test('с номером — пока он новее; APK — только со ссылкой; испорченное — ничего', () => {
+    const apk = { kind: 'apk', version: '1.56', url: 'https://x/a.apk' };
+    assert.deepEqual(restoreFound(JSON.stringify(apk), 'apk', '1.55'), apk);
+    assert.equal(restoreFound(JSON.stringify(apk), 'apk', '1.56'), null);
+    assert.equal(restoreFound(JSON.stringify({ ...apk, url: undefined }), 'apk', '1.55'), null);
+    assert.equal(restoreFound(JSON.stringify(apk), 'store', '1.55'), null);
+    assert.equal(restoreFound('мусор', 'apk', '1.55'), null);
+    assert.equal(restoreFound(null, 'store', '1.55'), null);
+  });
+});
+
+describe('когда показывать окно «Доступно обновление»', () => {
+  const u = { kind: 'apk' as const, version: '1.56' };
+  const now = 1_000_000_000_000;
+  test('раньше не откладывали — показать', () => {
+    assert.ok(shouldPrompt(u, null, now));
+  });
+  test('«Позже» только что — не показывать; через 4 часа — снова', () => {
+    const later = { v: '1.56', at: now };
+    assert.ok(!shouldPrompt(u, later, now + 60_000));
+    assert.ok(!shouldPrompt(u, later, now + PROMPT_EVERY - 1));
+    assert.ok(shouldPrompt(u, later, now + PROMPT_EVERY));
+  });
+  test('вышла ещё более новая версия — показать сразу, отсрочка была про прошлую', () => {
+    assert.ok(shouldPrompt({ kind: 'apk', version: '1.57' }, { v: '1.56', at: now }, now + 1000));
+  });
+  test('часы переведены назад — окно не пропадает навсегда', () => {
+    assert.ok(shouldPrompt(u, { v: '1.56', at: now + 10 * PROMPT_EVERY }, now));
+  });
+  test('сайт без номера версии — ключ по виду обновления', () => {
+    const w = { kind: 'reload' as const, version: '' };
+    assert.equal(updateKey(w), 'reload');
+    assert.ok(!shouldPrompt(w, { v: 'reload', at: now }, now + 1000));
+  });
+  test('сохранённая отметка: испорченная — как будто её нет', () => {
+    assert.deepEqual(parseLater('{"v":"1.56","at":5}'), { v: '1.56', at: 5 });
+    assert.equal(parseLater('мусор'), null);
+    assert.equal(parseLater(null), null);
+    assert.equal(parseLater('{"v":1,"at":"x"}'), null);
+  });
+  test('старая отметка «больше не напоминать» не прячет окно (читается только sm-update-later)', () => {
+    const src = readFileSync('src/ui/appUpdate.ts', 'utf8');
+    assert.doesNotMatch(src, /getItem\(DISMISS|lsGet\(DISMISS/);
+    assert.match(src, /removeItem\(OLD_DISMISS_KEY\)/);
+  });
+  test('окно не считает помехой само себя (иначе мигало бы), а проверка освобождается и после раннего выхода', () => {
+    const dlg = readFileSync('src/ui/UpdateDialog.tsx', 'utf8');
+    assert.match(dlg, /!el\.closest\('\.upd-backdrop, \.qa-hidden'\)/);
+    assert.match(dlg, /className="modal-backdrop upd-backdrop"/);
+    assert.match(readFileSync('src/ui/appUpdate.ts', 'utf8'), /\.finally\(\(\) => \{[^}]*running = null;/);
+  });
+  test('поверх чего не показывать', () => {
+    const free = { overlay: false, editor: false, focus: false, voice: false, hidden: false };
+    assert.ok(!promptBlocked(free));
+    for (const k of Object.keys(free)) assert.ok(promptBlocked({ ...free, [k]: true }), k);
   });
 });
 

@@ -188,6 +188,21 @@ body { background: var(--bg); }
   :root[data-backdrop='aurora'] body::before { animation: none; }
 }
 
+/* ---------- Лёгкий режим движения (ui/motionMode.ts) ----------
+   Фон неподвижен и без размытия слоя, стекло — плотное. Повтор :root — чтобы пересилить темы и «Спокойное» стекло */
+:root:root:root[data-motion='lite'] {
+  --lg-blur: none;
+  --lg-fill: var(--surface);
+  --lg-bg: linear-gradient(var(--surface), var(--surface));
+  --lg-bar: var(--bg);
+  --lg-toast: #2c2c2e;
+  --glass: var(--surface);
+}
+:root[data-motion='lite'] *, :root[data-motion='lite'] *::before, :root[data-motion='lite'] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root[data-motion='lite'][data-backdrop='aurora'] body::before { animation: none; filter: none; will-change: auto; }
+/* полноэкранный фокус идёт по полчаса: небо, пыль и планета не плывут; рождение планеты и вспышка (один раз) остаются */
+:root[data-motion='lite'] :is(.foz-sky, .foz-dust canvas, .foz-stage:not(.is-born) .pl-canvas) { animation: none; will-change: auto; }
+
 /* ---------- Выбор акцента в настройках ---------- */
 .ap-accents { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px 4px; }
 .ap-accent {
@@ -198,7 +213,7 @@ body { background: var(--bg); }
   position: relative; width: 30px; height: 30px; border-radius: 50%;
   background: linear-gradient(145deg, var(--a2) -20%, var(--a1) 70%);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 2px 6px color-mix(in srgb, var(--a1) 35%, transparent);
-  transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
+  transition: transform var(--dur-2) var(--ease-spring);
 }
 .ap-accent:active i { transform: scale(.88); }
 .ap-accent.active { color: var(--text); font-weight: 600; }
@@ -209,7 +224,7 @@ body { background: var(--bg); }
   border: none; color: #fff;
   background: var(--lg-sheen), var(--accent);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 8px 24px color-mix(in srgb, var(--accent) 38%, transparent);
-  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+  transition: transform .25s var(--ease-spring);
 }
 :root :is(.tk-fab, .cv-fab, .nt-fab, .fn-fab, .gl-fab):active { transform: scale(.88); }
 @media (max-width: 760px) {

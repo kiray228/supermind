@@ -5,15 +5,10 @@
  * Разметка свайпа: обёртка `.sw-wrap` (ref = swipe.wrap) с фоном `<SwipeBg>` и сдвигаемой строкой (style = swipe.style).
  */
 import { useEffect, useRef, useState } from 'react';
+import { hapticSelect } from './haptics';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 
-const haptic = () => {
-  try {
-    navigator.vibrate?.(10);
-  } catch {
-    /* нет вибрации */
-  }
-};
+const haptic = () => hapticSelect();
 
 /** Долгое нажатие (палец ~0.5 с без сдвига) и правая кнопка мыши; клик после долгого нажатия гасится */
 export function useLongPress(fn: () => void) {

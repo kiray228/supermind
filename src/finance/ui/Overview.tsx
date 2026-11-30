@@ -67,10 +67,15 @@ export function Overview({ data }: { data: FinanceData }) {
 
   return (
     <div className="fn-stack">
+      {/* кольцо — самый первый блок: видно сразу при входе в «Финансы» */}
+      <SpendRing data={data} />
+
       <section className="fn-hero">
-        <div className="fn-hero-label">{t('Всего на счетах')}</div>
-        <div className="fn-hero-total">
-          {multi && conv.missing.length === 0 ? <Money v={conv.total} cur={main} /> : <CurTotals totals={totals} />}
+        <div className="fn-hero-row">
+          <div className="fn-hero-label">{t('Всего на счетах')}</div>
+          <div className="fn-hero-total">
+            {multi && conv.missing.length === 0 ? <Money v={conv.total} cur={main} /> : <CurTotals totals={totals} />}
+          </div>
         </div>
         {multi && conv.missing.length === 0 && <CurTotals totals={totals} className="fn-hero-sub" />}
         {multi && conv.missing.length > 0 && (
@@ -103,8 +108,6 @@ export function Overview({ data }: { data: FinanceData }) {
           </button>
         </div>
       </section>
-
-      <SpendRing data={data} />
 
       <section className="card fn-panel">
         <div className="fn-panel-head">
