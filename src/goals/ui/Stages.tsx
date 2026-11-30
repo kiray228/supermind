@@ -3,9 +3,9 @@ import { ArrowDown, ArrowSquareOut, ArrowUp, Check, CircleNotch, DotsThree, List
 import { AIError } from '../../ai/claude';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
-import { dayLabel } from '../../tasks/model';
+import { dayLabel, dayLabelInline } from '../../tasks/model';
 import { openTask, toggleDone } from '../../tasks/store';
-import { todayYmd } from '../../utils/mapTasks';
+import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { aiBreakdown } from '../ai';
 import { stageUnits, stepDone, taskClosed, type Goal, type GoalStage, type LifeArea, type TaskLookup } from '../model';
 import {
@@ -24,7 +24,8 @@ import {
   updateStep,
 } from '../store';
 import { ProgressRing } from './parts';
-import { isEn, t } from '../../i18n/index';
+import { isKk, t } from '../../i18n/index';
+import { fmtDate } from '../../i18n/dates';
 
 /** Поле, которое сохраняется при потере фокуса или Enter */
 export function InlineText({ value, onCommit, className, placeholder, done }: { value: string; onCommit: (v: string) => void; className?: string; placeholder?: string; done?: boolean }) {
@@ -110,6 +111,13 @@ export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: str
   );
 }
 
+/** Срок этапа внутри «до …»: «до завтра», «by Monday»; по-казахски слово «ертең» не склоняется, поэтому всегда дата: «27 қараша күніне дейін» */
+function deadlineText(ymd: string): string {
+  if (!isKk) return dayLabelInline(ymd);
+  const d = fromYmd(ymd);
+  return fmtDate(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+}
+
 function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage; index: number; look: TaskLookup }) {
   const [menu, setMenu] = useState(false);
   const u = stageUnits(stage, look);
@@ -142,7 +150,7 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
       </div>
       <div className="gl-stage-sub">
         <label className={'gl-date' + (overdue ? ' is-overdue' : '')}>
-          <span>{stage.deadline ? t('до {date}', { date: isEn ? dayLabel(stage.deadline) : dayLabel(stage.deadline).toLowerCase() }) : t('без срока')}</span>
+          <span>{stage.deadline ? t('до {date}', { date: deadlineText(stage.deadline) }) : t('без срока@@goal')}</span>
           <input type="date" value={stage.deadline ?? ''} onChange={(e) => updateStage(goal.id, stage.id, { deadline: e.target.value || undefined })} aria-label={t('Срок этапа')} />
         </label>
         {!simple && (

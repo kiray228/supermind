@@ -4,7 +4,8 @@
  * Вопросы выбираются заранее на неделю (план): утреннее уведомление спрашивает то же, что и приложение.
  */
 import { create } from 'zustand';
-import { LOCALE, t } from '../i18n/index';
+import { t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import type { ID } from '../types';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
 import { buildQuestionPrompt, fallbackQuestion, fillQuestionPlan, parseQuestion, pickQuestionNote, type PlannedQuestion, type QNote, QUESTION_SYSTEM, type QuestionPlan } from './questionCore';
@@ -182,7 +183,7 @@ async function answer(q: Pick<DayQuestion, 'noteId' | 'question'>, text: string,
   const r = await appendToDaily(`❓ ${q.question} — ${a}`, 'thoughts');
   if (!r) return false;
   if (toNote) {
-    const date = new Date().toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+    const date = fmtDate(new Date(), { day: 'numeric', month: 'long', year: 'numeric' });
     await appendToNote(q.noteId, [newBlock('p', { text: t('**Обновление {date}:** {text}', { date, text: a }) })]);
   }
   const asked = load<Record<string, number>>(ASKED_KEY, {});

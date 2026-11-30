@@ -1130,7 +1130,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <div className="nt-tools">
             {tb(t('Добавить блок'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
             {tb(t('Чек-лист'), <SquareCheck />, toggleTodo, { active: focusedBlock?.type === 'todo' })}
-            {tb(t('Оформление'), <Bold />, (el) => setMenu({ kind: 'format', anchor: el }))}
+            {tb(t('Оформление@@text'), <Bold />, (el) => setMenu({ kind: 'format', anchor: el }))}
             {tb(t('Ссылка на заметку'), <Link2 />, startWiki)}
             {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
             {tb(t('Диктовка'), <Mic />, toggleDictation, { active: !!dict })}

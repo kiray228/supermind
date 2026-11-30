@@ -50,7 +50,7 @@ export async function runNoteAI(kind: NoteAIKind, body: NoteBody, onText?: (s: s
 export function applyNoteAI(kind: NoteAIKind, blocks: Block[], answer: string): Block[] {
   const parsed = markdownToBlocks(answer);
   if (!parsed.length) return blocks;
-  if (kind === 'summary') return [newBlock('h3', { text: t('Кратко') }), ...parsed, newBlock('divider'), ...blocks];
+  if (kind === 'summary') return [newBlock('h3', { text: t('Кратко@@summary') }), ...parsed, newBlock('divider'), ...blocks];
   if (kind === 'plan') return [...blocks, newBlock('h2', { text: t('План') }), ...parsed.map((b) => (b.type === 'todo' ? b : newBlock('todo', { text: b.text ?? '' })))];
   // улучшение: текст заменяется, фото и записи остаются в конце в прежнем порядке
   const media = blocks.filter((b) => b.type === 'image' || b.type === 'audio');

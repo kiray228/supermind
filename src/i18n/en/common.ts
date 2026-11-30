@@ -12,7 +12,6 @@ const d: Record<string, string> = {
   'Короткий перерыв': 'Short break',
   'Длинный перерыв': 'Long break',
   Пауза: 'Pause',
-  Продолжить: 'Resume',
   Стоп: 'Stop',
   'На паузе': 'Paused',
   'Таймер фокуса': 'Focus timer',
@@ -58,5 +57,6 @@ const d: Record<string, string> = {
   'Скажите и замолчите — фраза отправится сама. «Готово» срабатывает с первого касания, а на Android распознавание больше не сбивается при повторном запуске.': 'Just speak and pause, and your phrase is sent by itself. Done works on the first tap, and on Android recognition no longer fails when you start it again.',
   'Больше места на экране iPhone': 'More room on the iPhone screen',
   'Заголовок «Сегодня» и других разделов стоит выше, в одной строке с кнопками — без пустого места под Dynamic Island.': 'The Today title and other section titles now sit higher, in one row with the buttons, with no empty space under the Dynamic Island.',
+  'Продолжить@@timer': 'Resume',
 };
 export default d;

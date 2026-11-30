@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { autoMarks, bedtimeGoal, fmtSleep, sleepGoal, sleepMinutes, stepsGoal, fellAsleepAt, type HealthDay } from '../src/health/healthCore.ts';
+import en from '../src/i18n/en/index.ts';
 import type { Habit } from '../src/types.ts';
 
 const iso = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -44,6 +45,8 @@ test('какие привычки отмечаются сами', () => {
   assert.equal(sleepGoal(habit('Без экранов перед сном')), null);
   assert.equal(sleepGoal(habit('Лечь спать до 23:00')), null);
   assert.equal(bedtimeGoal(habit('Лечь спать до 23:00')), 23 * 60);
+  // английское название из библиотеки: «by 11 pm» читалось бы как 11 утра
+  assert.equal(bedtimeGoal(habit(en['Лечь спать до 23:00'])), 23 * 60);
   assert.equal(bedtimeGoal(habit('Отбой до 0:30')), 24 * 60 + 30);
   assert.equal(bedtimeGoal(habit('Лечь спать пораньше')), null);
 });

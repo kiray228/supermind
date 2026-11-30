@@ -83,7 +83,7 @@ export function BrainHome({ onGraph, onReview, onDaily }: { onGraph: () => void;
           <GraduationCap size={15} /> {t('Карточки')}{due ? ` · ${due}` : ''}
         </button>
         <button onClick={onReview}>
-          <Compass size={15} /> {t('Обзор')}
+          <Compass size={15} /> {t('Обзор@@brain')}
         </button>
         <button onClick={onGraph}>
           <Waypoints size={15} /> {t('Граф')}

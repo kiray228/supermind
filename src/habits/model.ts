@@ -16,7 +16,8 @@
  */
 import type { Habit, HabitFreq, HabitPart, HabitPause, PlannerData, PlannerDay } from '../types';
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { isRu, LOCALE, t, tn } from '../i18n/index';
+import { isRu, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 type Days = PlannerData['days'];
 
@@ -24,7 +25,7 @@ type Days = PlannerData['days'];
 
 export const PARTS: { id: HabitPart; label: string; icon: string }[] = [
   { id: 'morning', label: t('Утро'), icon: '🌅' },
-  { id: 'day', label: t('День'), icon: '☀️' },
+  { id: 'day', label: t('День@@daypart'), icon: '☀️' },
   { id: 'evening', label: t('Вечер'), icon: '🌙' },
   { id: 'any', label: t('Любое время'), icon: '🕐' },
 ];
@@ -313,8 +314,8 @@ export function pauseUntilLabel(h: Habit, ymd: string): string | null {
   if (back === addDaysYmd(ymd, 1)) return t('до завтра');
   const d = fromYmd(back);
   const other = d.getFullYear() !== fromYmd(ymd).getFullYear();
-  if (!isRu) return t('до {date}', { date: d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric', ...(other ? { year: 'numeric' } : {}) }) });
-  return t('до {date}', { date: `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${other ? ` ${d.getFullYear()}` : ''}` });
+  if (!isRu) return t('до {date}@@until', { date: fmtDate(d, { month: 'short', day: 'numeric', ...(other ? { year: 'numeric' } : {}) }) });
+  return t('до {date}@@until', { date: `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${other ? ` ${d.getFullYear()}` : ''}` });
 }
 
 // ---------- Расписание ----------

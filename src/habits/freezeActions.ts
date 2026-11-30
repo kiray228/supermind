@@ -6,7 +6,8 @@ import type { Habit, PlannerData, PlannerDay } from '../types';
 import { toast } from '../store/appStore';
 import { syncSoon } from '../tasks/sync';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
-import { isRu, LOCALE, t } from '../i18n/index';
+import { isRu, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { cleanHabit, frozenOn, pauseUntilLabel, WD_SHORT_BY_DAY, withPause, withResume, withSkip } from './model';
 
 type Days = PlannerData['days'];
@@ -51,7 +52,7 @@ export function freezeHandlers(opts: () => FreezeOpts): FreezeHandlers {
       syncSoon(300);
       o.feedback?.();
       const back = fromYmd(addDaysYmd(to, 1));
-      const until = to === o.today ? t('до завтра') : t('до {date}', { date: dayMonthShort(back) });
+      const until = to === o.today ? t('до завтра') : t('до {date}@@until', { date: dayMonthShort(back) });
       toast(target === 'all' ? t('⏸ Все привычки на паузе {until}', { until }) : t('⏸ «{name}» на паузе {until}', { name: target.name, until }));
     },
     resume: (target) => {
@@ -66,7 +67,7 @@ export function freezeHandlers(opts: () => FreezeOpts): FreezeHandlers {
 
 export const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 /** «15 окт» / «Oct 15» / «15 қаз.» */
-const dayMonthShort = (d: Date) => (!isRu ? d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }) : `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`);
+const dayMonthShort = (d: Date) => (!isRu ? fmtDate(d, { month: 'short', day: 'numeric' }) : `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`);
 export const shortDay = (ymd: string) => {
   const d = fromYmd(ymd);
   return `${WD_SHORT_BY_DAY[d.getDay()]}, ${dayMonthShort(d)}`;

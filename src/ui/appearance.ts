@@ -15,7 +15,7 @@ export interface AccentOption {
 export const DEFAULT_ACCENT = 'apple';
 
 export const ACCENTS: AccentOption[] = [
-  { id: 'apple', name: t('Стандарт'), color: '#007aff', color2: '#5ac8fa', dark: '#0a84ff' },
+  { id: 'apple', name: t('Стандарт@@color'), color: '#007aff', color2: '#5ac8fa', dark: '#0a84ff' },
   { id: 'emerald', name: t('Изумруд'), color: '#0c9f6e', color2: '#34d399', dark: '#30d494' },
   { id: 'flame', name: t('Огонь'), color: '#ff4a2b', color2: '#ff9a3d', dark: '#ff5a3c' },
   { id: 'ocean', name: t('Океан'), color: '#2f6bff', color2: '#22c1ee', dark: '#4c82ff' },

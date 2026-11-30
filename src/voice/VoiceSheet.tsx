@@ -304,7 +304,7 @@ function VoiceSheet() {
             placeholder={voiceOk ? t('Или напишите команду') : isIOS() && !isNative() ? t('Напишите или нажмите 🎤 на клавиатуре') : t('Например: купить хлеб завтра')}
             enterKeyHint="send"
           />
-          <button type="submit" className="vc-send" disabled={!typed.trim() || phase === 'thinking'} aria-label={t('Выполнить')}>
+          <button type="submit" className="vc-send" disabled={!typed.trim() || phase === 'thinking'} aria-label={t('Выполнить@@action')}>
             <ArrowUp size={18} weight="bold" />
           </button>
         </form>

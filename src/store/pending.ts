@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { useCloud, isLocalOnly } from './cloud';
 import { dirtyKeys, onDirty } from './kv';
 import { LOCALE, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 interface PendingState {
   /** сколько изменённых ключей ждёт отправки */
@@ -90,5 +91,5 @@ export function changesText(n: number) {
 export function clockText(ms: number) {
   const d = new Date(ms);
   const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}, ${time}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${fmtDate(d, { day: 'numeric', month: 'short' })}, ${time}`;
 }

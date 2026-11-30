@@ -131,7 +131,7 @@ export function Inspector({ tab, setTab, onClose }: { tab: InspectorTab; setTab(
             <Palette size={15} weight={tab === 'style' ? 'fill' : 'regular'} /> {t('Стиль')}
           </button>
           <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-            <MapIcon size={15} weight={tab === 'map' ? 'fill' : 'regular'} /> {t('Карта')}
+            <MapIcon size={15} weight={tab === 'map' ? 'fill' : 'regular'} /> {t('Карта@@view')}
           </button>
         </div>
         <button className="icon-btn" onClick={onClose} title={t('Закрыть')} aria-label={t('Закрыть')}>
@@ -540,7 +540,7 @@ function RelationshipPanel({ id }: { id: string }) {
   return (
     <div className="col" style={{ gap: 2 }}>
       <h3 style={{ margin: '4px 0' }}>{t('Связь')}</h3>
-      <label className="label">{t('Подпись')}</label>
+      <label className="label">{t('Подпись@@link')}</label>
       <input className="input" defaultValue={r.label} key={r.id} placeholder={t('Например: влияет на')} onBlur={(e) => st.updateRelationship(id, { label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       <label className="label">{t('Цвет')}</label>
       <Swatches value={r.color} onChange={(v) => st.updateRelationship(id, { color: v })} />

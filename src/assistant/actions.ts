@@ -12,7 +12,8 @@ import { sortedAccounts, sortedCategories, fmtMoney, type FinanceData } from '..
 import { addGoal, addStages, ensureGoals, getGoal } from '../goals/store';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
-import { isEn, LOCALE, t } from '../i18n/index';
+import { isEn, isKk, LOCALE, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 export type AssistantAction =
   | { type: 'add_task'; title: string; date?: string; time?: string; priority?: Priority; notes?: string; list?: string; duration?: number }
@@ -197,12 +198,14 @@ export const toItems = (actions: AssistantAction[]): ActionItem[] => actions.map
 
 const PRIO_LABEL: Record<number, string> = { 1: t('высокий приоритет'), 2: t('средний приоритет'), 3: t('низкий приоритет') };
 
-function dateLabel(d: string): string {
+/** rel = false — всегда дата: по-казахски «ертең» не склоняется, «ертең күніне дейін» неграмотно */
+function dateLabel(d: string, rel = true): string {
   const today = todayYmd();
-  if (d === today) return t('сегодня');
-  if (d === addDaysYmd(today, 1)) return t('завтра');
+  if (rel && d === today) return t('сегодня');
+  if (rel && d === addDaysYmd(today, 1)) return t('завтра');
   const [y, m, day] = d.split('-').map(Number);
-  const months = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
+  if (isKk) return fmtDate(new Date(y, m - 1, day), { day: 'numeric', month: 'short', ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+  const months = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
   const dm = isEn ? `${months[m - 1]} ${day}` : `${day} ${months[m - 1]}`;
   return `${dm}${y !== new Date().getFullYear() ? (isEn ? ', ' : ' ') + y : ''}`;
 }
@@ -254,7 +257,7 @@ export function describeAction(a: AssistantAction): ActionView {
         meta: [a.note, a.date && dateLabel(a.date)].filter(Boolean).join(' · ') || undefined,
       };
     case 'add_goal':
-      return { kind: 'goal', label: t('Новая цель'), title: `${a.emoji ? a.emoji + ' ' : ''}${a.title}`, meta: a.deadline ? t('до {date}', { date: dateLabel(a.deadline) }) : undefined };
+      return { kind: 'goal', label: t('Новая цель'), title: `${a.emoji ? a.emoji + ' ' : ''}${a.title}`, meta: a.deadline ? t('до {date}', { date: dateLabel(a.deadline, !isKk) }) : undefined };
     case 'add_goal_stage': {
       const g = getGoal(a.goalId);
       return {

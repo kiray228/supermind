@@ -214,7 +214,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
           <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </div>
         <div>
-          <label className="label">{t('Срок')}</label>
+          <label className="label">{t('Срок@@goal')}</label>
           <input className="input" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         </div>
       </div>
@@ -245,7 +245,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
             <input className="input" inputMode="decimal" value={tf.start} onChange={tfSet('start')} />
           </div>
           <div>
-            <label className="label">{t('Цель')}</label>
+            <label className="label">{t('Цель@@target')}</label>
             <input className="input" inputMode="decimal" value={tf.target} onChange={tfSet('target')} />
           </div>
           <div>
@@ -258,7 +258,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
           </div>
           {goal && (
             <div>
-              <label className="label">{t('Сейчас')}</label>
+              <label className="label">{t('Сейчас@@value')}</label>
               <input className="input" inputMode="decimal" value={tf.current} onChange={tfSet('current')} />
             </div>
           )}

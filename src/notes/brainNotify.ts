@@ -177,7 +177,7 @@ export async function brainAction(action: string, ex: Record<string, string>, in
       const when = c ? t('Следующий раз — через {interval}', { interval: intervalLabel(c.interval) }) : t('Запомнено');
       if (next)
         toast(t('{when}. Ещё {n} {cards}', { when, n: next, cards: tn(next, 'карточка', 'карточки', 'карточек') }), {
-          label: t('Повторить'),
+          label: t('Повторить@@cards'),
           run: () => void toNotes().then(() => cards.openCardsReview()),
         });
       else toast(t('{when}. На сегодня всё 🎉', { when }));

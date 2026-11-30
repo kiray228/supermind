@@ -11,7 +11,8 @@ import { APP_VERSION } from '../store/safety';
 import { toast } from '../store/appStore';
 import { pickFile } from '../io/download';
 import { deviceInfo, diagnostics } from './errorReport';
-import { LOCALE, t } from '../i18n/index';
+import { t } from '../i18n/index';
+import { fmtDateTime } from '../i18n/dates';
 import './support.css';
 
 export type Kind = 'problem' | 'idea' | 'question';
@@ -68,7 +69,7 @@ async function shrink(file: File): Promise<{ data: string; preview: string }> {
   }
 }
 
-export const when = (ms: number) => new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const when = (ms: number) => fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Сколько сообщений в обращении пользователь уже видел — чтобы отметить новый ответ */
 const SEEN_KEY = 'sm-support-seen';

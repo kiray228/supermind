@@ -223,7 +223,7 @@ export default function Settings() {
             />
             <ListRow icon={<IconTile icon={SlidersHorizontal} tone="accent" size="list" />} title={t('Нижняя панель')} subtitle={t('Какие разделы стоят внизу на телефоне')} chevron onClick={() => setEditTabs(true)} />
             <ListCell>
-              <div className="segmented" role="tablist" aria-label={t('Тема')}>
+              <div className="segmented" role="tablist" aria-label={t('Тема@@look')}>
                 <button className={settings.theme === 'system' ? 'active' : ''} onClick={() => setSettings({ theme: 'system' })}>
                   <CircleHalf size={15} weight="fill" /> {t('Авто')}
                 </button>
@@ -559,7 +559,7 @@ function TaskSettings() {
       <PushCard />
 
       <ListSection
-        header={t('По умолчанию')}
+        header={t('По умолчанию@@section')}
         footer={t('Настойчивое напоминание повторяется 3 раза, пока задача не выполнена. Утренний брифинг — план на день в уведомлении. «Серия под угрозой» — одно вечернее напоминание, если серия активных дней от 2 дней, а сегодня ещё ничего не отмечено.')}
       >
         <SelectRow

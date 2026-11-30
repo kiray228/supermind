@@ -4,7 +4,8 @@ import type { Topic } from '../types';
 import { useDoc } from '../store/docStore';
 import { pathTo, walkSheet } from '../utils/tree';
 import { getTheme } from '../themes';
-import { isRu, LOCALE, t } from '../i18n/index';
+import { isRu, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 const DAY = 86400000;
 /** Сдвиг даты на n дней без ошибок перехода на летнее время */
@@ -20,7 +21,7 @@ const toDate = (s: string) => {
 };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const MONTHS = !isRu
-  ? Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOCALE, { month: 'short' }))
+  ? Array.from({ length: 12 }, (_, i) => fmtDate(new Date(2000, i, 1), { month: 'short' }))
   : ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 /** Диаграмма Ганта по задачам листа */

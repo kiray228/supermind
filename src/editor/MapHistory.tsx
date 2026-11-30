@@ -9,6 +9,7 @@ import { confirmDialog } from '../ui/dialogs';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
 import { isEn, LOCALE, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import './map-history.css';
 
 const time = (at: number) => new Date(at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
@@ -20,7 +21,7 @@ function dayLabel(at: number): string {
   const diff = Math.round((start(today) - start(d)) / 86_400_000);
   if (diff === 0) return t('Сегодня');
   if (diff === 1) return t('Вчера');
-  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+  return fmtDate(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 /** «сегодня» / «вчера» внутри фразы; дату по-английски не переводим в строчные */

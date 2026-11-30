@@ -15,7 +15,7 @@ import { IconTile } from '../ui/icons';
 
 const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
 const WD = [t('вс'), t('пн'), t('вт'), t('ср'), t('чт'), t('пт'), t('сб')];
-const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('май'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
+const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('май@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
 const dateLabel = (ymd: string) => {
   const d = fromYmd(ymd);
   return t('{day} {month}, {weekday}', { day: d.getDate(), month: MONTHS_SHORT[d.getMonth()], weekday: WD[d.getDay()] });

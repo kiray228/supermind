@@ -4,7 +4,7 @@
  * серии, и внизу «Как прошёл день» (настроение + дневник).
  * Данные — те же, что у Ежедневника (IDB 'planner').
  */
-import { t, tn } from '../i18n/index';
+import { isKk, t, tn } from '../i18n/index';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
 import {
@@ -81,7 +81,7 @@ type Days = PlannerData['days'];
 const WEEKDAYS = [t('воскресенье'), t('понедельник'), t('вторник'), t('среда'), t('четверг'), t('пятница'), t('суббота')];
 const WD_SHORT = [t('Вс'), t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб')];
 const MONTHS_GEN = [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')];
-const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
+const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
 const MOODS: { e: string; name: string }[] = [
   { e: '🤩', name: t('Восторг') },
   { e: '😄', name: t('Отлично') },
@@ -101,7 +101,8 @@ const emptyDay = (): PlannerDay => ({ journal: '', tasks: [] });
 function dateLine(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + y;
+  // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
+  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : y);
 }
 
 function relLabel(ymd: string, today: string): string {

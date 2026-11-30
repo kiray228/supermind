@@ -141,7 +141,7 @@ function CardsNudge() {
       <GraduationCap size={18} />
       <span className="grow">{t('Карточек на сегодня: {n}', { n })}</span>
       <button className="nt-ai-btn" onClick={openCardsReview}>
-        {t('Повторить')}
+        {t('Повторить@@cards')}
       </button>
     </div>
   );
@@ -615,7 +615,7 @@ export default function Notes() {
               label={t('Очистить корзину')}
               danger
               onClick={async () => {
-                if (await confirmDialog(t('Очистить корзину?'), t('Заметки будут удалены навсегда.'), { danger: true, okText: t('Очистить') })) emptyNotesTrash();
+                if (await confirmDialog(t('Очистить корзину?'), t('Заметки будут удалены навсегда.'), { danger: true, okText: t('Очистить@@trash') })) emptyNotesTrash();
               }}
             />
           )}

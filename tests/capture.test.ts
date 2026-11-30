@@ -4,7 +4,7 @@ import './tsResolve.ts';
 import type { StudyCard } from '../src/notes/model.ts';
 
 const { schedule, nextInterval, dueCards, newCard, parseCards, intervalLabel, addDays, buildCardsPrompt, CARDS_SYSTEM } = await import('../src/notes/cardsCore.ts');
-const { insertIntoSection, journalLine, dailyBlocks, DAILY_SECTIONS } = await import('../src/notes/dailyCore.ts');
+const { insertIntoSection, journalLine, dailyBlocks, DAILY_OLD, DAILY_SECTIONS } = await import('../src/notes/dailyCore.ts');
 const { sharedBlocks, sharedTitle, sharedNoteBlocks } = await import('../src/native/shareCore.ts');
 const { parseVoice, parseJournal } = await import('../src/voice/intent.ts');
 const { newBlock } = await import('../src/notes/model.ts');
@@ -112,6 +112,13 @@ describe('запись в раздел заметки дня', () => {
     // вторая запись — после первой
     const out2 = insertIntoSection(out, 'мысли', [newBlock('p', { text: 'ещё' })]);
     assert.deepEqual(types(out2).slice(i, i + 4), ['h2:Мысли', 'p:идея', 'p:ещё', 'h2:Итоги дня']);
+  });
+
+  test('прежний заголовок раздела («Day results») тоже находится, новый — главнее', () => {
+    const h = (text: string) => newBlock('h2', { text });
+    const add = [newBlock('p', { text: 'x' })];
+    assert.deepEqual(types(insertIntoSection([h('Day results'), h('Notes')], 'Day summary', add, DAILY_OLD.results)), ['h2:Day results', 'p:x', 'h2:Notes']);
+    assert.deepEqual(types(insertIntoSection([h('Day results'), h('Day summary')], 'Day summary', add, DAILY_OLD.results)), ['h2:Day results', 'h2:Day summary', 'p:x']);
   });
 
   test('в последний раздел и без раздела — в конец', () => {

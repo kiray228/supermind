@@ -219,7 +219,7 @@ function Session() {
             <LockSimple size={15} weight="fill" /> {t('Строгий режим')}
           </span>
         ) : (
-          <button className="foz-icon" onClick={() => setSmall(true)} aria-label={t('Свернуть')} title={t('Свернуть')}>
+          <button className="foz-icon" onClick={() => setSmall(true)} aria-label={t('Свернуть@@screen')} title={t('Свернуть@@screen')}>
             <CaretDown size={22} weight="bold" />
           </button>
         )}

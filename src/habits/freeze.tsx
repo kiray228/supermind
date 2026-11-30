@@ -87,7 +87,7 @@ export function FreezeSheet({
           {t('3 дня')}
         </button>
         <button className="dlg-as-btn" onClick={() => pause(addDaysYmd(from, 6))}>
-          {t('Неделя')}
+          {t('Неделя@@duration')}
         </button>
         <div className="fz-row">
           <span className="grow">{t('До даты')}</span>

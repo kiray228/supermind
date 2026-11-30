@@ -1,4 +1,4 @@
-import { isEn, t, tn } from '../i18n/index';
+import { isEn, isKk, t, tn } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -68,7 +68,8 @@ function mondayOf(ymd: string): string {
 function longTitle(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + y;
+  // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
+  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : y);
 }
 
 function relativeLabel(ymd: string, today: string): string {

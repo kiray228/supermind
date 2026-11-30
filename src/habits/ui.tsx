@@ -41,7 +41,8 @@ import {
 } from './model';
 import { HABIT_CATEGORIES, HABIT_LIBRARY, habitFromPreset } from './library';
 import type { HabitCategory, HabitPreset } from './library';
-import { isEn, isRu, LOCALE, t, tn } from '../i18n/index';
+import { isEn, isRu, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import '../views/habits.css';
 import './freeze.css';
 
@@ -50,11 +51,11 @@ type Days = PlannerData['days'];
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const dayTitle = (ymd: string) => {
   const d = fromYmd(ymd);
-  if (!isRu) return d.toLocaleDateString(LOCALE, { weekday: 'short', month: 'long', day: 'numeric' });
+  if (!isRu) return fmtDate(d, { weekday: 'short', month: 'long', day: 'numeric' });
   return `${WD_SHORT_BY_DAY[d.getDay()]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`;
 };
 /** «янв» / «Jan» / «қаң.» — подпись месяца над тепловой картой */
-const monthShort = (d: Date) => (!isRu ? d.toLocaleDateString(LOCALE, { month: 'short' }) : MONTHS_GEN[d.getMonth()].slice(0, 3));
+const monthShort = (d: Date) => (!isRu ? fmtDate(d, { month: 'short' }) : MONTHS_GEN[d.getMonth()].slice(0, 3));
 
 /** Мелкие подписи под названием: время, длительность, частота, счётчик */
 function metaParts(h: Habit, days: Days, date: string): string[] {
@@ -567,7 +568,7 @@ export function HabitEditor({
             <Stepper value={everyDaysOf(d)} min={2} max={30} onChange={(v) => up({ everyDays: v })} />
             <span className="muted small">
               {d.everyFrom && d.everyFrom !== todayYmd()
-                ? t('{freq} — отсчёт с {date}', { freq: freqLabel({ ...d, freq: 'every', everyDays: everyDaysOf(d) }), date: isEn ? fromYmd(d.everyFrom).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
+                ? t('{freq} — отсчёт с {date}', { freq: freqLabel({ ...d, freq: 'every', everyDays: everyDaysOf(d) }), date: isEn ? fmtDate(fromYmd(d.everyFrom), { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
                 : t('{freq} — отсчёт с сегодня', { freq: freqLabel({ ...d, freq: 'every', everyDays: everyDaysOf(d) }) })}
             </span>
           </div>

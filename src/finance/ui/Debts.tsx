@@ -147,7 +147,7 @@ function DebtRow({ d }: { d: Debt }) {
   const overdue = !d.closed && !!d.dueDate && d.dueDate < today;
   const sub: string[] = [];
   if (d.closed) sub.push(t('погашен'));
-  else if (d.dueDate) sub.push(overdue ? t('просрочено · до {date}', { date: dateShort(d.dueDate) }) : d.dueDate === today ? t('вернуть сегодня') : t('до {date}', { date: dateShort(d.dueDate) }));
+  else if (d.dueDate) sub.push(overdue ? t('просрочено · до {date}', { date: dateShort(d.dueDate) }) : d.dueDate === today ? t('вернуть сегодня') : t('до {date}@@due', { date: dateShort(d.dueDate) }));
   if (d.note) sub.push(d.note);
   return (
     <button className={'fn-drow' + (d.closed ? ' is-closed' : '')} onClick={() => openDebt({ id: d.id })}>

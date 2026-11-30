@@ -3,7 +3,8 @@
  * настроение, деньги, опыт — и несколько простых наблюдений. Работает офлайн, без ИИ.
  */
 import type { Habit, PlannerData } from '../types';
-import { LOCALE, isEn, isRu, t, tn } from '../i18n/index';
+import { isEn, isKk, isRu, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import type { TasksData } from '../tasks/model';
 import type { FinanceData } from '../finance/model';
 import { summarize } from '../finance/model';
@@ -37,9 +38,9 @@ export const WD_SHORT = isEn
   ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
   : isRu
     ? ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-    : Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + i).toLocaleDateString(LOCALE, { weekday: 'short' }));
+    : Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2024, 0, 7 + i), { weekday: 'short' }));
 const WD_ACC = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу'];
-const monShort = (d: Date) => (!isRu ? d.toLocaleDateString(LOCALE, { month: 'short' }) : MONTHS_SHORT[d.getMonth()]);
+const monShort = (d: Date) => (!isRu ? fmtDate(d, { month: 'short' }) : MONTHS_SHORT[d.getMonth()]);
 /** «3,5» — по-английски «3.5» */
 const dec = (v: string | number) => (isEn ? String(v) : String(v).replace('.', ','));
 
@@ -52,14 +53,14 @@ export function weekLabel(monday: string): string {
     if (a.getMonth() === b.getMonth()) return `${monShort(b)} ${a.getDate()}–${b.getDate()}${yr}`;
     return `${monShort(a)} ${a.getDate()} – ${monShort(b)} ${b.getDate()}${yr}`;
   }
-  if (a.getMonth() === b.getMonth()) return `${a.getDate()}–${b.getDate()} ${monShort(b)}${yr}`;
-  return `${a.getDate()} ${monShort(a)} – ${b.getDate()} ${monShort(b)}${yr}`;
+  const s = a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${monShort(b)}` : `${a.getDate()} ${monShort(a)} – ${b.getDate()} ${monShort(b)}`;
+  return isKk && yr ? `${b.getFullYear()} ж. ${s}` : s + yr;
 }
 
 /** «вт, 8 окт» */
 export function dayShort(ymd: string): string {
   const d = fromYmd(ymd);
-  if (!isRu) return d.toLocaleDateString(LOCALE, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (!isRu) return fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
   return `${WD_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
@@ -249,7 +250,7 @@ function productiveWeekdayInsight(per: Map<string, number>, sunday: string): str
   // явный лидер: заметно больше среднего дня
   if (sums[wd] < (total / 7) * 1.25) return null;
   const v = avg >= 10 ? Math.round(avg) : Math.round(avg * 10) / 10;
-  const day = !isRu ? new Date(2024, 0, 7 + wd).toLocaleDateString(LOCALE, { weekday: 'long' }) : WD_ACC[wd];
+  const day = !isRu ? fmtDate(new Date(2024, 0, 7 + wd), { weekday: 'long' }) : WD_ACC[wd];
   return t('Самый продуктивный день недели — {day}: в среднем {n} {tasks}', { day, n: dec(v), tasks: tn(Math.round(v), 'задача', 'задачи', 'задач') });
 }
 

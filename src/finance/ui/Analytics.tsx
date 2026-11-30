@@ -151,7 +151,7 @@ export function Analytics({ data }: { data: FinanceData }) {
             <span className="fn-ai-card-sub">{t('Claude разберёт траты за {month} и подскажет, где сэкономить.', { month: isEn ? monthTitle(heatMonth) : monthTitle(heatMonth).toLowerCase() })}</span>
           </span>
           <button className="btn btn-sm btn-tinted" onClick={() => setAi(true)}>
-            {t('Разобрать')}
+            {t('Разобрать@@finance')}
           </button>
         </div>
       </section>
@@ -336,7 +336,7 @@ function Heatmap({ data, initial }: { data: FinanceData; initial: string }) {
 /** Коротко для ячейки календаря: 850 / 12к / 1,2м */
 function shortNum(v: number): string {
   const dec = (x: number) => (isEn ? String(x) : String(x).replace('.', ','));
-  if (v >= 1e6) return t('{n}м', { n: dec(Math.round(v / 1e5) / 10) });
+  if (v >= 1e6) return t('{n}м@@million', { n: dec(Math.round(v / 1e5) / 10) });
   if (v >= 1000) return t('{n}к', { n: dec(v >= 1e4 ? Math.round(v / 1000) : Math.round(v / 100) / 10) });
   return String(Math.round(v));
 }

@@ -170,7 +170,7 @@ export function AIPanel({ onClose }: { onClose(): void }) {
               icon={<Translate weight="duotone" />}
               title={t('Перевести карту')}
               desc={t('На язык: {lang} (укажите в пожелании)', { lang: extra || (isRu ? t('английский') : t('русский')) })}
-              onClick={() => transform(t('Перевод'), (extra ? `Переведи на язык: ${extra}.` : isEn ? 'Translate into Russian.' : isRu ? 'Переведи на английский язык.' : 'Переведи на русский язык.'), 'all')}
+              onClick={() => transform(t('Перевод@@text'), (extra ? `Переведи на язык: ${extra}.` : isEn ? 'Translate into Russian.' : isRu ? 'Переведи на английский язык.' : 'Переведи на русский язык.'), 'all')}
             />
             <AIAction icon={<Scroll weight="duotone" />} title={t('Резюме карты')} desc={t('Краткий пересказ и выводы')} onClick={() => start(t('Резюме карты'), 'summary', PROMPTS.summarize(sheet))} />
             <AIAction icon={<ChatCircle weight="duotone" />} title={t('Чат с картой')} desc={t('Вопросы, идеи, обсуждение')} onClick={() => setMode('chat')} />

@@ -4,7 +4,7 @@
  */
 import type { ID } from '../types';
 import { todayYmd } from '../utils/mapTasks';
-import { DAILY_FOLDER, DAILY_SECTIONS, dailyBlocks, dailyTitle, insertIntoSection, journalLine } from './dailyCore';
+import { DAILY_FOLDER, DAILY_OLD, DAILY_SECTIONS, dailyBlocks, dailyTitle, insertIntoSection, journalLine } from './dailyCore';
 import { type Block, newBlock } from './model';
 import { addFolder, createNote, editOpenBody, ensureNotes, flushNotes, loadNoteBody, openNote, saveNoteBody, useNotes } from './store';
 
@@ -94,11 +94,12 @@ export async function appendToDaily(text: string, section: DailySection = 'thoug
   await flushNotes();
   const add = [...(t ? [newBlock('p', { text: journalLine(t) })] : []), ...extra];
   const heading = DAILY_SECTIONS[section];
+  const old = DAILY_OLD[section];
   const s = useNotes.getState();
-  if (s.openId === id && s.openBody) editOpenBody((bd) => void (bd.blocks = insertIntoSection(bd.blocks, heading, add)));
+  if (s.openId === id && s.openBody) editOpenBody((bd) => void (bd.blocks = insertIntoSection(bd.blocks, heading, add, old)));
   else {
     const body = await loadNoteBody(id);
-    saveNoteBody(id, { ...body, blocks: insertIntoSection(body.blocks, heading, add) });
+    saveNoteBody(id, { ...body, blocks: insertIntoSection(body.blocks, heading, add, old) });
   }
   await flushNotes();
   return { noteId: id, blockIds: add.map((b) => b.id) };

@@ -239,7 +239,7 @@ function NoteCards({ noteId }: { noteId: string }) {
           >
             <input className="nt-syn-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Свой вопрос')} aria-label={t('Вопрос')} />
             <input className="nt-syn-input" value={a} onChange={(e) => setA(e.target.value)} placeholder={t('Ответ')} aria-label={t('Ответ')} />
-            <button className="nt-syn-add" type="submit" disabled={!q.trim() || !a.trim()} aria-label={t('Добавить карточку')}>
+            <button className="nt-syn-add" type="submit" disabled={!q.trim() || !a.trim()} aria-label={t('Добавить карточку@@flashcard')}>
               <Plus size={18} />
             </button>
           </form>

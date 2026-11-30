@@ -36,7 +36,8 @@ import { useSheetMotion } from '../../ui/sheetMotion';
 import { DatePicker } from './DatePicker';
 import { TaskCheck } from './TaskRow';
 import { Popover } from './Popover';
-import { LOCALE, t } from '../../i18n/index';
+import { t } from '../../i18n/index';
+import { fmtDateTime } from '../../i18n/dates';
 import './tasks.css';
 import { RelatedNotes } from '../../notes/ui/RelatedNotes';
 import { itemId } from '../../notes/brainDocs';
@@ -459,7 +460,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   );
 }
 
-const stamp = (ms: number) => new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const stamp = (ms: number) => fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function ChecklistRow({
   item,

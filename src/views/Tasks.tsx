@@ -667,7 +667,7 @@ export default function Tasks() {
                     <button
                       className="danger"
                       onClick={async () => {
-                        if (await confirmDialog(t('Очистить корзину?'), t('Задачи будут удалены навсегда.'), { danger: true, okText: t('Очистить') })) emptyTrash();
+                        if (await confirmDialog(t('Очистить корзину?'), t('Задачи будут удалены навсегда.'), { danger: true, okText: t('Очистить@@trash') })) emptyTrash();
                       }}
                     >
                       <Trash2 size={16} /> {t('Очистить корзину')}

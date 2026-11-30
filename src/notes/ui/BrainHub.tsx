@@ -61,7 +61,7 @@ export function BrainHub({ onClose, act }: { onClose: () => void; act: HubAction
         { icon: <Brain size={18} />, title: t('Спросить у мозга'), text: t('Вопрос своими словами — ответ из ваших записей, со ссылками на них.'), action: { label: t('Спросить'), run: go(act.ask) } },
         { icon: <BookOpenText size={18} />, title: t('Конспект темы'), text: t('ИИ соберёт все записи темы в обзор: главное, решения, открытые вопросы. На графе: «Вид» → «Темы» → тема → «Конспект».') },
         { icon: <MessageCircleQuestion size={18} />, title: t('Вопрос дня'), text: t('Раз в день — вопрос по давней заметке: актуально ли, что изменилось. Приходит и утренним уведомлением — ответить можно прямо в шторке. Ответ — в заметку дня.') },
-        { icon: <Compass size={18} />, title: t('Обзор мозга'), text: t('Раз в неделю: забытые заметки, которые пригодятся сейчас, заметки без связей, дубли, длинные — разбить.'), action: { label: t('Обзор'), run: go(act.review) } },
+        { icon: <Compass size={18} />, title: t('Обзор мозга'), text: t('Раз в неделю: забытые заметки, которые пригодятся сейчас, заметки без связей, дубли, длинные — разбить.'), action: { label: t('Обзор@@brain'), run: go(act.review) } },
         { icon: <Copy size={18} />, title: t('Дубли'), text: t('Почти одинаковые заметки — объединить в одну или отметить «не дубль».'), action: { label: t('Найти'), run: go(act.duplicates) } },
       ],
     },
@@ -78,7 +78,7 @@ export function BrainHub({ onClose, act }: { onClose: () => void; act: HubAction
     {
       title: t('Помнить'),
       items: [
-        { icon: <GraduationCap size={18} />, title: t('Карточки для повторения'), text: t('В заметке «⋯» → «Карточки»: ИИ сделает вопросы и ответы, приложение покажет их, когда начнёте забывать. Утром карточка приходит уведомлением.'), action: { label: t('Повторить'), run: lazy(() => import('../cards').then((m) => m.openCardsReview())) } },
+        { icon: <GraduationCap size={18} />, title: t('Карточки для повторения'), text: t('В заметке «⋯» → «Карточки»: ИИ сделает вопросы и ответы, приложение покажет их, когда начнёте забывать. Утром карточка приходит уведомлением.'), action: { label: t('Повторить@@cards'), run: lazy(() => import('../cards').then((m) => m.openCardsReview())) } },
         { icon: <Upload size={18} />, title: 'Obsidian', text: t('Импорт хранилища (.zip или .md) и экспорт обратно — с папками и [[ссылками]].'), action: { label: t('Импорт'), run: go(act.importObsidian) } },
       ],
     },
@@ -184,7 +184,7 @@ function Health({ notes }: { notes: number }) {
             <span>{t('{list} — доделается сам, когда появится связь.', { list: queue.map((x) => (x.kind === 'article' ? t('пересказ статьи') : t('разбор голосовой записи'))).join(', ') })}</span>
           </div>
           <button className="nt-ai-btn" disabled={busy} onClick={() => void runQueue()}>
-            {busy ? <Loader2 size={14} className="spin" /> : null} {t('Сейчас')}
+            {busy ? <Loader2 size={14} className="spin" /> : null} {t('Сейчас@@run')}
           </button>
         </div>
       )}

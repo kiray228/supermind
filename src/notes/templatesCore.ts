@@ -4,7 +4,8 @@
  * Шаблон «Заметка дня» оформляет заметку дня. Модуль чистый — тесты гоняют его в Node; хранение и окна — templates.ts.
  */
 import { type Block, newBlock, stripInline } from './model';
-import { LOCALE, isEn, isKk, isRu, t } from '../i18n/index';
+import { isEn, isKk, isRu, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { uid } from '../utils/tree';
 
 export const TEMPLATE_FOLDER = t('Шаблоны');
@@ -19,8 +20,8 @@ const MONTHS_GEN = ['января', 'февраля', 'марта', 'апрел�
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 /** месяц в той форме, что рядом с числом: «октября» / «October» / «қазан» (отдельно по-казахски — «Қазан») */
 const monthName = (d: Date) =>
-  isRu ? MONTHS_GEN[d.getMonth()] : (new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' }).formatToParts(d).find((p) => p.type === 'month')?.value ?? '');
-const weekdayName = (d: Date) => (!isRu ? d.toLocaleDateString(LOCALE, { weekday: 'long' }) : WEEKDAYS[d.getDay()]);
+  isRu ? MONTHS_GEN[d.getMonth()] : fmtDate(d, { month: 'long' });
+const weekdayName = (d: Date) => (!isRu ? fmtDate(d, { weekday: 'long' }) : WEEKDAYS[d.getDay()]);
 /** {{дата}} без формата: «16 октября 2026», по-английски — «October 16, 2026», по-казахски — «2026 ж. 16 қазан» */
 const DATE_FMT = isEn ? 'MMMM D, YYYY' : isKk ? 'YYYY ж. D MMMM' : 'D MMMM YYYY';
 /** Казахские имена подстановок (парсер понимает и русские, и английские, и казахские) */

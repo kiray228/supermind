@@ -66,12 +66,32 @@ export function registerDict(d: Record<string, string>) {
 
 const fill = (s: string, vars?: Record<string, string | number>) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s);
 
+/** Пометка смысла в конце ключа: «День@@daypart». Латиница, цифры, дефис */
+const CTX = /@@[A-Za-z0-9-]+$/;
+
+/** Русский текст ключа без пометки смысла */
+export function stripCtx(key: string): string {
+  return key.includes('@@') ? key.replace(CTX, '') : key;
+}
+
+/**
+ * Что показать по ключу: перевод по полному ключу («День@@daypart»); нет — по ключу без пометки; нет — русский текст без пометки.
+ * Пометка на экран не попадает никогда.
+ */
+export function lookup(d: Record<string, string>, key: string): string {
+  if (!key.includes('@@')) return d[key] || key;
+  const base = key.replace(CTX, '');
+  return d[key] || d[base] || base;
+}
+
 /**
  * Перевод строки. Подстановки — в фигурных скобках: t('Добавлено: {name}', { name }).
+ * Одно русское слово с разным смыслом различают пометкой после «@@»: t('День@@daypart') — «Afternoon», t('День') — «Day».
+ * Пометка — латиница, цифры, дефис; в русском и без перевода показывается текст до неё.
  * Нет перевода — показывается русский текст (тест tests/i18n.test.ts ловит такие строки).
  */
 export function t(ru: string, vars?: Record<string, string | number>): string {
-  return fill((!isRu && dict[ru]) || ru, vars);
+  return fill(isRu ? stripCtx(ru) : lookup(dict, ru), vars);
 }
 
 /**

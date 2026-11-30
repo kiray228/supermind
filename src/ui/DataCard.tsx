@@ -21,10 +21,11 @@ import { confirmDialog } from './dialogs';
 import { isNative } from '../platform';
 import { IconTile } from './icons';
 import { ListRow, ListSection } from './list';
-import { LOCALE, t } from '../i18n/index';
+import { t } from '../i18n/index';
+import { fmtDateTime } from '../i18n/dates';
 
 const when = (ms: number) =>
-  new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const size = (b: number) => (b > 1048576 ? t('{n} МБ', { n: (b / 1048576).toFixed(1) }) : t('{n} КБ', { n: Math.max(1, Math.round(b / 1024)) }));
 const CLOUD_REASON: Record<string, string> = { auto: t('Автоматическая'), manual: t('Вручную') };
 
@@ -161,7 +162,7 @@ export function DataCard() {
             trailing={restoreBtn(() => void restoreFrom(t('Копия от {when}', { when: when(s.at) }), () => snapshotData(s.id)))}
           />
         ))}
-        {local.length > 3 && <ListRow title={all ? t('Свернуть') : t('Все копии ({n})', { n: local.length })} tone="accent" onClick={() => setAll(!all)} />}
+        {local.length > 3 && <ListRow title={all ? t('Свернуть@@list') : t('Все копии ({n})', { n: local.length })} tone="accent" onClick={() => setAll(!all)} />}
         <ListRow
           icon={<IconTile icon={ClockCounterClockwise} tone="teal" size="list" />}
           title={t('Сделать копию сейчас')}

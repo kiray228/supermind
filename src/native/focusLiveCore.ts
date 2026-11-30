@@ -48,7 +48,7 @@ export function liveState(s: FocusState, taskTitle: string | undefined, now = Da
     ...(s.strict && !stopwatch && work && s.running ? { strict: true } : {}),
     total: stopwatch ? 0 : s.total,
     pauseLabel: t('Пауза'),
-    resumeLabel: t('Продолжить'),
+    resumeLabel: t('Продолжить@@timer'),
     stopLabel: t('Стоп'),
     pausedLabel: t('На паузе'),
     channel: t('Таймер фокуса'),

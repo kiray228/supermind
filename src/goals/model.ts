@@ -7,7 +7,8 @@ import type { TaskItem } from '../tasks/model';
 import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { normalizeSavings, savingsInfo, savingsNext } from './savings';
-import { isEn, LOCALE, t, tn } from '../i18n/index';
+import { isEn, isKk, LOCALE, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 export type GoalPeriod = 'year' | 'quarter' | 'month' | 'week' | 'custom';
 export type GoalStatus = 'active' | 'done' | 'paused' | 'archived';
@@ -271,12 +272,13 @@ export function periodLabel(g: Pick<Goal, 'period' | 'start' | 'deadline'>): str
     case 'week':
       return t('Неделя {from} – {to}', { from: shortDate(g.start), to: shortDate(g.deadline ?? addDaysYmd(g.start, 6)) });
     default:
-      return g.deadline ? t('до {date}', { date: fullDate(g.deadline) }) : t('Без срока');
+      return g.deadline ? t('до {date}', { date: fullDate(g.deadline) }) : t('Без срока@@goal');
   }
 }
 
-/** «5 окт 2026» */
+/** «5 окт 2026» / «2026 ж. 5 қаз.» */
 export function fullDate(ymd: string): string {
+  if (isKk) return fmtDate(fromYmd(ymd), { day: 'numeric', month: 'short', year: 'numeric' });
   return isEn ? `${shortDate(ymd)}, ${fromYmd(ymd).getFullYear()}` : `${shortDate(ymd)} ${fromYmd(ymd).getFullYear()}`;
 }
 
@@ -288,7 +290,7 @@ export interface DeadlineInfo {
 
 export function deadlineInfo(g: Pick<Goal, 'deadline' | 'status' | 'completedAt'>, today = todayYmd()): DeadlineInfo {
   if (g.status === 'done') return { text: g.completedAt ? t('выполнена {date}', { date: shortDate(toYmd(new Date(g.completedAt))) }) : t('выполнена'), state: 'done' };
-  if (!g.deadline) return { text: t('без срока'), state: 'none' };
+  if (!g.deadline) return { text: t('без срока@@goal'), state: 'none' };
   const n = daysBetween(today, g.deadline);
   if (n < 0) return { text: t('просрочена на {n} {days}', { n: -n, days: tn(-n, 'день', 'дня', 'дней') }), state: 'overdue', days: n };
   if (n === 0) return { text: t('последний день'), state: 'soon', days: 0 };

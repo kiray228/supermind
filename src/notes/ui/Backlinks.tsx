@@ -102,7 +102,7 @@ export function Backlinks({ id }: { id: ID }) {
       </div>
       {list.length > SHOW && (
         <button className="nt-ai-undo" onClick={() => setAll(!all)}>
-          {all ? t('Свернуть') : t('Показать все ({n})', { n: list.length })}
+          {all ? t('Свернуть@@list') : t('Показать все ({n})', { n: list.length })}
         </button>
       )}
     </div>

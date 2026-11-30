@@ -5,7 +5,8 @@ import { enablePush, disablePush, isStandalone, pushActive, pushSupported, testP
 import { toast } from '../store/appStore';
 import { dirtyKeys } from '../store/kv';
 import { clockText, recount, usePendingSync } from '../store/pending';
-import { LOCALE, t, tn } from '../i18n/index';
+import { t, tn } from '../i18n/index';
+import { fmtDateTime } from '../i18n/dates';
 import { askPassword, askText, confirmDialog } from './dialogs';
 import { isNative } from '../platform';
 import { IconTile } from './icons';
@@ -19,7 +20,7 @@ function ago(ms?: number): string {
   const s = Math.round((Date.now() - ms) / 1000);
   if (s < 60) return t('только что');
   if (s < 3600) return t('{n} мин назад', { n: Math.floor(s / 60) });
-  return new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 /** «3 изменения» */

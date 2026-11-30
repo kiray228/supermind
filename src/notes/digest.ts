@@ -3,7 +3,8 @@
  * со ссылками на источники; конспект можно сохранить заметкой. Запрос и перевод в заметку — digestPrompt.ts.
  */
 import { create } from 'zustand';
-import { LOCALE, t } from '../i18n/index';
+import { t } from '../i18n/index';
+import { fmtDate as fmtDay } from '../i18n/dates';
 import { streamText } from '../ai/claude';
 import { bestPassages, clusterGraph, clusterTopics, keywordsOf, queryTerms } from './links';
 import { type AskSource } from './askPrompt';
@@ -148,7 +149,7 @@ export function digestTitle(topic: string, now = new Date()): string {
   const base = t('Конспект: {topic}', { topic });
   const taken = (t: string) => (useNotes.getState().data?.notes ?? []).some((n) => !n.trashed && n.title.trim().toLowerCase() === t.toLowerCase());
   if (!taken(base)) return base;
-  const date = now.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+  const date = fmtDay(now, { day: 'numeric', month: 'long' });
   let title = `${base} (${date})`;
   for (let i = 2; taken(title); i++) title = `${base} (${date}, ${i})`;
   return title;

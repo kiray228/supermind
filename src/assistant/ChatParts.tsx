@@ -72,7 +72,7 @@ function ActionCard({ a, onRun, busy }: { a: ActionItem; onRun: () => void; busy
         </span>
       ) : (
         <button className="btn btn-sm as-act-run" onClick={onRun} disabled={busy}>
-          {a.status === 'error' ? t('Повторить') : t('Выполнить')}
+          {a.status === 'error' ? t('Повторить') : t('Выполнить@@action')}
         </button>
       )}
     </div>

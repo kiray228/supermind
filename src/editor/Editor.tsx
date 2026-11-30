@@ -64,7 +64,7 @@ interface MenuItem {
 }
 
 const MODES: { id: Mode; label: string; icon: Icon }[] = [
-  { id: 'map', label: t('Карта'), icon: Graph },
+  { id: 'map', label: t('Карта@@view'), icon: Graph },
   { id: 'outline', label: t('Структура'), icon: TreeView },
   { id: 'gantt', label: t('Гант'), icon: ChartBarHorizontal },
 ];
@@ -383,7 +383,7 @@ export default function Editor() {
         // на телефоне часть кнопок верхней панели переехала сюда
         ...(touchUI
           ? [
-              { icon: <ArrowClockwise size={16} />, label: t('Повторить'), onClick: () => useDoc.getState().redo() },
+              { icon: <ArrowClockwise size={16} />, label: t('Повторить@@redo'), onClick: () => useDoc.getState().redo() },
               { icon: <MagnifyingGlass size={16} />, label: t('Найти в карте'), onClick: openSearch },
               { icon: <SlidersHorizontal size={16} />, label: t('Формат'), onClick: () => setPanel('inspector') },
               { icon: <FilePlus size={16} />, label: t('Новый лист'), onClick: () => st.addSheet() },
@@ -853,7 +853,7 @@ export default function Editor() {
               <span className="tb-sep hide-mobile" />
               <button className="tb-btn show-mobile" onClick={() => st.undo()} disabled={!canUndo}><ArrowCounterClockwise /><span>{t('Отмена')}</span></button>
               {!hasSel && (
-                <button className="tb-btn show-mobile" onClick={() => st.redo()} disabled={!canRedo}><ArrowClockwise /><span>{t('Повтор')}</span></button>
+                <button className="tb-btn show-mobile" onClick={() => st.redo()} disabled={!canRedo}><ArrowClockwise /><span>{t('Повтор@@redo')}</span></button>
               )}
               <button className="tb-btn hide-mobile" onClick={() => canvas.current?.zoomBy(1 / 1.2)} title={t('Уменьшить')}><Minus /></button>
               <button ref={zoomLabel} className="tb-zoom hide-mobile" onClick={() => canvas.current?.setZoom(1)} title="100%">100%</button>

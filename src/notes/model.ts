@@ -1,5 +1,6 @@
 import type { ID } from '../types';
 import { LOCALE, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { uid } from '../utils/tree';
 
 // ---------- Типы ----------
@@ -273,8 +274,8 @@ export function noteDate(ms: number): string {
   const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
   if (diff === 0) return time;
   if (diff === 1) return t('Вчера');
-  if (diff > 1 && diff < 7) return d.toLocaleDateString(LOCALE, { weekday: 'long' });
-  return d.toLocaleDateString(LOCALE, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  if (diff > 1 && diff < 7) return fmtDate(d, { weekday: 'long' });
+  return fmtDate(d, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // ---------- Markdown ----------

@@ -1,4 +1,5 @@
 import { LOCALE, t, tn } from '../i18n/index';
+import { fmtDate as fmtDay } from '../i18n/dates';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -196,7 +197,7 @@ export default function Home() {
   const emptyTrash = async () => {
     const trashed = docs.filter((d) => d.trashed);
     if (!trashed.length) return;
-    if (!(await confirmDialog(t('Очистить корзину?'), t('Будет удалено карт: {n}', { n: trashed.length }), { danger: true, okText: t('Очистить') }))) return;
+    if (!(await confirmDialog(t('Очистить корзину?'), t('Будет удалено карт: {n}', { n: trashed.length }), { danger: true, okText: t('Очистить@@trash') }))) return;
     for (const d of trashed) await deleteDoc(d.id);
     refresh();
   };
@@ -318,7 +319,7 @@ export default function Home() {
             {tab === 'trash' && shown.length > 0 && (
               <div className="home-trash-bar">
                 <span className="grow">{t('Карты в корзине можно восстановить')}</span>
-                <button className="btn btn-sm btn-danger" onClick={emptyTrash}>{t('Очистить')}</button>
+                <button className="btn btn-sm btn-danger" onClick={emptyTrash}>{t('Очистить@@trash')}</button>
               </div>
             )}
 
@@ -509,7 +510,7 @@ function fmtDate(ts: number) {
   const d = new Date(ts);
   const now = new Date();
   if (d.toDateString() === now.toDateString()) return t('Сегодня, {time}', { time: d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) });
-  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return fmtDay(d, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
 function fmtAgo(ts: number) {

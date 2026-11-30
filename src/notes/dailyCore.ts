@@ -3,7 +3,8 @@
  * Модуль чистый — тесты гоняют его в Node; открытие и создание — daily.ts.
  */
 import { type Block, newBlock } from './model';
-import { LOCALE, isRu, t } from '../i18n/index';
+import { isRu, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -16,18 +17,20 @@ const parse = (ymd: string) => {
 /** «15 октября 2026» / «October 15, 2026» / «2026 ж. 15 қазан» — название заметки дня (одно на день) */
 export function dailyTitle(ymd: string): string {
   const d = parse(ymd);
-  if (!isRu) return d.toLocaleDateString(LOCALE, { month: 'long', day: 'numeric', year: 'numeric' });
+  if (!isRu) return fmtDate(d, { month: 'long', day: 'numeric', year: 'numeric' });
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** «Четверг» */
 export const weekdayOf = (ymd: string) => {
-  const w = !isRu ? parse(ymd).toLocaleDateString(LOCALE, { weekday: 'long' }) : WEEKDAYS[parse(ymd).getDay()];
+  const w = !isRu ? fmtDate(parse(ymd), { weekday: 'long' }) : WEEKDAYS[parse(ymd).getDay()];
   return w[0].toUpperCase() + w.slice(1);
 };
 
 export const DAILY_FOLDER = t('Дневник');
 export const DAILY_SECTIONS = { tasks: t('Задачи на день'), thoughts: t('Мысли'), results: t('Итоги дня') } as const;
+/** Прежние заголовки разделов: они уже есть в заметках и шаблонах у людей */
+export const DAILY_OLD: { [K in keyof typeof DAILY_SECTIONS]?: readonly string[] } = { results: ['Day results'] };
 
 /** Задача для заметки дня: [[ссылка]], если название её не сломает */
 const taskLine = (t: string) => (/[[\]|\n]/.test(t) || !t.trim() ? t.replace(/\n/g, ' ').trim() : `[[${t.trim()}]]`);
@@ -67,11 +70,12 @@ export function prevYmd(ymd: string, days = 1): string {
 
 /**
  * Дописать блоки в раздел заметки (после последнего непустого блока раздела, до следующего заголовка того же уровня).
- * Пустой абзац-заглушка раздела заменяется. Раздела нет — блоки в конец.
+ * Пустой абзац-заглушка раздела заменяется. Раздела нет — блоки в конец. old — прежние заголовки этого раздела.
  */
-export function insertIntoSection(blocks: Block[], heading: string, add: Block[]): Block[] {
+export function insertIntoSection(blocks: Block[], heading: string, add: Block[], old: readonly string[] = []): Block[] {
   const norm = (s: string) => s.trim().toLowerCase();
-  const h = blocks.findIndex((b) => /^h[1-3]$/.test(b.type) && norm(b.text ?? '') === norm(heading));
+  const find = (name: string) => blocks.findIndex((b) => /^h[1-3]$/.test(b.type) && norm(b.text ?? '') === norm(name));
+  const h = [heading, ...old].map(find).find((i) => i >= 0) ?? -1;
   if (h < 0) {
     const out = [...blocks];
     // пустой последний абзац — заменить, а не оставлять «дырку»

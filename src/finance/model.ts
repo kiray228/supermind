@@ -3,7 +3,8 @@
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { isEn, LOCALE, t } from '../i18n/index';
+import { isEn, isKk, LOCALE, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
 export type CatKind = 'expense' | 'income';
@@ -296,7 +297,7 @@ export function defaultCategories(): Category[] {
 export function defaultAccounts(cur = 'KZT'): Account[] {
   return [
     { id: 'a-cash', name: t('Наличные'), emoji: '💵', color: '#22c55e', currency: cur, initial: 0, order: 0, updatedAt: 1 },
-    { id: 'a-card', name: t('Карта'), emoji: '💳', color: '#3b82f6', currency: cur, initial: 0, order: 1, updatedAt: 1 },
+    { id: 'a-card', name: t('Карта@@bank'), emoji: '💳', color: '#3b82f6', currency: cur, initial: 0, order: 1, updatedAt: 1 },
   ];
 }
 
@@ -339,7 +340,7 @@ export function normalizeFinance(raw: Partial<FinanceData> | undefined | null): 
 
 export const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t('Апрель'), t('Май'), t('Июнь'), t('Июль'), t('Август'), t('Сентябрь'), t('Октябрь'), t('Ноябрь'), t('Декабрь')];
 export const MONTHS_GEN = [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')];
-export const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('май'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
+export const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('май@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
 export const WD_SHORT = [t('вс'), t('пн'), t('вт'), t('ср'), t('чт'), t('пт'), t('сб')];
 
 export const monthKey = (ymd: string) => ymd.slice(0, 7);
@@ -366,16 +367,18 @@ export function monthTitle(ymd: string): string {
   return MONTHS[d.getMonth()] + y;
 }
 
-/** «5 октября» / «5 октября 2025» */
+/** «5 октября» / «5 октября 2025» / «2025 ж. 5 қазан» */
 export function dateLong(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  if (isKk) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_GEN[d.getMonth()]} ${d.getDate()}${y && ',' + y}`;
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${y}`;
 }
 export function dateShort(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : '';
+  if (isKk) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${y && ` '${y.trim()}`}`;
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${y}`;
 }

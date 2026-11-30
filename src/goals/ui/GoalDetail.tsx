@@ -27,10 +27,11 @@ import { SavingsBlock } from './Savings';
 import { useFinance } from '../../finance/store';
 import { RelatedNotes } from '../../notes/ui/RelatedNotes';
 import { itemId } from '../../notes/brainDocs';
-import { LOCALE, t } from '../../i18n/index';
+import { t } from '../../i18n/index';
+import { fmtDateTime } from '../../i18n/dates';
 
 const dtFmt = (ms: number) =>
-  new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; goal: Goal; onClose: () => void; onEdit: () => void }) {
   const look = useTaskLookup();
@@ -315,7 +316,7 @@ function HistorySection({ goal }: { goal: Goal }) {
       </div>
       {items.length > 6 && (
         <button className="btn btn-sm btn-ghost" onClick={() => setAll(!all)}>
-          {all ? t('Свернуть') : t('Показать всё ({n})', { n: items.length })}
+          {all ? t('Свернуть@@list') : t('Показать всё ({n})', { n: items.length })}
         </button>
       )}
     </section>

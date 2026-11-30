@@ -4,6 +4,7 @@ import { CaretLeft, CaretRight, Clock, LockSimple, Meteor, Planet, Play, Trophy,
 import { durationLabel, type TasksData } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { LOCALE, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { PlanetCanvas, PlanetThumb } from './PlanetCanvas';
 import { buildGalaxy, galaxyLayout, galaxyStats, hash2, hoursLeft, periodRange, planetName, planetTraits, PLANETS, planetType, rng, totalMinutes, type GalaxyItem, type Period, type PlanetId } from './planets';
 import { asteroidSprite, forgetSprites, paintStars, planetSprite, reducedMotion, shadowSprite, SPRITE_PAD } from './render';
@@ -31,7 +32,7 @@ function readPeriod(): Period {
   }
 }
 
-const fmt = (ymd: string, o: Intl.DateTimeFormatOptions) => fromYmd(ymd).toLocaleDateString(LOCALE, o);
+const fmt = (ymd: string, o: Intl.DateTimeFormatOptions) => fmtDate(fromYmd(ymd), o);
 
 function periodLabel(kind: Period, from: string, to: string, today: string): string {
   if (kind === 'all') return t('Всё время');
@@ -241,7 +242,7 @@ function PlanetCard({ item, task, onClose }: { item: GalaxyItem; task: string; o
         <dl>
           <dt>{t('Дата')}</dt>
           <dd>
-            {at.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}, {at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}
+            {fmtDate(at, { day: 'numeric', month: 'long', year: 'numeric' })}, {at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}
           </dd>
           <dt>{t('Фокус')}</dt>
           <dd>{durationLabel(item.minutes)}</dd>
