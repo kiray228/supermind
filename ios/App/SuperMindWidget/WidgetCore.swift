@@ -690,7 +690,7 @@ struct SmLayout: Equatable {
                 head = 16 * k
                 more = 14 * k
                 rowMin = 22 * k
-                rowMax = 48 * k
+                rowMax = 66 * k
                 rings = 0
                 habit = 0
                 bar = 0
@@ -805,7 +805,7 @@ struct SmLayout: Equatable {
         }
         if out.more > 0 { return out }
         if q.size == .small {
-            out.calm = n > 0 && spare >= 52 * q.scale
+            out.calm = n > 0 && spare >= 48 * q.scale
             return out
         }
 
@@ -821,10 +821,14 @@ struct SmLayout: Equatable {
         }
         // высота строки может быть 0, если места нет совсем: делить на неё нельзя
         if q.later > 0, out.row > 0 {
-            let k = min(q.later, Int((spare - m.head) / out.row))
+            // строки могут стать ниже (не ниже удобной высоты), чтобы место внизу не пустовало
+            let comfy = min(out.row, (q.size == .large ? 38 : 30) * q.scale)
+            let room = Double(n) * out.row + spare - m.head
+            let k = min(q.later, Int(room / comfy) - n)
             if k > 0 {
                 out.later = k
-                spare -= m.head + Double(k) * out.row
+                out.row = min(out.row, room / Double(n + k))
+                spare = room - Double(n + k) * out.row
             }
         }
         if q.chips > 0, !q.bar {

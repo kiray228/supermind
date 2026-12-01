@@ -263,7 +263,7 @@ struct HabitButton: View {
                 .foregroundStyle(d.done ? Color.secondary : Color.primary)
             if d.target > 1 {
                 Text(amount)
-                    .font(.system(size: (font - 2) * scale)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: (font - 2) * scale)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }

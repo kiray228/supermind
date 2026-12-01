@@ -243,18 +243,33 @@ struct UndoBar: View {
     var height: CGFloat = 36
 
     var body: some View {
-        HStack(spacing: 8) {
+        // подпись не влезла: на высокой полоске — в две строки, на низкой — стрелка вместо слова
+        let tall = height >= 34
+        ViewThatFits(in: .horizontal) {
+            bar(word: true, lines: 1)
+            bar(word: tall, lines: tall ? 2 : 1)
+        }
+    }
+
+    private func bar(word: Bool, lines: Int) -> some View {
+        let undo = L(l, "Отменить", "Undo", "Болдырмау")
+        return HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(Color.green)
-            Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).font(.system(size: lines > 1 ? 12 : 13, weight: .medium)).lineLimit(lines).minimumScaleFactor(0.75)
+                .multilineTextAlignment(.leading)
             Spacer(minLength: 4)
             Button(intent: UndoIntent(kind: kind, uid: uid)) {
-                Text(L(l, "Отменить", "Undo", "Болдырмау"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 10)
-                    .frame(height: height - 6)
-                    .plate(radius: 9)
+                Group {
+                    if word {
+                        Text(undo).lineLimit(1).fixedSize().padding(.horizontal, 10)
+                    } else {
+                        Image(systemName: "arrow.uturn.backward").frame(width: 40)
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .frame(height: height - 6)
+                .plate(radius: 9)
+                .accessibilityLabel(undo)
             }
             .buttonStyle(.plain)
         }

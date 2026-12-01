@@ -440,6 +440,13 @@ enum Checks {
         let middle = SmLayout.make(In(size: .medium, height: 138, today: 1, chips: 4))
         equal([middle.chipRows, middle.chipCols], [2, 2], "средний с одной задачей: частые задачи вместо пустоты")
         check(SmLayout.make(In(size: .small, height: 116, today: 1)).calm, "маленький с одной задачей: спокойная подпись")
+        // большой виджет маленького iPhone: 324 − поля 32 − шапка 36
+        let low = In(size: .large, height: 256, today: 1, later: 3, habits: 3)
+        let next = SmLayout.make(low)
+        check(next.habitRows == 2 && next.later == 2, "следующие дни: видно две задачи, а не одна")
+        check(next.row >= 38 && 256 - next.used(low) < 1, "следующие дни: внизу не пусто")
+        let pair = SmLayout.make(In(size: .small, height: 116, today: 2))
+        check(pair.row >= 56, "маленький с двумя задачами: названия в две строки")
         let trimmed = SmLayout.make(In(size: .large, height: big, overdue: 2, today: 2, hidden: 5))
         equal([trimmed.overdue, trimmed.today, trimmed.more], [2, 2, 5], "урезанный список: «Ещё 5»")
         // места нет совсем (система прикидывает вид на нулевом размере) — без деления на ноль

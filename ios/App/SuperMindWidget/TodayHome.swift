@@ -389,7 +389,7 @@ struct TaskRow: View {
         // на маленьком важнее название: дату просрочки заменяет заголовок или красный текст, время в высокой строке — под названием
         let late = size == .small && (t.d ?? day) < day
         let below = size == .small && !late && height >= 44 * scale
-        let lines = height >= (below ? 64 : 44) * scale ? 2 : 1
+        let lines = height >= (below ? 56 : 44) * scale ? 2 : 1
         HStack(spacing: 0) {
             Button(intent: CompleteTaskIntent(id: t.id, date: t.d ?? day)) {
                 Image(systemName: "circle")
@@ -473,7 +473,7 @@ struct QuickGrid: View {
                                     Image(systemName: "plus").font(.system(size: font - 2, weight: .bold)).foregroundStyle(Color.accentColor).widgetAccentable()
                                     Text(titles[i])
                                         .font(.system(size: font, weight: .medium))
-                                        .lineLimit(cell >= 34 ? 2 : 1)
+                                        .lineLimit(cell >= font * 2.1 ? 2 : 1)
                                         .minimumScaleFactor(0.75)
                                         .multilineTextAlignment(.leading)
                                         .frame(maxWidth: .infinity, alignment: .leading)
