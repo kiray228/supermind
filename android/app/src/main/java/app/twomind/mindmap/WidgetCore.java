@@ -101,9 +101,10 @@ final class WidgetCore {
 
     private static final String[] MONTHS_RU = { "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек" };
     private static final String[] MONTHS_EN = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-    private static final String[] MONTHS_KK = { "қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел" };
+    /** Сокращения — как в приложении: с точкой */
+    static final String[] MONTHS_KK = { "қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел." };
 
-    /** Короткая дата строки: «27 ноя», «Nov 27», «27 қар» */
+    /** Короткая дата строки: «27 ноя», «Nov 27», «27 қар.» */
     static String shortDate(String ymd, String lang) {
         if (!isDate(ymd)) return ymd == null ? "" : ymd;
         int m = Integer.parseInt(ymd.substring(5, 7)) - 1;
@@ -150,6 +151,25 @@ final class WidgetCore {
         List<String> ids = new ArrayList<>();
         for (Task t : tasks) if (!t.date.isEmpty() && t.date.compareTo(today) < 0) ids.add(t.id);
         return ids;
+    }
+
+    // ---------- Виджет «Календарь» ----------
+
+    /** Повтор выполненной в виджете задачи скрыть: по сегодня и её день (taskDay); следующие повторы серии остаются */
+    static boolean agendaDone(String day, String taskDay, String today) {
+        return day.compareTo(today) <= 0 || day.equals(taskDay);
+    }
+
+    /** Добавлена или перенесена в виджете: в повестке приложения на этот день её ещё может не быть */
+    static boolean agendaAdds(Task t, String today, String last) {
+        return (t.id.startsWith("w-") || !t.date.equals(t.origDate)) && t.date.compareTo(today) >= 0 && t.date.compareTo(last) <= 0;
+    }
+
+    /** Место в повестке — как в приложении: по дню, без времени — перед делами со временем, потом по времени */
+    static int agendaIndex(List<String> days, List<String> times, String day, String time) {
+        int i = 0;
+        while (i < days.size() && (days.get(i).compareTo(day) < 0 || (days.get(i).equals(day) && times.get(i).compareTo(time) <= 0))) i++;
+        return i;
     }
 
     // ---------- Сколько строк помещается ----------

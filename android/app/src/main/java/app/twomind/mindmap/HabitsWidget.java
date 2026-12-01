@@ -160,7 +160,7 @@ public class HabitsWidget extends AppWidgetProvider {
         if (rows != null) for (Row r : rows) if (r.done()) done++;
 
         rv.setTextViewText(R.id.w_hb_date, total > 0 && done == total ? Lang.t(ctx, "Всё выполнено 🎉", "All done 🎉", "Бәрі орындалды 🎉")
-            : SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", now)));
+            : SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", now)));
         rv.setTextViewText(R.id.w_hb_title, Lang.str(ctx, R.string.w_habits_title));
         rv.setViewVisibility(R.id.w_hb_count, total > 0 ? View.VISIBLE : View.GONE);
         rv.setViewVisibility(R.id.w_hb_ring, total > 0 ? View.VISIBLE : View.GONE);

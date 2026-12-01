@@ -56,6 +56,8 @@ public class QuickEntryActivity extends AppCompatActivity {
     private String uid, own;
     /** выбранный день задачи (DATE_KEYS) или id категории траты; пусто — не выбрано */
     private String choice = "";
+    /** счёт, который показан в окне: пока оно открыто, данные могли обновиться */
+    private String acc = "";
     private int dec;
     private String zero = "0";
     private EditText input, note;
@@ -261,6 +263,7 @@ public class QuickEntryActivity extends AppCompatActivity {
         label.setText(Lang.t(this, "Сумма", "Amount", "Сома"));
         label.setLabelFor(R.id.q_amount);
 
+        acc = add.optString("acc");
         String name = add.optString("an");
         if (!name.isEmpty()) {
             TextView account = findViewById(R.id.q_account);
@@ -353,7 +356,7 @@ public class QuickEntryActivity extends AppCompatActivity {
                 action = TodayWidget.newAction("add_tx", uid)
                     .put("amount", amount.doubleValue())
                     .put("categoryId", choice)
-                    .put("accountId", addData(data) != null ? addData(data).optString("acc") : "")
+                    .put("accountId", acc)
                     .put("date", today)
                     .put("time", String.format(Locale.US, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
                 String text = WidgetCore.clean(note.getText().toString(), WidgetCore.MAX_NOTE);

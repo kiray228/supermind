@@ -93,8 +93,46 @@ public class WidgetCoreTest {
     public void shortDates() {
         assertEquals("27 ноя", WidgetCore.shortDate("2026-11-27", "ru"));
         assertEquals("Nov 7", WidgetCore.shortDate("2026-11-07", "en"));
-        assertEquals("1 қаң", WidgetCore.shortDate("2026-01-01", "kk"));
+        assertEquals("27 қар.", WidgetCore.shortDate("2026-11-27", "kk"));
+        assertEquals("1 мам.", WidgetCore.shortDate("2026-05-01", "kk"));
         assertEquals("2026-13-01", WidgetCore.shortDate("2026-13-01", "ru"));
+    }
+
+    @Test
+    public void agendaHidesCompletedDayOnly() {
+        assertTrue("сегодня и раньше", WidgetCore.agendaDone("2026-12-01", "2026-11-30", "2026-12-01"));
+        assertTrue("будущая задача — её день", WidgetCore.agendaDone("2026-12-03", "2026-12-03", "2026-12-01"));
+        assertFalse("следующий повтор серии остаётся", WidgetCore.agendaDone("2026-12-04", "2026-12-03", "2026-12-01"));
+        assertFalse("выполнили просроченную — завтрашний повтор остаётся", WidgetCore.agendaDone("2026-12-02", "2026-11-30", "2026-12-01"));
+        assertFalse("дня задачи нет в данных", WidgetCore.agendaDone("2026-12-02", null, "2026-12-01"));
+    }
+
+    @Test
+    public void agendaAddsNewAndMovedTasks() {
+        String today = "2026-12-01", last = "2026-12-14";
+        WidgetCore.Task t = task("a", "2026-11-28", "09:00", 1);
+        assertFalse("просроченной в повестке нет", WidgetCore.agendaAdds(t, today, last));
+        WidgetCore.move(Arrays.asList(t), Arrays.asList("a"), today);
+        assertTrue("перенесена на сегодня", WidgetCore.agendaAdds(t, today, last));
+        assertFalse("перенесли вчера", WidgetCore.agendaAdds(t, "2026-12-02", last));
+        WidgetCore.Task same = task("b", today, "", 0);
+        assertFalse("эту прислало приложение", WidgetCore.agendaAdds(same, today, last));
+        WidgetCore.Task w = task("w-1", "2026-12-14", "", 0);
+        assertTrue("добавлена в виджете", WidgetCore.agendaAdds(w, today, last));
+        assertFalse("дальше последнего дня", WidgetCore.agendaAdds(w, today, "2026-12-13"));
+    }
+
+    @Test
+    public void agendaOrderIsTheSameAsInTheApp() {
+        List<String> days = Arrays.asList("2026-12-01", "2026-12-01", "2026-12-01", "2026-12-03");
+        List<String> times = Arrays.asList("", "09:00", "18:30", "08:00");
+        assertEquals("без времени — перед делами со временем", 1, WidgetCore.agendaIndex(days, times, "2026-12-01", ""));
+        assertEquals(1, WidgetCore.agendaIndex(days, times, "2026-12-01", "08:15"));
+        assertEquals("то же время — после", 2, WidgetCore.agendaIndex(days, times, "2026-12-01", "09:00"));
+        assertEquals(3, WidgetCore.agendaIndex(days, times, "2026-12-01", "20:00"));
+        assertEquals("день между другими", 3, WidgetCore.agendaIndex(days, times, "2026-12-02", "07:00"));
+        assertEquals(4, WidgetCore.agendaIndex(days, times, "2026-12-04", ""));
+        assertEquals(0, WidgetCore.agendaIndex(new ArrayList<>(), new ArrayList<>(), "2026-12-01", ""));
     }
 
     private static WidgetCore.Task task(String id, String date, String time, int priority) {

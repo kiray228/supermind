@@ -594,7 +594,7 @@ public class TodayWidget extends AppWidgetProvider {
             nOver, nToday, mo.moreOverdue + mo.moreToday, mo.habitsTotal, mo.habits != null, mo.next.size());
 
         rv.setTextViewText(R.id.w_title, Lang.str(ctx, R.string.w_today_title));
-        rv.setTextViewText(R.id.w_date, SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", mo.now)));
+        rv.setTextViewText(R.id.w_date, SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", mo.now)));
         rv.setViewVisibility(R.id.w_date, p.date ? View.VISIBLE : View.GONE);
         rv.setTextViewText(R.id.w_count, total == 0 ? "" : String.valueOf(total));
         rv.setContentDescription(R.id.w_count, total == 0 ? "" : Lang.t(ctx, "Задач: ", "Tasks: ", "Тапсырмалар: ") + total);
@@ -614,6 +614,7 @@ public class TodayWidget extends AppWidgetProvider {
         if (p.sections && nToday > 0) rv.addView(R.id.w_list, header(ctx, Lang.str(ctx, R.string.w_today_title) + " · " + (nToday + mo.moreToday)));
         for (int i = 0; i < p.today; i++) rv.addView(R.id.w_list, row(ctx, mo, mo.tasks.get(i), p));
 
+        PendingIntent openTasks = activityIntent(ctx, 2, "open_view", null, "tasks");
         PendingIntent openHabits = activityIntent(ctx, 3, "open_view", null, "habits");
         boolean empty = nOver + nToday == 0;
         // данных нет или человек вышел из аккаунта (нет метки владельца)
@@ -624,6 +625,7 @@ public class TodayWidget extends AppWidgetProvider {
         if (p.calm || (empty && !center)) {
             RemoteViews note = new RemoteViews(pkg, R.layout.widget_today_note);
             setNote(note, R.id.w_note, empty ? none : Lang.t(ctx, "Больше дел на сегодня нет ☀️", "Nothing else today ☀️", "Бүгінге басқа тапсырма жоқ ☀️"), p.roomy);
+            note.setOnClickPendingIntent(R.id.w_note, openTasks);
             rv.addView(R.id.w_list, note);
         }
         if (p.habits > 0) {
@@ -650,7 +652,6 @@ public class TodayWidget extends AppWidgetProvider {
         rv.setViewVisibility(R.id.w_more, p.more > 0 ? View.VISIBLE : View.GONE);
         if (p.more > 0) rv.setTextViewText(R.id.w_more, Lang.t(ctx, "Ещё ", "", "Тағы ") + p.more + Lang.t(ctx, " →", " more →", " →"));
 
-        PendingIntent openTasks = activityIntent(ctx, 2, "open_view", null, "tasks");
         rv.setOnClickPendingIntent(R.id.w_add, QuickEntryActivity.canAddTask(mo.data)
             ? QuickEntryActivity.intent(ctx, QuickEntryActivity.TASK) : activityIntent(ctx, 1, "quick_add", null, null));
         rv.setOnClickPendingIntent(R.id.w_mic, activityIntent(ctx, 7, "voice", null, null));

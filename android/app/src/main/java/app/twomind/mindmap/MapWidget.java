@@ -85,7 +85,7 @@ public class MapWidget extends AppWidgetProvider {
         if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена сегодня в ", "edited today at ", "бүгін өзгертілді, ") + SmWidgets.fmt(ctx, "HH:mm", "HH:mm", c);
         now.add(Calendar.DAY_OF_MONTH, -1);
         if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена вчера", "edited yesterday", "кеше өзгертілді");
-        // по-казахски глагол в конце: «19 қар өзгертілді»
+        // по-казахски глагол в конце: «19 қар. өзгертілді»
         if (Lang.kk(ctx)) return SmWidgets.fmt(ctx, "d MMM", "MMM d", c) + " өзгертілді";
         return Lang.t(ctx, "изменена ", "edited ") + SmWidgets.fmt(ctx, "d MMM", "MMM d", c);
     }

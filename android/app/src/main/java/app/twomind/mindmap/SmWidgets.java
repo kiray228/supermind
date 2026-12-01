@@ -12,6 +12,7 @@ import org.json.JSONObject;
 
 import java.text.DateFormatSymbols;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -59,15 +60,11 @@ final class SmWidgets {
 
     /** Дата на языке приложения: свой шаблон для русского (и казахского) и английского (по-английски месяц впереди: «Mon, Nov 3») */
     static String fmt(Context ctx, String ruPattern, String enPattern, Calendar c) {
-        return fmt(ctx, ruPattern, enPattern, ruPattern, c);
-    }
-
-    /** То же со своим шаблоном для казахского (по-казахски день недели в конце: «19 қараша, сәрсенбі») */
-    static String fmt(Context ctx, String ruPattern, String enPattern, String kkPattern, Calendar c) {
         String lang = Lang.code(ctx);
         if ("kk".equals(lang)) {
             // названия — свои: в данных ICU на части устройств казахского нет; L (отдельный месяц) — как M
-            return new SimpleDateFormat(kkPattern.replace('L', 'M'), kkSymbols()).format(c.getTime()).replace(".", "");
+            // точка в сокращении месяца остаётся, как в приложении: «27 қар.»
+            return new SimpleDateFormat(ruPattern.replace('L', 'M'), kkSymbols()).format(c.getTime());
         }
         return new SimpleDateFormat("en".equals(lang) ? enPattern : ruPattern, Lang.locale(ctx)).format(c.getTime()).replace(".", "");
     }
@@ -80,10 +77,12 @@ final class SmWidgets {
         if (s != null) return s;
         s = new DateFormatSymbols(Lang.KZ);
         s.setMonths(new String[] {"қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан", ""});
-        s.setShortMonths(new String[] {"қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел", ""});
+        String[] months = Arrays.copyOf(WidgetCore.MONTHS_KK, 13);
+        months[12] = "";
+        s.setShortMonths(months);
         // индекс 1 — воскресенье (Calendar.SUNDAY)
         s.setWeekdays(new String[] {"", "жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"});
-        s.setShortWeekdays(new String[] {"", "жс", "дс", "сс", "ср", "бс", "жм", "сб"});
+        s.setShortWeekdays(new String[] {"", "жс", "дс", "сс", "ср", "бс", "жм", "сн"});
         kkSymbols = s;
         return s;
     }
