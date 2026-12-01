@@ -235,7 +235,7 @@ struct TodayHome: View {
     private func doneTitle(_ ui: SmUi) -> String {
         if size == .medium, !ui.tomorrow {
             // места мало: галочка слева уже говорит, что готово
-            return ui.what == "move_overdue" ? L(l, "Перенесено: \(ui.text)", "Moved: \(ui.text)", "Ауысты: \(ui.text)") : ui.text
+            return ui.what == "move_overdue" ? L(l, "Перенесено: \(ui.text)", "Moved: \(ui.text)", "Ауыстырылды: \(ui.text)") : ui.text
         }
         if ui.what == "move_overdue" {
             return L(l, "Перенесено на сегодня: \(ui.text)", "Moved to today: \(ui.text)", "Бүгінге ауыстырылды: \(ui.text)")
