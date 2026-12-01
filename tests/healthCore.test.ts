@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { autoMarks, bedtimeGoal, fmtSleep, sleepGoal, sleepMinutes, stepsGoal, fellAsleepAt, type HealthDay } from '../src/health/healthCore.ts';
 import en from '../src/i18n/en/index.ts';
+import kk from '../src/i18n/kk/index.ts';
+import './tsResolve.ts';
 import type { Habit } from '../src/types.ts';
+
+const { HABIT_LIBRARY } = await import('../src/habits/library.ts');
 
 const iso = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
 const habit = (name: string, extra: Partial<Habit> = {}): Habit => ({ id: name, name, color: '#000', ...extra }) as Habit;
@@ -64,4 +68,172 @@ test('отметки: шаги в день шагов, сон — в день п
   const late = autoMarks(hs, { ...data, asleepAt: { '2026-11-19': new Date(2026, 10, 18, 23, 40).getTime() } }, '2026-11-19', prev);
   assert.ok(!late.some(([h]) => h.name.startsWith('Лечь')));
   assert.equal(fmtSleep(445), '7 ч 25 мин');
+});
+
+test('казахские названия: шаги', () => {
+  const steps: [string, number | null][] = [
+    ['10 000 қадам', 10000],
+    ['Күніне 8000 қадам жүру', 8000],
+    ['Қадам саны: 12.500', 12500],
+    ['10 мың қадам', 10000],
+    ['Күніне кемінде 7500 қадам', 7500],
+    ['6000-8000 қадам жүру', 6000],
+    ['8-10 мың қадам', 8000],
+    ['Он мың қадам', 10000],
+    ['10 мын кадам журу', 10000],
+    ['8к қадам', 8000],
+    ['30 күн бойы 8000 қадам', 8000],
+    ['👣 Қадамдар', 10000],
+    ['Күнделікті қадам', 10000],
+    ['Мақсатқа бір қадам', null],
+    ['Күн сайын мақсатқа бір қадам', null],
+    ['Күнделікті қадам жасау', null],
+    ['Серуен', null],
+  ];
+  for (const [name, want] of steps) assert.equal(stepsGoal(habit(name)), want, name);
+});
+
+test('казахские названия: лечь до … и сколько спать не путаются', () => {
+  // [название, лечь до (мин), спать (мин)]
+  const list: [string, number | null, number | null][] = [
+    ['23:00-ге дейін ұйықтау', 23 * 60, null],
+    ['23.30-ға дейін ұйықтау', 23 * 60 + 30, null],
+    ['Ұйықтау 22:30-ға дейін', 22 * 60 + 30, null],
+    ['Сағат 23-ке дейін ұйқыға жату', 23 * 60, null],
+    ['Сағат 23-тен кешіктірмей жату', 23 * 60, null],
+    ['23:00-ден кеш жатпау', 23 * 60, null],
+    ['Түнгі он бір жарымға дейін ұйықтау', 23 * 60 + 30, null],
+    ['Түн ортасына дейін ұйықтау', 24 * 60, null],
+    ['23:00-ге дейин уйыктау', 23 * 60, null],
+    ['Кешкі сағат 11-де жату', 23 * 60, null],
+    ['Кешкі 10:30-ға дейін төсекке жату', 22 * 60 + 30, null],
+    ['Түнгі 12-ге дейін ұйықтау', 24 * 60, null],
+    ['Отбой кешкі 10:30-да', 22 * 60 + 30, null],
+    ['00:30-ға дейін ұйықтау', 24 * 60 + 30, null],
+    ['8 сағат ұйқы', null, 480],
+    ['Күніне 7,5 сағат ұйықтау', null, 450],
+    ['Ұйқы 7 сағат 30 минут', null, 450],
+    ['8 сағаттан кем ұйықтамау', null, 480],
+    ['Түнде 8 сағат ұйықтау', null, 480],
+    ['7 жарым сағат ұйықтау', null, 450],
+    ['7–8 сағат ұйықтау', null, 420],
+    ['30 күн бойы 8 сағат ұйықтау', null, 480],
+    ['Ұйқыны қандыру', null, 420],
+    ['Жақсы ұйықтау', null, 420],
+    ['😴 Ұйқы', null, 420],
+  ];
+  for (const [name, bed, sleep] of list) {
+    assert.equal(bedtimeGoal(habit(name)), bed, name);
+    assert.equal(sleepGoal(habit(name)), sleep, name);
+  }
+});
+
+test('казахские названия: похожее, но не про свой ночной сон — не отмечается', () => {
+  for (const name of [
+    'Ұйықтар алдында экранға қарамау',
+    'Ұйқы алдында 22:00-де кітап оқу',
+    'Ұйықтамас бұрын 22:00-де кітап оқу',
+    'Жатар алдында телефон ұстамау',
+    'Ұйқыдан 3 сағат бұрын тамақ ішпеу',
+    'Ұйықтардан 3 сағат бұрын тамақтанбау',
+    'Ұйқыға 3 сағат қалғанда тамақ ішпеу',
+    'Ұйқыдан кейін су ішу',
+    'Баланы 21:00-ге дейін ұйықтату',
+    'Күндіз ұйықтамау',
+    'Күндіз 3 сағат ұйықтау',
+    '8 сағаттан артық ұйықтамау',
+    'Жақсы ұйықтау үшін серуендеу',
+    'Ұйқы күнделігі',
+    'Ерте ұйықтау',
+    'Ерте жату',
+    '7:00-ге дейін ұйықтау',
+    'Сағат 8-ге дейін ұйықтау',
+    '7:00-де ояну',
+    'Жаттығу 21:00',
+    '21:00-де жаттығу',
+    '22:00-де жатып кітап оқу',
+    'Тамақтан кейін 1000 қадам',
+    'Кешке 3000 қадам жүру',
+    'Әр сағат сайын 1500 қадам',
+    'Аптасына 70 000 қадам',
+    '+2000 қадам',
+    '10 000 қадамнан аспау',
+    'Жаңа 2026 жылға қадам',
+    '10 000 қадам жүріп, 2 литр су ішу',
+    '8 сағат ұйқы + 10 000 қадам',
+    '22:00-де ұйқыға дайындалу',
+    'Ұйқыға шейін 22:00-де кітап оқу',
+    'Бала 21:00-де ұйықтауы керек',
+    'Бөбектің ұйқысы 10 сағат',
+    '21:00-де телефонды өшіріп, 23:00-де ұйықтау',
+    '23:00-ден 7:00-ге дейін ұйықтау',
+    '23:00-ден кейін ұйықтау',
+    '4:00-ге дейін ұйықтау',
+    '01.12-ден бастап ерте ұйықтау',
+    'Еденде 22:00-де 10 минут жату',
+    'Ұйқы 8 сағаттан аспау',
+    'Ұйқыны 7 сағатқа азайту',
+    'Түсте 3 сағат ұйықтау',
+    'Жұмыстан кейін 3 сағат ұйықтау',
+    'Ұйқым қанша болды?',
+    'Жақсы ұйқы туралы кітап оқу',
+    'Түскі сон',
+    'Тамақтан сон серуендеу',
+    'Ұшагымды жинау',
+  ]) {
+    assert.deepEqual([stepsGoal(habit(name)), bedtimeGoal(habit(name)), sleepGoal(habit(name))], [null, null, null], name);
+  }
+});
+
+test('библиотека привычек: на трёх языках отмечаются одни и те же', () => {
+  const goals = (name: string) => [stepsGoal(habit(name)), bedtimeGoal(habit(name)), sleepGoal(habit(name))];
+  const auto: string[] = [];
+  for (const { name } of HABIT_LIBRARY) {
+    const ru = goals(name);
+    assert.ok(en[name] && kk[name], name);
+    assert.deepEqual(goals(en[name]), ru, en[name]);
+    assert.deepEqual(goals(kk[name]), ru, kk[name]);
+    if (ru.some((x) => x != null)) auto.push(name);
+  }
+  assert.deepEqual(auto, ['Лечь спать до 23:00', '10 000 шагов']);
+});
+
+test('примеры из подсказки «Здоровья» на казахском отмечаются сами', () => {
+  const hint = Object.entries(kk).find(([k]) => k.startsWith('Шаги и сон читаются из {name}'))![1];
+  const names = [...hint.matchAll(/«([^»]+)»/g)].map((m) => m[1]);
+  const hs = names.map((n) => habit(n));
+  assert.equal(hs.length, 3);
+  const data: HealthDay = {
+    steps: { '2026-11-19': 12000 },
+    sleep: { '2026-11-19': 8 * 60 + 5 },
+    asleepAt: { '2026-11-19': new Date(2026, 10, 18, 22, 50).getTime() },
+  };
+  assert.deepEqual(autoMarks(hs, data, '2026-11-19', prev).map(([h]) => h.name).sort(), [...names].sort());
+  const bad: HealthDay = { steps: { '2026-11-19': 9000 }, sleep: { '2026-11-19': 7 * 60 }, asleepAt: { '2026-11-19': new Date(2026, 10, 18, 23, 40).getTime() } };
+  assert.deepEqual(autoMarks(hs, bad, '2026-11-19', prev), []);
+});
+
+test('русские и английские названия — по прежним правилам, украинское «і» им не мешает', () => {
+  const list: [string, number | null, number | null, number | null][] = [
+    ['8к шагов в день', 8000, null, null],
+    ['500 шагов', 500, null, null],
+    ['10,000 steps', 10000, null, null],
+    ['Сон 8 часов', null, null, 480],
+    ['Sleep 8 hours', null, null, 480],
+    ['Отбой в 23:15', null, 23 * 60 + 15, null],
+    ['Asleep by 23', null, 23 * 60, 420],
+    ['Сон 8 годин і спокій', null, null, 480],
+  ];
+  for (const [name, steps, bed, sleep] of list) assert.deepEqual([stepsGoal(habit(name)), bedtimeGoal(habit(name)), sleepGoal(habit(name))], [steps, bed, sleep], name);
+});
+
+test('очень длинное название не подвешивает приложение', () => {
+  for (const part of ['жат', 'ұйқы ', '1', '1.', '1 000 ', '8 сағат ', '23:00-ге ', 'күн сайын ']) {
+    const h = habit('ұйқы ' + part.repeat(5000).slice(0, 5000));
+    const t0 = performance.now();
+    stepsGoal(h);
+    bedtimeGoal(h);
+    sleepGoal(h);
+    assert.ok(performance.now() - t0 < 500, part);
+  }
 });

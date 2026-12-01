@@ -5,6 +5,7 @@
 import type { Habit } from '../types';
 // путь с .ts: файл проверяется тестами node без сборщика
 import { t } from '../i18n/index.ts';
+import { kkBedtime, kkSleep, kkSteps } from './healthKk.ts';
 
 export interface SleepPiece {
   startDate: string;
@@ -74,6 +75,9 @@ export function fellAsleepAt(samples: SleepPiece[], ymd: string): number | null 
 
 const lower = (h: Pick<Habit, 'name'>) => h.name.trim().toLowerCase();
 
+/** Казахские буквы (без «і»: она есть и в украинском) или слово «кешкі»: такое название — только по строгим правилам healthKk («түскі сон» — не ночной) */
+const KK = /[әғқңөұүһ]|кешкі/;
+
 /** Число из названия: «10 000 шагов», «8к шагов», «Сон 7,5 часов» */
 function numberIn(name: string): number | null {
   const m = name.replace(/(\d)[\s ,](?=\d{3}\b)/g, '$1').match(/(\d+(?:[.,]\d+)?)\s*(к|k|тыс)?/i);
@@ -85,7 +89,7 @@ function numberIn(name: string): number | null {
 /** Привычка про шаги → сколько шагов нужно (по умолчанию 10 000) */
 export function stepsGoal(h: Pick<Habit, 'name'>): number | null {
   const name = lower(h);
-  if (!/(^|[^а-яё])шаг|steps/.test(name)) return null;
+  if (KK.test(name) || !/(^|[^а-яё])шаг|steps/.test(name)) return kkSteps(name);
   const n = numberIn(name);
   return n && n >= 100 ? Math.round(n) : 10_000;
 }
@@ -93,8 +97,9 @@ export function stepsGoal(h: Pick<Habit, 'name'>): number | null {
 /** Привычка «спать N часов» / «высыпаться» → минут сна (по умолчанию 7 ч) */
 export function sleepGoal(h: Pick<Habit, 'name'>): number | null {
   const name = lower(h);
+  if (KK.test(name)) return kkSleep(name);
   if (/лечь|ложиться|отбой|(^|[^a-z])bed([^a-z]|$)/.test(name)) return null;
-  if (!/(^|[^а-яё])(сон|сна|спать|высып)|sleep/.test(name)) return null;
+  if (!/(^|[^а-яё])(сон|сна|спать|высып)|sleep/.test(name)) return kkSleep(name);
   if (/перед сном|без экран|без телефон/.test(name)) return null;
   const n = numberIn(name);
   return Math.round((n && n >= 3 && n <= 14 ? n : 7) * 60);
@@ -103,7 +108,7 @@ export function sleepGoal(h: Pick<Habit, 'name'>): number | null {
 /** Привычка «лечь спать до 23:00» → крайний срок в минутах от полуночи (после полуночи — +24 ч) */
 export function bedtimeGoal(h: Pick<Habit, 'name' | 'time'>): number | null {
   const name = lower(h);
-  if (!/(лечь|ложиться|отбой|уснуть|заснуть|(^|[^a-z])bed([^a-z]|$)|asleep)/.test(name)) return null;
+  if (KK.test(name) || !/(лечь|ложиться|отбой|уснуть|заснуть|(^|[^a-z])bed([^a-z]|$)|asleep)/.test(name)) return kkBedtime(name);
   const m = name.match(/(\d{1,2})[:.](\d{2})/) ?? name.match(/(?:до|by|before)\s+(\d{1,2})(?!\d)/);
   if (!m) return null;
   const hh = +m[1];
