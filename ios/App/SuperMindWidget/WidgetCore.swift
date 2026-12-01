@@ -56,6 +56,10 @@ enum SmDates {
     private static let weekEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     private static let weekKk = ["Жексенбі", "Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма", "Сенбі"]
 
+    private static let wdRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
+    private static let wdEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let wdKk = ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сн"]
+
     private static func pick<T>(_ lang: String, _ ru: T, _ en: T, _ kk: T) -> T {
         lang == "en" ? en : lang == "kk" ? kk : ru
     }
@@ -83,9 +87,14 @@ enum SmDates {
     /// Число месяца: «30»
     static func number(_ day: String) -> String { parts(day).map { "\($0.d)" } ?? "" }
 
-    static func weekday(_ day: String, lang: String) -> String {
+    static func weekday(_ day: String, lang: String) -> String { name(day, pick(lang, weekRu, weekEn, weekKk)) }
+
+    /// «Пн», «Mon», «Дс»
+    static func weekdayShort(_ day: String, lang: String) -> String { name(day, pick(lang, wdRu, wdEn, wdKk)) }
+
+    private static func name(_ day: String, _ names: [String]) -> String {
         guard let p = parts(day), let date = cal.date(from: DateComponents(year: p.y, month: p.m, day: p.d, hour: 12)) else { return "" }
-        return pick(lang, weekRu, weekEn, weekKk)[cal.component(.weekday, from: date) - 1]
+        return names[cal.component(.weekday, from: date) - 1]
     }
 }
 

@@ -132,7 +132,7 @@ struct TodayHome: View {
                     .font(.system(size: 14 * k, weight: .bold))
                     .lineLimit(1)
                     .layoutPriority(1)
-                Text(week).font(.system(size: 10 * k, weight: .medium)).foregroundStyle(Color.red).lineLimit(1).minimumScaleFactor(0.6)
+                Text(SmDates.weekdayShort(day, lang: l.code)).font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(Color.red).lineLimit(1)
                 Spacer(minLength: 2)
                 if data.total > 0 {
                     Text("\(data.total)").font(.system(size: 14 * k, weight: .bold)).foregroundStyle(.secondary).layoutPriority(1)
@@ -181,15 +181,16 @@ struct TodayHome: View {
         let headers = lay.heads && lay.overdue > 0
         let none = input.overdue + input.today == 0
         let alone = none && lay.later == 0 && lay.chipRows == 0 && lay.habitRows == 0
+        let fill = none && !lay.calm
         return VStack(alignment: .leading, spacing: 0) {
             Group {
                 if none {
-                    empty(k, alone: alone, low: m.empty)
+                    empty(k, alone: alone, fill: fill, low: m.empty)
                 }
                 if headers {
                     overdueHead(data, k).frame(height: m.over)
                 }
-                rows(data.overdue.prefix(lay.overdue), lay.row, k)
+                rows(data.overdue.prefix(lay.overdue), lay.row, k, headed: headers)
                 if headers, lay.today > 0 {
                     head(L(l, "Сегодня", "Today", "Бүгін"), data.todayTotal, k).frame(height: m.head, alignment: .bottom)
                 }
@@ -215,7 +216,7 @@ struct TodayHome: View {
             }
             if lay.calm {
                 calm(k)
-            } else if !alone {
+            } else if !fill {
                 Spacer(minLength: 0)
             }
             if lay.rings {
@@ -232,6 +233,10 @@ struct TodayHome: View {
     private var headFont: Double { size == .large ? 13 : 11 }
 
     private func doneTitle(_ ui: SmUi) -> String {
+        if size == .medium, !ui.tomorrow {
+            // места мало: галочка слева уже говорит, что готово
+            return ui.what == "move_overdue" ? L(l, "Перенесено: \(ui.text)", "Moved: \(ui.text)", "Ауысты: \(ui.text)") : ui.text
+        }
         if ui.what == "move_overdue" {
             return L(l, "Перенесено на сегодня: \(ui.text)", "Moved to today: \(ui.text)", "Бүгінге ауыстырылды: \(ui.text)")
         }
@@ -274,14 +279,14 @@ struct TodayHome: View {
         }
     }
 
-    private func rows(_ tasks: ArraySlice<WTask>, _ row: Double, _ k: Double) -> some View {
+    private func rows(_ tasks: ArraySlice<WTask>, _ row: Double, _ k: Double, headed: Bool = false) -> some View {
         let list = Array(tasks)
         return ForEach(list.indices, id: \.self) { i in
-            TaskRow(t: list[i], day: day, l: l, height: row, size: size, scale: k, line: size == .large && i < list.count - 1)
+            TaskRow(t: list[i], day: day, l: l, height: row, size: size, scale: k, line: size == .large && i < list.count - 1, headed: headed)
         }
     }
 
-    private func empty(_ k: Double, alone: Bool, low: Double) -> some View {
+    private func empty(_ k: Double, alone: Bool, fill: Bool, low: Double) -> some View {
         let big = size == .large
         let icon: Double = big ? (alone ? 46 : 30) : (alone ? 26 : 16)
         let title: Double = big ? 16 : 13
@@ -305,7 +310,7 @@ struct TodayHome: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: CGFloat(low), maxHeight: alone ? .infinity : CGFloat(low))
+        .frame(minHeight: CGFloat(low), maxHeight: fill ? .infinity : CGFloat(low))
     }
 
     private func calm(_ k: Double) -> some View {
@@ -373,12 +378,18 @@ struct TaskRow: View {
     var scale = 1.0
     /// тонкая линия под строкой
     var line = false
+    /// строка под заголовком «Просрочено»
+    var headed = false
 
     var body: some View {
         // строки выше — текст крупнее
         let font: Double = TaskRow.fontSize(height / scale) * scale
         let circle: Double = max(8, min(size == .large ? 24 : 20, height - 6))
         let zone: CGFloat = size == .large ? 36 : size == .medium ? 32 : 26
+        // на маленьком важнее название: дату просрочки заменяет заголовок или красный текст, время в высокой строке — под названием
+        let late = size == .small && (t.d ?? day) < day
+        let below = size == .small && !late && height >= 44 * scale
+        let lines = height >= (below ? 64 : 44) * scale ? 2 : 1
         HStack(spacing: 0) {
             Button(intent: CompleteTaskIntent(id: t.id, date: t.d ?? day)) {
                 Image(systemName: "circle")
@@ -391,11 +402,16 @@ struct TaskRow: View {
             .buttonStyle(.plain)
             Link(destination: link("open_task", ["id": t.id])) {
                 HStack(spacing: 6) {
-                    Text(t.t)
-                        .font(.system(size: font))
-                        .lineLimit(height >= 44 * scale ? 2 : 1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    when(font)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(t.t)
+                            .font(.system(size: font))
+                            .foregroundStyle(late && !headed ? Color.red : Color.primary)
+                            .lineLimit(lines)
+                            .multilineTextAlignment(.leading)
+                        if below { when(font) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !late && !below { when(font) }
                 }
                 .frame(height: height)
                 .contentShape(Rectangle())

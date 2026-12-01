@@ -76,6 +76,9 @@ enum Checks {
         equal(SmDates.long(day, lang: "ru"), "30 ноября", "дата")
         equal(SmDates.weekday(day, lang: "ru"), "Понедельник", "день недели")
         equal(SmDates.weekday(day, lang: "kk"), "Дүйсенбі", "день недели kk")
+        equal(SmDates.weekdayShort(day, lang: "ru"), "Пн", "короткий день недели")
+        equal(SmDates.weekdayShort(day, lang: "kk"), "Дс", "короткий день недели kk")
+        equal(SmDates.weekdayShort("2026-12-05", lang: "kk"), "Сн", "суббота kk")
         let t = now.timeIntervalSince1970
         equal(SmDates.timeline(now, until: t + 120).count, 3, "панель закроется записью таймлайна")
         equal(SmDates.timeline(now, until: t - 1).count, 2, "истёкшая панель не нужна")

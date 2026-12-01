@@ -370,7 +370,7 @@ struct FinKeypad: View {
                             }
                         }
                         .frame(height: 30)
-                        cats(cols: left >= 165 ? 4 : 3, cell: nil, gap: 4)
+                        cats(cols: 3, cell: nil, gap: 4)
                         save(height: 29, font: 13)
                     }
                     .frame(width: left)
@@ -413,7 +413,10 @@ struct FinKeypad: View {
     }
 
     private func cats(cols: Int, cell: CGFloat?, gap: CGFloat) -> some View {
-        CatGrid(cats: add.cats, cols: cols, rows: 2, cell: cell, selected: ui.cat, uid: ui.uid, gap: gap) { "cat:" + $0 }
+        // выбранная на большом виджете категория видна и на среднем, где их меньше
+        var list = add.cats
+        if let i = list.firstIndex(where: { $0.id == ui.cat }), i >= cols * 2 { list.swapAt(i, cols * 2 - 1) }
+        return CatGrid(cats: list, cols: cols, rows: 2, cell: cell, selected: ui.cat, uid: ui.uid, gap: gap) { "cat:" + $0 }
     }
 
     private func keys(_ font: CGFloat) -> some View {
