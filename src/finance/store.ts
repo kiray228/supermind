@@ -80,8 +80,21 @@ const store = blobSync<FinanceData>({
   read: () => useFinance.getState().data,
   write: (data) => useFinance.setState({ data }),
   normalize: (raw) => normalizeFinance(raw),
-  onError: () => toast(t('Не удалось сохранить финансы')),
+  onError: () => {
+    saveFailed = true;
+    toast(t('Не удалось сохранить финансы'));
+  },
 });
+/** последняя запись не удалась: изменения есть только в памяти */
+let saveFailed = false;
+
+/** Сохранить сейчас; false — не удалось (траты из виджета тогда остаются в его журнале) */
+export async function saveFinanceNow(): Promise<boolean> {
+  if (saveFailed) store.schedule();
+  saveFailed = false;
+  await store.flush();
+  return !saveFailed;
+}
 
 /** Сохранить отложенные изменения (только если они есть) */
 export function flushFinance(): Promise<void> {

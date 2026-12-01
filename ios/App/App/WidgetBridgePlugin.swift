@@ -16,28 +16,20 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     static let group = "group.app.twomind.mindmap"
-    static let dataKey = "widget-json"
-    static let pendingKey = "widget-pending"
 
     @objc func update(_ call: CAPPluginCall) {
-        guard let json = call.getString("json"), let d = UserDefaults(suiteName: Self.group) else {
-            call.resolve()
-            return
+        if let json = call.getString("json") {
+            SmPending.update(json)
+            WidgetCenter.shared.reloadAllTimelines()
         }
-        d.set(json, forKey: Self.dataKey)
-        WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
 
     @objc func consumePending(_ call: CAPPluginCall) {
-        guard let d = UserDefaults(suiteName: Self.group) else {
-            call.resolve(["actions": []])
-            return
-        }
-        let raw = d.string(forKey: Self.pendingKey) ?? "[]"
-        d.removeObject(forKey: Self.pendingKey)
-        let list = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [Any] ?? []
-        call.resolve(["actions": list.map(Self.takeSharedImages)])
+        let list = SmPending.take()
+        // записи забраны — «Отменить» в виджетах больше нет
+        if list.contains(where: { $0["uid"] != nil }) { WidgetCenter.shared.reloadAllTimelines() }
+        call.resolve(["actions": list.map { Self.takeSharedImages($0) }])
     }
 
     /// «Поделиться» из расширения: картинки лежат в папке группы — перенести в папку приложения (Directory.Data),

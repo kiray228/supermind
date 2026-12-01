@@ -540,6 +540,8 @@ final class FocusGuard implements Application.ActivityLifecycleCallbacks {
 
     @Override
     public void onActivityStarted(Activity a) {
+        // окно записи из виджета — поверх главного экрана: человек всё равно ушёл из приложения
+        if (a instanceof QuickEntryActivity) return;
         visible.add(a);
         if (!(a instanceof MainActivity)) return;
         main = new WeakReference<>(a);
@@ -556,6 +558,7 @@ final class FocusGuard implements Application.ActivityLifecycleCallbacks {
 
     @Override
     public void onActivityStopped(Activity a) {
+        if (a instanceof QuickEntryActivity) return;
         visible.remove(a);
         // активити пересоздаётся (сменили язык, размер шрифта) — никто не уходил
         if (visible.isEmpty() && !a.isChangingConfigurations()) leave();

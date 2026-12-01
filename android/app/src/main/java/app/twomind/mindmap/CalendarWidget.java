@@ -70,6 +70,22 @@ public class CalendarWidget extends AppWidgetProvider {
             it.color = SmWidgets.parseColor(o.optString("c", null), legacy && p >= 1 && p <= 3 ? pc[p] : "g".equals(it.kind) ? 0xFFF59E0B : accent);
             out.add(it);
         }
+        // задачи, добавленные из виджета, — в конец своего дня, пока приложение не прислало повестку с ними
+        Set<String> known = new HashSet<>();
+        for (Item it : out) if (it.id != null) known.add(it.id);
+        for (WidgetCore.Task t : TodayWidget.tasks(ctx, data)) {
+            if (!t.id.startsWith("w-") || t.date.compareTo(today) < 0 || t.date.compareTo(last) > 0 || !known.add(t.id)) continue;
+            Item it = new Item();
+            it.type = 1;
+            it.kind = "t";
+            it.id = t.id;
+            it.day = t.date;
+            it.title = t.title;
+            it.color = accent;
+            int k = out.size();
+            while (k > 0 && out.get(k - 1).day.compareTo(t.date) > 0) k--;
+            out.add(k, it);
+        }
         return out;
     }
 

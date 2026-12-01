@@ -146,6 +146,8 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void setSecure(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        // окно записи из виджета открывается без приложения — настройка нужна и ему
+        getContext().getSharedPreferences(TodayWidget.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(QuickEntryActivity.KEY_SECURE, on).apply();
         if (getActivity() == null) {
             call.resolve();
             return;

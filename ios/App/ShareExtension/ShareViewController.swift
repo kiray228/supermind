@@ -98,13 +98,32 @@ class ShareViewController: SLComposeServiceViewController {
         return ["path": "shared/" + name, "type": "image/jpeg"]
     }
 
+    /// В конец очереди, ничего не выбрасывая: в ней могут быть траты и задачи из виджетов.
+    /// Под той же блокировкой, что у приложения и виджетов (Shared/SmPending.swift → locked)
     static func push(_ action: [String: Any]) {
         guard let d = UserDefaults(suiteName: group) else { return }
-        var list = (try? JSONSerialization.jsonObject(with: Data((d.string(forKey: pendingKey) ?? "[]").utf8))) as? [Any] ?? []
-        list.append(action)
-        if list.count > 200 { list.removeFirst(list.count - 200) }
-        if let data = try? JSONSerialization.data(withJSONObject: list), let s = String(data: data, encoding: .utf8) {
-            d.set(s, forKey: pendingKey)
+        var saved = false
+        func save() {
+            saved = true
+            d.synchronize()
+            var a = action
+            a["uid"] = UUID().uuidString.lowercased()
+            // чьё это — чтобы присланное одним человеком не открылось у другого
+            if let raw = d.string(forKey: "widget-json"),
+               let data = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],
+               let own = data["own"] as? String, !own.isEmpty { a["own"] = own }
+            var list = (try? JSONSerialization.jsonObject(with: Data((d.string(forKey: pendingKey) ?? "[]").utf8))) as? [Any] ?? []
+            list.append(a)
+            if let data = try? JSONSerialization.data(withJSONObject: list), let s = String(data: data, encoding: .utf8) {
+                d.set(s, forKey: pendingKey)
+            }
+            d.synchronize()
         }
+        if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+            var error: NSError?
+            NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: dir.appendingPathComponent("widget.lock"), options: [], error: &error) { _ in save() }
+        }
+        // блокировку не дали — лучше записать без неё, чем потерять присланное
+        if !saved { save() }
     }
 }

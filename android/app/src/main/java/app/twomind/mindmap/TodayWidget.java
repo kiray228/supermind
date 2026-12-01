@@ -8,7 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -17,17 +22,19 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * Виджет «SuperMind — Сегодня»: задачи на сегодня (просроченные сверху), прогресс привычек, кнопка «+».
+ * Виджет «SuperMind — Сегодня»: просроченные и задачи на сегодня — сколько помещается по высоте (WidgetCore.plan),
+ * привычки, кнопка «+» (окно QuickEntryActivity поверх главного экрана).
  * Данные присылает приложение (WidgetBridge.update); дата «сегодня» считается здесь, поэтому
  * виджет остаётся верным после полуночи, даже если приложение не открывали.
  * Нажатие на кружок ставит выполнение в очередь — приложение применит его при запуске.
@@ -39,9 +46,17 @@ public class TodayWidget extends AppWidgetProvider {
     private static final String KEY_PENDING = "pending";
     private static final String KEY_RECENT = "recentDone";
     private static final String KEY_RECENT_HABITS = "recentHabits";
+    /** Новые записи и переносы (add_task, add_tx, move_overdue), которые приложение забрало, но ещё не прислало в данных */
+    private static final String KEY_RECENT_ACTIONS = "recentActions";
     static final String ACTION_COMPLETE = "app.twomind.mindmap.widget.COMPLETE";
+    static final String ACTION_MOVE_OVERDUE = "app.twomind.mindmap.widget.MOVE_OVERDUE";
     static final String EXTRA_ACTION = "sm_action";
-    private static final int MAX_ROWS = 6;
+    /** Действия, меняющие данные: в них — метка владельца (own), чтобы записи одного человека не достались другому */
+    private static final Set<String> OWNED = new HashSet<>(Arrays.asList("add_task", "add_tx", "move_overdue", "complete", "habit"));
+    /** Из них показываются в виджетах до того, как их учтёт приложение; у всех есть uid */
+    private static final Set<String> SHOWN = new HashSet<>(Arrays.asList("add_task", "add_tx", "move_overdue"));
+    /** В этом процессе очередь уже забирали */
+    private static boolean drained;
 
     // ---------- Хранилище ----------
 
@@ -50,47 +65,201 @@ public class TodayWidget extends AppWidgetProvider {
     }
 
     static synchronized void saveData(Context ctx, String json) {
-        // свежие данные приложения уже учитывают применённые выполнения
-        prefs(ctx).edit().putString(KEY_DATA, json).remove(KEY_RECENT).remove(KEY_RECENT_HABITS).commit();
+        // свежие данные приложения уже учитывают применённые действия
+        prefs(ctx).edit().putString(KEY_DATA, json).remove(KEY_RECENT).remove(KEY_RECENT_HABITS).remove(KEY_RECENT_ACTIONS).commit();
         Lang.onData(ctx, json);
     }
 
-    static synchronized void queue(Context ctx, JSONObject action) {
-        SharedPreferences p = prefs(ctx);
-        JSONArray list;
+    private static JSONArray list(SharedPreferences p, String key) {
         try {
-            list = new JSONArray(p.getString(KEY_PENDING, "[]"));
+            return new JSONArray(p.getString(key, "[]"));
         } catch (JSONException e) {
-            list = new JSONArray();
+            return new JSONArray();
         }
-        list.put(action);
-        p.edit().putString(KEY_PENDING, list.toString()).commit();
     }
 
-    /** Забрать очередь действий. Выполненные задачи остаются скрытыми до следующего update */
+    /**
+     * Действие — в очередь; сразу на диск. Очередь не обрезается: ни одна запись не теряется.
+     * Действие с тем же uid второй раз не добавляется. false — записать не удалось.
+     */
+    static synchronized boolean queue(Context ctx, JSONObject action) {
+        SharedPreferences p = prefs(ctx);
+        JSONArray list = list(p, KEY_PENDING);
+        JSONArray taken = list(p, KEY_RECENT_ACTIONS);
+        String uid = action.optString("uid");
+        if (!uid.isEmpty()) {
+            if (hasUid(taken, uid)) return true;
+            // уже в очереди, но прошлая запись на диск могла не удаться (в памяти она остаётся) — записать ещё раз
+            if (hasUid(list, uid)) return p.edit().putString(KEY_PENDING, list.toString()).commit();
+        }
+        try {
+            if (OWNED.contains(action.optString("type")) && !action.has("own")) {
+                String own = owner(SmWidgets.data(ctx));
+                if (!own.isEmpty()) action.put("own", own);
+            }
+            if ("complete".equals(action.optString("type"))) {
+                String id = action.optString("id");
+                list = withoutMove(list, id);
+                // этот перенос приложение уже забрало: выполняется повтор нового дня, прежнего уже нет
+                String to = movedTo(taken, id, action.optString("date"));
+                if (to != null) action.put("date", to);
+            }
+        } catch (JSONException ignored) {
+            // строки — не бывает
+        }
+        list.put(action);
+        return p.edit().putString(KEY_PENDING, list.toString()).commit();
+    }
+
+    private static boolean hasUid(JSONArray list, String uid) {
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o != null && uid.equals(o.optString("uid"))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Перенесли из виджета и сразу выполнили: перенос этой задачи уже не нужен. Иначе у повторяющейся он
+     * стал бы отдельной задачей, а «выполнено» досталось бы серии.
+     */
+    private static JSONArray withoutMove(JSONArray list, String id) throws JSONException {
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            JSONArray ids = o != null && "move_overdue".equals(o.optString("type")) ? o.optJSONArray("ids") : null;
+            if (ids != null) {
+                JSONArray rest = new JSONArray();
+                for (int k = 0; k < ids.length(); k++) if (!id.equals(ids.optString(k))) rest.put(ids.optString(k));
+                if (rest.length() == 0) continue;
+                o.put("ids", rest);
+            }
+            out.put(list.get(i));
+        }
+        return out;
+    }
+
+    /** День, на который задача перенесена действиями из списка; null — переноса нет */
+    private static String movedTo(JSONArray list, String id, String date) {
+        String to = null;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            JSONArray ids = o != null && "move_overdue".equals(o.optString("type")) ? o.optJSONArray("ids") : null;
+            for (int k = 0; ids != null && k < ids.length(); k++) {
+                String day = o.optString("to");
+                if (id.equals(ids.optString(k)) && !date.isEmpty() && date.compareTo(day) < 0) to = date = day;
+            }
+        }
+        return to;
+    }
+
+    /** Чьи данные в виджете: метка из приложения без личных данных; пусто — приложение её не присылало */
+    static String owner(JSONObject data) {
+        return data == null || data.isNull("own") ? "" : data.optString("own");
+    }
+
+    /**
+     * Забрать очередь действий. Выполненные задачи и новые записи остаются учтёнными в виджете до следующего update.
+     * Update приходит, когда приложение всё сохранило. Если процесс закрыли раньше, записи с uid отдаются ещё раз
+     * при следующем запуске: повтор безопасен — у записи тот же id.
+     */
     static synchronized JSONArray drainPending(Context ctx) {
         SharedPreferences p = prefs(ctx);
-        JSONArray list;
-        try {
-            list = new JSONArray(p.getString(KEY_PENDING, "[]"));
-        } catch (JSONException e) {
-            list = new JSONArray();
-        }
+        JSONArray list = list(p, KEY_PENDING);
         Set<String> recent = new HashSet<>(p.getStringSet(KEY_RECENT, Collections.<String>emptySet()));
         recent.addAll(completedIds(list));
         // отметки привычек тоже видны до следующего update — виджет не «откатывается»
-        JSONArray habits;
-        try {
-            habits = new JSONArray(p.getString(KEY_RECENT_HABITS, "[]"));
-        } catch (JSONException e) {
-            habits = new JSONArray();
-        }
+        JSONArray habits = list(p, KEY_RECENT_HABITS);
+        JSONArray actions = list(p, KEY_RECENT_ACTIONS);
+        JSONArray out = new JSONArray();
+        if (!drained) for (int i = 0; i < actions.length(); i++) out.put(actions.opt(i));
         for (int i = 0; i < list.length(); i++) {
+            out.put(list.opt(i));
             JSONObject o = list.optJSONObject(i);
-            if (o != null && "habit".equals(o.optString("type"))) habits.put(o);
+            if (o == null) continue;
+            String type = o.optString("type");
+            if ("habit".equals(type)) habits.put(o);
+            else if (SHOWN.contains(type) && !o.optString("uid").isEmpty()) actions.put(o);
         }
-        p.edit().putString(KEY_PENDING, "[]").putStringSet(KEY_RECENT, recent).putString(KEY_RECENT_HABITS, habits.toString()).commit();
-        return list;
+        boolean saved = p.edit().putString(KEY_PENDING, "[]").putStringSet(KEY_RECENT, recent)
+            .putString(KEY_RECENT_HABITS, habits.toString()).putString(KEY_RECENT_ACTIONS, actions.toString()).commit();
+        if (saved) drained = true;
+        return out;
+    }
+
+    /** Новые записи и переносы этого же владельца, которых ещё нет в данных приложения, — по порядку */
+    static synchronized List<JSONObject> shownActions(Context ctx, JSONObject data) {
+        SharedPreferences p = prefs(ctx);
+        String own = owner(data);
+        List<JSONObject> out = new ArrayList<>();
+        for (String key : new String[] { KEY_RECENT_ACTIONS, KEY_PENDING }) {
+            JSONArray list = list(p, key);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                if (o != null && SHOWN.contains(o.optString("type")) && !o.optString("uid").isEmpty() && (!o.has("own") || own.equals(o.optString("own")))) out.add(o);
+            }
+        }
+        return out;
+    }
+
+    /** Невыполненные задачи с датой: данные приложения плюс добавленное и перенесённое из виджета */
+    static List<WidgetCore.Task> tasks(Context ctx, JSONObject data) {
+        List<WidgetCore.Task> out = new ArrayList<>();
+        JSONArray tasks = data != null ? data.optJSONArray("tasks") : null;
+        if (tasks == null) return out;
+        Set<String> hidden = hiddenIds(ctx);
+        Set<String> known = new HashSet<>();
+        for (int i = 0; i < tasks.length(); i++) {
+            JSONObject o = tasks.optJSONObject(i);
+            if (o == null) continue;
+            WidgetCore.Task t = new WidgetCore.Task();
+            t.id = o.optString("id");
+            t.date = t.origDate = o.optString("d");
+            if (t.id.isEmpty() || t.date.isEmpty()) continue;
+            known.add(t.id);
+            if (hidden.contains(t.id)) continue;
+            t.title = o.optString("t");
+            t.time = o.optString("tm", "");
+            t.duration = o.optInt("du", 0);
+            t.priority = o.optInt("p", 0);
+            out.add(t);
+        }
+        for (JSONObject a : shownActions(ctx, data)) {
+            String type = a.optString("type");
+            if ("add_task".equals(type) && WidgetCore.isDate(a.optString("date"))) {
+                WidgetCore.Task t = new WidgetCore.Task();
+                t.id = "w-" + a.optString("uid");
+                t.title = a.optString("title");
+                t.date = t.origDate = a.optString("date");
+                if (known.add(t.id) && !hidden.contains(t.id)) out.add(t);
+            } else if ("move_overdue".equals(type)) {
+                Set<String> ids = new HashSet<>();
+                JSONArray list = a.optJSONArray("ids");
+                for (int i = 0; list != null && i < list.length(); i++) ids.add(list.optString(i));
+                WidgetCore.move(out, ids, a.optString("to"));
+            }
+        }
+        return out;
+    }
+
+    /** Общие поля нового действия */
+    static JSONObject newAction(String type, String uid) throws JSONException {
+        return new JSONObject().put("type", type).put("uid", uid).put("at", System.currentTimeMillis());
+    }
+
+    /** Перенести все просроченные задачи на сегодня */
+    private static void moveOverdue(Context ctx) {
+        String today = ymd(Calendar.getInstance());
+        List<String> ids = WidgetCore.overdueIds(tasks(ctx, SmWidgets.data(ctx)), today);
+        // второе нажатие подряд: переносить уже нечего
+        if (ids.isEmpty()) return;
+        try {
+            queue(ctx, newAction("move_overdue", UUID.randomUUID().toString()).put("ids", new JSONArray(ids)).put("to", today));
+        } catch (JSONException ignored) {
+        }
+        refreshAll(ctx);
+        CalendarWidget.refreshAll(ctx);
+        WidgetBridgePlugin.notifyPending();
     }
 
     /** Отметки привычек, ещё не учтённые в данных приложения: «дата|id» → новое значение счётчика */
@@ -254,9 +423,9 @@ public class TodayWidget extends AppWidgetProvider {
             }
             String a = intent.getStringExtra(EXTRA_ACTION);
             if (a == null) return;
-            // «выполнить» и «отметить привычку» приходят только от наших виджетов (широковещательно, без экспорта);
+            // «выполнить», «отметить привычку» и новые записи приходят только от наших виджетов и окна записи (без экспорта);
             // в запуске активности их мог бы подложить кто угодно
-            if ("complete".equals(a) || "habit".equals(a)) return;
+            if (OWNED.contains(a)) return;
             JSONObject o = new JSONObject();
             o.put("type", a);
             String id = intent.getStringExtra("sm_id");
@@ -293,8 +462,7 @@ public class TodayWidget extends AppWidgetProvider {
             String id = intent.getStringExtra("sm_id");
             if (id != null) {
                 try {
-                    JSONObject o = new JSONObject();
-                    o.put("type", "complete");
+                    JSONObject o = newAction("complete", UUID.randomUUID().toString());
                     o.put("id", id);
                     String date = intent.getStringExtra("sm_date");
                     if (date != null) o.put("date", date);
@@ -305,6 +473,10 @@ public class TodayWidget extends AppWidgetProvider {
                 CalendarWidget.refreshAll(ctx);
                 WidgetBridgePlugin.notifyPending();
             }
+            return;
+        }
+        if (ACTION_MOVE_OVERDUE.equals(intent.getAction())) {
+            moveOverdue(ctx);
             return;
         }
         if (SmWidgets.ACTION_TICK.equals(intent.getAction())) {
@@ -323,169 +495,240 @@ public class TodayWidget extends AppWidgetProvider {
     // ---------- Отрисовка ----------
 
     private static String ymd(Calendar c) {
-        return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
+        return SmWidgets.ymd(c);
     }
 
-    private static int minutesOf(String hhmm) {
-        try {
-            String[] p = hhmm.split(":");
-            return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
-        } catch (Exception e) {
-            return 0;
+    /** Всё, что показывает виджет, — одно на все его размеры */
+    private static final class Model {
+        JSONObject data;
+        Calendar now;
+        String today;
+        List<WidgetCore.Task> overdue = new ArrayList<>(), tasks = new ArrayList<>(), next = new ArrayList<>();
+        /** сколько просроченных и сегодняшних приложение не прислало: список урезан */
+        int moreOverdue, moreToday;
+        int habitsDone, habitsTotal;
+        List<HabitsWidget.Row> habits;
+    }
+
+    private static Model model(Context ctx) {
+        Model mo = new Model();
+        mo.data = SmWidgets.data(ctx);
+        mo.now = Calendar.getInstance();
+        mo.today = ymd(mo.now);
+        List<WidgetCore.Task> all = tasks(ctx, mo.data);
+        WidgetCore.sort(all);
+        for (WidgetCore.Task t : all) {
+            int c = t.date.compareTo(mo.today);
+            if (c < 0) mo.overdue.add(t);
+            else if (c == 0) mo.tasks.add(t);
+            else mo.next.add(t);
         }
-    }
-
-    private static final class Row {
-        String id, title, date, time;
-        int duration, priority;
-        boolean overdue;
-    }
-
-    private static int rank(int priority) {
-        return priority == 0 ? 4 : priority;
+        JSONArray total = mo.data != null ? mo.data.optJSONArray("tn") : null;
+        JSONArray sent = mo.data != null ? mo.data.optJSONArray("tasks") : null;
+        if (total != null && sent != null) {
+            Calendar at = Calendar.getInstance();
+            at.setTimeInMillis(mo.data.optLong("at"));
+            if (mo.today.equals(ymd(at))) {
+                int over = 0, today = 0;
+                for (int i = 0; i < sent.length(); i++) {
+                    JSONObject o = sent.optJSONObject(i);
+                    String d = o != null ? o.optString("d") : "";
+                    if (d.isEmpty()) continue;
+                    if (d.compareTo(mo.today) < 0) over++;
+                    else if (d.equals(mo.today)) today++;
+                }
+                mo.moreOverdue = Math.max(0, total.optInt(0) - over);
+                mo.moreToday = Math.max(0, total.optInt(1) - today);
+            }
+        }
+        mo.habits = HabitsWidget.rows(ctx, mo.data, mo.today);
+        if (mo.habits != null) {
+            mo.habitsTotal = mo.habits.size();
+            for (HabitsWidget.Row r : mo.habits) if (r.done()) mo.habitsDone++;
+        } else {
+            JSONObject habits = mo.data != null ? mo.data.optJSONObject("habits") : null;
+            JSONArray h = habits != null ? habits.optJSONArray(mo.today) : null;
+            if (h != null && h.length() >= 2) {
+                mo.habitsDone = h.optInt(0);
+                mo.habitsTotal = h.optInt(1);
+            }
+        }
+        return mo;
     }
 
     static void render(Context ctx, AppWidgetManager m, int wid) {
-        RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_today);
-        Calendar now = Calendar.getInstance();
-        String today = ymd(now);
-        Calendar y = (Calendar) now.clone();
-        y.add(Calendar.DAY_OF_MONTH, -1);
-        String yesterday = ymd(y);
-        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        Model mo = model(ctx);
+        Bundle o = m.getAppWidgetOptions(wid);
+        if (Build.VERSION.SDK_INT >= 31 && o != null) {
+            // настоящие размеры (поворот, складной телефон) — лаунчер сам берёт подходящий
+            ArrayList<SizeF> sizes = o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+            Map<SizeF, RemoteViews> views = new HashMap<>();
+            if (sizes != null) {
+                for (SizeF s : sizes) {
+                    if (s == null || s.getWidth() <= 0 || s.getHeight() <= 0 || views.containsKey(s)) continue;
+                    views.put(s, views(ctx, mo, wid, (int) s.getWidth(), (int) s.getHeight()));
+                    if (views.size() == 4) break;
+                }
+            }
+            if (!views.isEmpty()) {
+                m.updateAppWidget(wid, new RemoteViews(views));
+                return;
+            }
+        }
+        // портрет — узкий и высокий, альбом — широкий и низкий
+        int[] port = SmWidgets.sizeDp(m, wid, 250, 180);
+        int w = o != null ? o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) : 0;
+        int h = o != null ? o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0;
+        RemoteViews portrait = views(ctx, mo, wid, port[0], port[1]);
+        if (w <= 0 || h <= 0 || (w == port[0] && h == port[1])) m.updateAppWidget(wid, portrait);
+        else m.updateAppWidget(wid, new RemoteViews(views(ctx, mo, wid, w, h), portrait));
+    }
 
-        rv.setTextViewText(R.id.w_date, SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", now)));
+    /** Виджет для одного размера (dp) */
+    private static RemoteViews views(Context ctx, Model mo, int wid, int width, int height) {
+        String pkg = ctx.getPackageName();
+        RemoteViews rv = new RemoteViews(pkg, R.layout.widget_today);
+        int nOver = mo.overdue.size(), nToday = mo.tasks.size();
+        int total = nOver + nToday + mo.moreOverdue + mo.moreToday;
+        WidgetCore.Plan p = WidgetCore.plan(width, height, ctx.getResources().getConfiguration().fontScale,
+            nOver, nToday, mo.moreOverdue + mo.moreToday, mo.habitsTotal, mo.habits != null, mo.next.size());
+
         rv.setTextViewText(R.id.w_title, Lang.str(ctx, R.string.w_today_title));
+        rv.setTextViewText(R.id.w_date, SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", mo.now)));
+        rv.setViewVisibility(R.id.w_date, p.date ? View.VISIBLE : View.GONE);
+        rv.setTextViewText(R.id.w_count, total == 0 ? "" : String.valueOf(total));
+        rv.setContentDescription(R.id.w_count, total == 0 ? "" : Lang.t(ctx, "Задач: ", "Tasks: ", "Тапсырмалар: ") + total);
+        rv.setViewVisibility(R.id.w_count, total == 0 ? View.GONE : View.VISIBLE);
         rv.setContentDescription(R.id.w_mic, Lang.str(ctx, R.string.sc_voice_long));
         rv.setContentDescription(R.id.w_add, Lang.str(ctx, R.string.w_add_task));
 
-        String raw = prefs(ctx).getString(KEY_DATA, null);
-        JSONObject data = null;
-        try {
-            if (raw != null) data = new JSONObject(raw);
-        } catch (JSONException ignored) {
-        }
-
-        // задачи на сегодня и просроченные
-        Set<String> hidden = hiddenIds(ctx);
-        List<Row> rows = new ArrayList<>();
-        JSONArray tasks = data != null ? data.optJSONArray("tasks") : null;
-        if (tasks != null) {
-            for (int i = 0; i < tasks.length(); i++) {
-                JSONObject t = tasks.optJSONObject(i);
-                if (t == null) continue;
-                Row r = new Row();
-                r.id = t.optString("id");
-                r.date = t.optString("d");
-                if (r.id.isEmpty() || r.date.isEmpty() || r.date.compareTo(today) > 0 || hidden.contains(r.id)) continue;
-                r.title = t.optString("t");
-                r.time = t.optString("tm", "");
-                r.duration = t.optInt("du", 0);
-                r.priority = t.optInt("p", 0);
-                r.overdue = r.date.compareTo(today) < 0
-                    || (!r.time.isEmpty() && minutesOf(r.time) + r.duration < nowMin - 1);
-                rows.add(r);
-            }
-        }
-        Collections.sort(rows, (a, b) -> {
-            if (a.overdue != b.overdue) return a.overdue ? -1 : 1;
-            int c = a.date.compareTo(b.date);
-            if (c != 0) return c;
-            if (a.time.isEmpty() != b.time.isEmpty()) return a.time.isEmpty() ? 1 : -1;
-            c = a.time.compareTo(b.time);
-            if (c != 0) return c;
-            return rank(a.priority) - rank(b.priority);
-        });
-
-        // привычки за сегодня
-        int hDone = 0, hTotal = 0;
-        int[] hp = HabitsWidget.progress(ctx, data, today);
-        if (hp != null) {
-            hDone = hp[0];
-            hTotal = hp[1];
-        } else {
-            JSONObject habits = data != null ? data.optJSONObject("habits") : null;
-            JSONArray h = habits != null ? habits.optJSONArray(today) : null;
-            if (h != null && h.length() >= 2) {
-                hDone = h.optInt(0);
-                hTotal = h.optInt(1);
-            }
-        }
-        boolean showHabits = hTotal > 0;
-        rv.setViewVisibility(R.id.w_habits, showHabits ? View.VISIBLE : View.GONE);
-        if (showHabits) {
-            rv.setTextViewText(R.id.w_habits_text, Lang.t(ctx, "Привычки ", "Habits ", "Әдеттер ") + hDone + "/" + hTotal);
-            rv.setProgressBar(R.id.w_habits_bar, hTotal, Math.min(hDone, hTotal), false);
-        }
-
-        // сколько строк помещается по высоте виджета
-        Bundle opts = m.getAppWidgetOptions(wid);
-        int height = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) : 0;
-        if (height <= 0) height = 180;
-        int avail = height - 24 - 44 - (showHabits ? 38 : 0) - 22;
-        int fit = Math.max(1, Math.min(MAX_ROWS, avail / 40));
-        int shown = Math.min(fit, rows.size());
+        // полоска привычек; если под задачами есть место — сами привычки, а полоска — их заголовок
+        String habitsText = Lang.t(ctx, "Привычки ", "Habits ", "Әдеттер ") + mo.habitsDone + "/" + mo.habitsTotal;
+        rv.setViewVisibility(R.id.w_habits, p.habitsBar && p.habits == 0 ? View.VISIBLE : View.GONE);
+        rv.setTextViewText(R.id.w_habits_text, habitsText);
+        rv.setProgressBar(R.id.w_habits_bar, Math.max(1, mo.habitsTotal), Math.min(mo.habitsDone, mo.habitsTotal), false);
 
         rv.removeAllViews(R.id.w_list);
-        for (int i = 0; i < shown; i++) {
-            Row r = rows.get(i);
-            RemoteViews row = new RemoteViews(ctx.getPackageName(), R.layout.widget_task_row);
-            row.setTextViewText(R.id.w_row_title, r.title);
-            String label;
-            if (r.date.compareTo(today) < 0) {
-                label = r.date.equals(yesterday) ? Lang.t(ctx, "Вчера", "Yesterday", "Кеше") : shortDate(ctx, r.date);
-            } else label = r.time;
-            row.setTextViewText(R.id.w_row_time, label);
-            row.setViewVisibility(R.id.w_row_time, label.isEmpty() ? View.GONE : View.VISIBLE);
-            SmWidgets.textColor(ctx, row, R.id.w_row_time, r.overdue ? R.color.widget_danger : R.color.widget_text2);
-            if (r.priority >= 1 && r.priority <= 3) {
-                int[] colors = { 0, 0xFFEF4444, 0xFFF59E0B, 0xFF3B82F6 };
-                row.setInt(R.id.w_row_check, "setColorFilter", colors[r.priority]);
-            }
-            row.setOnClickPendingIntent(R.id.w_row, activityIntent(ctx, 1000 + wid * 16 + i, "open_task", r.id, null));
-            row.setOnClickPendingIntent(R.id.w_row_check, completeIntent(ctx, r.id, r.date));
-            row.setContentDescription(R.id.w_row_check, Lang.t(ctx, "Выполнить: ", "Complete: ", "Орындау: ") + r.title);
-            rv.addView(R.id.w_list, row);
+        if (p.sections) rv.addView(R.id.w_list, overdueHeader(ctx, nOver + mo.moreOverdue, p.moveButton));
+        for (int i = 0; i < p.overdue; i++) rv.addView(R.id.w_list, row(ctx, mo, mo.overdue.get(i), p));
+        if (p.sections && nToday > 0) rv.addView(R.id.w_list, header(ctx, Lang.str(ctx, R.string.w_today_title) + " · " + (nToday + mo.moreToday)));
+        for (int i = 0; i < p.today; i++) rv.addView(R.id.w_list, row(ctx, mo, mo.tasks.get(i), p));
+
+        PendingIntent openHabits = activityIntent(ctx, 3, "open_view", null, "habits");
+        boolean empty = nOver + nToday == 0;
+        // данных нет или человек вышел из аккаунта (нет метки владельца)
+        String none = mo.data == null || (total == 0 && owner(mo.data).isEmpty()) ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть задачи", "Open SuperMind to see your tasks", "Тапсырмаларды көру үшін SuperMind-ты ашыңыз")
+            : total > 0 ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть все задачи", "Open SuperMind to see all your tasks", "Барлық тапсырманы көру үшін SuperMind-ты ашыңыз")
+            : Lang.str(ctx, R.string.w_all_done);
+        boolean center = empty && p.habits + p.next == 0;
+        if (p.calm || (empty && !center)) {
+            RemoteViews note = new RemoteViews(pkg, R.layout.widget_today_note);
+            setNote(note, R.id.w_note, empty ? none : Lang.t(ctx, "Больше дел на сегодня нет ☀️", "Nothing else today ☀️", "Бүгінге басқа тапсырма жоқ ☀️"), p.roomy);
+            rv.addView(R.id.w_list, note);
         }
+        if (p.habits > 0) {
+            RemoteViews head = new RemoteViews(pkg, R.layout.widget_today_habits);
+            head.setTextViewText(R.id.w_in_habits_text, habitsText);
+            head.setProgressBar(R.id.w_in_habits_bar, Math.max(1, mo.habitsTotal), Math.min(mo.habitsDone, mo.habitsTotal), false);
+            head.setOnClickPendingIntent(R.id.w_in_habits, openHabits);
+            rv.addView(R.id.w_list, head);
+            for (int i = 0; i < p.habits; i++) {
+                RemoteViews line = new RemoteViews(pkg, R.layout.widget_today_habit_line);
+                RemoteViews chip = new RemoteViews(pkg, R.layout.widget_habit_item);
+                HabitsWidget.fillChip(ctx, chip, mo.habits.get(i), mo.today, wid, i);
+                line.addView(R.id.w_hb_line, chip);
+                rv.addView(R.id.w_list, line);
+            }
+        }
+        if (p.next > 0) rv.addView(R.id.w_list, header(ctx, Lang.t(ctx, "Следующие дни", "Coming up", "Алдағы күндер")));
+        for (int i = 0; i < p.next; i++) rv.addView(R.id.w_list, row(ctx, mo, mo.next.get(i), p));
 
-        boolean empty = rows.isEmpty();
-        rv.setViewVisibility(R.id.w_empty, empty ? View.VISIBLE : View.GONE);
-        if (empty) rv.setTextViewText(R.id.w_empty, data == null ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть задачи", "Open SuperMind to see your tasks", "Тапсырмаларды көру үшін SuperMind-ты ашыңыз")
-            : Lang.str(ctx, R.string.w_all_done));
-        int more = rows.size() - shown;
-        rv.setViewVisibility(R.id.w_more, more > 0 ? View.VISIBLE : View.GONE);
-        if (more > 0) rv.setTextViewText(R.id.w_more, Lang.t(ctx, "Ещё ", "", "Тағы ") + more + Lang.t(ctx, " →", " more →", " →"));
-        rv.setTextViewText(R.id.w_count, rows.isEmpty() ? "" : String.valueOf(rows.size()));
-        rv.setViewVisibility(R.id.w_count, rows.isEmpty() ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(R.id.w_list, center ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(R.id.w_empty, center ? View.VISIBLE : View.GONE);
+        if (center) setNote(rv, R.id.w_empty, none, p.roomy);
 
-        rv.setOnClickPendingIntent(R.id.w_add, activityIntent(ctx, 1, "quick_add", null, null));
+        rv.setViewVisibility(R.id.w_more, p.more > 0 ? View.VISIBLE : View.GONE);
+        if (p.more > 0) rv.setTextViewText(R.id.w_more, Lang.t(ctx, "Ещё ", "", "Тағы ") + p.more + Lang.t(ctx, " →", " more →", " →"));
+
+        PendingIntent openTasks = activityIntent(ctx, 2, "open_view", null, "tasks");
+        rv.setOnClickPendingIntent(R.id.w_add, QuickEntryActivity.canAddTask(mo.data)
+            ? QuickEntryActivity.intent(ctx, QuickEntryActivity.TASK) : activityIntent(ctx, 1, "quick_add", null, null));
         rv.setOnClickPendingIntent(R.id.w_mic, activityIntent(ctx, 7, "voice", null, null));
-        rv.setOnClickPendingIntent(R.id.w_header, activityIntent(ctx, 2, "open_view", null, "tasks"));
-        rv.setOnClickPendingIntent(R.id.w_more, activityIntent(ctx, 2, "open_view", null, "tasks"));
-        rv.setOnClickPendingIntent(R.id.w_empty, activityIntent(ctx, 2, "open_view", null, "tasks"));
-        rv.setOnClickPendingIntent(R.id.w_habits, activityIntent(ctx, 3, "open_view", null, "habits"));
-
-        m.updateAppWidget(wid, rv);
+        rv.setOnClickPendingIntent(R.id.w_header, openTasks);
+        rv.setOnClickPendingIntent(R.id.w_more, openTasks);
+        rv.setOnClickPendingIntent(R.id.w_empty, openTasks);
+        rv.setOnClickPendingIntent(R.id.w_habits, openHabits);
+        return rv;
     }
 
-    private static String shortDate(Context ctx, String ymd) {
-        try {
-            Calendar c = Calendar.getInstance();
-            c.set(Integer.parseInt(ymd.substring(0, 4)), Integer.parseInt(ymd.substring(5, 7)) - 1, Integer.parseInt(ymd.substring(8, 10)));
-            return SmWidgets.fmt(ctx, "d MMM", "MMM d", c);
-        } catch (Exception e) {
-            return ymd;
+    /** Подпись; если места много (roomy), значок из конца текста — крупно над ней */
+    private static void setNote(RemoteViews rv, int id, String text, boolean roomy) {
+        int at = text.lastIndexOf(' ') + 1;
+        boolean icon = at > 0 && text.codePointAt(at) > 0x2000;
+        String words = icon ? text.substring(0, at).trim() : text;
+        CharSequence out = text;
+        if (icon && roomy) {
+            SpannableString s = new SpannableString(text.substring(at) + "\n" + words);
+            s.setSpan(new RelativeSizeSpan(2f), 0, text.length() - at, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            out = s;
         }
+        rv.setTextViewText(id, out);
+        rv.setContentDescription(id, words);
+    }
+
+    private static RemoteViews header(Context ctx, String text) {
+        RemoteViews head = new RemoteViews(ctx.getPackageName(), R.layout.widget_today_section);
+        head.setTextViewText(R.id.w_sec_title, text);
+        SmWidgets.textColor(ctx, head, R.id.w_sec_title, R.color.widget_text2);
+        return head;
+    }
+
+    /** «Просрочено · 7» и, если есть место, кнопка «На сегодня» */
+    private static RemoteViews overdueHeader(Context ctx, int n, boolean button) {
+        RemoteViews head = new RemoteViews(ctx.getPackageName(), button ? R.layout.widget_today_section_move : R.layout.widget_today_section);
+        head.setTextViewText(R.id.w_sec_title, Lang.t(ctx, "Просрочено · ", "Overdue · ", "Мерзімі өткен · ") + n);
+        SmWidgets.textColor(ctx, head, R.id.w_sec_title, R.color.widget_danger);
+        if (button) {
+            head.setTextViewText(R.id.w_move_text, Lang.t(ctx, "На сегодня", "Move to today", "Бүгінге"));
+            head.setContentDescription(R.id.w_move, Lang.t(ctx, "Перенести просроченные на сегодня", "Move overdue tasks to today", "Мерзімі өткендерді бүгінге ауыстыру"));
+            Intent i = new Intent(ctx, TodayWidget.class).setAction(ACTION_MOVE_OVERDUE);
+            head.setOnClickPendingIntent(R.id.w_move, PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        return head;
+    }
+
+    private static RemoteViews row(Context ctx, Model mo, WidgetCore.Task t, WidgetCore.Plan p) {
+        RemoteViews row = new RemoteViews(ctx.getPackageName(), p.big ? R.layout.widget_task_row_big : R.layout.widget_task_row);
+        int day = t.date.compareTo(mo.today);
+        int nowMin = mo.now.get(Calendar.HOUR_OF_DAY) * 60 + mo.now.get(Calendar.MINUTE);
+        boolean late = day < 0 || (day == 0 && !t.time.isEmpty() && SmWidgets.minutesOf(t.time) + t.duration < nowMin - 1);
+        String label = day == 0 ? t.time : t.date.equals(SmWidgets.addDays(mo.today, 1)) ? Lang.t(ctx, "Завтра", "Tomorrow", "Ертең")
+            : WidgetCore.shortDate(t.date, Lang.code(ctx));
+        row.setTextViewText(R.id.w_row_title, t.title);
+        // в крупной строке длинному названию хватает места на две строки
+        if (p.big && ctx.getResources().getConfiguration().fontScale <= 1.3f) row.setInt(R.id.w_row_title, "setMaxLines", 2);
+        row.setTextViewText(R.id.w_row_time, label);
+        row.setViewVisibility(R.id.w_row_time, label.isEmpty() ? View.GONE : View.VISIBLE);
+        SmWidgets.textColor(ctx, row, R.id.w_row_time, late ? R.color.widget_danger : R.color.widget_text2);
+        if (t.priority >= 1 && t.priority <= 3) {
+            int[] colors = { 0, 0xFFEF4444, 0xFFF59E0B, 0xFF3B82F6 };
+            row.setInt(R.id.w_row_check, "setColorFilter", colors[t.priority]);
+        }
+        row.setOnClickPendingIntent(R.id.w_row, activityIntent(ctx, 1000, "open_task", t.id, null));
+        // день — какой знает приложение: перенос из виджета оно могло ещё не применить
+        row.setOnClickPendingIntent(R.id.w_row_check, completeIntent(ctx, t.id, t.origDate));
+        row.setContentDescription(R.id.w_row_check, Lang.t(ctx, "Выполнить: ", "Complete: ", "Орындау: ") + t.title);
+        return row;
     }
 
     private static PendingIntent activityIntent(Context ctx, int req, String action, String id, String view) {
-        Intent i = new Intent(ctx, MainActivity.class);
-        // своё действие (не VIEW): Capacitor не принимает его за ссылку
-        i.setAction("app.twomind.mindmap.widget." + action);
-        i.putExtra(EXTRA_ACTION, action);
-        if (id != null) i.putExtra("sm_id", id);
+        Intent i = SmWidgets.mainIntent(ctx, action);
+        if (id != null) {
+            i.putExtra("sm_id", id);
+            // у каждой задачи своё действие — иначе строки разных виджетов и размеров делили бы один PendingIntent
+            i.setAction(i.getAction() + "." + id);
+        }
         if (view != null) i.putExtra("sm_view", view);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

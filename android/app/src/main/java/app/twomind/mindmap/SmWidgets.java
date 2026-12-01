@@ -97,6 +97,11 @@ final class SmWidgets {
         }
     }
 
+    /** Сумма по образцу из данных («0 ₸»); дробная часть — как в приложении: по-английски через точку */
+    static String money(Context ctx, double v, String zs) {
+        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, Lang.en(ctx) ? '.' : ',');
+    }
+
     static int parseColor(String c, int fallback) {
         if (c == null || c.isEmpty()) return fallback;
         try {
@@ -126,15 +131,20 @@ final class SmWidgets {
         else rv.setTextColor(viewId, ctx.getColor(colorRes));
     }
 
-    /** Открыть приложение с действием (как кнопки виджета «Сегодня») */
-    static PendingIntent activityIntent(Context ctx, int req, String action, String id, String view) {
+    /** Запуск приложения с действием */
+    static Intent mainIntent(Context ctx, String action) {
         Intent i = new Intent(ctx, MainActivity.class);
         // своё действие (не VIEW): Capacitor не принимает его за ссылку
         i.setAction("app.twomind.mindmap.widget." + action);
         i.putExtra(TodayWidget.EXTRA_ACTION, action);
+        return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /** Открыть приложение с действием (как кнопки виджета «Сегодня») */
+    static PendingIntent activityIntent(Context ctx, int req, String action, String id, String view) {
+        Intent i = mainIntent(ctx, action);
         if (id != null) i.putExtra("sm_id", id);
         if (view != null) i.putExtra("sm_view", view);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

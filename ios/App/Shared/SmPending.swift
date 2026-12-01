@@ -5,6 +5,7 @@ import Foundation
 /// (Siri, Spotlight) и расширения виджетов (кнопки Пункта управления). JS применяет её в applyPending
 /// (src/native/widget.ts). Если приложение запущено, оно узнаёт о новом действии сразу — через уведомление changed
 /// (его слушает SmSystemPlugin и передаёт в JS событие 'pending').
+/// Здесь только хранение под общей блокировкой; сама логика — в SuperMindWidget/WidgetCore.swift (она тоже в обеих целях).
 enum SmPending {
     static let group = "group.app.twomind.mindmap"
     static let key = "widget-pending"
@@ -13,21 +14,120 @@ enum SmPending {
 
     static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
 
-    static func push(_ action: [String: Any]) {
-        guard let d = defaults else { return }
-        var list = (try? JSONSerialization.jsonObject(with: Data((d.string(forKey: key) ?? "[]").utf8))) as? [Any] ?? []
-        list.append(action)
-        if list.count > 200 { list.removeFirst(list.count - 200) }
+    /// Очередь и данные меняют разные процессы (приложение, виджеты, «Поделиться»): читать и писать — по очереди.
+    /// Та же блокировка — в ShareExtension/ShareViewController.swift (этого файла в нём нет).
+    /// Внутри нельзя вызывать другие методы с блокировкой — она не вложенная.
+    private static func locked<T>(_ body: () -> T) -> T {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return body() }
+        var out: [T] = []
+        var error: NSError?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: dir.appendingPathComponent("widget.lock"), options: [], error: &error) { _ in
+            out.append(body())
+        }
+        // блокировку не дали — лучше записать без неё, чем потерять нажатие
+        return out.first ?? body()
+    }
+
+    private static func write(_ list: [[String: Any]], _ d: UserDefaults) {
         if let data = try? JSONSerialization.data(withJSONObject: list), let s = String(data: data, encoding: .utf8) {
             d.set(s, forKey: key)
         }
-        DispatchQueue.main.async { NotificationCenter.default.post(name: changed, object: nil) }
+    }
+
+    private static func json(_ d: UserDefaults) -> [String: Any]? {
+        guard let raw = d.string(forKey: dataKey) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any]
+    }
+
+    /// notify: false — приложение узнает о действии, когда откроется (кнопки таймера фокуса)
+    static func push(_ action: [String: Any], notify: Bool = true) {
+        guard let d = defaults else { return }
+        locked {
+            d.synchronize()
+            var a = action
+            // записи (не переходы): чьи они и свой номер — чтобы не попали другому человеку и не повторились
+            if !SmQueue.isMove(a) {
+                if a["uid"] == nil { a["uid"] = SmOps.newUid() }
+                if a["own"] == nil, let own = json(d)?["own"] as? String, !own.isEmpty { a["own"] = own }
+            }
+            write(SmQueue.append(SmQueue.parse(d.string(forKey: key)), a), d)
+            d.synchronize()
+        }
+        if notify { DispatchQueue.main.async { NotificationCenter.default.post(name: changed, object: nil) } }
+    }
+
+    /// Забрать всю очередь (приложение)
+    static func take() -> [[String: Any]] {
+        guard let d = defaults else { return [] }
+        return locked {
+            d.synchronize()
+            let list = SmQueue.parse(d.string(forKey: key))
+            d.removeObject(forKey: key)
+            d.synchronize()
+            return list
+        }
+    }
+
+    /// Новые данные виджетов от приложения. Нажатое в виджете, но ещё не забранное приложением, остаётся видно
+    static func update(_ raw: String) {
+        guard let d = defaults else { return }
+        locked {
+            d.synchronize()
+            var out = raw
+            let queue = SmQueue.parse(d.string(forKey: key))
+            if !queue.isEmpty, var obj = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] {
+                SmOps.replay(queue, on: &obj)
+                if let data = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: data, encoding: .utf8) { out = s }
+            }
+            d.set(out, forKey: dataKey)
+            d.synchronize()
+        }
+    }
+
+    private static func uiKey(_ kind: String) -> String { "widget-ui-" + kind }
+
+    private static func box(_ kind: String?, _ d: UserDefaults) -> SmBox {
+        var ui: SmUi?
+        if let kind, let saved = d.data(forKey: uiKey(kind)) { ui = try? JSONDecoder().decode(SmUi.self, from: saved) }
+        return SmBox(queue: SmQueue.parse(d.string(forKey: key)), data: json(d), ui: ui)
+    }
+
+    /// Кнопка виджета: очередь, данные и состояние панели этого вида виджета меняются вместе.
+    /// Сначала сохраняется очередь: если процесс остановят посередине, запись не потеряется и не повторится (uid)
+    static func transact(_ kind: String? = nil, _ body: (inout SmBox) -> Void) {
+        guard let d = defaults else { return }
+        locked {
+            d.synchronize()
+            var b = box(kind, d)
+            body(&b)
+            if b.queueChanged {
+                write(b.queue, d)
+                d.synchronize()
+            }
+            if b.dataChanged, let obj = b.data, let data = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: data, encoding: .utf8) {
+                d.set(s, forKey: dataKey)
+            }
+            if b.uiChanged, let kind {
+                if let ui = b.ui, let data = try? JSONEncoder().encode(ui) {
+                    d.set(data, forKey: uiKey(kind))
+                } else {
+                    d.removeObject(forKey: uiKey(kind))
+                }
+            }
+            d.synchronize()
+        }
+    }
+
+    /// Что открыто в виджете сейчас (панель, клавиатура, «Отменить»)
+    static func ui(_ kind: String, now: Date = Date()) -> SmUi? {
+        guard let d = defaults else { return nil }
+        return SmOps.visible(box(kind, d), now: now)
     }
 
     /// Данные, которые приложение отдаёт виджетам (задачи, привычки, язык)
     static func data() -> [String: Any]? {
-        guard let raw = defaults?.string(forKey: dataKey) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any]
+        guard let d = defaults else { return nil }
+        return json(d)
     }
 
     /// Язык приложения ("ru" | "en" | "kk"); до первого запуска — язык системы

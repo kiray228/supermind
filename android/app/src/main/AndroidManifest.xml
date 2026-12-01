@@ -131,6 +131,16 @@
             android:taskAffinity="app.twomind.mindmap.shortcut"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Окно быстрой записи из виджетов (задача, трата) поверх главного экрана: своя задача, без приложения -->
+        <activity
+            android:name=".QuickEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="app.twomind.mindmap.quick"
+            android:theme="@style/QuickEntryTheme"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
         <!-- Выбор карты для виджета «Карта» -->
         <activity
             android:name=".MapWidgetConfigure"
