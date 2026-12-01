@@ -39,6 +39,9 @@ export interface FinanceAdd {
   cats: { id: string; e: string; n: string; c?: string }[];
 }
 
+/** JSON для виджетов. Обрезка названия может разделить эмодзи пополам, а JSON с половиной iPhone не читает целиком */
+export const widgetJson = (data: unknown): string => JSON.stringify(data, (_, v) => (typeof v === 'string' ? v.replace(/\p{Cs}/gu, '') : v));
+
 const cut = (s: string, max: number) => {
   const x = s.replace(/\s+/g, ' ').trim();
   return x.length > max ? x.slice(0, max - 1).trimEnd() + '…' : x;

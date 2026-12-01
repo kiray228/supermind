@@ -255,6 +255,21 @@ enum Checks {
         SmOps.moveOverdue(&box, uid: "m2", shown: day, now: next)
         equal(box.queue[0]["ids"] as? [String], ["a", "b"], "переносится показанное просроченным")
         equal(box.queue[0]["to"] as? String, "2026-12-01", "на настоящий день нажатия")
+        // перенос в два разных дня, второй отменён: первый остаётся, отмечается исходный день
+        var twice = SmBox(data: data())
+        SmOps.moveOverdue(&twice, uid: "d1", shown: day, now: now)
+        SmOps.moveOverdue(&twice, uid: "d2", shown: "2026-12-01", now: next)
+        equal(date(twice, "a"), "2026-12-01", "второй перенос")
+        check(SmOps.undo(&twice, uid: "d2", now: next), "отмена второго переноса")
+        equal([date(twice, "a"), date(twice, "b")], [day, day], "первый перенос остался")
+        SmOps.complete(&twice, id: "a", date: day, now: next)
+        equal(twice.queue.first(where: { $0["type"] as? String == "complete" })?["date"] as? String, "2026-11-27", "отмечен исходный день")
+        check(!twice.queue.contains { ($0["ids"] as? [String])?.contains("a") == true }, "и перенос этой задачи убран")
+
+        // приложение убирает половинки эмодзи (widgetJson): показать, читает ли такой JSON система
+        let half = Data("{\"a\":\"x\\ud83d…\"}".utf8)
+        print("JSON с половиной эмодзи: " + ((try? JSONSerialization.jsonObject(with: half)) == nil ? "не читается" : "читается"))
+
         var none = SmBox(data: parse("{\"own\":\"me\",\"tasks\":[{\"id\":\"c\",\"t\":\"В\",\"d\":\"2026-11-30\"}]}"))
         SmOps.moveOverdue(&none, uid: "m3", shown: day, now: now)
         check(none.queue.isEmpty && none.ui == nil, "переносить нечего")

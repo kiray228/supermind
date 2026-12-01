@@ -15,7 +15,11 @@ export function actionFromUrl(raw: string): PendingAction | null {
   switch (type) {
     case 'open_task':
       return q.get('id') ? { type, id: q.get('id')! } : null;
-    case 'quick_add':
+    case 'quick_add': {
+      // выбранный в виджете день («Завтра»); правильность даты проверяется при открытии окна
+      const date = q.get('date');
+      return date ? { type, date } : { type };
+    }
     case 'voice':
     case 'new_note':
     case 'new_map':

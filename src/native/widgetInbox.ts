@@ -111,8 +111,9 @@ export function takeActions(box: Inbox, actions: PendingAction[], owner: Owner, 
       const uid = given ?? newId();
       items.push({ k: k ?? `${a.type}:${uid}`, uid, own, a });
     } else {
-      // нажатое другим человеком не запускает таймер фокуса; остальные переходы безвредны
-      if (own === owner.tag || a.type !== 'focus') direct.push(a);
+      // нажатое другим человеком не запускает таймер фокуса; остальные переходы безвредны, но без входа
+      // их нет: окно открылось бы поверх экрана входа с данными прежнего человека
+      if (a.type === 'focus' ? own === owner.tag : owner.open) direct.push(a);
       if (k) seen.push(k);
     }
   }
@@ -151,7 +152,7 @@ export function createInbox(deps: InboxDeps) {
 
   // не записалось — журнал остаётся в памяти до следующей попытки
   const keep = () => deps.store(box!).catch(() => {});
-  const mine = (e: InboxEntry, o: Owner) => (e.own === o.tag || e.own === LOCAL_OWNER) && (o.ready || e.a.type === 'share');
+  const mine = (e: InboxEntry, o: Owner) => (e.own === o.tag || e.own === LOCAL_OWNER) && (o.ready || (o.open && e.a.type === 'share'));
 
   return {
     size: () => box?.items.length ?? 0,

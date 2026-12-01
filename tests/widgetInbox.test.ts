@@ -137,6 +137,40 @@ describe('доставка', () => {
     assert.equal((await journal()).items.length, 0);
   });
 
+  for (const keys of [['tasks', 'finance'], ['tasks', 'finance', 'sync:widget-inbox']])
+    test(`запись в базу сорвалась, потом приложение открыли снова: ничего не пропало (${keys.length})`, async () => {
+      const a = tasks.addTask({ title: 'Отметить в виджете', date: today })!;
+      const b = tasks.addTask({ title: 'Было', date: today })!;
+      assert.ok((await tasks.saveTasksNow()) && (await finance.saveFinanceNow()));
+      const app = launch();
+      const x = spent();
+      const put = IDBObjectStore.prototype.put;
+      // как при нехватке места: запись начата, но база её отменяет
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, v: unknown, k?: IDBValidKey) {
+        const r = put.call(this, v, k);
+        if (keys.includes(k as string)) this.transaction.abort();
+        return r;
+      };
+      let mine: { id: string } | null | undefined;
+      try {
+        assert.equal((await app.deliver({ type: 'complete', id: a.id, date: today, uid: uid(), at: Date.now() }, x)).failed.length, 2);
+        tasks.updateTask(b.id, { title: 'Стало' });
+        mine = finance.addTransaction({ type: 'expense', amount: 777, accountId: 'a-card', date: today }, { silent: true });
+        await Promise.all([tasks.flushTasks(), finance.flushFinance()]);
+        // база ещё не работает: память не затирается старыми данными
+        await app.deliver();
+        assert.deepEqual([tasks.getTask(a.id)!.done, tasks.getTask(b.id)!.title], [true, 'Стало']);
+      } finally {
+        IDBObjectStore.prototype.put = put;
+      }
+      await app.deliver();
+      await Promise.all([tasks.reloadTasks(), finance.reloadFinance()]);
+      assert.deepEqual([tasks.getTask(a.id)!.done, tasks.getTask(b.id)!.title], [true, 'Стало']);
+      assert.equal(txs('w-' + x.uid).length, 1);
+      assert.ok(mine && txs(mine.id).length === 1, 'трата, записанная в приложении, на месте');
+      assert.equal((await journal()).items.length, 0);
+    });
+
   test('ошибка записи в базу видна: saveTasksNow и saveFinanceNow — false, затем сохраняют то же самое', async () => {
     const put = IDBObjectStore.prototype.put;
     tasks.addTask({ id: 'disk-fail', title: 'Диск полон' });
@@ -340,11 +374,45 @@ describe('отметки и перенос', () => {
     assert.ok(tasks.tasksData()!.gone![copy]);
   });
 
+  test('«На сегодня» в два разных дня, приложение не открывали: повтор серии — на последнем дне', async () => {
+    for (const repeat of [{ freq: 'daily', interval: 3 }, { freq: 'weekly', interval: 1 }, { freq: 'monthly', interval: 1 }] as const) {
+      const s = tasks.addTask({ title: 'Дважды: ' + repeat.freq, date: day(-2), repeat })!;
+      const m1 = { type: 'move_overdue' as const, ids: [s.id], to: day(-1), uid: uid(), at: Date.now() - 86400000 };
+      const m2 = { type: 'move_overdue' as const, ids: [s.id], to: today, uid: uid(), at: Date.now() };
+      const copies = () => tasks.tasksData()!.tasks.filter((t) => ib.isMovedCopy(t.id, s.id));
+      await launch().deliver(m1, m2);
+      assert.deepEqual(copies().map((t) => t.date), [today]);
+      const next = tasks.getTask(s.id)!.date!;
+      assert.ok(next > today);
+      // то же самое доставлено снова
+      await kv.del(ib.INBOX_KEY);
+      await launch().deliver(m1, m2);
+      assert.deepEqual([copies().map((t) => t.date), tasks.getTask(s.id)!.date], [[today], next]);
+      await launch().deliver({ type: 'complete', id: s.id, date: today, uid: uid(), at: Date.now() });
+      assert.deepEqual(copies().map((t) => t.done), [true]);
+      assert.equal(tasks.getTask(s.id)!.date, next);
+    }
+  });
+
   test('ежедневная просроченная: в новый день повтор у серии и так есть — без копии', async () => {
     const s = tasks.addTask({ title: 'Ежедневная просроченная', date: day(-3), repeat: { freq: 'daily', interval: 1 } })!;
     await launch().deliver({ type: 'move_overdue', ids: [s.id], to: day(-1), uid: uid(), at: Date.now() });
     assert.equal(tasks.getTask(s.id)!.date, day(-1));
     assert.equal(tasks.tasksData()!.tasks.filter((t) => ib.isMovedCopy(t.id, s.id)).length, 0);
+  });
+});
+
+describe('данные для виджетов', () => {
+  test('половин эмодзи в JSON нет, целые эмодзи на месте', () => {
+    const d = structuredClone(finance.financeData()!);
+    const food = d.categories.find((c) => c.id === 'c-food')!;
+    food.name = 'Продукты для дома 🛍️';
+    const raw = core.financeAdd(d)!.cats.find((c) => c.id === 'c-food')!.n;
+    assert.match(raw, /\p{Cs}/u, 'обрезка действительно попала внутрь эмодзи');
+    const sent = JSON.parse(core.widgetJson({ add: core.financeAdd(d), whole: '🦆🏖️🇰🇿👨‍👩‍👧', n: 1, none: undefined }));
+    assert.equal(sent.add.cats.find((c: { id: string }) => c.id === 'c-food').n, 'Продукты для дома …');
+    assert.doesNotMatch(JSON.stringify(sent), /\\ud[89a-f]/i);
+    assert.deepEqual([sent.whole, sent.n, 'none' in sent], ['🦆🏖️🇰🇿👨‍👩‍👧', 1, false]);
   });
 });
 
@@ -392,6 +460,27 @@ describe('смена аккаунта', () => {
     assert.equal((await app.deliver()).done.length, 3);
     assert.ok(tasks.getTask('w-' + a.uid) && tasks.getTask('w-' + b.uid));
     assert.equal(txs('w-' + x.uid).length, 1);
+  });
+
+  test('без входа окна поверх экрана входа не открываются; «Поделиться» ждёт входа', async () => {
+    const shown: string[] = [];
+    let who: Owner = { ...A, open: false, ready: false };
+    const box = ib.createInbox({ ...inboxDeps(async (s) => void shown.push(s.text ?? '')), owner: async () => who });
+    await box.open();
+    const direct = await box.take([{ type: 'quick_add' }, { type: 'add_expense' }, { type: 'search' }, { type: 'focus', action: 'stop', own: A.tag }, { type: 'share', text: 'после выхода' }]);
+    assert.deepEqual(direct.map((a) => a.type), ['focus'], 'таймер фокуса остановить можно');
+    await box.run();
+    assert.deepEqual(shown, []);
+    who = B;
+    await box.open();
+    await box.run();
+    assert.deepEqual(shown, [], 'другому человеку не показано');
+    who = { ...A, ready: false };
+    await box.open();
+    assert.equal((await box.take([{ type: 'quick_add' }])).length, 1);
+    await box.run();
+    assert.deepEqual(shown, ['после выхода']);
+    assert.equal((await journal()).items.length, 0);
   });
 
   test('аккаунт сменился посреди применения — остальное ждёт; данные до первого входа переходят в аккаунт', async () => {

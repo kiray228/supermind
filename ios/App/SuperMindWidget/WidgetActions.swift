@@ -127,7 +127,8 @@ struct KeypadIntent: AppIntent {
     init() {}
     init(_ op: String, uid: String = "") {
         self.op = op
-        self.uid = uid
+        // «open» номер не нужен, но пустой обязательный параметр система может не принять
+        self.uid = uid.isEmpty ? "new" : uid
     }
 
     func perform() async throws -> some IntentResult {
@@ -243,19 +244,20 @@ struct UndoBar: View {
     var height: CGFloat = 36
 
     var body: some View {
-        // подпись не влезла: на высокой полоске — в две строки, на низкой — стрелка вместо слова
+        // подпись не влезла: на высокой полоске — в две строки, на низкой — мельче, а потом стрелка вместо слова
         let tall = height >= 34
         ViewThatFits(in: .horizontal) {
-            bar(word: true, lines: 1)
-            bar(word: tall, lines: tall ? 2 : 1)
+            bar(word: true, font: 13, lines: 1)
+            bar(word: true, font: tall ? 13 : 11, lines: 1)
+            bar(word: tall, font: tall ? 12 : 13, lines: tall ? 2 : 1)
         }
     }
 
-    private func bar(word: Bool, lines: Int) -> some View {
+    private func bar(word: Bool, font: Double, lines: Int) -> some View {
         let undo = L(l, "Отменить", "Undo", "Болдырмау")
         return HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(Color.green)
-            Text(title).font(.system(size: lines > 1 ? 12 : 13, weight: .medium)).lineLimit(lines).minimumScaleFactor(0.75)
+            Text(title).font(.system(size: font, weight: .medium)).lineLimit(lines).minimumScaleFactor(0.75)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 4)
             Button(intent: UndoIntent(kind: kind, uid: uid)) {

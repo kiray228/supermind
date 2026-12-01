@@ -45,7 +45,10 @@ async function applyRecord(e: InboxEntry, openShare: ShareFn): Promise<'done' | 
     case 'move_overdue': {
       await ensureTasks();
       if (!isYmd(a.to) || !Array.isArray(a.ids)) return 'done';
-      const notify = moveOverdueTo(a.ids, a.to, (series) => movedCopyId(e.uid, series));
+      const ids = a.ids;
+      // серию уже переносили раньше — её повтор стал отдельной задачей, а виджет знает только серию
+      const copies = (tasksData()?.tasks ?? []).filter((x) => ids.some((s) => isMovedCopy(x.id, s))).map((x) => x.id);
+      const notify = moveOverdueTo([...ids, ...copies], a.to, (series) => movedCopyId(e.uid, series));
       if (notify) notices.push(notify);
       return 'done';
     }
@@ -93,8 +96,11 @@ export function inboxDeps(openShare: ShareFn): InboxDeps {
     owner: () => readOwner(),
     newId: uid,
     async refresh() {
+      const { saveFinanceNow, reloadFinance } = await import('../finance/store');
+      // прошлая запись могла не удаться: перечитать базу раньше — значит потерять то, что есть только в памяти
+      if (!(await saveTasksNow()) || !(await saveFinanceNow())) throw new Error('save');
       await reloadTasksFromSync();
-      await (await import('../finance/store')).reloadFinance();
+      await reloadFinance();
     },
     async prepare(e) {
       if (e.a.type === 'add_tx' && !e.cur) {

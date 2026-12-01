@@ -545,7 +545,8 @@ struct TodayPanel: View {
                     grid(titles, rest, 36, tomorrow)
                         .frame(height: rest, alignment: .top)
                     HStack(spacing: 6) {
-                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…"), "quick_add")
+                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…"), "quick_add",
+                            tomorrow ? ["date": SmDates.ymd(SmDates.plus(1, entry.date))] : [:])
                         app("mic.fill", L(l, "Голосом", "By voice", "Дауыспен"), "voice")
                     }
                     .frame(height: 46)
@@ -583,8 +584,8 @@ struct TodayPanel: View {
         .buttonStyle(.plain)
     }
 
-    private func app(_ icon: String, _ title: String, _ type: String) -> some View {
-        Link(destination: link(type)) {
+    private func app(_ icon: String, _ title: String, _ type: String, _ q: [String: String] = [:]) -> some View {
+        Link(destination: link(type, q)) {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 0) {

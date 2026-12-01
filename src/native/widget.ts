@@ -21,8 +21,8 @@ import { ensureGoals, openGoal } from '../goals/store';
 import { buildAgenda, buildHabits, buildMaps, invalidatePhoneEvents, subscribeGoals } from './widgetData';
 import { joinShared, type SharedImage, type SharedText } from './share';
 import { actionFromUrl } from './widgetUrl';
-import { quickTasks, trimTasks } from './widgetCore';
-import { isRecord } from './widgetInbox';
+import { quickTasks, trimTasks, widgetJson } from './widgetCore';
+import { isRecord, isYmd } from './widgetInbox';
 import { reportRun, widgetInbox } from './widgetApply';
 import { readOwner } from './widgetOwner';
 import { useCloud } from '../store/cloud';
@@ -39,7 +39,8 @@ export type PendingAction = ActionMeta &
   (
   | { type: 'complete'; id: string; date?: string }
   | { type: 'open_task'; id: string }
-  | { type: 'quick_add' }
+  /** date — день, выбранный в виджете iPhone (без него — сегодня) */
+  | { type: 'quick_add'; date?: string }
   | { type: 'open_view'; view: string }
   | { type: 'share'; text: string; title?: string; images?: SharedImage[] }
   /** привычка из виджета: n — новое значение счётчика за день (0/1 для простой отметки) */
@@ -141,7 +142,7 @@ async function buildPayload(own: string): Promise<string> {
   ]);
   const [fin, focus] = await Promise.all([financePayload(today).catch(() => null), focusPayload().catch(() => null)]);
   // lang — язык подписей виджетов, как в приложении
-  return JSON.stringify({ v: 2, at: Date.now(), lang, own, tasks, ...(tn ? { tn } : {}), qt, habits, agenda, hab, maps, ...(fin ? { fin } : {}), ...(focus ? { focus } : {}) });
+  return widgetJson({ v: 2, at: Date.now(), lang, own, tasks, ...(tn ? { tn } : {}), qt, habits, agenda, hab, maps, ...(fin ? { fin } : {}), ...(focus ? { focus } : {}) });
 }
 
 /** Человек вышел из аккаунта: ни данных, ни кнопок записи (нет qt, fin и own) */
@@ -226,10 +227,12 @@ async function runAction(a: PendingAction) {
     case 'open_task':
       openTask(a.id);
       break;
-    case 'quick_add':
-      // из виджета «Сегодня» — сразу на сегодня; окно — после того как приложение показалось
-      setTimeout(() => openQuickAdd({ date: todayYmd() }), 150);
+    case 'quick_add': {
+      // из виджета «Сегодня» — сразу на сегодня или выбранный там день; окно — после того как приложение показалось
+      const date = isYmd(a.date) && a.date > todayYmd() ? a.date : todayYmd();
+      setTimeout(() => openQuickAdd({ date }), 150);
       break;
+    }
     case 'open_view':
       if (VIEWS.includes(a.view as View)) await goView(a.view as Exclude<View, 'editor'>);
       break;

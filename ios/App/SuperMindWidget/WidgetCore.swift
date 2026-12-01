@@ -631,6 +631,8 @@ enum SmOps {
         box.queue = queue
         if var data = box.data {
             revert(action, in: &data)
+            // прежний перенос тех же задач ещё в очереди — вернуть его след
+            replay(queue, on: &data)
             box.data = data
         }
         return true
