@@ -69,7 +69,7 @@ struct TodayHome: View {
     }
 
     private var content: some View {
-        let k = textScale(typeSize)
+        let k = widgetTextScale(typeSize)
         let done = entry.ui?.mode == .done && size != .small ? entry.ui : nil
         let data = TodayData(entry.payload, day, first: entry.ui?.what == "add_task" ? "w-" + (entry.ui?.uid ?? "") : "")
         let habits = habitsOn(entry.payload, day)

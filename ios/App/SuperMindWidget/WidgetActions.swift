@@ -191,7 +191,7 @@ struct WidgetBack: View {
 }
 
 /// Крупный системный шрифт: текст растёт, но не настолько, чтобы виджет перестал помещаться
-func textScale(_ size: DynamicTypeSize) -> Double {
+func widgetTextScale(_ size: DynamicTypeSize) -> Double {
     if size.isAccessibilitySize { return 1.3 }
     switch size {
     case .xLarge: return 1.06

@@ -48,7 +48,7 @@ enum SmDates {
 
     private static let shortRu = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
     private static let shortEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    private static let shortKk = ["қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел"]
+    private static let shortKk = ["қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел."]
     private static let longRu = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
     private static let longEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     private static let longKk = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"]
@@ -60,7 +60,7 @@ enum SmDates {
         lang == "en" ? en : lang == "kk" ? kk : ru
     }
 
-    /// «27 ноя», «Nov 27», «27 қар»; другой год — «27.11.25»
+    /// «27 ноя», «Nov 27», «27 қар.»; другой год — «27.11.25»
     static func short(_ day: String, lang: String, today: String) -> String {
         guard let p = parts(day) else { return day }
         if day.prefix(4) != today.prefix(4) { return String(format: "%02d.%02d.%02d", p.d, p.m, p.y % 100) }

@@ -361,7 +361,7 @@ struct HabitsHome: View {
         let l = WidgetLang.of(entry.payload?.lang)
         let day = ymd(entry.date)
         let habits = habitsOn(entry.payload, day)
-        let k = textScale(typeSize)
+        let k = widgetTextScale(typeSize)
         let head = 24 * k
         let g = SmHabitGrid.make(size: size, height: Double(height) - head, count: habits.count, scale: k)
         let shown = habits.count - g.more

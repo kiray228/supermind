@@ -71,7 +71,7 @@ enum Checks {
         equal(SmDates.ymd(SmDates.plus(1, now)), "2026-12-01", "завтра")
         equal(SmDates.short("2026-11-27", lang: "ru", today: day), "27 ноя", "короткая дата")
         equal(SmDates.short("2026-11-27", lang: "en", today: day), "Nov 27", "короткая дата en")
-        equal(SmDates.short("2026-11-27", lang: "kk", today: day), "27 қар", "короткая дата kk")
+        equal(SmDates.short("2026-11-27", lang: "kk", today: day), "27 қар.", "короткая дата kk")
         equal(SmDates.short("2025-12-05", lang: "ru", today: day), "05.12.25", "прошлый год")
         equal(SmDates.long(day, lang: "ru"), "30 ноября", "дата")
         equal(SmDates.weekday(day, lang: "ru"), "Понедельник", "день недели")
