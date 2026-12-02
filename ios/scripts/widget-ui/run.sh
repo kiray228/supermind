@@ -77,20 +77,19 @@ else
   echo "::warning::Нет $PLIST — приложение не отдало данные виджетам"
 fi
 
-# изменения App Group по времени: очередь нажатий и данные виджетов
+# очередь нажатий по времени. Файл plist на диске cfprefsd обновляет с задержкой, поэтому значение читается
+# через defaults внутри симулятора (оттуда же, откуда его видят приложение и виджеты) и кладётся в queue.json для теста
+PREF="${PLIST%.plist}"
 (
-  last=""
+  last="-"
   while true; do
-    if [ -f "$PLIST" ]; then
-      sum="$(md5 -q "$PLIST" 2>/dev/null)"
-      if [ "$sum" != "$last" ]; then
-        last="$sum"
-        { echo "=== $(date +%H:%M:%S)"; echo "widget-pending: $(plutil -extract widget-pending raw -o - "$PLIST" 2>/dev/null)"
-          for k in $(plutil -convert json -o - "$PLIST" 2>/dev/null | grep -oE '"widget-ui-[A-Za-z]+"' | tr -d '"'); do echo "$k: present"; done
-          echo "widget-json tasks: $(plutil -extract widget-json raw -o - "$PLIST" 2>/dev/null | grep -oE '"t":"[^"]*","d":"[^"]*"' | tr '\n' ' ')"; } >>"$OUT/logs/group-timeline.txt"
-      fi
+    v="$(xcrun simctl spawn "$UDID" defaults read "$PREF" widget-pending 2>/dev/null || echo '[]')"
+    printf '%s' "$v" >"$OUT/queue.tmp" && mv "$OUT/queue.tmp" "$OUT/queue.json"
+    if [ "$v" != "$last" ]; then
+      last="$v"
+      echo "=== $(date +%H:%M:%S) $v" >>"$OUT/logs/queue-timeline.txt"
     fi
-    sleep 1
+    sleep 0.5
   done
 ) &
 MONPID=$!

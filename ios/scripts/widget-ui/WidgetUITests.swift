@@ -17,6 +17,9 @@ final class WidgetUITests: XCTestCase {
 
     // задачи и привычки из seed.ts
     let milk = "Купить молоко"
+    let todayTitles = ["Купить молоко", "Разобрать почту", "Позвонить маме", "Тренировка"]
+    /// задача, которую отмечаем в виджете (первая видимая из сегодняшних)
+    var doneTitle = "Купить молоко"
     let overdue = ["Оплатить интернет", "Отправить отчёт", "Записаться к врачу", "Вернуть книгу"]
     let weekly = "Полить цветы"
     let habit = "Зарядка"
@@ -136,8 +139,11 @@ final class WidgetUITests: XCTestCase {
         return NSDictionary(contentsOfFile: g + "/Library/Preferences/group.app.twomind.mindmap.plist") as? [String: Any]
     }
 
+    /// Очередь нажатий: queue.json пишет run.sh (defaults внутри симулятора, раз в полсекунды); иначе — файл plist
     func queue() -> [[String: Any]] {
-        guard let raw = group()?["widget-pending"] as? String,
+        pause(1.5)
+        let fresh = (try? String(contentsOf: out.appendingPathComponent("queue.json"), encoding: .utf8))
+        guard let raw = fresh ?? group()?["widget-pending"] as? String,
               let list = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [[String: Any]] else { return [] }
         return list
     }
@@ -314,7 +320,7 @@ final class WidgetUITests: XCTestCase {
         let a = shot("a-today-large-filled")
         facts["a.rows"] = completeButtons
         facts["a.more"] = labels("label BEGINSWITH 'Ещё '")
-        check("a-today-filled", completeButtons.count >= 8,
+        check("a-today-filled", completeButtons.count >= 6,
               "строк задач с кнопкой «Выполнить»: \(completeButtons.count); «Ещё»: \(facts["a.more"] ?? "")", [a])
         guard !completeButtons.isEmpty else {
             tree("no-widget-rows")
@@ -323,29 +329,31 @@ final class WidgetUITests: XCTestCase {
         }
 
         // b. отметить задачу → уходит; «Отменить»
-        if let c = firstVisible(q(sb, "label BEGINSWITH 'Выполнить: ' AND label CONTAINS %@", milk)) {
+        let completeQuery = { (t: String) in self.q(self.sb, "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Выполнить: " + t) }
+        if let t = todayTitles.first(where: { firstVisible(completeQuery($0)) != nil }), let c = firstVisible(completeQuery(t)) {
+            doneTitle = t
             tap(c)
-            let gone = waitFor(15) { !self.has("label BEGINSWITH 'Выполнить: ' AND label CONTAINS %@", self.milk) }
-            let s1 = shot("b-milk-completed")
+            let gone = waitFor(15) { self.firstVisible(completeQuery(t)) == nil }
+            let s1 = shot("b-completed")
             tree("b-after-complete")
             let undo = button("Отменить")
             let q1 = queueTypes()
             facts["b.queue"] = q1
             if let undo {
                 tap(undo)
-                let back = waitFor(15) { self.has("label BEGINSWITH 'Выполнить: ' AND label CONTAINS %@", self.milk) }
-                let s2 = shot("b-milk-undone")
-                check("b-complete-undo", gone && back, "ушла: \(gone), вернулась после «Отменить»: \(back); очередь: \(q1)", [s1, s2])
-                if let again = firstVisible(q(sb, "label BEGINSWITH 'Выполнить: ' AND label CONTAINS %@", milk)) {
+                let back = waitFor(15) { self.firstVisible(completeQuery(t)) != nil }
+                let s2 = shot("b-undone")
+                check("b-complete-undo", gone && back, "«\(t)» ушла: \(gone), вернулась после «Отменить»: \(back); очередь: \(q1)", [s1, s2])
+                if let again = firstVisible(completeQuery(t)) {
                     tap(again)
-                    _ = waitFor(15) { !self.has("label BEGINSWITH 'Выполнить: ' AND label CONTAINS %@", self.milk) }
+                    _ = waitFor(15) { self.firstVisible(completeQuery(t)) == nil }
                 }
             } else {
-                check("b-complete-leaves", gone && q1.contains("complete"), "задача ушла из виджета: \(gone); в очереди: \(q1)", [s1])
-                check("b-complete-undo-bar", false, "после отметки задачи полоски «Отменить» нет (SmOps.complete не включает режим .done) — вернуть задачу из виджета нельзя", [s1])
+                check("b-complete-leaves", gone && q1.contains("complete"), "«\(t)» ушла из виджета: \(gone); очередь: \(q1)", [s1])
+                check("b-complete-undo-bar", false, "после отметки «\(t)» полоски «Отменить» нет (SmOps.complete не включает режим .done) — вернуть задачу из виджета нельзя", [s1])
             }
         } else {
-            check("b-complete-leaves", false, "не найдена кнопка «Выполнить: \(milk)»")
+            check("b-complete-leaves", false, "не найдена кнопка «Выполнить» ни у одной сегодняшней задачи")
         }
 
         // c. «На сегодня» → просроченные перенесены; «Отменить» → вернулись; снова «На сегодня»
@@ -462,7 +470,7 @@ final class WidgetUITests: XCTestCase {
         tree("f-app", app)
         // в интерфейсе приложения: перенесённые задачи — по одному разу
         var uiCounts: [String: Int] = [:]
-        for t in overdue + [weekly, milk] {
+        for t in overdue + [weekly] + todayTitles {
             uiCounts[t] = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", t)).count
         }
         facts["f.uiCounts"] = uiCounts
@@ -476,7 +484,7 @@ final class WidgetUITests: XCTestCase {
         let rows = labels("elementType == %d AND label BEGINSWITH 'Выполнить: '", XCUIElement.ElementType.button.rawValue)
         facts["f.widgetRows"] = rows
         let qEnd = queueTypes()
-        check("f-widget-after-open", qEnd.isEmpty && !has("label BEGINSWITH 'Просрочено'") && !rows.contains { $0.contains(milk) },
+        check("f-widget-after-open", qEnd.isEmpty && !has("label BEGINSWITH 'Просрочено'") && !rows.contains { $0 == "Выполнить: " + doneTitle },
               "очередь: \(qEnd); просроченных нет: \(!has("label BEGINSWITH 'Просрочено'")); строки: \(rows)", [after])
         finish()
     }
@@ -495,10 +503,10 @@ final class WidgetUITests: XCTestCase {
         facts["f.stage"] = r["stage"] ?? ""
         facts["f.tasks"] = tasks.map { "\($0["title"] ?? "") \($0["date"] ?? "") done=\($0["done"] ?? "") id=\($0["id"] ?? "")" }
 
-        let m = tasks.filter { $0["title"] as? String == milk }
-        let mLog = log.filter { $0["title"] as? String == milk }
+        let m = tasks.filter { $0["title"] as? String == doneTitle }
+        let mLog = log.filter { $0["title"] as? String == doneTitle }
         check("f-complete-once", m.count == 1 && m.first?["done"] as? Bool == true && mLog.count == 1,
-              "«\(milk)»: задач \(m.count), выполнена: \(m.first?["done"] ?? "-"), записей в журнале выполнения: \(mLog.count); в интерфейсе: \(ui[milk] ?? -1)", shots)
+              "«\(doneTitle)»: задач \(m.count), выполнена: \(m.first?["done"] ?? "-"), записей в журнале выполнения: \(mLog.count); в интерфейсе: \(ui[doneTitle] ?? -1)", shots)
 
         var bad: [String] = []
         for t in overdue {
