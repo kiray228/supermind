@@ -26,14 +26,14 @@
   background: radial-gradient(circle at 50% 36%, #2a3570, #0a0d24 85%); color: #cfd8ff;
 }
 .fp-strict { padding: 4px 16px 13px; border-top: var(--hairline) solid var(--separator); }
-.fp-strict label { min-height: 54px; font-size: 16px; }
+.fp-strict label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; font-size: 16px; cursor: pointer; }
+html .fp-strict label:has(> .kt-sw) { flex-direction: row; }
 .fp-strict-name { display: flex; align-items: center; gap: 12px; }
 .fp-strict p { margin: 4px 0 0; font-size: 13px; line-height: 1.42; color: var(--text-2); }
 .fp-note { margin: 0; padding: 11px 16px 13px; border-top: var(--hairline) solid var(--separator); font-size: 13px; line-height: 1.42; color: var(--text-2); }
 
-.fp-picker { max-width: 520px; }
-.fp-picker p { margin: 2px 0 12px; }
-.fp-planets { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; max-height: min(64vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.fp-picker-note { margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.fp-planets { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; padding: 2px; }
 .fp-planet { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 138px; padding: 10px 6px 12px; cursor: pointer; }
 .fp-planet.active { box-shadow: 0 0 0 2px var(--accent); }
 .fp-planet:disabled { cursor: default; }

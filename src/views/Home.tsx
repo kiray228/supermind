@@ -3,7 +3,7 @@ import { fmtDate as fmtDay } from '../i18n/dates';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  Plus, Sparkles, Upload, Search, Star, Trash2, MoreHorizontal, Lock, Copy, Pencil, RotateCcw, Download, Clock, X, ArrowUpDown, LayoutTemplate, Check, ChevronRight, Link2, Share2,
+  Plus, Sparkles, Upload, Search, Star, Trash2, MoreHorizontal, Lock, Copy, Pencil, RotateCcw, Download, Clock, X, ArrowUpDown, LayoutTemplate, ChevronRight, Link2, Share2,
 } from 'lucide-react';
 import type { DocMeta } from '../types';
 import { deleteDoc, fillPreviews, listDocs, loadDoc, saveDoc, saveLocked, updateMeta } from '../store/db';
@@ -11,6 +11,8 @@ import { createAndOpen, openDoc } from '../actions';
 import { TEMPLATES, docFromTemplate } from '../templates';
 import { StructureIcon } from '../editor/StructureIcon';
 import { askText, askPassword, confirmDialog } from '../ui/dialogs';
+import { Menu, MenuItem } from '../ui/menu/Menu';
+import { Sheet } from '../ui/sheet/Sheet';
 import { decryptDoc, encryptDoc } from '../utils/crypto';
 import { toast, useApp } from '../store/appStore';
 import { pickFile, downloadBlob, safeFilename } from '../io/download';
@@ -41,9 +43,9 @@ const SORTS: { id: Sort; label: string }[] = [
 const SORT_KEY = 'sm-home-sort';
 
 /** Меню карты: на телефоне — лист снизу, на компьютере — рядом с кнопкой */
-type MenuState = { id: string; x: number; y: number; sheet: boolean } | { id: '__sort'; x: number; y: number; sheet: boolean };
+/** id карты или '__sort'; anchor — кнопка «⋯» (нет — точка долгого нажатия) */
+type MenuState = { id: string; anchor: DOMRect | null };
 
-const isPhone = () => window.matchMedia('(pointer: coarse) and (max-width: 760px)').matches;
 const topicsLabel = (n: number) => `${n} ${tn(n, 'тема', 'темы', 'тем')}`;
 
 export default function Home() {
@@ -125,11 +127,7 @@ export default function Home() {
     }
   };
 
-  const openMenu = (id: string, anchor: HTMLElement | null) => {
-    const sheet = isPhone() || !anchor;
-    const r = anchor?.getBoundingClientRect();
-    setMenu({ id, sheet, x: r ? Math.min(r.left, window.innerWidth - 240) : 0, y: r ? Math.min(r.bottom + 4, window.innerHeight - 300) : 0 });
-  };
+  const openMenu = (id: string, anchor: HTMLElement | null) => setMenu({ id, anchor: anchor?.getBoundingClientRect() ?? null });
 
   const act = async (id: string, action: string) => {
     setMenu(null);
@@ -206,7 +204,7 @@ export default function Home() {
   const menuItems: { label: string; icon: ReactNode; danger?: boolean; checked?: boolean; run: () => void }[] = !menu
     ? []
     : menu.id === '__sort'
-      ? SORTS.map((s) => ({ label: s.label, icon: s.id === sort ? <Check size={16} /> : <span style={{ width: 16 }} />, checked: s.id === sort, run: () => (setSort(s.id), setMenu(null)) }))
+      ? SORTS.map((s) => ({ label: s.label, icon: null, checked: s.id === sort, run: () => setSort(s.id) }))
       : menuDoc?.trashed
         ? [
             { label: t('Восстановить'), icon: <RotateCcw size={16} />, run: () => act(menu.id, 'restore') },
@@ -296,10 +294,7 @@ export default function Home() {
                 className="icon-btn home-sort"
                 aria-label={t('Сортировка')}
                 title={t('Сортировка')}
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({ id: '__sort', sheet: isPhone(), x: Math.min(r.right - 230, window.innerWidth - 240), y: r.bottom + 4 });
-                }}
+                onClick={(e) => setMenu({ id: '__sort', anchor: e.currentTarget.getBoundingClientRect() })}
               >
                 <ArrowUpDown size={18} />
               </button>
@@ -344,35 +339,21 @@ export default function Home() {
         {tab === 'recent' && <SharedMaps q={q} />}
       </div>
 
-      {menu &&
-        (menu.sheet ? (
-          <div className="modal-backdrop dlg-as-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setMenu(null)}>
-            <div className="dlg-as" role="menu">
-              <div className="dlg-as-group">
-                <div className="dlg-as-head">
-                  <div className="dlg-as-title">{menu.id === '__sort' ? t('Сортировка') : menuDoc?.title || t('Без названия')}</div>
-                </div>
-                {menuItems.map((it) => (
-                  <button key={it.label} className={`dlg-as-btn${it.danger ? ' danger' : ''}${it.checked ? ' home-as-checked' : ''}`} onClick={it.run}>
-                    {it.checked ? '✓ ' : ''}
-                    {it.label}
-                  </button>
-                ))}
-              </div>
-              <button className="dlg-as-btn dlg-as-cancel" onClick={() => setMenu(null)}>{t('Отмена')}</button>
-            </div>
-          </div>
-        ) : (
-          <div className="menu-layer" style={{ position: 'fixed', inset: 0, zIndex: 110 }} onPointerDown={() => setMenu(null)}>
-            <div className="menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
-              {menuItems.map((it, i) => (
-                <button key={it.label} style={it.danger ? { color: 'var(--danger)' } : undefined} className={i > 0 && it.danger && menu.id !== '__sort' ? 'menu-danger-sep' : undefined} onClick={it.run}>
-                  {it.icon} {it.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+      {menu && (
+        <Menu
+          anchor={menu.anchor}
+          align="end"
+          title={menu.id === '__sort' ? undefined : menuDoc?.title || t('Без названия')}
+          label={menu.id === '__sort' ? t('Сортировка') : t('Действия')}
+          onClose={() => setMenu(null)}
+        >
+          {menuItems.map((it) => (
+            <MenuItem key={it.label} icon={it.icon} danger={it.danger} checked={menu.id === '__sort' ? it.checked : undefined} onClick={it.run}>
+              {it.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
 
       {aiOpen && (
         <Suspense fallback={null}>
@@ -385,20 +366,27 @@ export default function Home() {
         </Suspense>
       )}
       {tplOpen && (
-        <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setTplOpen(false)}>
-          <div className="modal" style={{ width: 'min(760px,100%)' }}>
-            <div className="row"><h2 className="grow">{t('Шаблоны')}</h2><button className="icon-btn" onClick={() => setTplOpen(false)} aria-label={t('Закрыть')}><X /></button></div>
-            <div className="tpl-grid">
-              {TEMPLATES.map((t) => (
-                <button key={t.id} className="tpl-card" onClick={() => { setTplOpen(false); createAndOpen(docFromTemplate(t)); }}>
-                  <div className="tpl-thumb"><StructureIcon id={t.structure} size={70} /></div>
-                  <div className="bold small ellipsis">{t.name}</div>
-                  <div className="tiny faint ellipsis">{t.desc}</div>
-                </button>
-              ))}
-            </div>
+        <Sheet title={t('Шаблоны')} onClose={() => setTplOpen(false)} width={760} size="tall" className="tpl-sheet">
+          <div className="tpl-grid">
+            {TEMPLATES.map((tp) => (
+              <button
+                key={tp.id}
+                type="button"
+                className="tpl-card"
+                onClick={() => {
+                  setTplOpen(false);
+                  void createAndOpen(docFromTemplate(tp));
+                }}
+              >
+                <div className="tpl-thumb">
+                  <StructureIcon id={tp.structure} size={70} />
+                </div>
+                <div className="bold small ellipsis">{tp.name}</div>
+                <div className="tpl-desc ellipsis">{tp.desc}</div>
+              </button>
+            ))}
           </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { pathTo, walkSheet } from '../utils/tree';
 import { getTheme } from '../themes';
 import { isRu, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
+import { Slider } from '../ui/kit/Slider';
 
 const DAY = 86400000;
 /** Сдвиг даты на n дней без ошибок перехода на летнее время */
@@ -104,7 +105,9 @@ export function Gantt() {
     <div className="gantt" onPointerMove={onMove} onPointerUp={onUp}>
       <div className="gantt-tools row">
         <span className="small muted">{t('Масштаб')}</span>
-        <input type="range" min={12} max={60} value={dayW} onChange={(e) => setDayW(Number(e.target.value))} />
+        <div className="gantt-zoom">
+          <Slider label={t('Масштаб')} min={12} max={60} step={2} value={dayW} onChange={setDayW} />
+        </div>
       </div>
       <div className="gantt-scroll scroll">
         <div className="gantt-grid" style={{ width: 260 + days * dayW }}>

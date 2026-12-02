@@ -1,0 +1,37 @@
+/* ================= Переключатель (Switch.tsx) =================
+   60×32, зона нажатия 44. Выкл: дорожка --well-2 + контур --ink-3, каретка белая с риской.
+   Вкл: дорожка --tint-2 + контур --mark, каретка --go с галочкой --on-go. Каретку можно вести пальцем. */
+.kt-sw {
+  position: relative; display: inline-block; flex-shrink: 0; width: 60px; height: 32px; border-radius: 12px; background: var(--well-2);
+  box-shadow: inset 0 0 0 1.5px var(--ink-3); touch-action: pan-y; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.kt-sw.off { opacity: .4; }
+.kt-sw-fill {
+  position: absolute; inset: 0; border-radius: inherit; background: var(--tint-2); box-shadow: inset 0 0 0 1.5px var(--mark); pointer-events: none;
+}
+.kt-sw-thumb {
+  position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: var(--kt-r-cap, 8px); background: #fff; pointer-events: none;
+  box-shadow: var(--kt-shadow-cap), 0 0 0 .5px rgba(11, 13, 18, .14); transition: scale var(--t-pop) var(--sp);
+}
+/* риска выключенной каретки */
+.kt-sw-thumb::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 11px; margin: -5.5px 0 0 -1.5px; border-radius: 2px; background: var(--ink-3);
+}
+:root[data-theme='dark'] .kt-sw-thumb { background: #f6f7f9; box-shadow: var(--kt-shadow-cap); }
+:root[data-theme='dark'] .kt-sw-thumb::before { background: #717886; }
+.kt-sw-on { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: var(--go); color: var(--on-go); }
+.kt-sw-on > svg { display: block; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.kt-sw:not(.off):active .kt-sw-thumb { scale: 1.08; transition-duration: 60ms; }
+/* сам флажок — прозрачный поверх всего и выше дорожки: зона нажатия 44 */
+html .kt-sw > .kt-sw-input {
+  -webkit-appearance: none; appearance: none; position: absolute; inset: -6px -2px; width: auto; height: auto; margin: 0; border: none;
+  border-radius: 14px; background: none; opacity: 0; cursor: pointer;
+}
+html .kt-sw > .kt-sw-input::before { content: none; }
+.kt-sw:has(.kt-sw-input:focus-visible) { outline: 3px solid var(--mark); outline-offset: 2px; }
+.kt-sw-input:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .kt-sw:active .kt-sw-thumb { scale: none; } }
+/* подпись слева, переключатель справа — как у обычных флажков в настройках */
+label:not(.ls-row):has(> .kt-sw) {
+  display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; text-align: left;
+}

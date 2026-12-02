@@ -3,9 +3,9 @@
 .cv-header { flex-wrap: wrap; row-gap: 8px; }
 .cv-nav { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .cv-period { font-weight: 700; font-size: 16px; min-width: 130px; text-align: center; }
-.cv-views button { padding: 0 11px; }
+.cv-views.kt-seg { flex: none; }
+html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { padding: 0 12px; }
 .cv-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
-.cv-menu-back { position: fixed; inset: 0; z-index: 119; }
 
 /* ---------- Плавающая кнопка ---------- */
 .cv-fab {
@@ -24,7 +24,7 @@
   border-radius: 5px; border-left: 3px solid var(--c); font-size: 12px; line-height: 20px; color: var(--text);
   background: color-mix(in srgb, var(--c) 14%, var(--surface)); cursor: pointer; user-select: none; -webkit-user-select: none;
 }
-.cv-chip:hover { background: color-mix(in srgb, var(--c) 24%, var(--surface)); }
+@media (hover: hover) { .cv-chip:hover { background: color-mix(in srgb, var(--c) 24%, var(--surface)); } }
 .cv-chip.movable { cursor: grab; }
 .cv-chip svg { flex-shrink: 0; color: var(--c); }
 .cv-chip-time { flex-shrink: 0; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -50,7 +50,7 @@
   background: var(--surface); min-width: 0; padding: 4px 4px 3px; display: flex; flex-direction: column; gap: 2px;
   overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; transition: background .12s;
 }
-.cv-cell:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+@media (hover: hover) { .cv-cell:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); } }
 .cv-cell.out { background: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
 .cv-cell.out .cv-num { color: var(--text-3); }
 .cv-cell.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -64,7 +64,7 @@
   flex-shrink: 0; align-self: flex-start; height: 18px; padding: 0 6px; border: none; border-radius: 5px; background: none;
   font-size: 11.5px; font-weight: 650; color: var(--text-2);
 }
-.cv-more:hover { background: var(--surface-2); }
+@media (hover: hover) { .cv-more:hover { background: var(--surface-2); } }
 .cv-dots { display: flex; justify-content: center; gap: 3px; height: 5px; }
 .cv-dots i { width: 5px; height: 5px; border-radius: 50%; }
 .cv-dots i.done { opacity: .35; }
@@ -89,7 +89,7 @@
 .cv-list-head.today b { color: var(--accent); }
 .cv-list { padding: 4px; }
 .cv-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: 10px; cursor: pointer; min-width: 0; }
-.cv-row:hover { background: var(--surface-2); }
+@media (hover: hover) { .cv-row:hover { background: var(--surface-2); } }
 .cv-check {
   --c: var(--text-3);
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; padding: 0;
@@ -125,7 +125,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 0 5px;
   border: none; background: none; color: var(--text-2); border-radius: 8px;
 }
-.cv-tg-head:hover { background: var(--surface-2); }
+@media (hover: hover) { .cv-tg-head:hover { background: var(--surface-2); } }
 .cv-tg-wd { font-size: 11.5px; font-weight: 650; text-transform: uppercase; }
 .cv-tg-head.we .cv-tg-wd { color: color-mix(in srgb, var(--accent) 60%, var(--text-3)); }
 .cv-tg-date {
@@ -133,7 +133,7 @@
   font-size: 17px; font-weight: 700; color: var(--text);
 }
 .cv-tg-head.today .cv-tg-wd { color: var(--accent); }
-.cv-tg-head.today .cv-tg-date { background: var(--accent); color: #fff; }
+.cv-tg-head.today .cv-tg-date { background: var(--go); color: var(--on-go); }
 .cv-tg-allday { border-top: var(--hairline) solid var(--separator); max-height: 96px; overflow-y: auto; }
 .cv-tg-gut { padding: 6px 6px 0 0; font-size: 11.5px; line-height: 1.15; color: var(--text-3); text-align: right; }
 /* «весь день» — в две строки и с отступом слева: в одну строку подпись вплотную к краю колонки */
@@ -159,7 +159,7 @@
   box-shadow: 0 0 0 1px var(--surface); cursor: pointer;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.cv-block:hover { background: color-mix(in srgb, var(--c) 28%, var(--surface)); }
+@media (hover: hover) { .cv-block:hover { background: color-mix(in srgb, var(--c) 28%, var(--surface)); } }
 .cv-block.movable { cursor: grab; }
 .cv-block-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 1); overflow: hidden;
@@ -194,7 +194,7 @@
 
 /* ---------- Привычки и цели ---------- */
 .cv-block.cv-habit { background: color-mix(in srgb, var(--c) 11%, var(--surface)); border-left-style: dotted; border-left-width: 3px; }
-.cv-block.cv-habit:hover { background: color-mix(in srgb, var(--c) 20%, var(--surface)); }
+@media (hover: hover) { .cv-block.cv-habit:hover { background: color-mix(in srgb, var(--c) 20%, var(--surface)); } }
 .cv-block.cv-habit.done { opacity: .55; background: color-mix(in srgb, var(--c) 22%, var(--surface)); border-left-style: solid; }
 .cv-block.cv-habit.done .cv-block-title { text-decoration: none; }
 .cv-block.cv-habit .cv-block-title svg { color: var(--c); }
@@ -213,8 +213,8 @@
   .cv-list-btn { order: 3; }
   /* «‹ Сегодня» сверху слева: шапке календаря (стрелки слева) — своя строка под неё */
   .app:has(> .phone-back) .cv-header { padding-top: calc(54px + var(--safe-top)); }
-  .cv-views { order: 4; display: flex; width: 100%; }
-  .cv-views button { flex: 1; min-width: 0; padding: 0 2px; font-size: 12.5px; }
+  .cv-views.kt-seg { order: 4; display: grid; width: 100%; }
+  html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 14px; }
   .cv-fab { right: 16px; bottom: calc(96px + var(--safe-bottom)); }
   .cv-agenda { padding: 12px 12px calc(96px + var(--safe-bottom)); }
   .cv-agenda-empty { padding-bottom: calc(96px + var(--safe-bottom)); }
@@ -252,9 +252,10 @@
 .cv-cell.out { background: var(--surface); }
 .cv-cell.out .cv-num { color: var(--text-3); font-weight: 400; }
 .cv-num { font-weight: 500; font-size: 14px; }
-.cv-cell.today .cv-num { background: none; color: var(--accent); font-weight: 700; }
-.cv-cell.sel .cv-num { background: var(--text); color: var(--bg); }
-.cv-cell.today.sel .cv-num { background: var(--accent); color: #fff; }
+/* день: сегодня — контур --mark, выбранный — сплошной --go (design-final §1, §3), текст акцентом не красим */
+.cv-cell.today .cv-num { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--mark); }
+.cv-cell.sel .cv-num { background: var(--go); color: var(--on-go); }
+.cv-cell.today.sel .cv-num { background: var(--go); color: var(--on-go); box-shadow: inset 0 0 0 3px var(--go), inset 0 0 0 4.5px var(--on-go); }
 .cv-cell.sel { box-shadow: none; }
 .cv-chip { border-radius: 4px; }
 .cv-month.narrow .cv-mgrid { gap: 0; background: var(--surface); }
@@ -262,9 +263,9 @@
 .cv-month.narrow .cv-cell { background: transparent; box-shadow: inset 0 var(--hairline) 0 var(--separator); }
 .cv-month.narrow .cv-cell.out { opacity: .55; }
 .cv-month.narrow .cv-num { width: 32px; height: 32px; font-size: 18px; font-weight: 400; letter-spacing: -0.02em; }
-.cv-month.narrow .cv-cell.today .cv-num { background: none; color: var(--accent); font-weight: 600; }
-.cv-month.narrow .cv-cell.sel .cv-num { background: var(--text); color: var(--bg); font-weight: 600; }
-.cv-month.narrow .cv-cell.today.sel .cv-num { background: var(--accent); color: #fff; }
+.cv-month.narrow .cv-cell.today .cv-num { background: none; color: var(--ink); font-weight: 600; }
+.cv-month.narrow .cv-cell.sel .cv-num { background: var(--go); color: var(--on-go); font-weight: 600; }
+.cv-month.narrow .cv-cell.today.sel .cv-num { background: var(--go); color: var(--on-go); }
 .cv-month.narrow .cv-cell { padding: 4px 2px; gap: 2px; }
 .cv-month.narrow .cv-mgrid { grid-auto-rows: 52px; }
 .cv-list { padding: 0; border-radius: var(--radius-group); overflow: hidden; }
@@ -289,6 +290,9 @@
 .cv-none { border: none; background: var(--surface); border-radius: var(--radius-group); color: var(--text-2); font-size: 15px; }
 @media (max-width: 760px) {
   .cv-header .cv-nav .icon-btn { width: 36px; height: 36px; }
+  /* зона нажатия 44 по высоте без сдвига шапки */
+  .cv-header .cv-nav .icon-btn, .cv-header .cv-today { position: relative; }
+  .cv-header .cv-nav .icon-btn::after, .cv-header .cv-today::after { content: ''; position: absolute; inset: -5px 0; }
   .cv-period { font-size: 19px; padding: 0 2px; }
   .cv-header { padding-left: 12px; padding-right: 12px; column-gap: 6px; }
 }

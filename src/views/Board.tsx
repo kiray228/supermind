@@ -1,5 +1,5 @@
 import { LOCALE, t } from '../i18n/index';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import {
   CalendarDays,
@@ -20,6 +20,7 @@ import {
   ArrowUp,
   ArrowDown,
   SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import type { BoardCard, BoardColumn, BoardData, TaskInfo, TaskStatus } from '../types';
 import { DEFAULT_BOARD, loadAllDocs, loadBoard, saveBoard } from '../store/db';
@@ -28,6 +29,12 @@ import type { MapTask } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import { openDoc } from '../actions';
 import { askText, confirmDialog } from '../ui/dialogs';
+import { Menu, MenuItem, MenuLabel, MenuSep } from '../ui/menu/Menu';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Segmented } from '../ui/kit/Segmented';
+import { Choice } from '../ui/kit/Choice';
+import { Slider } from '../ui/kit/Slider';
+import { DateField } from '../ui/kit/date/DateField';
 import { toast } from '../store/appStore';
 import './views.css';
 import { IconTile } from '../ui/icons';
@@ -809,26 +816,17 @@ export default function Board() {
           <SlidersHorizontal />
         </button>
         <div className={`kb-filters${filtersOpen ? ' is-open' : ''}`}>
-          <select className="select kb-prio-select" value={prio} onChange={(e) => setPrio(e.target.value as PrioFilter)}>
-            <option value="all">{t('Любой приоритет')}</option>
-            <option value="1">{t('Высокий')}</option>
-            <option value="2">{t('Средний')}</option>
-            <option value="3">{t('Низкий')}</option>
-            <option value="0">{t('Без приоритета')}</option>
-          </select>
-          <div className="segmented">
-            {(
-              [
-                ['all', t('Все')],
-                ['board', t('Доска')],
-                ['maps', t('Из карт')],
-              ] as [SourceFilter, string][]
-            ).map(([v, l]) => (
-              <button key={v} className={source === v ? 'active' : ''} onClick={() => setSource(v)}>
-                {l}
-              </button>
-            ))}
-          </div>
+          <PrioFilterButton value={prio} onChange={setPrio} />
+          <Segmented<SourceFilter>
+            label={t('Откуда карточки')}
+            value={source}
+            onChange={setSource}
+            options={[
+              { value: 'all', label: t('Все') },
+              { value: 'board', label: t('Доска') },
+              { value: 'maps', label: t('Из карт') },
+            ]}
+          />
         </div>
       </div>
 
@@ -1172,99 +1170,88 @@ function AddCardInput({ onAdd, onClose }: { onAdd: (t: string) => void; onClose:
 // ---------- Всплывающее меню ----------
 
 function PopMenu({ state, onClose }: { state: MenuState; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: -9999, top: -9999 });
-  // телефон: лист снизу на всю ширину — под большим пальцем и всегда целиком на экране
-  const [sheet] = useState(isPhone);
-  // меню открылось долгим нажатием — отпущенный палец не должен сразу нажать пункт под собой
-  const openedAt = useRef(0);
-  useEffect(() => {
-    openedAt.current = performance.now();
-  }, [state]);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || sheet) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const a = state.anchor;
-    let left = a.right - w;
-    left = Math.max(8, Math.min(left, window.innerWidth - 8 - w));
-    let top = a.bottom + 6;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, a.top - 6 - h);
-    setPos({ left, top });
-  }, [state, sheet]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
   return (
-    <>
-      <div className={`kb-menu-backdrop${sheet ? ' is-sheet' : ''}`} onPointerDown={onClose} />
-      <div ref={ref} className={`menu kb-menu${sheet ? ' kb-menu-sheet' : ''}`} style={sheet ? undefined : pos} role="menu">
-        {sheet && <div className="kb-sheet-grip" />}
-        {sheet && state.title && <div className="kb-sheet-title ellipsis">{state.title}</div>}
-        {state.entries.map((e, i) => {
-          if (e.kind === 'sep') return <div key={i} className="sep" />;
-          if (e.kind === 'header') return <div key={i} className="kb-menu-header">{e.label}</div>;
-          if (e.kind === 'colors')
-            return (
-              <div key={i} className="kb-swatches">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    className={`kb-swatch${e.value === c ? ' active' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => {
-                      if (performance.now() - openedAt.current < 250) return;
-                      e.onPick(c);
-                      onClose();
-                    }}
-                  />
-                ))}
-              </div>
-            );
+    <Menu anchor={state.anchor} align="end" title={state.title} label={state.title ?? t('Меню')} onClose={onClose}>
+      {state.entries.map((e, i) => {
+        if (e.kind === 'sep') return <MenuSep key={i} />;
+        if (e.kind === 'header') return <MenuLabel key={i}>{e.label}</MenuLabel>;
+        if (e.kind === 'colors')
           return (
-            <button
-              key={i}
-              className={e.danger ? 'btn-danger' : undefined}
-              role="menuitem"
-              onClick={() => {
-                if (performance.now() - openedAt.current < 250) return;
-                onClose();
-                e.onClick();
-              }}
-            >
-              <span className="kb-menu-icon">{e.icon}</span>
-              <span className="grow ellipsis">{e.label}</span>
-              {e.active && <Check size={16} className="kb-menu-check" />}
-            </button>
+            <div key={i} className="kb-swatches">
+              {COLORS.map((c) => (
+                <button
+                  key={c}
+                  className={`kb-swatch${e.value === c ? ' active' : ''}`}
+                  style={{ background: c }}
+                  aria-label={c}
+                  onClick={() => {
+                    e.onPick(c);
+                    onClose();
+                  }}
+                />
+              ))}
+            </div>
           );
-        })}
-      </div>
-    </>
+        return (
+          <MenuItem key={i} icon={e.icon ?? null} danger={e.danger} checked={e.active || undefined} onClick={e.onClick}>
+            {e.label}
+          </MenuItem>
+        );
+      })}
+    </Menu>
   );
 }
 
 // ---------- Приоритет ----------
 
+type PrioKey = '0' | '1' | '2' | '3';
+
 function PrioritySelect({ value, onChange }: { value?: number; onChange: (v: number | undefined) => void }) {
-  const opts: [number, string, string | undefined][] = [
-    [0, t('Нет'), undefined],
-    [1, t('Высокий'), PRIORITY_META[1].color],
-    [2, t('Средний'), PRIORITY_META[2].color],
-    [3, t('Низкий'), PRIORITY_META[3].color],
+  const opts: [PrioKey, string, string | undefined][] = [
+    ['0', t('Нет'), undefined],
+    ['1', t('Высокий'), PRIORITY_META[1].color],
+    ['2', t('Средний'), PRIORITY_META[2].color],
+    ['3', t('Низкий'), PRIORITY_META[3].color],
   ];
+  // строкой со значением: четыре слова в сегментах на узком телефоне не помещаются
   return (
-    <div className="segmented kb-prio-seg">
-      {opts.map(([v, l, c]) => (
-        <button key={v} className={(value ?? 0) === v ? 'active' : ''} onClick={() => onChange(v || undefined)}>
-          {c && <span className="kb-dot" style={{ background: c }} />}
-          {l}
-        </button>
-      ))}
-    </div>
+    <Choice<PrioKey>
+      label={t('Приоритет')}
+      value={String(value ?? 0) as PrioKey}
+      onChange={(v) => onChange(Number(v) || undefined)}
+      options={opts.map(([v, l, c]) => ({ value: v, label: l, icon: c ? <span className="kb-dot" style={{ background: c }} /> : undefined }))}
+    />
+  );
+}
+
+/** Фильтр по приоритету: кнопка с текущим значением, выбор — меню */
+function PrioFilterButton({ value, onChange }: { value: PrioFilter; onChange: (v: PrioFilter) => void }) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const opts: [PrioFilter, string][] = [
+    ['all', t('Любой приоритет')],
+    ['1', t('Высокий')],
+    ['2', t('Средний')],
+    ['3', t('Низкий')],
+    ['0', t('Без приоритета')],
+  ];
+  const cur = opts.find(([v]) => v === value)?.[1];
+  return (
+    <>
+      <button ref={btn} type="button" className={`kb-prio-select${value !== 'all' ? ' is-set' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(true)}>
+        <span className="ellipsis">{cur}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open && (
+        <Menu anchor={btn} label={t('Приоритет')} title={t('Приоритет')} onClose={() => setOpen(false)}>
+          {opts.map(([v, l]) => (
+            <MenuItem key={v} checked={v === value} onClick={() => onChange(v)}>
+              {l}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
   );
 }
 
@@ -1305,157 +1292,141 @@ function CardModal({
     setCheckText('');
   };
   const suggestions = allLabels.filter((l) => !labels.includes(l)).slice(0, 8);
+  const due = dueState(card.due);
 
+  // правки сохраняются сразу — в окне нечего терять
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal kb-modal" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row kb-modal-top">
-          <input
-            className="kb-title-input"
-            value={card.title}
-            placeholder={t('Название карточки')}
-            onChange={(e) => onPatch({ title: e.target.value })}
-            autoFocus={!card.title}
-          />
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-
-        <div className="kb-grid">
-          <div>
-            <label className="label">{t('Колонка')}</label>
-            <select className="select" value={card.columnId} onChange={(e) => onMove(e.target.value)}>
-              {columns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label">{t('Срок')}</label>
-            <div className="row">
-              <input
-                type="date"
-                className={`input kb-date${dueState(card.due) ? ' is-' + dueState(card.due) : ''}`}
-                value={card.due ?? ''}
-                onChange={(e) => onPatch({ due: e.target.value || undefined })}
-              />
-              {card.due && (
-                <button className="icon-btn" onClick={() => onPatch({ due: undefined })} aria-label={t('Убрать срок')}>
-                  <X />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <label className="label">{t('Приоритет')}</label>
-        <PrioritySelect value={card.priority} onChange={(v) => onPatch({ priority: v })} />
-
-        <label className="label">{t('Описание')}</label>
+    <Sheet
+      onClose={onClose}
+      width={560}
+      className="kb-modal"
+      label={card.title || t('Карточка')}
+      head={
         <textarea
-          className="textarea"
-          rows={3}
-          placeholder={t('Подробности, ссылки, заметки…')}
-          value={card.description ?? ''}
-          onChange={(e) => onPatch({ description: e.target.value || undefined })}
+          className="kb-title-input"
+          rows={1}
+          value={card.title}
+          placeholder={t('Название карточки')}
+          aria-label={t('Название карточки')}
+          onChange={(e) => onPatch({ title: e.target.value.replace(/\n/g, ' ') })}
+          autoFocus={!card.title}
         />
+      }
+      secondary={{
+        label: (
+          <>
+            <Trash2 size={16} aria-hidden="true" /> {t('Удалить')}
+          </>
+        ),
+        onClick: onDelete,
+        danger: true,
+      }}
+      primary={{ label: t('Готово'), onClick: onClose }}
+    >
+      <div className="kb-grid">
+        <Choice label={t('Колонка')} value={card.columnId} onChange={onMove} options={columns.map((c) => ({ value: c.id, label: c.title }))} />
+        <div className={`kb-due-field${due ? ' is-' + due : ''}`}>
+          <DateField label={t('Срок')} value={card.due} onChange={(v) => onPatch({ due: v })} optional />
+        </div>
+      </div>
 
-        <label className="label">{t('Метки')}</label>
-        <div className="kb-label-edit">
-          {labels.map((l) => (
-            <span key={l} className="chip active">
+      <PrioritySelect value={card.priority} onChange={(v) => onPatch({ priority: v })} />
+
+      <label className="label" htmlFor="kb-desc">
+        {t('Описание')}
+      </label>
+      <textarea
+        id="kb-desc"
+        className="textarea"
+        rows={3}
+        placeholder={t('Подробности, ссылки, заметки…')}
+        value={card.description ?? ''}
+        onChange={(e) => onPatch({ description: e.target.value || undefined })}
+      />
+
+      <div className="label">{t('Метки')}</div>
+      <div className="kb-label-edit">
+        {labels.map((l) => (
+          <span key={l} className="chip active kb-label-chip">
+            {l}
+            <button type="button" className="kb-chip-x" onClick={() => onPatch({ labels: labels.filter((x) => x !== l) })} aria-label={t('Убрать метку')}>
+              <X size={14} />
+            </button>
+          </span>
+        ))}
+        <input
+          className="input kb-inline-input"
+          placeholder={t('Новая метка + Enter')}
+          aria-label={t('Новая метка')}
+          enterKeyHint="done"
+          value={labelText}
+          onChange={(e) => setLabelText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              addLabel(labelText);
+              setLabelText('');
+            }
+          }}
+        />
+      </div>
+      {suggestions.length > 0 && (
+        <div className="kb-label-suggest">
+          {suggestions.map((l) => (
+            <button key={l} type="button" className="chip" onClick={() => addLabel(l)}>
+              <Plus size={12} />
               {l}
-              <button className="kb-chip-x" onClick={() => onPatch({ labels: labels.filter((x) => x !== l) })} aria-label={t('Убрать метку')}>
-                <X size={12} />
-              </button>
-            </span>
+            </button>
           ))}
+        </div>
+      )}
+
+      <div className="label">
+        {t('Чек-лист')} {checklist.length > 0 && <span className="faint">· {t('{n} из {total}', { n: done, total: checklist.length })}</span>}
+      </div>
+      <div className="kb-checklist">
+        {checklist.map((it) => (
+          <div key={it.id} className={`kb-check-row${it.done ? ' is-done' : ''}`}>
+            <button
+              type="button"
+              className={`kb-check${it.done ? ' on' : ''}`}
+              onClick={() => onPatch({ checklist: checklist.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) })}
+              aria-label={it.done ? t('Снять отметку') : t('Отметить')}
+            >
+              {it.done && <Check size={13} strokeWidth={3} />}
+            </button>
+            <input
+              className="kb-check-text"
+              value={it.text}
+              aria-label={t('Пункт')}
+              onChange={(e) => onPatch({ checklist: checklist.map((x) => (x.id === it.id ? { ...x, text: e.target.value } : x)) })}
+            />
+            <button type="button" className="icon-btn kb-check-del" onClick={() => onPatch({ checklist: checklist.filter((x) => x.id !== it.id) })} aria-label={t('Удалить пункт')}>
+              <Trash2 />
+            </button>
+          </div>
+        ))}
+        <div className="row kb-check-add">
           <input
-            className="input kb-inline-input"
-            placeholder={t('Новая метка + Enter')}
-            value={labelText}
-            onChange={(e) => setLabelText(e.target.value)}
+            className="input"
+            placeholder={t('Добавить пункт')}
+            aria-label={t('Добавить пункт')}
+            enterKeyHint="done"
+            value={checkText}
+            onChange={(e) => setCheckText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                addLabel(labelText);
-                setLabelText('');
+                addCheck();
               }
             }}
           />
-        </div>
-        {suggestions.length > 0 && (
-          <div className="kb-label-suggest">
-            {suggestions.map((l) => (
-              <button key={l} className="chip" onClick={() => addLabel(l)}>
-                <Plus size={12} />
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <label className="label">
-          {t('Чек-лист')} {checklist.length > 0 && <span className="faint">· {done}/{checklist.length}</span>}
-        </label>
-        {checklist.length > 0 && (
-          <div className="kb-progress kb-progress-lg">
-            <span style={{ width: `${(done / checklist.length) * 100}%` }} />
-          </div>
-        )}
-        <div className="kb-checklist">
-          {checklist.map((it) => (
-            <div key={it.id} className={`kb-check-row${it.done ? ' is-done' : ''}`}>
-              <button
-                className={`kb-check${it.done ? ' on' : ''}`}
-                onClick={() => onPatch({ checklist: checklist.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) })}
-                aria-label={it.done ? t('Снять отметку') : t('Отметить')}
-              >
-                {it.done && <Check size={13} strokeWidth={3} />}
-              </button>
-              <input
-                className="kb-check-text"
-                value={it.text}
-                onChange={(e) => onPatch({ checklist: checklist.map((x) => (x.id === it.id ? { ...x, text: e.target.value } : x)) })}
-              />
-              <button className="icon-btn kb-check-del" onClick={() => onPatch({ checklist: checklist.filter((x) => x.id !== it.id) })} aria-label={t('Удалить пункт')}>
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-          <div className="row">
-            <input
-              className="input"
-              placeholder={t('Добавить пункт')}
-              value={checkText}
-              onChange={(e) => setCheckText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addCheck();
-                }
-              }}
-            />
-            <button className="btn btn-sm" onClick={addCheck} disabled={!checkText.trim()} aria-label={t('Добавить пункт')}>
-              <Plus size={15} />
-            </button>
-          </div>
-        </div>
-
-        <div className="modal-actions">
-          <button className="btn btn-ghost btn-danger" onClick={onDelete}>
-            <Trash2 size={16} /> {t('Удалить')}
-          </button>
-          <div className="grow" />
-          <button className="btn btn-primary" onClick={onClose}>
-            {t('Готово')}
+          <button type="button" className="btn kb-check-plus" onClick={addCheck} disabled={!checkText.trim()} aria-label={t('Добавить пункт')}>
+            <Plus size={18} />
           </button>
         </div>
       </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -1475,87 +1446,58 @@ function MapTaskModal({
   const [draft, setDraft] = useState<TaskInfo>({ ...task.task });
   const set = (p: Partial<TaskInfo>) => setDraft((d) => ({ ...d, ...p }));
   const progress = draft.progress ?? 0;
+  const changed = JSON.stringify(draft) !== JSON.stringify(task.task);
+  const due = dueState(draft.due, draft.status === 'done');
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal kb-modal" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row kb-modal-top">
-          <div className="grow">
-            <div className="kb-map-badge">
-              <Network size={12} />
-              <span className="kb-map-doc ellipsis">{task.docTitle || t('Без названия')}</span>
-              {task.path.length > 0 && <span className="kb-map-path ellipsis">› {task.path.join(' › ')}</span>}
-            </div>
-            <h2 className="kb-map-title">{task.text || t('Без названия')}</h2>
+    <Sheet
+      onClose={onClose}
+      width={560}
+      className="kb-modal"
+      label={task.text || t('Без названия')}
+      dirty={changed}
+      onSave={() => onSave(draft)}
+      head={
+        <div className="kb-map-head">
+          <div className="kb-map-badge">
+            <Network size={12} />
+            <span className="kb-map-doc ellipsis">{task.docTitle || t('Без названия')}</span>
+            {task.path.length > 0 && <span className="kb-map-path ellipsis">› {task.path.join(' › ')}</span>}
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
+          <h2 className="kb-map-title">{task.text || t('Без названия')}</h2>
         </div>
+      }
+      secondary={{
+        label: (
+          <>
+            <ArrowRight size={16} aria-hidden="true" /> {t('Открыть в карте')}
+          </>
+        ),
+        onClick: () => {
+          if (changed) onSave(draft);
+          onClose();
+          openDoc(task.docId, task.topicId);
+        },
+      }}
+      primary={{ label: t('Сохранить'), onClick: () => onSave(draft) }}
+    >
+      <Choice<TaskStatus>
+        label={t('Статус')}
+        value={draft.status}
+        onChange={(s) => set(s === 'done' ? { status: s, progress: 100 } : { status: s })}
+        options={(['todo', 'doing', 'done'] as TaskStatus[]).map((s) => ({ value: s, label: statusTitle(s) }))}
+      />
 
-        <label className="label">{t('Статус')}</label>
-        <div className="segmented kb-status-seg">
-          {(['todo', 'doing', 'done'] as TaskStatus[]).map((s) => (
-            <button
-              key={s}
-              className={draft.status === s ? 'active' : ''}
-              onClick={() => set(s === 'done' ? { status: s, progress: 100 } : { status: s })}
-            >
-              {statusTitle(s)}
-            </button>
-          ))}
-        </div>
+      <PrioritySelect value={draft.priority} onChange={(v) => set({ priority: v })} />
 
-        <label className="label">{t('Приоритет')}</label>
-        <PrioritySelect value={draft.priority} onChange={(v) => set({ priority: v })} />
-
-        <label className="label">{t('Срок')}</label>
-        <div className="row">
-          <input
-            type="date"
-            className={`input kb-date${dueState(draft.due, draft.status === 'done') ? ' is-' + dueState(draft.due, draft.status === 'done') : ''}`}
-            value={draft.due ?? ''}
-            onChange={(e) => set({ due: e.target.value || undefined })}
-          />
-          {draft.due && (
-            <button className="icon-btn" onClick={() => set({ due: undefined })} aria-label={t('Убрать срок')}>
-              <X />
-            </button>
-          )}
-        </div>
-
-        <label className="label">
-          {t('Прогресс')} <span className="faint">· {progress}%</span>
-        </label>
-        <input
-          type="range"
-          className="kb-range"
-          min={0}
-          max={100}
-          step={5}
-          value={progress}
-          style={{ ['--p' as string]: `${progress}%` }}
-          onChange={(e) => set({ progress: Number(e.target.value) })}
-        />
-
-        <div className="modal-actions kb-modal-actions">
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              onClose();
-              openDoc(task.docId, task.topicId);
-            }}
-          >
-            <ArrowRight size={16} /> {t('Открыть в карте')}
-          </button>
-          <div className="grow" />
-          <button className="btn btn-ghost" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={() => onSave(draft)}>
-            {t('Сохранить')}
-          </button>
-        </div>
+      <div className={`kb-due-field${due ? ' is-' + due : ''}`}>
+        <DateField label={t('Срок')} value={draft.due} onChange={(v) => set({ due: v })} optional />
       </div>
-    </div>
+
+      <div className="label kb-progress-label">
+        <span>{t('Прогресс')}</span>
+        <b>{progress}%</b>
+      </div>
+      <Slider label={t('Прогресс')} min={0} max={100} step={5} value={progress} onChange={(v) => set({ progress: v })} format={(v) => `${v}%`} />
+    </Sheet>
   );
 }

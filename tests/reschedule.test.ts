@@ -53,10 +53,10 @@ describe('обычные задачи', () => {
     }
   });
 
-  test('без даты нет времени и длительности, остальное на месте', () => {
+  test('без даты нет времени, длительности, напоминаний и будильника, остальное на месте', () => {
     const x = move([full], null).tasks[0];
-    assert.ok(!('date' in x) && !('time' in x) && !('duration' in x));
-    assert.deepEqual(x.reminders, [0, -30]);
+    for (const k of ['date', 'time', 'duration', 'alarm']) assert.ok(!(k in x), k);
+    assert.deepEqual(x.reminders, []);
     assert.equal(x.checklist.length, 2);
   });
 

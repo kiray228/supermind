@@ -1,6 +1,7 @@
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import type { Priority, RepeatRule } from './model';
 import { addMonthsClamped, minutesOf, pad2 } from './model';
+import { firstRepeatDay } from './when';
 
 /**
  * Разбор быстрого ввода задачи на русском (как «умный ввод» в TickTick):
@@ -19,9 +20,44 @@ export interface ParsedTask {
   reminder?: number;
   /** дата не написана, а подставлена (сегодня/завтра по времени) — у выбранного дня приоритет */
   dateImplicit?: boolean;
+  /** откуда дата: написана словами или посчитана по времени либо повтору */
+  dateFrom?: 'text' | 'time' | 'repeat';
   /** найденные фрагменты [начало, конец) — для подсветки */
   spans: [number, number][];
+  /** они же с видом: их слова вырезаны из названия */
+  parts: ParsedPart[];
+  /** распознано, но выключено (skip): слова остались в названии */
+  ignored: ParsedPart[];
 }
+
+export type PartKind = 'date' | 'time' | 'repeat' | 'reminder' | 'priority' | 'tag' | 'list' | 'duration';
+
+/** Место в тексте; text — что там написано (если там уже другое, место не учитывается) */
+export interface TextRange {
+  start: number;
+  end: number;
+  text?: string;
+}
+
+export interface ParsedPart extends Required<TextRange> {
+  kind: PartKind;
+  /** всё, что задаёт фрагмент: «с 14 до 16» — время и длительность, «через 2 часа» — дату и время */
+  sets: PartKind[];
+}
+
+export interface ParseOptions {
+  /** отклонённые фрагменты: это просто слова названия */
+  rejected?: TextRange[];
+  /** виды, которые не применяются (выбраны вручную) */
+  skip?: PartKind[];
+  /** время задано не словами (руками, слотом календаря): «на час» действует и без времени в тексте */
+  timeKnown?: boolean;
+}
+
+type Found = Partial<Pick<ParsedTask, 'date' | 'time' | 'duration' | 'priority' | 'list' | 'repeat' | 'reminder'>> & { tag?: string };
+
+/** Закрытое место в тексте: ни одно правило его не узнаёт */
+const MASK = '\uE000';
 
 const B = '(?<=^|[\\s,.;:()])';
 /** после «в N» без минут: время, только если дальше конец текста или дата/метка */
@@ -74,6 +110,30 @@ function monthOf(s: string): number {
   return 0;
 }
 
+/** Дни недели по-английски и по-казахски (с «-да/-де»: «жұмада» — «в пятницу») */
+const WD_EN = '(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues|tue|wed|thurs|thur|thu|fri|sat|sun)';
+const WD_EN_N: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const WD_KK = '(дүйсенбіде|дүйсенбі|сейсенбіде|сейсенбі|сәрсенбіде|сәрсенбі|бейсенбіде|бейсенбі|жұмада|жұма|жм|сенбіде|сенбі|жексенбіде|жексенбі)';
+const WD_KK_N: [string, number][] = [['дүй', 1], ['сей', 2], ['сәр', 3], ['бей', 4], ['жұ', 5], ['жм', 5], ['сен', 6], ['жек', 0]];
+const wdKk = (s: string) => WD_KK_N.find(([p]) => s.toLowerCase().startsWith(p))?.[1] ?? 1;
+
+/** Длительность словами: «на 1,5 часа», «for 90 minutes», «1,5 сағатқа» */
+const DUR_N: Record<string, number> = {
+  один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, десять: 10, полтора: 1.5, полторы: 1.5,
+  a: 1, an: 1, one: 1, two: 2, three: 3, 'half a': 0.5, 'half an': 0.5,
+  бір: 1, екі: 2, үш: 3, жарты: 0.5, 'бір жарым': 1.5,
+};
+const DUR_NUM_RU = '(\\d+(?:[.,]\\d+)?|одну|один|две|два|три|четыре|пять|шесть|семь|десять|полтора|полторы)';
+/** после «на 2 часа» — время суток или «раньше»: это не длительность */
+const DUR_NOT = /^(утра|дня|вечера|ночи|раньше|позже|назад)/i;
+/** n часов (или минут) и ещё extra минут; неразумная (0 или больше суток) — false */
+function durOf(n: string | undefined, hours: boolean, extra = 0): Found | false {
+  const k = (n ?? '').toLowerCase().replace(/\s+/g, ' ');
+  const v = !k ? 1 : (DUR_N[k] ?? Number(k.replace(',', '.')));
+  const d = Math.round(v * (hours ? 60 : 1)) + extra;
+  return Number.isFinite(d) && d > 0 && d <= 1440 ? { duration: d } : false;
+}
+
 const NUM_WORDS: Record<string, number> = { один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, десять: 10, полчаса: 30 };
 const numOf = (s: string | undefined) => (s ? (NUM_WORDS[s] ?? Number(s)) || 1 : 1);
 const NUM_RE = '(\\d+|один|одну|два|две|три|четыре|пять|шесть|семь|десять)';
@@ -86,54 +146,87 @@ function nextWeekday(today: string, wd: number, strictFuture = false): string {
   return addDaysYmd(today, diff);
 }
 
-export function parseTask(input: string, now = new Date()): ParsedTask {
+export function parseTask(input: string, now = new Date(), opts: ParseOptions = {}): ParsedTask {
   const today = toYmd(now);
-  const spans: [number, number][] = [];
-  const out: ParsedTask = { title: '', tags: [], spans };
+  const out: ParsedTask = { title: '', tags: [], spans: [], parts: [], ignored: [] };
   let s = input;
 
-  /** Найти шаблон, применить и «вырезать» из текста (заменив пробелами, чтобы индексы не съехали) */
-  const take = (re: RegExp, fn: (m: RegExpExecArray) => boolean | void) => {
-    const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+  const blank = (start: number, end: number, ch: string) => {
+    s = s.slice(0, start) + ch.repeat(end - start) + s.slice(end);
+  };
+  for (const r of opts.rejected ?? []) {
+    const end = Math.min(r.end, input.length);
+    if (r.start < end && (r.text === undefined || input.slice(r.start, r.end) === r.text)) blank(r.start, end, MASK);
+  }
+
+  /** Фрагмент выключен. «Через 2 часа» — это момент целиком: выбраны вручную дата или время — он не действует весь */
+  const off = (kind: PartKind, sets: PartKind[]) => {
+    const moment = sets.includes('date') && sets.includes('time');
+    return !!opts.skip?.some((k) => k === kind || (moment && (k === 'date' || k === 'time')));
+  };
+
+  /**
+   * Найти шаблон, применить и «вырезать» из текста (заменив пробелами, чтобы индексы не съехали).
+   * Действует первое значение: слова второго такого же («в 10:00 или в 15:00») остаются в названии.
+   */
+  const take = (main: PartKind, re: RegExp, fn: (m: RegExpExecArray) => Found | false) => {
+    const g = new RegExp(re.source, re.flags + 'g');
     let m: RegExpExecArray | null;
-    let hit = false;
     while ((m = g.exec(s))) {
-      if (fn(m) === false) continue;
-      spans.push([m.index, m.index + m[0].length]);
-      s = s.slice(0, m.index) + ' '.repeat(m[0].length) + s.slice(m.index + m[0].length);
-      hit = true;
-      if (!g.flags.includes('g')) break;
+      const found = fn(m);
+      if (!found) continue;
+      const { tag, ...values } = found;
+      if (Object.keys(values).some((k) => out[k as keyof typeof values] !== undefined)) continue;
+      const sets = Object.keys(found) as PartKind[];
+      // «каждое 20 число» — прежде всего повтор
+      const kind = sets.includes('repeat') ? 'repeat' : main;
+      const text = m[0].trim();
+      const start = m.index + m[0].indexOf(text);
+      const part: ParsedPart = { kind, sets, start, end: start + text.length, text };
+      if (off(kind, sets)) {
+        out.ignored.push(part);
+        blank(part.start, part.end, MASK);
+        continue;
+      }
+      out.parts.push(part);
+      blank(m.index, m.index + m[0].length, ' ');
+      Object.assign(out, values);
+      if (tag && !out.tags.includes(tag)) out.tags.push(tag);
     }
-    return hit;
   };
 
   // ---------- повторы ----------
-  const R = (rule: RepeatRule) => (m: RegExpExecArray) => {
-    if (out.repeat) return false;
-    out.repeat = rule;
-    void m;
-  };
-  take(new RegExp(`${B}(ежедневно|каждый день)${E}`, 'i'), R({ freq: 'daily', interval: 1 }));
-  take(new RegExp(`${B}по будням${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
-  take(new RegExp(`${B}по выходным${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [0, 6] }));
-  take(new RegExp(`${B}(еженедельно|каждую неделю)${E}`, 'i'), R({ freq: 'weekly', interval: 1 }));
-  take(new RegExp(`${B}(ежемесячно|каждый месяц)${E}`, 'i'), R({ freq: 'monthly', interval: 1 }));
-  take(new RegExp(`${B}(ежегодно|каждый год)${E}`, 'i'), R({ freq: 'yearly', interval: 1 }));
-  take(new RegExp(`${B}кажд(?:ые|ый|ую|ое)\\s+${NUM_RE}\\s+(${U_DAY}|${U_WEEK}|${U_MONTH}|${U_YEAR})${E}`, 'i'), (m) => {
-    if (out.repeat) return false;
+  const R = (repeat: RepeatRule) => () => ({ repeat });
+  take('repeat', new RegExp(`${B}(ежедневно|каждый день)${E}`, 'i'), R({ freq: 'daily', interval: 1 }));
+  take('repeat', new RegExp(`${B}по будням${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
+  take('repeat', new RegExp(`${B}по выходным${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [0, 6] }));
+  take('repeat', new RegExp(`${B}(еженедельно|каждую неделю)${E}`, 'i'), R({ freq: 'weekly', interval: 1 }));
+  take('repeat', new RegExp(`${B}(ежемесячно|каждый месяц)${E}`, 'i'), R({ freq: 'monthly', interval: 1 }));
+  take('repeat', new RegExp(`${B}(ежегодно|каждый год)${E}`, 'i'), R({ freq: 'yearly', interval: 1 }));
+  take('repeat', new RegExp(`${B}кажд(?:ые|ый|ую|ое)\\s+${NUM_RE}\\s+(${U_DAY}|${U_WEEK}|${U_MONTH}|${U_YEAR})${E}`, 'i'), (m) => {
     const n = numOf(m[1].toLowerCase());
     const u = m[2].toLowerCase();
-    out.repeat = { freq: u.startsWith('д') ? 'daily' : u.startsWith('н') ? 'weekly' : u.startsWith('м') ? 'monthly' : 'yearly', interval: n };
+    return { repeat: { freq: u.startsWith('д') ? 'daily' : u.startsWith('н') ? 'weekly' : u.startsWith('м') ? 'monthly' : 'yearly', interval: n } };
   });
-  take(new RegExp(`${B}(?:кажд(?:ый|ую|ое)|по)\\s+${WD_RE}(?:(?:\\s*,\\s*|\\s+и\\s+)${WD_RE})*${E}`, 'i'), (m) => {
-    if (out.repeat) return false;
+  take('repeat', new RegExp(`${B}(?:кажд(?:ый|ую|ое)|по)\\s+${WD_RE}(?:(?:\\s*,\\s*|\\s+и\\s+)${WD_RE})*${E}`, 'i'), (m) => {
     const days = [...m[0].toLowerCase().matchAll(new RegExp(WD_RE, 'gi'))].map((x) => wdOf(x[1].toLowerCase()));
-    out.repeat = { freq: 'weekly', interval: 1, weekdays: [...new Set(days)] };
+    return { repeat: { freq: 'weekly', interval: 1, weekdays: [...new Set(days)] } };
   });
+
+  // по-казахски: «күн сайын», «апта сайын», «әр жұма»; по-английски — только «every friday» («every day is a gift» — не повтор)
+  take('repeat', new RegExp(`${B}(күн|апта|ай|жыл)\\s+сайын${E}`, 'i'), (m) => {
+    const u = m[1].toLowerCase();
+    return { repeat: { freq: u === 'күн' ? 'daily' : u === 'апта' ? 'weekly' : u === 'ай' ? 'monthly' : 'yearly', interval: 1 } };
+  });
+  take('repeat', new RegExp(`${B}әр\\s+${WD_KK}${E}`, 'i'), (m) => ({ repeat: { freq: 'weekly', interval: 1, weekdays: [wdKk(m[1])] } }));
+  take('repeat', new RegExp(`${B}every\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)${E}`, 'i'), (m) => ({
+    repeat: { freq: 'weekly', interval: 1, weekdays: [WD_EN_N[m[1].slice(0, 3).toLowerCase()]] },
+  }));
 
   // ---------- «20 числа», «к 5-му числу», «каждое 20 число» ----------
   // до разбора времени: иначе «к 20 числу» при повторе стало бы временем 20:00
-  take(new RegExp(`${B}(кажд(?:ое|ого)\\s+)?(?:(?:до|к|ко|на)\\s+)?(\\d{1,2})(?:-?(?:го|е|ое|му))?\\s+(?:числа|число|числу)${E}`, 'i'), (m) => {
+  let monthDay: { day: number; start: number } | undefined;
+  take('date',new RegExp(`${B}(кажд(?:ое|ого)\\s+)?(?:(?:до|к|ко|на)\\s+)?(\\d{1,2})(?:-?(?:го|е|ое|му))?\\s+(?:числа|число|числу)${E}`, 'i'), (m) => {
     const day = +m[2];
     if (day < 1 || day > 31) return false;
     const t = fromYmd(today);
@@ -141,33 +234,53 @@ export function parseTask(input: string, now = new Date()): ParsedTask {
     const at = (y: number, mo: number) => new Date(y, mo, Math.min(day, new Date(y, mo + 1, 0).getDate()));
     let d = at(t.getFullYear(), t.getMonth());
     if (toYmd(d) < today) d = at(t.getFullYear(), t.getMonth() + 1);
-    out.date = toYmd(d);
-    if (m[1] && !out.repeat) out.repeat = { freq: 'monthly', interval: 1 };
+    monthDay = { day, start: m.index };
+    return { date: toYmd(d), ...(m[1] && !out.repeat ? { repeat: { freq: 'monthly' as const, interval: 1 } } : {}) };
   });
 
+  // ---------- «до конца месяца» — окончание повтора, только если повтор есть в словах (день — когда известна дата) ----------
+  let toMonthEnd = false;
+  const endRe = new RegExp(
+    `${B}(?:до\\s+конца\\s+(?:этого\\s+)?месяца|(?:until|till)\\s+(?:the\\s+)?end\\s+of\\s+(?:the\\s+|this\\s+)?month|(?:осы\\s+)?ай\\s+соңына\\s+дейін)${E}`,
+    'i',
+  );
+  const em = out.repeat ? endRe.exec(s) : null;
+  if (em) {
+    const text = em[0].trim();
+    const start = em.index + em[0].indexOf(text);
+    const part: ParsedPart = { kind: 'repeat', sets: ['repeat'], start, end: start + text.length, text };
+    if (off('repeat', part.sets)) {
+      out.ignored.push(part);
+      blank(start, part.end, MASK);
+    } else {
+      out.parts.push(part);
+      blank(start, part.end, ' ');
+      toMonthEnd = true;
+    }
+  }
+
   // ---------- напоминание ----------
-  take(new RegExp(`${B}напомни(?:ть)?\\s+за\\s+${NUM_RE}?\\s*(полчаса|${U_MIN}|${U_HOUR}|${U_DAY}|${U_WEEK})${E}`, 'i'), (m) => {
+  take('reminder', new RegExp(`${B}напомни(?:ть)?\\s+за\\s+${NUM_RE}?\\s*(полчаса|${U_MIN}|${U_HOUR}|${U_DAY}|${U_WEEK})${E}`, 'i'), (m) => {
     const n = numOf(m[1]?.toLowerCase());
     const u = m[2].toLowerCase();
-    out.reminder = -(u === 'полчаса' ? 30 : u.startsWith('м') ? n : u.startsWith('ч') ? n * 60 : u.startsWith('н') ? n * 10080 : n * 1440);
+    return { reminder: -(u === 'полчаса' ? 30 : u.startsWith('м') ? n : u.startsWith('ч') ? n * 60 : u.startsWith('н') ? n * 10080 : n * 1440) };
   });
 
   // ---------- интервал времени «с 14 до 16», «14:00-15:30» ----------
   const T = '(\\d{1,2})(?:[:.](\\d{2}))?';
-  take(new RegExp(`${B}(?:с\\s+)?${T}\\s*(?:-|–|—|до)\\s*${T}${E}`, 'i'), (m) => {
+  take('time', new RegExp(`${B}(?:с\\s+)?${T}\\s*(?:-|–|—|до)\\s*${T}${E}`, 'i'), (m) => {
     if (!/[:.]/.test(m[0]) && !/^с\s/i.test(m[0])) return false;
     const h1 = +m[1], m1 = +(m[2] ?? 0), h2 = +m[3], m2 = +(m[4] ?? 0);
     if (h1 > 23 || h2 > 23 || m1 > 59 || m2 > 59) return false;
     const a = h1 * 60 + m1;
     let b = h2 * 60 + m2;
     if (b <= a) b += 1440;
-    out.time = `${pad2(h1)}:${pad2(m1)}`;
-    out.duration = b - a;
+    return { time: `${pad2(h1)}:${pad2(m1)}`, duration: b - a };
   });
 
   // ---------- время ----------
   if (!out.time) {
-    take(new RegExp(`${B}(?:в|к)\\s+${T}(\\s*час(?:а|ов|ам)?)?(?:\\s*(утра|дня|вечера|ночи))?${E}`, 'i'), (m) => {
+    take('time', new RegExp(`${B}(?:в|к)\\s+${T}(\\s*час(?:а|ов|ам)?)?(?:\\s*(утра|дня|вечера|ночи))?${E}`, 'i'), (m) => {
       let h = +m[1];
       const mi = +(m[2] ?? 0);
       const hourWord = !!m[3];
@@ -183,73 +296,103 @@ export function parseTask(input: string, now = new Date()): ParsedTask {
       if (!m[2] && !part && !hourWord && !ctx && !BARE_HOUR_NEXT.test(rest)) return false;
       // «встреча в 3» — скорее днём, чем в 3 ночи
       if (!m[2] && !part && h >= 1 && h <= 5) h += 12;
-      out.time = `${pad2(h)}:${pad2(mi)}`;
+      return { time: `${pad2(h)}:${pad2(mi)}` };
     });
   }
   if (!out.time) {
-    take(new RegExp(`${B}(\\d{1,2})[:](\\d{2})${E}`, 'i'), (m) => {
+    // «at 18:30», «сағат 18:30» — слово уходит вместе со временем
+    take('time', new RegExp(`${B}(?:(?:at|сағат)\\s+)?(\\d{1,2})[:](\\d{2})${E}`, 'i'), (m) => {
       if (+m[1] > 23 || +m[2] > 59) return false;
-      out.time = `${pad2(+m[1])}:${m[2]}`;
+      return { time: `${pad2(+m[1])}:${m[2]}` };
     });
   }
   if (!out.time) {
-    take(new RegExp(`${B}(утром|с утра|днём|днем|в обед|вечером|ночью|в полдень|в полночь)${E}`, 'i'), (m) => {
+    take('time', new RegExp(`${B}(утром|с утра|днём|днем|в обед|вечером|ночью|в полдень|в полночь)${E}`, 'i'), (m) => {
       const w = m[1].toLowerCase();
-      out.time = w.includes('утр') ? '09:00' : w.includes('полдень') ? '12:00' : w.includes('обед') ? '13:00' : w.startsWith('дн') ? '14:00' : w.startsWith('веч') ? '19:00' : w.includes('полночь') ? '00:00' : '22:00';
+      const time = w.includes('утр') ? '09:00' : w.includes('полдень') ? '12:00' : w.includes('обед') ? '13:00' : w.startsWith('дн') ? '14:00' : w.startsWith('веч') ? '19:00' : w.includes('полночь') ? '00:00' : '22:00';
+      return { time };
     });
   }
 
+  // ---------- длительность: «на 1,5 часа», «на полтора часа», «на 90 минут», «на час», «for an hour», «1,5 сағатқа» ----------
+  take('duration', new RegExp(`${B}на\\s+(?:${DUR_NUM_RU}\\s*)?(полчаса|часов|часа|час|ч|минуты|минуту|минут|мин)(?:\\s+(\\d{1,2})\\s*(?:минуты|минуту|минут|мин))?${E}`, 'i'), (m) => {
+    if (DUR_NOT.test(s.slice(m.index + m[0].length).trimStart())) return false;
+    const u = m[2].toLowerCase();
+    // без числа — только «на час», «на полчаса», «на минуту»
+    if (!m[1] && !['час', 'полчаса', 'минуту'].includes(u)) return false;
+    if (u === 'полчаса') return m[1] ? false : { duration: 30 };
+    return durOf(m[1], u.startsWith('ч'), m[3] ? +m[3] : 0);
+  });
+  take('duration', new RegExp(`${B}for\\s+(\\d+(?:[.,]\\d+)?|an?|one|two|three|half\\s+an?)\\s*(hours?|hrs?|h|minutes?|mins?|min)(\\s+and\\s+a\\s+half)?(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min))?${E}`, 'i'), (m) => {
+    const hours = m[2].toLowerCase().startsWith('h');
+    const d = durOf(m[1], hours, m[4] ? +m[4] : 0);
+    if (!d || !m[3]) return d;
+    // «for an hour and a half»
+    return hours ? { duration: d.duration! + 30 } : false;
+  });
+  take('duration', new RegExp(`${B}(\\d+(?:[.,]\\d+)?|бір\\s+жарым|бір|екі|үш|жарты)\\s*(?:сағат\\s+(\\d{1,2})\\s*минутқа|(сағатқа|минутқа))${E}`, 'i'), (m) =>
+    m[2] ? durOf(m[1], true, +m[2]) : durOf(m[1], m[3].toLowerCase().startsWith('с')),
+  );
+
   // ---------- дата ----------
-  const D = (d: string) => () => {
-    if (out.date) return false;
-    out.date = d;
-  };
+  const D = (date: string) => () => ({ date });
   // «на завтра купить хлеб» — предлог уходит вместе с датой, а не остаётся в названии
-  take(new RegExp(`${B}(?:на\\s+)?послезавтра${E}`, 'i'), D(addDaysYmd(today, 2)));
-  take(new RegExp(`${B}(?:на\\s+)?завтра${E}`, 'i'), D(addDaysYmd(today, 1)));
-  take(new RegExp(`${B}(?:на\\s+)?сегодня${E}`, 'i'), D(today));
-  take(new RegExp(`${B}через\\s+${NUM_RE}?\\s*(полчаса|${U_MIN}|${U_HOUR}|${U_DAY}|${U_WEEK}|${U_MONTH}|${U_YEAR})${E}`, 'i'), (m) => {
-    if (out.date) return false;
+  take('date', new RegExp(`${B}(?:на\\s+)?послезавтра${E}`, 'i'), D(addDaysYmd(today, 2)));
+  take('date', new RegExp(`${B}(?:на\\s+)?завтра${E}`, 'i'), D(addDaysYmd(today, 1)));
+  take('date', new RegExp(`${B}(?:на\\s+)?сегодня${E}`, 'i'), D(today));
+  // английский и казахский — только эти три дня: иначе «tomorrow 18:00» встало бы на сегодня, а слово осталось в названии
+  take('date', new RegExp(`${B}(?:(?:the\\s+)?day\\s+after\\s+tomorrow|бүрсігүні)${E}`, 'i'), D(addDaysYmd(today, 2)));
+  take('date', new RegExp(`${B}(?:tomorrow|ертең)${E}`, 'i'), D(addDaysYmd(today, 1)));
+  take('date', new RegExp(`${B}(?:today|бүгін)${E}`, 'i'), D(today));
+  take('date', new RegExp(`${B}через\\s+${NUM_RE}?\\s*(полчаса|${U_MIN}|${U_HOUR}|${U_DAY}|${U_WEEK}|${U_MONTH}|${U_YEAR})${E}`, 'i'), (m) => {
     const n = numOf(m[1]?.toLowerCase());
     const u = m[2].toLowerCase();
     if (u.startsWith('мин') || u.startsWith('ч') || u === 'полчаса') {
       const add = u === 'полчаса' ? 30 : u.startsWith('мин') ? n : n * 60;
       const t = new Date(now.getTime() + add * 60000);
-      out.date = toYmd(t);
-      out.time = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
-    } else if (u.startsWith('д')) out.date = addDaysYmd(today, n);
-    else if (u.startsWith('н')) out.date = addDaysYmd(today, 7 * n);
+      return { date: toYmd(t), time: `${pad2(t.getHours())}:${pad2(t.getMinutes())}` };
+    }
+    if (u.startsWith('д')) return { date: addDaysYmd(today, n) };
+    if (u.startsWith('н')) return { date: addDaysYmd(today, 7 * n) };
     // 31 января + месяц — 28 февраля, а не 3 марта
-    else if (u.startsWith('м')) out.date = addMonthsClamped(today, n);
-    else out.date = addMonthsClamped(today, 12 * n);
+    return { date: addMonthsClamped(today, u.startsWith('м') ? n : 12 * n) };
   });
-  take(new RegExp(`${B}на следующей неделе${E}`, 'i'), D(nextWeekday(today, 1, true)));
-  take(new RegExp(`${B}на (?:этих )?выходных${E}`, 'i'), D(nextWeekday(today, 6)));
-  take(new RegExp(`${B}(?:в|во|на)?\\s*(следующ(?:ий|ую|ее))?\\s*${WD_RE}${E}`, 'i'), (m) => {
-    if (out.date) return false;
-    // без предлога («окружающая среда») — не дата
-    if (!/^(в|во|на)\s/i.test(m[0].trim()) && !m[1]) return false;
+  take('date', new RegExp(`${B}на следующей неделе${E}`, 'i'), D(nextWeekday(today, 1, true)));
+  take('date', new RegExp(`${B}на (?:этих )?выходных${E}`, 'i'), D(nextWeekday(today, 6)));
+  take('date', new RegExp(`${B}(?:в|во|на)?\\s*(следующ(?:ий|ую|ее))?\\s*${WD_RE}${E}`, 'i'), (m) => {
+    // без предлога («окружающая среда») — не дата; короткое «пт» — дата и без него (кроме «100 вт» — это ватты)
+    const short = /^(пн|вт|ср|чт|пт|сб|вс)$/i.test(m[2]) && !/\d\s*$/.test(s.slice(0, m.index));
+    if (!/^(в|во|на)\s/i.test(m[0].trim()) && !m[1] && !short) return false;
     const wd = wdOf(m[2].toLowerCase());
-    out.date = nextWeekday(today, wd, !!m[1]);
-    if (m[1] && out.date && daysBetweenSimple(today, out.date) < 7) out.date = addDaysYmd(out.date, 7);
+    const date = nextWeekday(today, wd, !!m[1]);
+    return { date: m[1] && daysBetweenSimple(today, date) < 7 ? addDaysYmd(date, 7) : date };
   });
   // «до пятницы», «к пятнице» — срок в этот день
-  take(new RegExp(`${B}(?:до|к|ко)\\s+(понедельника|вторника|среды|четверга|пятницы|субботы|воскресенья|понедельнику|вторнику|среде|четвергу|пятнице|субботе|воскресенью)${E}`, 'i'), (m) => {
-    if (out.date) return false;
-    out.date = nextWeekday(today, wdOf(m[1].toLowerCase()));
+  take('date', new RegExp(`${B}(?:до|к|ко)\\s+(понедельника|вторника|среды|четверга|пятницы|субботы|воскресенья|понедельнику|вторнику|среде|четвергу|пятнице|субботе|воскресенью)${E}`, 'i'), (m) => {
+    return { date: nextWeekday(today, wdOf(m[1].toLowerCase())) };
   });
-  take(new RegExp(`${B}(?:(?:до|к|на)\\s+)?(\\d{1,2})\\s+${MONTH_RE}\\.?(?:\\s+(\\d{4}))?${E}`, 'i'), (m) => {
-    if (out.date) return false;
+  // «friday», «on fri», «next monday»; короткие sat/sun/wed — обычные слова: только с «on»/«next»
+  take('date', new RegExp(`${B}(on\\s+)?(next\\s+)?${WD_EN}${E}`, 'i'), (m) => {
+    const w = m[3].toLowerCase();
+    if (!m[1] && !m[2] && /^(sat|sun|wed)$/.test(w)) return false;
+    const date = nextWeekday(today, WD_EN_N[w.slice(0, 3)], !!m[2]);
+    return { date: m[2] && daysBetweenSimple(today, date) < 7 ? addDaysYmd(date, 7) : date };
+  });
+  // «жұма», «жұмада», «келесі дүйсенбі»
+  take('date', new RegExp(`${B}(келесі\\s+)?${WD_KK}${E}`, 'i'), (m) => {
+    const date = nextWeekday(today, wdKk(m[2]), !!m[1]);
+    return { date: m[1] && daysBetweenSimple(today, date) < 7 ? addDaysYmd(date, 7) : date };
+  });
+  take('date', new RegExp(`${B}(?:(?:до|к|на)\\s+)?(\\d{1,2})\\s+${MONTH_RE}\\.?(?:\\s+(\\d{4}))?${E}`, 'i'), (m) => {
     const day = +m[1];
     const mon = monthOf(m[2].toLowerCase());
     let year = m[3] ? +m[3] : fromYmd(today).getFullYear();
     let d = new Date(year, mon, day);
     if (d.getMonth() !== mon) return false;
     if (!m[3] && toYmd(d) < today) d = new Date(++year, mon, day);
-    out.date = toYmd(d);
+    return { date: toYmd(d) };
   });
-  take(new RegExp(`${B}(?:(?:до|к|на)\\s+)?(\\d{1,2})[./](\\d{2})(?:[./](\\d{2,4}))?${E}`, 'i'), (m) => {
-    if (out.date) return false;
+  take('date', new RegExp(`${B}(?:(?:до|к|на)\\s+)?(\\d{1,2})[./](\\d{2})(?:[./](\\d{2,4}))?${E}`, 'i'), (m) => {
     if (UNIT_NEXT.test(s.slice(m.index + m[0].length).trimStart())) return false;
     const day = +m[1];
     const mon = +m[2] - 1;
@@ -258,47 +401,64 @@ export function parseTask(input: string, now = new Date()): ParsedTask {
     let d = new Date(year, mon, day);
     if (d.getMonth() !== mon) return false;
     if (!m[3] && toYmd(d) < today) d = new Date(++year, mon, day);
-    out.date = toYmd(d);
+    return { date: toYmd(d) };
   });
 
   // ---------- приоритет ----------
-  take(/(?<=^|\s)!(1|2|3|высокий|высок|средний|сред|низкий|низк|!!|!)(?=$|\s)/i, (m) => {
+  take('priority', /(?<=^|\s)!(1|2|3|высокий|высок|средний|сред|низкий|низк|!!|!)(?=$|\s)/i, (m) => {
     const v = m[1].toLowerCase();
-    out.priority = (v === '1' || v.startsWith('выс') || v === '!!' ? 1 : v === '2' || v.startsWith('сред') || v === '!' ? 2 : 3) as Priority;
+    return { priority: (v === '1' || v.startsWith('выс') || v === '!!' ? 1 : v === '2' || v.startsWith('сред') || v === '!' ? 2 : 3) as Priority };
   });
 
   // ---------- теги и список ----------
-  take(/(?<=^|\s)#([\p{L}\p{N}_\-/]+)/u, (m) => {
-    if (!out.tags.includes(m[1])) out.tags.push(m[1]);
-  });
-  take(/(?<=^|\s)[~^]([\p{L}\p{N}_-]+)/u, (m) => {
-    out.list = m[1];
-  });
+  take('tag', /(?<=^|\s)#([\p{L}\p{N}_\-/]+)/u, (m) => ({ tag: m[1] }));
+  take('list', /(?<=^|\s)[~^]([\p{L}\p{N}_-]+)/u, (m) => ({ list: m[1] }));
+
+  // «каждое 31 число» в ноябре встало на 30-е — а дальше повтор всё равно 31-го (в коротком месяце — последний день)
+  const md = monthDay;
+  const r = out.repeat;
+  if (md && r?.freq === 'monthly' && !r.day && !r.monthWeek && !r.lastDay && out.date && fromYmd(out.date).getDate() !== md.day && out.parts.some((p) => p.start === md.start)) {
+    out.repeat = { ...r, day: md.day };
+  }
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const passedToday = !!out.time && minutesOf(out.time) <= nowMin;
-  // повтор без даты — первый подходящий день (сегодняшний, только если время ещё не прошло)
-  if (out.repeat && !out.date) {
-    if (out.repeat.freq === 'weekly' && out.repeat.weekdays?.length) {
-      const cands = out.repeat.weekdays.map((w) => nextWeekday(today, w)).sort();
-      out.date = cands.find((d) => d !== today || !passedToday) ?? addDaysYmd(cands[0], 7);
-    } else if (!passedToday) out.date = today;
-    else {
-      // «каждую неделю в 9», сказанное в 12:00 — первый раз через период, а не сразу просроченная задача
-      const iv = out.repeat.interval || 1;
-      const f = out.repeat.freq;
-      out.date = f === 'daily' ? addDaysYmd(today, iv) : f === 'weekly' ? addDaysYmd(today, 7 * iv) : f === 'monthly' ? addMonthsClamped(today, iv) : addMonthsClamped(today, 12 * iv);
-    }
+  if (out.date) out.dateFrom = 'text';
+  // повтор без даты — первый подходящий день (сегодняшний, только если время ещё не прошло):
+  // «каждую неделю в 9», сказанное в 12:00, — через неделю, а не сразу просроченная задача
+  else if (out.repeat) {
+    out.date = firstRepeatDay(out.repeat, today, passedToday);
+    out.dateFrom = 'repeat';
   }
   // время без даты — сегодня (или завтра, если время уже прошло); вызывающий может подставить выбранный день
   if (out.time && !out.date) {
     out.date = passedToday ? addDaysYmd(today, 1) : today;
     out.dateImplicit = true;
+    out.dateFrom = 'time';
   }
 
-  out.title = s.replace(/\s+/g, ' ').trim();
-  if (!out.title) out.title = input.trim();
-  spans.sort((a, b) => a[0] - b[0]);
+  // «до конца месяца»: последний день месяца, в котором начинается повтор
+  if (toMonthEnd && out.repeat) {
+    const base = fromYmd(out.date && out.date > today ? out.date : today);
+    out.repeat = { ...out.repeat, until: toYmd(new Date(base.getFullYear(), base.getMonth() + 1, 0)) };
+  }
+  // длительность без времени не сохранить: «на час» остаётся словами названия (если время не задано иначе)
+  if (out.duration !== undefined && !out.time && !opts.timeKnown) {
+    for (const p of out.parts.filter((x) => x.kind === 'duration')) {
+      blank(p.start, p.end, MASK);
+      out.ignored.push(p);
+    }
+    out.parts = out.parts.filter((x) => x.kind !== 'duration');
+    delete out.duration;
+  }
+
+  // закрытые места — просто слова названия
+  const words = Array.from({ length: input.length }, (_, i) => (s[i] === MASK ? input[i] : s[i])).join('');
+  out.title = words.replace(/\s+/g, ' ').trim() || input.trim();
+  const byPlace = (a: ParsedPart, b: ParsedPart) => a.start - b.start;
+  out.parts.sort(byPlace);
+  out.ignored.sort(byPlace);
+  out.spans = out.parts.map((p) => [p.start, p.end]);
   return out;
 }
 

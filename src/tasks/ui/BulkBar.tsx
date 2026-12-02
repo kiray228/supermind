@@ -5,9 +5,14 @@ import { addDaysYmd, PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { onBack } from '../../ui/dialogs';
 import { toast } from '../../store/appStore';
 import { allTags, useTasks } from '../store';
-import { bulkComplete, bulkTag, bulkTrash, bulkUpdate, endSelect, selectAll, useBulk } from '../bulk';
-import { DatePicker } from './DatePicker';
+import { bulkComplete, bulkTag, bulkTrash, bulkUpdate, bulkWhen, endSelect, selectAll, useBulk } from '../bulk';
+import { commonWhen } from '../bulkWhen';
+import type { When } from '../when';
+import { bulkChange } from './when/whenChange';
+import { WhenSheet } from './when/WhenSheet';
 import { Popover } from './Popover';
+import { MenuItem, MenuLabel, MenuSep } from '../../ui/menu/Menu';
+import { fmtDate } from '../../i18n/dates';
 import { t } from '../../i18n/index';
 
 type Pop = 'date' | 'list' | 'prio' | 'tag' | null;
@@ -17,6 +22,19 @@ const nextMonday = (today: string) => {
   const d = new Date(today + 'T00:00:00');
   return addDaysYmd(today, ((8 - d.getDay()) % 7) || 7);
 };
+
+/** Подсказка справа в меню: «чт, 26 нояб» */
+const dayHint = (d: string) => fmtDate(new Date(`${d}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.(?=\s|$)/g, '');
+
+/** Общее «когда» выбранных (пустые и разные — не заданы) и поля, в которых задачи расходятся */
+function sharedWhen(list: Parameters<typeof commonWhen>[0]): { value: Partial<When>; mixed: (keyof When)[] } {
+  const c = commonWhen(list);
+  const keys = ['date', 'time', 'duration', 'repeat'] as const;
+  return {
+    value: { date: c.date ?? undefined, time: c.time ?? undefined, duration: c.duration ?? undefined, repeat: c.repeat ?? undefined, reminders: [] },
+    mixed: keys.filter((k) => c[k] === undefined),
+  };
+}
 
 /** Панель действий над выбранными задачами (внизу экрана) */
 export function BulkBar({ visible }: { visible: string[] }) {
@@ -96,7 +114,7 @@ export function BulkBar({ visible }: { visible: string[] }) {
       </div>
 
       {pop === 'date' && (
-        <Popover anchor={dateBtn} onClose={() => setPop(null)}>
+        <Popover anchor={dateBtn} onClose={() => setPop(null)} label={t('Дата')}>
           {(
             [
               [t('Сегодня'), today, t('Перенесено на сегодня')],
@@ -104,42 +122,51 @@ export function BulkBar({ visible }: { visible: string[] }) {
               [t('Следующая неделя'), nextMonday(today), t('Перенесено на следующую неделю')],
             ] as const
           ).map(([l, d, msg]) => (
-            <button key={l} onClick={() => run(() => bulkUpdate(ids, { date: d }, msg))}>
-              <span className="tk-sp" /> {l}
-            </button>
+            <MenuItem key={l} icon={null} hint={dayHint(d)} onClick={() => run(() => bulkUpdate(ids, { date: d }, msg))}>
+              {l}
+            </MenuItem>
           ))}
-          <button onClick={() => run(() => bulkUpdate(ids, { date: undefined }, t('Без даты')))}>
-            <span className="tk-sp" /> {t('Без даты')}
-          </button>
-          <div className="sep" />
-          <button
+          <MenuItem icon={null} onClick={() => run(() => bulkUpdate(ids, { date: undefined }, t('Без даты')))}>
+            {t('Без даты')}
+          </MenuItem>
+          <MenuSep />
+          <MenuItem
+            icon={<CalendarDays />}
             onClick={() => {
               setPop(null);
               setPicking(true);
             }}
           >
-            <CalendarDays size={16} /> {t('Выбрать дату…')}
-          </button>
+            {t('Выбрать дату…')}
+          </MenuItem>
         </Popover>
       )}
       {pop === 'list' && data && (
         <Popover anchor={listBtn} onClose={() => setPop(null)}>
-          <div className="td-pop-label">{t('Переместить в список')}</div>
+          <MenuLabel>{t('Переместить в список')}</MenuLabel>
           {[...data.lists]
             .sort((a, b) => a.order - b.order)
             .map((l) => (
-              <button key={l.id} onClick={() => run(() => bulkUpdate(ids, { listId: l.id }, t('В список «{name}»', { name: l.name })))}>
-                {l.emoji ? <span className="tk-emoji">{l.emoji}</span> : <i className="tk-dot" style={{ background: l.color }} />} {l.name}
-              </button>
+              <MenuItem
+                key={l.id}
+                icon={l.emoji ? <span className="tk-emoji">{l.emoji}</span> : <i className="tk-dot" style={{ background: l.color }} />}
+                onClick={() => run(() => bulkUpdate(ids, { listId: l.id }, t('В список «{name}»', { name: l.name })))}
+              >
+                {l.name}
+              </MenuItem>
             ))}
         </Popover>
       )}
       {pop === 'prio' && (
         <Popover anchor={prioBtn} onClose={() => setPop(null)}>
           {[1, 2, 3, 0].map((p) => (
-            <button key={p} onClick={() => run(() => bulkUpdate(ids, { priority: p as 0 | 1 | 2 | 3 }, p ? t('Приоритет «{name}»', { name: PRIORITY_META[p].label.toLowerCase() }) : t('Без приоритета')))}>
-              <Flag size={16} style={{ color: PRIORITY_META[p]?.color ?? 'var(--text-3)' } as CSSProperties} /> {p ? PRIORITY_META[p].label : t('Без приоритета')}
-            </button>
+            <MenuItem
+              key={p}
+              icon={<Flag style={{ color: PRIORITY_META[p]?.color ?? 'var(--ink-2)' } as CSSProperties} />}
+              onClick={() => run(() => bulkUpdate(ids, { priority: p as 0 | 1 | 2 | 3 }, p ? t('Приоритет «{name}»', { name: PRIORITY_META[p].label.toLowerCase() }) : t('Без приоритета')))}
+            >
+              {p ? PRIORITY_META[p].label : t('Без приоритета')}
+            </MenuItem>
           ))}
         </Popover>
       )}
@@ -158,20 +185,20 @@ export function BulkBar({ visible }: { visible: string[] }) {
             </button>
           </form>
           {tags.slice(0, 12).map((g) => (
-            <button key={g} onClick={() => addTag(g)}>
-              <Hash size={16} /> {g}
-            </button>
+            <MenuItem key={g} icon={<Hash />} onClick={() => addTag(g)}>
+              {g}
+            </MenuItem>
           ))}
         </Popover>
       )}
-      {picking && (
-        <DatePicker
-          value={{ reminders: [] }}
+      {picking && data && (
+        <WhenSheet
+          {...sharedWhen(data.tasks.filter((x) => ids.includes(x.id)))}
+          count={n}
           onClose={() => setPicking(false)}
-          onDone={(v) => {
-            setPicking(false);
-            if (!v.date) return;
-            run(() => bulkUpdate(ids, { date: v.date, time: v.time, duration: v.duration, reminders: v.reminders, repeat: v.repeat, alarm: v.alarm }, t('Новая дата')));
+          onDone={(next, changed) => {
+            if (!changed.length) return;
+            run(() => bulkWhen(ids, bulkChange(next, changed), t('Новая дата')).changed);
           }}
         />
       )}

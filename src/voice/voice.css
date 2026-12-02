@@ -1,14 +1,9 @@
 /* ================= Голосовая команда ================= */
-.modal.vc-sheet { width: min(460px, 100%); display: flex; flex-direction: column; gap: 14px; padding-top: 22px; }
-.vc-sheet > * { flex-shrink: 0; }
-.vc-close {
-  position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; border: 0;
-  background: var(--fill-3); color: var(--text-2); display: grid; place-items: center; cursor: pointer; z-index: 1;
-}
-.vc-speaker {
-  position: absolute; top: 14px; left: 14px; width: 30px; height: 30px; border-radius: 50%; border: 0;
-  background: var(--fill-3); color: var(--text-2); display: grid; place-items: center; cursor: pointer; z-index: 1;
-}
+/* окно — Sheet (.vc-sheet): шапка с «озвучивать» и «×», ввод текстом и «Готово» — в закреплённом низу */
+.vc-sheet .sh-body { display: flex; flex-direction: column; gap: 14px; }
+.vc-sheet .sh-body > * { flex-shrink: 0; }
+.vc-speaker { flex: none; width: 44px; height: 44px; color: var(--text-2); }
+.vc-foot { display: flex; flex-direction: column; gap: 10px; }
 .vc-top { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 8px 8px 0; }
 
 /* кнопка-«сфера» микрофона */
@@ -58,11 +53,11 @@
   border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer;
 }
 .vc-card-body:disabled { cursor: default; }
-.vc-label { font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.02em; }
+.vc-label { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.02em; }
 .vc-title { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-meta { font-size: 13px; color: var(--text-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-undo {
-  width: 38px; height: 38px; border-radius: 50%; border: 0; flex-shrink: 0; cursor: pointer;
+  width: 44px; height: 44px; border-radius: 50%; border: 0; flex-shrink: 0; cursor: pointer;
   background: var(--fill-3); color: var(--text); display: grid; place-items: center;
 }
 .vc-caret { color: var(--text-3, var(--text-2)); flex-shrink: 0; margin-right: 4px; }
@@ -71,24 +66,25 @@
 .vc-examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .vc-ex-title { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--text-2); }
 .vc-ex {
-  border: 0; border-radius: 999px; padding: 8px 12px; background: var(--fill-4, var(--surface-2)); color: var(--text);
+  min-height: 44px; border: 0; border-radius: 12px; padding: 8px 14px; background: var(--fill-4, var(--surface-2)); color: var(--text);
   font: inherit; font-size: 14px; cursor: pointer;
 }
 
 /* ввод текстом */
-.vc-input { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--surface-2); }
-.vc-input input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 16px; height: 40px; }
+.vc-input { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--well, var(--surface-2)); }
+.vc-input:focus-within { box-shadow: inset 0 0 0 2px var(--ink, var(--text)); }
+.vc-input input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 16px; height: 44px; }
 .vc-send {
-  width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--go, var(--accent)); color: var(--on-go, #fff); display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
 }
 .vc-send:disabled { background: var(--fill-2); color: var(--text-2); }
 .vc-actions { display: flex; gap: 8px; }
 .vc-again, .vc-finish {
-  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px; border: 0;
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 16px; border: 0;
   font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
 }
-.vc-again { background: var(--fill-3); color: var(--text); }
-.vc-finish { background: var(--accent); color: #fff; }
+.vc-again { background: var(--well, var(--fill-3)); color: var(--text); }
+.vc-finish { background: var(--go, var(--accent)); color: var(--on-go, #fff); }
 
 /* лёгкий режим: одно расходящееся кольцо вместо двух, сама кнопка не «дышит» */
 :root[data-motion='lite'] .vc-orb:is(.on, .busy) { animation: none; }

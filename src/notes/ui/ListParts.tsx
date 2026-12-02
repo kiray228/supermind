@@ -3,6 +3,7 @@ import { t } from '../../i18n/index';
 import { Image as ImageIcon, Mic, MoreHorizontal, Pin, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
 import type { ID } from '../../types';
 import { confirmDialog } from '../../ui/dialogs';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { type Folder, FOLDER_COLORS, FOLDER_EMOJIS, type NoteMeta, noteDate } from '../model';
 import { addFolder, deleteFolder, restoreNote, trashNote, updateFolder } from '../store';
 import { mergeHandlers, useSwipeActions } from '../../ui/gestures';
@@ -137,57 +138,67 @@ export function FolderDialog({ folder, count, onClose, onSaved }: { folder?: Fol
     onClose();
   };
 
+  const dirty = name.trim() !== (folder?.name ?? '') || emoji !== (folder?.emoji ?? '') || color !== (folder?.color ?? FOLDER_COLORS[0]);
+  const remove = async () => {
+    if (!folder) return;
+    const ok = await confirmDialog(t('Удалить папку «{name}»?', { name: folder.name }), count ? t('Заметки ({n}) останутся во «Всех заметках».', { n: count }) : undefined, { danger: true, okText: t('Удалить') });
+    if (!ok) return;
+    deleteFolder(folder.id);
+    onClose();
+  };
+
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal nt-folder-modal">
-        <h2>{folder ? t('Папка') : t('Новая папка')}</h2>
-        <label className="label">{t('Название')}</label>
-        <div className="nt-folder-name">
-          <span className="nt-fdot big" style={{ background: color }}>
-            {emoji}
-          </span>
-          <input className="input" autoFocus={!folder} value={name} placeholder={t('Например, Идеи')} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
-        </div>
-        <label className="label">{t('Значок')}</label>
-        <div className="nt-emojis">
-          <button className={`nt-emoji${!emoji ? ' active' : ''}`} onClick={() => setEmoji('')} aria-label={t('Без значка')}>
-            <span className="nt-fdot" style={{ background: color }} />
+    <Sheet
+      title={folder ? t('Папка') : t('Новая папка')}
+      onClose={onClose}
+      width={440}
+      className="nt-folder-modal"
+      dirty={dirty && !!name.trim()}
+      onSave={save}
+      trail={
+        folder && (
+          <button type="button" className="icon-btn nt-head-btn nt-folder-del" onClick={() => void remove()} aria-label={t('Удалить папку')} title={t('Удалить папку')}>
+            <Trash2 size={19} />
           </button>
-          {FOLDER_EMOJIS.map((em) => (
-            <button key={em} className={`nt-emoji${emoji === em ? ' active' : ''}`} onClick={() => setEmoji(em)}>
-              {em}
-            </button>
-          ))}
-        </div>
-        <label className="label">{t('Цвет')}</label>
-        <div className="nt-colors">
-          {FOLDER_COLORS.map((c) => (
-            <button key={c} className={`nt-swatch${color === c ? ' active' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />
-          ))}
-        </div>
-        <div className="modal-actions">
-          {folder && (
-            <button
-              className="btn btn-ghost btn-danger"
-              style={{ marginRight: 'auto' }}
-              onClick={async () => {
-                const ok = await confirmDialog(t('Удалить папку «{name}»?', { name: folder.name }), count ? t('Заметки ({n}) останутся во «Всех заметках».', { n: count }) : undefined, { danger: true, okText: t('Удалить') });
-                if (!ok) return;
-                deleteFolder(folder.id);
-                onClose();
-              }}
-            >
-              <Trash2 size={16} /> {t('Удалить')}
-            </button>
-          )}
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
-            {folder ? t('Сохранить') : t('Создать')}
-          </button>
-        </div>
+        )
+      }
+      primary={{ label: folder ? t('Сохранить') : t('Создать'), onClick: save, disabled: !name.trim() }}
+    >
+      <label className="label" htmlFor="nt-folder-name">
+        {t('Название')}
+      </label>
+      <div className="nt-folder-name">
+        <span className="nt-fdot big" style={{ background: color }}>
+          {emoji}
+        </span>
+        <input
+          id="nt-folder-name"
+          className="input"
+          autoFocus={!folder}
+          value={name}
+          placeholder={t('Например, Идеи')}
+          enterKeyHint="done"
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()}
+        />
       </div>
-    </div>
+      <div className="label">{t('Значок')}</div>
+      <div className="nt-emojis" role="radiogroup" aria-label={t('Значок')}>
+        <button type="button" role="radio" aria-checked={!emoji} className={`nt-emoji${!emoji ? ' active' : ''}`} onClick={() => setEmoji('')} aria-label={t('Без значка')}>
+          <span className="nt-fdot" style={{ background: color }} />
+        </button>
+        {FOLDER_EMOJIS.map((em) => (
+          <button key={em} type="button" role="radio" aria-checked={emoji === em} className={`nt-emoji${emoji === em ? ' active' : ''}`} onClick={() => setEmoji(em)}>
+            {em}
+          </button>
+        ))}
+      </div>
+      <div className="label">{t('Цвет')}</div>
+      <div className="nt-colors" role="radiogroup" aria-label={t('Цвет')}>
+        {FOLDER_COLORS.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={color === c} className={`nt-swatch${color === c ? ' active' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />
+        ))}
+      </div>
+    </Sheet>
   );
 }

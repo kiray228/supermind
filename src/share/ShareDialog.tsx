@@ -3,11 +3,12 @@
  * У каждой роли одна действующая ссылка; её можно скопировать, отправить или отключить.
  */
 import { useEffect, useState } from 'react';
-import { Copy, Eye, LinkSimple, PencilSimple, ShareNetwork, Trash, X } from '@phosphor-icons/react';
+import { Copy, Eye, LinkSimple, PencilSimple, ShareNetwork, Trash } from '@phosphor-icons/react';
 import { useCloud, syncNow } from '../store/cloud';
 import { flushSave } from '../store/docStore';
 import { toast } from '../store/appStore';
 import { isNative } from '../platform';
+import { Sheet } from '../ui/sheet/Sheet';
 import { t, tn } from '../i18n/index';
 import { createShare, listShares, revokeShare, shareUrl, type ShareLink, type ShareRole } from './api';
 import './share.css';
@@ -28,9 +29,6 @@ export default function ShareDialog({ docId, title, locked, onClose }: { docId: 
       });
   useEffect(() => {
     if (account && !locked) void reload();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId]);
 
@@ -100,69 +98,77 @@ export default function ShareDialog({ docId, title, locked, onClose }: { docId: 
     { id: 'edit', icon: PencilSimple, title: t('Может редактировать'), text: t('Меняют карту вместе с вами — правки видны всем') },
   ];
 
+  const ready = !!account && !locked;
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal share-dlg" role="dialog" aria-label={t('Поделиться картой')}>
-        <div className="row">
-          <h2 className="grow">{t('Поделиться картой')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
+    <Sheet
+      title={t('Поделиться картой')}
+      onClose={onClose}
+      width={460}
+      className="share-dlg"
+      primary={
+        ready
+          ? {
+              label: (
+                <>
+                  <ShareNetwork size={18} weight="bold" aria-hidden="true" /> {busy ? t('Создаю ссылку…') : current ? t('Отправить ссылку') : t('Создать ссылку')}
+                </>
+              ),
+              onClick: () => (current ? void send(current.token) : void make()),
+              disabled: links === null,
+              busy,
+            }
+          : undefined
+      }
+    >
+      {!account ? (
+        <p className="share-note">{t('Войдите в аккаунт, чтобы делиться картами по ссылке: Настройки → «Аккаунт и синхронизация».')}</p>
+      ) : locked ? (
+        <p className="share-note">{t('Карту с паролем нельзя открыть по ссылке — сначала снимите пароль.')}</p>
+      ) : (
+        <>
+          <p className="share-note">{t('Кто откроет ссылку, увидит эту карту у себя в «Картах» с вашим именем. Карта остаётся вашей.')}</p>
+          <div className="share-roles" role="radiogroup" aria-label={t('Что можно по ссылке')}>
+            {ROLES.map((r) => (
+              <button key={r.id} type="button" role="radio" aria-checked={role === r.id} className={`share-role${role === r.id ? ' on' : ''}`} onClick={() => setRole(r.id)}>
+                <r.icon size={22} weight={role === r.id ? 'fill' : 'regular'} aria-hidden="true" />
+                <span className="share-role-text">
+                  <b>{r.title}</b>
+                  <span>{r.text}</span>
+                </span>
+              </button>
+            ))}
+          </div>
 
-        {!account ? (
-          <p className="share-note">{t('Войдите в аккаунт, чтобы делиться картами по ссылке: Настройки → «Аккаунт и синхронизация».')}</p>
-        ) : locked ? (
-          <p className="share-note">{t('Карту с паролем нельзя открыть по ссылке — сначала снимите пароль.')}</p>
-        ) : (
-          <>
-            <p className="share-note">{t('Кто откроет ссылку, увидит эту карту у себя в «Картах» с вашим именем. Карта остаётся вашей.')}</p>
-            <div className="share-roles" role="radiogroup" aria-label={t('Что можно по ссылке')}>
-              {ROLES.map((r) => (
-                <button key={r.id} role="radio" aria-checked={role === r.id} className={`share-role${role === r.id ? ' on' : ''}`} onClick={() => setRole(r.id)}>
-                  <r.icon size={22} weight={role === r.id ? 'fill' : 'regular'} />
-                  <span className="share-role-text">
-                    <b>{r.title}</b>
-                    <span>{r.text}</span>
+          {current ? (
+            <div className="share-link">
+              <LinkSimple size={18} className="faint" aria-hidden="true" />
+              <input readOnly value={shareUrl(current.token)} onFocus={(e) => e.target.select()} aria-label={t('Ссылка')} />
+              <button type="button" className="icon-btn" onClick={() => void copy(current.token)} aria-label={t('Копировать ссылку')} title={t('Копировать')}>
+                <Copy size={18} />
+              </button>
+            </div>
+          ) : null}
+          {error && <div className="share-error">{error}</div>}
+
+          {links && links.length > 0 && (
+            <div className="share-active">
+              <div className="share-h">{t('Действующие ссылки')}</div>
+              {links.map((l) => (
+                <div key={l.token} className="share-item">
+                  {l.role === 'edit' ? <PencilSimple size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  <span className="grow">
+                    <b>{l.role === 'edit' ? t('Может редактировать') : t('Только просмотр')}</b>
+                    <span className="share-sub">{l.people ? t('Открыли: {n}', { n: l.people }) + ' ' + tn(l.people, 'человек', 'человека', 'человек') : t('Ещё никто не открывал')}</span>
                   </span>
-                </button>
+                  <button type="button" className="btn share-off" onClick={() => void revoke(l)}>
+                    <Trash size={15} aria-hidden="true" /> {t('Отключить')}
+                  </button>
+                </div>
               ))}
             </div>
-
-            {current ? (
-              <div className="share-link">
-                <LinkSimple size={18} className="faint" />
-                <input readOnly value={shareUrl(current.token)} onFocus={(e) => e.target.select()} aria-label={t('Ссылка')} />
-                <button className="icon-btn" onClick={() => void copy(current.token)} aria-label={t('Копировать ссылку')} title={t('Копировать')}>
-                  <Copy size={18} />
-                </button>
-              </div>
-            ) : null}
-            <button className="btn btn-primary share-go" disabled={busy || links === null} onClick={() => (current ? void send(current.token) : void make())}>
-              <ShareNetwork size={18} weight="bold" /> {busy ? t('Создаю ссылку…') : current ? t('Отправить ссылку') : t('Создать ссылку')}
-            </button>
-            {error && <div className="share-error">{error}</div>}
-
-            {links && links.length > 0 && (
-              <div className="share-active">
-                <div className="share-h">{t('Действующие ссылки')}</div>
-                {links.map((l) => (
-                  <div key={l.token} className="share-item">
-                    {l.role === 'edit' ? <PencilSimple size={18} /> : <Eye size={18} />}
-                    <span className="grow">
-                      <b>{l.role === 'edit' ? t('Может редактировать') : t('Только просмотр')}</b>
-                      <span className="share-sub">{l.people ? t('Открыли: {n}', { n: l.people }) + ' ' + tn(l.people, 'человек', 'человека', 'человек') : t('Ещё никто не открывал')}</span>
-                    </span>
-                    <button className="btn btn-sm" onClick={() => void revoke(l)}>
-                      <Trash size={15} /> {t('Отключить')}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          )}
+        </>
+      )}
+    </Sheet>
   );
 }

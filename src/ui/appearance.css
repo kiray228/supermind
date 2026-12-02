@@ -17,7 +17,6 @@
   /* плотные листы и меню: вложенное размытие не работает, поэтому они почти непрозрачные */
   --lg-sheet: #ffffff;
   --lg-bar: rgba(249, 249, 251, 0.72);
-  --lg-toast: rgba(28, 28, 30, 0.82);
 }
 :root[data-theme='dark'] {
   --lg-fill: rgba(38, 38, 42, 0.56);
@@ -29,7 +28,6 @@
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 48%);
   --lg-sheet: #1c1c1e;
   --lg-bar: rgba(22, 22, 24, 0.7);
-  --lg-toast: rgba(58, 58, 62, 0.86);
 }
 /* «Спокойное» стекло — плотнее и без бликов */
 :root[data-glass='soft'] {
@@ -49,8 +47,7 @@
 .page.is-scrolled .page-header,
 .page-header .icon-btn,
 .page-header .btn:not(.btn-primary):not(.ai-grad),
-.page-header .segmented,
-.toast {
+.page-header .segmented {
   -webkit-backdrop-filter: var(--lg-blur);
   backdrop-filter: var(--lg-blur);
 }
@@ -105,31 +102,23 @@
 }
 .page-header .segmented { background: var(--lg-bg); box-shadow: var(--lg-highlight), 0 0 0 0.5px var(--lg-edge); }
 
-/* ---------- Листы, окна и меню: плотные, со стеклянным ободком ---------- */
-.modal, .menu, .td-pop, .menu-sheet, .rm-card {
+/* ---------- Старые окна и карточки: плотные, со стеклянным ободком ---------- */
+.modal, .rm-card {
   background: var(--lg-sheet);
   border: none;
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.7), 0 0 0 0.5px var(--lg-edge), var(--shadow-lg);
 }
-:root[data-theme='dark'] :is(.modal, .menu, .td-pop, .menu-sheet, .rm-card) {
+:root[data-theme='dark'] :is(.modal, .rm-card) {
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.12), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.6), var(--shadow-lg);
 }
 :root[data-theme='dark'] .modal { background: #1c1c1e; }
-.menu, .td-pop { -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); }
 
-/* всплывающее уведомление — тёмная стеклянная капсула */
-.toast {
-  background: var(--lg-toast);
-  border: none;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
-}
-
-/* кнопка-акцент со стеклянным бликом (FAB, отправка) */
-.tk-fab, .qa-send {
+/* кнопка-акцент со стеклянным бликом (FAB) */
+.tk-fab {
   background: var(--accent);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 8px 22px color-mix(in srgb, var(--accent) 38%, transparent);
 }
-:root[data-glass='liquid'] :is(.tk-fab, .qa-send) { background: var(--lg-sheen), var(--accent); }
+:root[data-glass='liquid'] .tk-fab { background: var(--lg-sheen), var(--accent); }
 .ai-grad {
   background: linear-gradient(135deg, var(--accent), #a855f7);
   color: #fff;
@@ -145,7 +134,6 @@
     --lg-fill: var(--surface);
     --lg-bar: var(--surface);
     --lg-sheen: linear-gradient(transparent, transparent);
-    --lg-toast: #2c2c2e;
   }
   :root[data-backdrop='aurora'] body::before { display: none; }
 }
@@ -195,7 +183,6 @@ body { background: var(--bg); }
   --lg-fill: var(--surface);
   --lg-bg: linear-gradient(var(--surface), var(--surface));
   --lg-bar: var(--bg);
-  --lg-toast: #2c2c2e;
   --glass: var(--surface);
 }
 :root[data-motion='lite'] *, :root[data-motion='lite'] *::before, :root[data-motion='lite'] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

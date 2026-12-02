@@ -1,0 +1,8 @@
+/* ================= Движение списков (listMove.ts) ================= */
+/* исчезнувшая строка: под соседями, но над фоном группы */
+.lm-ghost {
+  position: absolute !important; z-index: -1; box-sizing: border-box; margin: 0 !important; overflow: hidden; pointer-events: none;
+}
+.lm-ghost, .lm-ghost * { animation: none; transition: none; }
+/* продолжение фона группы, пока её нижний край доезжает */
+.lm-skirt { position: absolute; z-index: -2; left: 0; right: 0; top: 100%; background: inherit; pointer-events: none; }

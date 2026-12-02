@@ -228,7 +228,7 @@ async function applyPending() {
           break;
         case 'quick_add':
           // из виджета «Сегодня» — сразу на сегодня; окно — после того как приложение показалось
-          setTimeout(() => openQuickAdd({ date: todayYmd() }), 150);
+          setTimeout(() => openQuickAdd({ hintDate: todayYmd() }), 150);
           break;
         case 'open_view':
           if (VIEWS.includes(a.view as View)) await goView(a.view as Exclude<View, 'editor'>);

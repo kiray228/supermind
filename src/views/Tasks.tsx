@@ -1,12 +1,11 @@
 import { LOCALE, t } from '../i18n/index';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
   CalendarDays,
   CalendarPlus,
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Columns3,
   Filter,
   Grid2x2,
@@ -35,6 +34,13 @@ import { addDaysYmd, collectMapTasks, fromYmd, todayYmd, updateMapTask, PRIORITY
 import { uid } from '../utils/tree';
 import { openDoc } from '../actions';
 import { askText, confirmDialog } from '../ui/dialogs';
+import { Menu } from '../ui/menu/Menu';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Segmented } from '../ui/kit/Segmented';
+import { Field } from '../ui/kit/Field';
+import { Chip } from '../ui/kit/Chip';
+import { Choice } from '../ui/kit/Choice';
+import { primeKeyboard } from '../ui/keyboard';
 import {
   compareTasks,
   dayLabel,
@@ -75,8 +81,11 @@ import { BulkBar } from '../tasks/ui/BulkBar';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
 import { registerDropZone } from '../tasks/ui/touchDrag';
+import { ListMotion } from '../ui/motion/ListMotion';
+import { moveAround } from '../ui/motion/listMove';
 import { SmartInput } from '../tasks/ui/QuickAdd';
 import '../tasks/ui/tasks.css';
+import './tasksSheets.css';
 import { IconTile } from '../ui/icons';
 import { useToday } from '../ui/useToday';
 
@@ -209,13 +218,20 @@ export default function Tasks() {
   const [query, setQuery] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
   const [showDone, setShowDone] = useState(false);
   const [mapTasks, setMapTasks] = useState<MapTask[]>([]);
-  const [listDlg, setListDlg] = useState<{ id?: string } | null>(null);
+  const [listDlg, setListDlgState] = useState<{ id?: string } | null>(null);
+  // новый список — сразу клавиатура (на iPhone — только из того же касания); правка — без неё: чаще меняют цвет
+  const setListDlg = (v: { id?: string } | null) => {
+    if (v && !v.id) primeKeyboard();
+    setListDlgState(v);
+  };
   const [filterDlg, setFilterDlg] = useState<TaskFilter | null>(null);
   const [tplOpen, setTplOpen] = useState(false);
   // в группе сначала столько задач (тысячи строк сразу — долго на телефоне)
   const [rowCap, setRowCap] = useState(300);
+  const body = useRef<HTMLDivElement>(null);
   // приложение открыто через полночь — «Сегодня» и «Просрочено» сменяются сами
   const today = useToday();
 
@@ -225,13 +241,6 @@ export default function Tasks() {
     return endSelect;
   }, []);
   const bulkOn = useBulk((s) => s.ids !== null);
-  // меню «⋯» закрывается касанием в любом другом месте
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.td-pop-anchor') && setMenu(false);
-    document.addEventListener('pointerdown', close, true);
-    return () => document.removeEventListener('pointerdown', close, true);
-  }, [menu]);
   useEffect(() => {
     let alive = true;
     loadAllDocs()
@@ -424,7 +433,7 @@ export default function Tasks() {
           {all.length === 0 ? (
             <Empty icon={<Trash2 />} text={t('Корзина пуста')} />
           ) : (
-            <section className="tk-group">
+            <section className="tk-group" data-lm="box">
               {all.map((t) => (
                 <TaskRow key={t.id} task={t} list={data.lists.find((l) => l.id === t.listId)} tagColors={data.tagColors} />
               ))}
@@ -449,9 +458,9 @@ export default function Tasks() {
                   <span className="tk-group-title">{g.title}</span>
                   <span className="tk-group-count">{g.tasks.length}</span>
                 </header>
-                <div className="tk-kcol-body">{renderRows(g.tasks)}</div>
+                <div className="tk-kcol-body" data-lm="">{renderRows(g.tasks)}</div>
                 {g.drop && (
-                  <button className="tk-kcol-add" onClick={() => openQuickAdd({ ...preset, ...g.drop })}>
+                  <button className="tk-kcol-add" onClick={() => openQuickAdd({ ...preset, date: undefined, hintDate: preset.date, ...g.drop })}>
                     <Plus size={15} /> {t('Добавить')}
                   </button>
                 )}
@@ -459,7 +468,7 @@ export default function Tasks() {
             ))}
           </div>
         ) : (
-          <div className="tk-groups">
+          <div className="tk-groups" data-lm="">
             {groups.map((g) => (
               <Collapsible
                 key={g.key}
@@ -494,9 +503,9 @@ export default function Tasks() {
             )}
             {active.length === 0 && mapList.length === 0 && <Empty icon={<Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />}
             {done.length > 0 && !data.prefs.hideCompleted && (
-              <section className="tk-group tk-done-group">
+              <section className="tk-group tk-done-group" data-lm="box">
                 <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!showDone)}>
-                  {showDone ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  <ChevronDown size={16} className={`tk-caret${showDone ? '' : ' shut'}`} />
                   <span className="tk-group-title">{t('Выполненные')}</span>
                   <span className="tk-group-count">{done.length}</span>
                 </button>
@@ -542,162 +551,165 @@ export default function Tasks() {
           </button>
         )}
         {sel.k !== 'matrix' && !isTrash && !isCompleted && (
-          <div className="segmented tk-mode">
-            <button className={mode === 'list' ? 'active' : ''} onClick={() => setMode('list')} aria-label={t('Список')}>
-              <LayoutList size={16} />
-            </button>
-            <button className={mode === 'kanban' ? 'active' : ''} onClick={() => setMode('kanban')} aria-label={t('Канбан')}>
-              <Columns3 size={16} />
-            </button>
-          </div>
+          <Segmented
+            className="tk-mode"
+            label={t('Вид')}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'list', label: <LayoutList size={18} aria-hidden="true" />, title: t('Список') },
+              { value: 'kanban', label: <Columns3 size={18} aria-hidden="true" />, title: t('Канбан') },
+            ]}
+          />
         )}
         <div className="td-pop-anchor">
-          <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label={t('Ещё')}>
+          <button ref={moreBtn} className="icon-btn" onClick={() => setMenu(true)} aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu}>
             <MoreHorizontal />
           </button>
           {menu && (
-            <>
-              <div className="td-pop right tk-menu" onClick={() => setMenu(false)}>
-                <div className="td-pop-label">{t('Сортировка')}</div>
-                {(
-                  [
-                    ['date', t('По дате')],
-                    ['priority', t('По приоритету')],
-                    ['title', t('По названию')],
-                    ['created', t('Сначала новые')],
-                  ] as const
-                ).map(([k, l]) => (
-                  <button key={k} className={data.prefs.sortBy === k ? 'active' : ''} onClick={() => setPrefs({ sortBy: k })}>
-                    {data.prefs.sortBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
-                  </button>
-                ))}
-                <div className="td-pop-label">{t('Группировка')}</div>
-                {(
-                  [
-                    ['date', t('По дате')],
-                    ['priority', t('По приоритету')],
-                    ['list', t('По спискам')],
-                    ['none', t('Без групп')],
-                  ] as const
-                ).map(([k, l]) => (
-                  <button key={k} className={groupBy === k ? 'active' : ''} onClick={() => setGroupBy(k)}>
-                    {groupBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
-                  </button>
-                ))}
+            <Menu anchor={moreBtn} align="end" label={t('Ещё')} className="tk-menu" onClose={() => setMenu(false)}>
+            <div className="td-pop-label">{t('Сортировка')}</div>
+            {(
+              [
+                ['date', t('По дате')],
+                ['priority', t('По приоритету')],
+                ['title', t('По названию')],
+                ['created', t('Сначала новые')],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} className={data.prefs.sortBy === k ? 'active' : ''} onClick={() => setPrefs({ sortBy: k })}>
+                {data.prefs.sortBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
+              </button>
+            ))}
+            <div className="td-pop-label">{t('Группировка')}</div>
+            {(
+              [
+                ['date', t('По дате')],
+                ['priority', t('По приоритету')],
+                ['list', t('По спискам')],
+                ['none', t('Без групп')],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} className={groupBy === k ? 'active' : ''} onClick={() => setGroupBy(k)}>
+                {groupBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
+              </button>
+            ))}
+            <div className="sep" />
+            <button onClick={() => setTplOpen(true)}>
+              <LayoutTemplate size={16} /> {t('Из шаблона…')}
+            </button>
+            {canBulk && (
+              <button onClick={() => startSelect()}>
+                <CheckSquare size={16} /> {t('Выбрать задачи')}
+              </button>
+            )}
+            <button onClick={() => setPrefs({ hideCompleted: !data.prefs.hideCompleted })}>
+              <Layers size={16} /> {data.prefs.hideCompleted ? t('Показывать выполненные') : t('Скрыть выполненные')}
+            </button>
+            <button onClick={exportCurrent}>
+              <CalendarPlus size={16} /> {t('Экспорт в календарь (.ics)')}
+            </button>
+            <button onClick={() => useApp.getState().go('calendar')}>
+              <CalendarDays size={16} /> {t('Открыть календарь')}
+            </button>
+            {curList && (
+              <>
                 <div className="sep" />
-                <button onClick={() => setTplOpen(true)}>
-                  <LayoutTemplate size={16} /> {t('Из шаблона…')}
+                <button onClick={() => setListDlg({ id: curList.id })}>
+                  <Pencil size={16} /> {t('Изменить список')}
                 </button>
-                {canBulk && (
-                  <button onClick={() => startSelect()}>
-                    <CheckSquare size={16} /> {t('Выбрать задачи')}
+                {curList.id !== 'inbox' && (
+                  <button
+                    className="danger"
+                    onClick={async () => {
+                      if (await confirmDialog(t('Удалить список «{name}»?', { name: curList.name }), t('Задачи списка будут перемещены в корзину.'), { danger: true, okText: t('Удалить') })) deleteList(curList.id);
+                    }}
+                  >
+                    <Trash2 size={16} /> {t('Удалить список')}
                   </button>
                 )}
-                <button onClick={() => setPrefs({ hideCompleted: !data.prefs.hideCompleted })}>
-                  <Layers size={16} /> {data.prefs.hideCompleted ? t('Показывать выполненные') : t('Скрыть выполненные')}
+              </>
+            )}
+            {sel.k === 'tag' && (
+              <>
+                <div className="sep" />
+                <button
+                  onClick={async () => {
+                    const v = await askText(t('Переименовать тег'), { value: sel.id });
+                    const n = v?.trim().replace(/^#/, '').replace(/\s+/g, '_');
+                    if (n && n !== sel.id) {
+                      renameTag(sel.id, n);
+                      setSel({ k: 'tag', id: n });
+                    }
+                  }}
+                >
+                  <Pencil size={16} /> {t('Переименовать тег')}
                 </button>
-                <button onClick={exportCurrent}>
-                  <CalendarPlus size={16} /> {t('Экспорт в календарь (.ics)')}
+                <div className="tk-colors">
+                  {LIST_COLORS.map((c) => (
+                    <button key={c} className="kb-swatch" style={{ backgroundColor: c }} onClick={() => useTasks.getState().data && setTagColor(sel.id, c)} aria-label={c} />
+                  ))}
+                </div>
+                <button
+                  className="danger"
+                  onClick={async () => {
+                    if (await confirmDialog(t('Удалить тег #{tag}?', { tag: sel.id }), t('Тег будет убран из всех задач.'), { danger: true, okText: t('Удалить') })) deleteTag(sel.id);
+                  }}
+                >
+                  <Trash2 size={16} /> {t('Удалить тег')}
                 </button>
-                <button onClick={() => useApp.getState().go('calendar')}>
-                  <CalendarDays size={16} /> {t('Открыть календарь')}
+              </>
+            )}
+            {curFilter && (
+              <>
+                <div className="sep" />
+                <button onClick={() => setFilterDlg(curFilter)}>
+                  <Pencil size={16} /> {t('Изменить фильтр')}
                 </button>
-                {curList && (
-                  <>
-                    <div className="sep" />
-                    <button onClick={() => setListDlg({ id: curList.id })}>
-                      <Pencil size={16} /> {t('Изменить список')}
-                    </button>
-                    {curList.id !== 'inbox' && (
-                      <button
-                        className="danger"
-                        onClick={async () => {
-                          if (await confirmDialog(t('Удалить список «{name}»?', { name: curList.name }), t('Задачи списка будут перемещены в корзину.'), { danger: true, okText: t('Удалить') })) deleteList(curList.id);
-                        }}
-                      >
-                        <Trash2 size={16} /> {t('Удалить список')}
-                      </button>
-                    )}
-                  </>
-                )}
-                {sel.k === 'tag' && (
-                  <>
-                    <div className="sep" />
-                    <button
-                      onClick={async () => {
-                        const v = await askText(t('Переименовать тег'), { value: sel.id });
-                        const n = v?.trim().replace(/^#/, '').replace(/\s+/g, '_');
-                        if (n && n !== sel.id) {
-                          renameTag(sel.id, n);
-                          setSel({ k: 'tag', id: n });
-                        }
-                      }}
-                    >
-                      <Pencil size={16} /> {t('Переименовать тег')}
-                    </button>
-                    <div className="tk-colors">
-                      {LIST_COLORS.map((c) => (
-                        <button key={c} className="kb-swatch" style={{ background: c }} onClick={() => useTasks.getState().data && setTagColor(sel.id, c)} aria-label={c} />
-                      ))}
-                    </div>
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        if (await confirmDialog(t('Удалить тег #{tag}?', { tag: sel.id }), t('Тег будет убран из всех задач.'), { danger: true, okText: t('Удалить') })) deleteTag(sel.id);
-                      }}
-                    >
-                      <Trash2 size={16} /> {t('Удалить тег')}
-                    </button>
-                  </>
-                )}
-                {curFilter && (
-                  <>
-                    <div className="sep" />
-                    <button onClick={() => setFilterDlg(curFilter)}>
-                      <Pencil size={16} /> {t('Изменить фильтр')}
-                    </button>
-                    <button className="danger" onClick={() => deleteFilter(curFilter.id)}>
-                      <Trash2 size={16} /> {t('Удалить фильтр')}
-                    </button>
-                  </>
-                )}
-                {isTrash && (
-                  <>
-                    <div className="sep" />
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        if (await confirmDialog(t('Очистить корзину?'), t('Задачи будут удалены навсегда.'), { danger: true, okText: t('Очистить@@trash') })) emptyTrash();
-                      }}
-                    >
-                      <Trash2 size={16} /> {t('Очистить корзину')}
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
+                <button className="danger" onClick={() => deleteFilter(curFilter.id)}>
+                  <Trash2 size={16} /> {t('Удалить фильтр')}
+                </button>
+              </>
+            )}
+            {isTrash && (
+              <>
+                <div className="sep" />
+                <button
+                  className="danger"
+                  onClick={async () => {
+                    if (await confirmDialog(t('Очистить корзину?'), t('Задачи будут удалены навсегда.'), { danger: true, okText: t('Очистить@@trash') })) emptyTrash();
+                  }}
+                >
+                  <Trash2 size={16} /> {t('Очистить корзину')}
+                </button>
+              </>
+            )}
+            </Menu>
           )}
         </div>
       </div>
 
       <div className="tk-layout">
         <aside className="tk-nav">{nav}</aside>
-        <div className="page-body tk-main">{content()}</div>
+        <div className="page-body tk-main" ref={body}>
+          {content()}
+        </div>
+        <ListMotion root={body} scope={JSON.stringify([sel, mode, q, groupBy])} />
       </div>
 
       {tplOpen && <TaskTemplatesSheet preset={sel.k === 'matrix' || isTrash || isCompleted ? {} : preset} onClose={() => setTplOpen(false)} />}
       {bulkOn && canBulk ? (
         <BulkBar visible={shownIds} />
       ) : (
-        <button className="tk-fab" onClick={() => openQuickAdd(sel.k === 'matrix' ? {} : preset)} aria-label={t('Новая задача')}>
+        <button className="tk-fab" onClick={() => openQuickAdd(sel.k === 'matrix' ? {} : { ...preset, date: undefined, hintDate: preset.date })} aria-label={t('Новая задача')}>
           <Plus size={26} />
         </button>
       )}
 
       {drawer && (
-        <div className="modal-backdrop tk-drawer-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
-          <div className="tk-drawer">{nav}</div>
-        </div>
+        <Sheet title={t('Задачи')} size="tall" className="tk-nav-sheet" onClose={() => setDrawer(false)}>
+          {nav}
+        </Sheet>
       )}
       {listDlg && <ListDialog id={listDlg.id} onClose={() => setListDlg(null)} onCreated={(id) => setSel({ k: 'list', id })} />}
       {filterDlg && (
@@ -771,8 +783,8 @@ function Collapsible({
     <DropZone className="tk-group" onDrop={onDrop} enabled={!!onDrop}>
       {!hideHead && (
         <div className="tk-group-head" style={color ? ({ '--gc': color } as CSSProperties) : undefined}>
-          <button className="tk-toggle tk-group-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          <button className="tk-toggle tk-group-toggle" onClick={(e) => moveAround([e.currentTarget], () => setOpen(!open))} aria-expanded={open}>
+            <ChevronDown size={16} className={`tk-caret${open ? '' : ' shut'}`} />
             <span className="tk-group-title">{title}</span>
             <span className="tk-group-count">{count}</span>
           </button>
@@ -799,6 +811,7 @@ function DropZone({ className, children, onDrop, enabled }: { className: string;
   return (
     <section
       ref={ref}
+      data-lm={className === 'tk-group' ? 'box' : undefined}
       className={`${className}${over ? ' drop-over' : ''}`}
       onDragOver={(e) => {
         if (!enabled || !e.dataTransfer.types.includes('text/sm-task')) return;
@@ -847,7 +860,7 @@ function Matrix({ data }: { data: TasksData }) {
               </div>
               <span className="tk-group-count">{ts.length}</span>
             </header>
-            <div className="tk-quad-body">
+            <div className="tk-quad-body" data-lm="">
               {ts.map((t) => (
                 <TaskRow key={t.id} task={t} list={data.lists.find((l) => l.id === t.listId)} showList={false} tagColors={data.tagColors} draggable />
               ))}
@@ -923,12 +936,28 @@ function CompletedView({ data }: { data: TasksData }) {
 
 const EMOJIS = ['📥', '🏡', '💼', '🛒', '🎯', '📚', '💪', '✈️', '💡', '🎨', '💰', '❤️', '🎓', '🧘', '🍳', '🚗', '🎮', '🐾'];
 
+/** Ссылка на поле набора по id: Field не отдаёт ref, а окну нужен initialFocus */
+function useFieldRef(id: string): RefObject<HTMLElement | null> {
+  return useMemo(
+    () => ({
+      get current() {
+        return document.getElementById(id);
+      },
+    }),
+    [id],
+  );
+}
+
 function ListDialog({ id, onClose, onCreated }: { id?: string; onClose: () => void; onCreated: (id: string) => void }) {
   const data = useTasks((s) => s.data)!;
   const cur = id ? data.lists.find((l) => l.id === id) : undefined;
-  const [name, setName] = useState(cur?.name ?? '');
-  const [color, setColor] = useState(cur?.color ?? LIST_COLORS[data.lists.length % LIST_COLORS.length]);
-  const [emoji, setEmoji] = useState<string | undefined>(cur?.emoji);
+  const [first] = useState(() => ({ name: cur?.name ?? '', color: cur?.color ?? LIST_COLORS[data.lists.length % LIST_COLORS.length], emoji: cur?.emoji }));
+  const [name, setName] = useState(first.name);
+  const [color, setColor] = useState(first.color);
+  const [emoji, setEmoji] = useState<string | undefined>(first.emoji);
+  const fieldId = useId();
+  const field = useFieldRef(fieldId);
+  const ok = !!name.trim();
   const save = () => {
     const n = name.trim();
     if (!n) return;
@@ -940,38 +969,63 @@ function ListDialog({ id, onClose, onCreated }: { id?: string; onClose: () => vo
     onClose();
   };
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <h2>{cur ? t('Изменить список') : t('Новый список')}</h2>
-        <label className="label">{t('Название')}</label>
-        <input className="input" autoFocus value={name} placeholder={t('Напр. «Покупки», «Проект X»')} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
-        <label className="label">{t('Значок')}</label>
-        <div className="tk-emojis">
-          <button className={`tk-emoji-btn${!emoji ? ' on' : ''}`} onClick={() => setEmoji(undefined)}>
-            <i className="tk-dot" style={{ background: color }} />
-          </button>
-          {EMOJIS.map((e) => (
-            <button key={e} className={`tk-emoji-btn${emoji === e ? ' on' : ''}`} onClick={() => setEmoji(e)}>
-              {e}
-            </button>
-          ))}
-        </div>
-        <label className="label">{t('Цвет')}</label>
-        <div className="tk-colors">
-          {LIST_COLORS.map((c) => (
-            <button key={c} className={`kb-swatch${c === color ? ' active' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />
-          ))}
-        </div>
-        <div className="modal-actions">
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
-            {cur ? t('Сохранить') : t('Создать')}
-          </button>
-        </div>
+    <Sheet
+      title={cur ? t('Изменить список') : t('Новый список')}
+      width={460}
+      className="tk-list-sheet"
+      onClose={onClose}
+      dirty={name !== first.name || color !== first.color || emoji !== first.emoji}
+      onSave={save}
+      initialFocus={cur ? undefined : field}
+      primary={{ label: cur ? t('Сохранить') : t('Создать'), onClick: save, disabled: !ok }}
+    >
+      <Field
+        id={fieldId}
+        label={t('Название')}
+        value={name}
+        placeholder={t('Напр. «Покупки», «Проект X»')}
+        onChange={setName}
+        enterKeyHint="done"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          // иначе Enter после закрытия нажмёт «+», к которому вернулся фокус, — и откроет окно снова
+          e.preventDefault();
+          save();
+        }}
+      />
+      <div className="tk-sh-label" id={fieldId + '-ico'}>
+        {t('Значок')}
       </div>
-    </div>
+      <div className="tk-emojis" role="radiogroup" aria-labelledby={fieldId + '-ico'}>
+        <button type="button" role="radio" aria-checked={!emoji} aria-label={t('Без значка')} className={`tk-emoji-btn${!emoji ? ' on' : ''}`} onClick={() => setEmoji(undefined)}>
+          <i className="tk-dot" style={{ background: color }} />
+        </button>
+        {EMOJIS.map((e) => (
+          <button type="button" role="radio" aria-checked={emoji === e} key={e} className={`tk-emoji-btn${emoji === e ? ' on' : ''}`} onClick={() => setEmoji(e)}>
+            {e}
+          </button>
+        ))}
+      </div>
+      <div className="tk-sh-label" id={fieldId + '-col'}>
+        {t('Цвет')}
+      </div>
+      <div className="tk-sh-colors" role="radiogroup" aria-labelledby={fieldId + '-col'}>
+        {LIST_COLORS.map((c, i) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={c === color}
+            key={c}
+            className={`tk-sh-color${c === color ? ' on' : ''}`}
+            style={{ '--c': c } as CSSProperties}
+            onClick={() => setColor(c)}
+            aria-label={t('Цвет {n}', { n: i + 1 })}
+          >
+            <i aria-hidden="true">{c === color && <Check size={16} strokeWidth={3} />}</i>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 
@@ -990,60 +1044,72 @@ function FilterDialog({ filter, data, onClose, onSave }: { filter: TaskFilter; d
   const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
   const tags = allTags(data);
   const matched = data.tasks.filter((t) => isActive(t) && applyFilter(t, f, todayYmd())).length;
+  const fieldId = useId();
+  const field = useFieldRef(fieldId);
+  const ok = !!f.name.trim();
+  const save = () => {
+    if (ok) onSave({ ...f, name: f.name.trim() });
+  };
+  /** Enter в поле — сохранить (preventDefault: фокус вернётся к «+», и Enter не должен открыть окно снова) */
+  const enter = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !ok) return;
+    e.preventDefault();
+    save();
+  };
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <h2>{filter.name ? t('Изменить фильтр') : t('Новый фильтр')}</h2>
-        <label className="label">{t('Название')}</label>
-        <input className="input" autoFocus value={f.name} placeholder={t('Напр. «Срочное по работе»')} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <label className="label">{t('Списки')}</label>
-        <div className="tk-chips">
-          {data.lists.map((l) => (
-            <button key={l.id} className={`chip${f.lists?.includes(l.id) ? ' active' : ''}`} onClick={() => setF({ ...f, lists: toggle(f.lists, l.id) })}>
-              {l.emoji} {l.name}
-            </button>
-          ))}
-        </div>
-        {tags.length > 0 && (
-          <>
-            <label className="label">{t('Теги')}</label>
-            <div className="tk-chips">
-              {tags.map((g) => (
-                <button key={g} className={`chip${f.tags?.includes(g) ? ' active' : ''}`} onClick={() => setF({ ...f, tags: toggle(f.tags, g) })}>
-                  #{g}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <label className="label">{t('Приоритет')}</label>
-        <div className="tk-chips">
-          {([1, 2, 3, 0] as const).map((p) => (
-            <button key={p} className={`chip${f.priorities?.includes(p) ? ' active' : ''}`} onClick={() => setF({ ...f, priorities: toggle(f.priorities, p) })}>
-              {p ? PRIORITY_META[p].label : t('Без приоритета')}
-            </button>
-          ))}
-        </div>
-        <label className="label">{t('Срок')}</label>
-        <select className="select" value={f.when ?? 'any'} onChange={(e) => setF({ ...f, when: e.target.value as WhenFilter })}>
-          {WHEN_OPTIONS.map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <label className="label">{t('Содержит текст')}</label>
-        <input className="input" value={f.query ?? ''} placeholder={t('Необязательно')} onChange={(e) => setF({ ...f, query: e.target.value || undefined })} />
-        <div className="modal-actions">
-          <span className="small muted grow">{t('Подходит задач: {n}', { n: matched })}</span>
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" disabled={!f.name.trim()} onClick={() => onSave({ ...f, name: f.name.trim() })}>
+    <Sheet
+      title={filter.name ? t('Изменить фильтр') : t('Новый фильтр')}
+      width={520}
+      size="tall"
+      className="tk-filter-sheet"
+      onClose={onClose}
+      dirty={JSON.stringify(f) !== JSON.stringify(filter)}
+      onSave={save}
+      initialFocus={filter.name ? undefined : field}
+      foot={
+        <div className="sh-actions tk-filter-foot">
+          <span className="tk-filter-n" aria-live="polite">
+            {t('Подходит задач: {n}', { n: matched })}
+          </span>
+          <button type="button" className="btn sh-btn btn-primary" data-role="primary" disabled={!ok} onClick={save}>
             {t('Сохранить')}
           </button>
         </div>
+      }
+    >
+      <Field id={fieldId} label={t('Название')} value={f.name} placeholder={t('Напр. «Срочное по работе»')} onChange={(name) => setF({ ...f, name })} enterKeyHint="done" onKeyDown={enter} />
+      <div className="tk-sh-label">{t('Списки')}</div>
+      <div className="tk-sh-chips">
+        {data.lists.map((l) => (
+          <Chip key={l.id} selected={!!f.lists?.includes(l.id)} onClick={() => setF({ ...f, lists: toggle(f.lists, l.id) })}>
+            {l.emoji ? `${l.emoji} ${l.name}` : l.name}
+          </Chip>
+        ))}
       </div>
-    </div>
+      {tags.length > 0 && (
+        <>
+          <div className="tk-sh-label">{t('Теги')}</div>
+          <div className="tk-sh-chips">
+            {tags.map((g) => (
+              <Chip key={g} selected={!!f.tags?.includes(g)} onClick={() => setF({ ...f, tags: toggle(f.tags, g) })}>
+                #{g}
+              </Chip>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="tk-sh-label">{t('Приоритет')}</div>
+      <div className="tk-sh-chips">
+        {([1, 2, 3, 0] as const).map((p) => (
+          <Chip key={p} selected={!!f.priorities?.includes(p)} onClick={() => setF({ ...f, priorities: toggle(f.priorities, p) })}>
+            {p ? PRIORITY_META[p].label : t('Без приоритета')}
+          </Chip>
+        ))}
+      </div>
+      <div className="tk-sh-gap" />
+      <Choice label={t('Срок')} value={f.when ?? 'any'} options={WHEN_OPTIONS.map(([value, label]) => ({ value, label }))} onChange={(when) => setF({ ...f, when })} inline />
+      <div className="tk-sh-gap" />
+      <Field label={t('Содержит текст')} value={f.query ?? ''} placeholder={t('Необязательно')} onChange={(q) => setF({ ...f, query: q || undefined })} enterKeyHint="done" onKeyDown={enter} />
+    </Sheet>
   );
 }

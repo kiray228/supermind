@@ -1,0 +1,34 @@
+/* ================= Общие части окон привычек, целей и фокуса (src/habits/sheetParts.tsx) ================= */
+
+/* подпись раздела формы */
+.hgf-label { margin: 18px 0 8px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.hgf-label:first-child { margin-top: 4px; }
+
+/* строка с переключателем */
+.hgf-sw {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 8px; padding: 4px 4px 4px 14px;
+  border-radius: 14px; background: var(--well); color: var(--ink); cursor: pointer;
+}
+/* у набора подпись идёт после переключателя (row-reverse); здесь подпись первой в разметке */
+html label.hgf-sw:has(> .kt-sw) { flex-direction: row; justify-content: flex-start; }
+.hgf-sw.is-off { opacity: .5; cursor: default; }
+.hgf-sw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 1.3; }
+.hgf-sw-text small { font-size: 13px; color: var(--ink-2); }
+
+/* ряд чипов с переносом (несколько вариантов видны сразу) */
+.hgf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hgf-chips > * { flex: none; }
+
+/* подсказка под полем */
+.hgf-hint { margin-top: 8px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+
+/* вопрос об удалении */
+.hgf-ask-note { margin-top: 14px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.hgf-ask-note .hgf-link {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 2px 0 -10px; padding: 0; border: none; background: none;
+  font: inherit; font-size: 15px; font-weight: 650; color: var(--ink); text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* кнопка-строка со значением справа (срок этапа и т. п.) */
+.hgf-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 380px) { .hgf-cells { grid-template-columns: 1fr; } }

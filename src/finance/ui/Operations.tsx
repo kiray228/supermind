@@ -1,4 +1,4 @@
-import { useMemo, useState, useDeferredValue } from 'react';
+import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import { DownloadSimple, FunnelSimple, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
@@ -20,7 +20,11 @@ import {
   type Transaction,
 } from '../model';
 import { exportCsv } from '../csv';
+import { ListMotion } from '../../ui/motion/ListMotion';
 import { dayTitle, Sheet, TxRow } from './common';
+import { Choice } from '../../ui/kit/Choice';
+import { Segmented } from '../../ui/kit/Segmented';
+import { DateField } from '../../ui/kit/date/DateField';
 import { DEFAULT_FILTER, openTxSheet, setFilter, useFinUi, type OpsFilter } from './state';
 import { t, tn } from '../../i18n/index';
 
@@ -66,6 +70,7 @@ export function applyFilter(d: FinanceData, f: OpsFilter): Transaction[] {
 export function Operations({ data }: { data: FinanceData }) {
   const f = useFinUi((s) => s.filter);
   const [limit, setLimit] = useState(PAGE);
+  const root = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const accs = useMemo(() => accountMap(data), [data]);
   const cats = useMemo(() => categoryMap(data), [data]);
@@ -105,7 +110,8 @@ export function Operations({ data }: { data: FinanceData }) {
   };
 
   return (
-    <div className="fn-stack fn-ops">
+    <div className="fn-stack fn-ops" ref={root}>
+      <ListMotion root={root} scope={JSON.stringify([f, limit])} />
       <div className="fn-ops-bar">
         <div className="fn-search">
           <MagnifyingGlass size={16} />
@@ -120,20 +126,18 @@ export function Operations({ data }: { data: FinanceData }) {
           <DownloadSimple />
         </button>
       </div>
-      <div className="segmented fn-seg-wide">
-        {(
-          [
-            ['all', t('Все')],
-            ['expense', t('Расходы')],
-            ['income', t('Доходы')],
-            ['transfer', t('Переводы')],
-          ] as const
-        ).map(([v, l]) => (
-          <button key={v} className={f.type === v ? 'active' : ''} onClick={() => setFilter({ type: v })}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label={t('Тип операций')}
+        className="fn-kseg"
+        value={f.type}
+        onChange={(v) => setFilter({ type: v })}
+        options={[
+          { value: 'all', label: t('Все') },
+          { value: 'expense', label: t('Расходы') },
+          { value: 'income', label: t('Доходы') },
+          { value: 'transfer', label: t('Переводы') },
+        ]}
+      />
       <div className="fn-ops-sum small">
         <button className={'chip fn-filter-chip' + (nFilters ? ' active' : '')} onClick={() => setFiltersOpen(true)}>
           <FunnelSimple size={15} weight={nFilters ? 'fill' : 'bold'} />
@@ -157,13 +161,13 @@ export function Operations({ data }: { data: FinanceData }) {
         <div className="empty">{data.transactions.length ? t('Ничего не найдено') : t('Операций пока нет. Нажмите «+», чтобы добавить.')}</div>
       ) : (
         groups.map((g) => (
-          <section key={g.date} className="fn-day">
+          <section key={g.date} className="fn-day" data-lm="" data-flip={g.date}>
             <div className="fn-day-head">
               <span className="grow">{dayTitle(g.date)}</span>
               {g.inc > 0 && <span className="fn-pos">+{fmtMoney(g.inc, main)}</span>}
               {g.exp > 0 && <span className="muted">−{fmtMoney(g.exp, main)}</span>}
             </div>
-            <div className="card fn-list fn-day-list">
+            <div className="card fn-list fn-day-list" data-lm="box">
               {g.items.map((t) => (
                 <TxRow key={t.id} tx={t} accs={accs} cats={cats} onClick={() => openTxSheet({ tx: t })} />
               ))}
@@ -183,57 +187,61 @@ export function Operations({ data }: { data: FinanceData }) {
 /** Окно фильтров: счёт, категория, период — применяются сразу */
 function FiltersSheet({ data, f, onClose }: { data: FinanceData; f: OpsFilter; onClose: () => void }) {
   const catOptions = [...sortedCategories(data, 'expense'), ...sortedCategories(data, 'income')];
+  const today = todayYmd();
+  // «Свой период…» добавляет поля дат ниже — на маленьком экране они уходят под низ окна: показать их
+  const datesRef = useRef<HTMLDivElement>(null);
+  const wasCustom = useRef(f.period === 'custom');
+  useEffect(() => {
+    const now = f.period === 'custom';
+    if (now && !wasCustom.current) datesRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    wasCustom.current = now;
+  }, [f.period]);
   return (
     <Sheet
       title={t('Фильтры')}
       onClose={onClose}
       className="fn-filter-sheet"
-      actions={
-        <>
-          <button className="btn" onClick={() => setFilter({ accountId: '', categoryId: '', period: 'all', from: '', to: '' })}>
-            {t('Сбросить')}
-          </button>
-          <button className="btn btn-primary" onClick={onClose}>
-            {t('Готово')}
-          </button>
-        </>
-      }
+      width={460}
+      primary={{ label: t('Готово'), onClick: onClose }}
+      secondary={{ label: t('Сбросить'), onClick: () => setFilter({ accountId: '', categoryId: '', period: 'all', from: '', to: '' }) }}
     >
-      <label className="label">{t('Счёт')}</label>
-      <select className="select" value={f.accountId} onChange={(e) => setFilter({ accountId: e.target.value })}>
-        <option value="">{t('Все счета')}</option>
-        {sortedAccounts(data, true).map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.emoji} {a.name}
-          </option>
-        ))}
-      </select>
-      <label className="label">{t('Категория')}</label>
-      <select className="select" value={f.categoryId} onChange={(e) => setFilter({ categoryId: e.target.value })}>
-        <option value="">{t('Все категории')}</option>
-        <option value="-">{t('Без категории')}</option>
-        {catOptions.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.emoji} {c.name}
-            {c.kind === 'income' ? t(' (доход)') : ''}
-          </option>
-        ))}
-      </select>
-      <label className="label">{t('Период')}</label>
-      <select className="select" value={f.period} onChange={(e) => setFilter({ period: e.target.value as OpsFilter['period'] })}>
-        <option value="all">{t('За всё время')}</option>
-        <option value="month">{t('Этот месяц')}</option>
-        <option value="prev">{t('Прошлый месяц')}</option>
-        <option value="year">{t('Этот год')}</option>
-        <option value="custom">{t('Свой период…')}</option>
-      </select>
-      {f.period === 'custom' && (
-        <div className="fn-filter-dates">
-          <input type="date" className="input" value={f.from} onChange={(e) => setFilter({ from: e.target.value })} aria-label={t('С')} />
-          <span className="faint">—</span>
-          <input type="date" className="input" value={f.to} onChange={(e) => setFilter({ to: e.target.value })} aria-label={t('По')} />
-        </div>
-      )}
+      <div className="fn-form-stack">
+        <Choice
+          label={t('Счёт')}
+          value={f.accountId}
+          onChange={(v) => setFilter({ accountId: v })}
+          options={[{ value: '', label: t('Все счета') }, ...sortedAccounts(data, true).map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))]}
+        />
+        <Choice
+          label={t('Категория')}
+          value={f.categoryId}
+          onChange={(v) => setFilter({ categoryId: v })}
+          options={[
+            { value: '', label: t('Все категории') },
+            { value: '-', label: t('Без категории') },
+            ...catOptions.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}`, hint: c.kind === 'income' ? t('доход') : undefined })),
+          ]}
+        />
+        <Choice
+          label={t('Период')}
+          value={f.period}
+          inline
+          onChange={(v) => setFilter({ period: v })}
+          options={[
+            { value: 'all', label: t('За всё время') },
+            { value: 'month', label: t('Этот месяц') },
+            { value: 'prev', label: t('Прошлый месяц') },
+            { value: 'year', label: t('Этот год') },
+            { value: 'custom', label: t('Свой период…') },
+          ]}
+        />
+        {f.period === 'custom' && (
+          <div ref={datesRef} className="fn-form-stack">
+            <DateField label={t('С')} value={f.from || undefined} onChange={(v) => setFilter({ from: v ?? '' })} optional max={f.to || undefined} placeholder={t('С начала')} />
+            <DateField label={t('По')} value={f.to || undefined} onChange={(v) => setFilter({ to: v ?? '' })} optional min={f.from || undefined} max={today} placeholder={t('По сегодня')} />
+          </div>
+        )}
+      </div>
     </Sheet>
   );
 }

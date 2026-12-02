@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
 import { Loader2, Plus, Sparkles, Trash2, X, Equal } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
 import { toast } from '../../store/appStore';
 import { addSynonymGroup, findSynonyms, removeSynonymGroup, removeSynonymWord } from '../synonyms';
 import { useNotes } from '../store';
@@ -16,7 +16,6 @@ export function SynonymsSheet({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState('');
   const ac = useRef<AbortController | null>(null);
 
-  useEffect(() => onBack(() => (onClose(), true)));
   useEffect(() => () => ac.current?.abort(), []);
 
   const find = async () => {
@@ -48,15 +47,13 @@ export function SynonymsSheet({ onClose }: { onClose: () => void }) {
   const list = [...groups].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal nt-dups nt-syn" role="dialog" aria-label={t('Синонимы')}>
-        <div className="nt-ask-head">
-          <Equal size={19} className="nt-ask-logo" />
-          <h2 className="grow">{t('Синонимы')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Синонимы')}
+      onClose={onClose}
+      className="nt-dups nt-syn"
+      width={680}
+      lead={<Equal size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         <p className="nt-dups-hint">{t('Разные слова для одного понятия — «бег» и «пробежка». Связи между записями и «Спросить у мозга» считают их одним словом.')}</p>
         <div className="nt-syn-actions">
           <button className="nt-ai-btn" onClick={() => void find()}>
@@ -100,7 +97,6 @@ export function SynonymsSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

@@ -99,10 +99,12 @@ test('быстрый ввод: подсказка даты совпадает с
   // «завтра» — воскресенье, но повтор по понедельникам переносит на понедельник: так задачу запишет addTask
   assert.equal(p.date, '2026-11-15');
   assert.equal(snapToRule(p.repeat!, p.date!), '2026-11-16');
-  // окно быстрого ввода показывает именно перенесённую дату
-  const qa = readFileSync(new URL('../src/tasks/ui/QuickAdd.tsx', import.meta.url), 'utf8');
-  assert.match(qa, /const date = repeat && rawDate \? snapToRule\(repeat, rawDate\) : rawDate;/);
-  assert.doesNotMatch(qa, /\bdate=\{rawDate\}|whenLabel\(\{ date: rawDate/);
+  // окно быстрого ввода показывает именно перенесённую дату: её решает quickResolve (проверка поведения — quickResolve.test.ts)
+  const qr = readFileSync(new URL('../src/tasks/quickResolve.ts', import.meta.url), 'utf8');
+  assert.match(qr, /if \(date && repeat\) date = snapToRule\(repeat, date\);/);
+  const panel = readFileSync(new URL('../src/tasks/ui/quick/QuickPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /whenSummary\(r\.when, today\)/);
+  assert.doesNotMatch(panel, /rawDate/);
 });
 
 test('быстрый ввод: «20 числа» и «каждое 20 число»', async () => {

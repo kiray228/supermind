@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Archive, ArrowCounterClockwise, CheckCircle, LinkSimple, MagnifyingGlass, Minus, Pause, PencilSimple, Play, Plus, Quotes, Trash } from '@phosphor-icons/react';
+import { Archive, ArrowCounterClockwise, DotsThree, LinkSimple, MagnifyingGlass, Minus, Pause, PencilSimple, Plus, Quotes, Trash } from '@phosphor-icons/react';
 import { dayLabel, isActive } from '../../tasks/model';
 import { useTasks } from '../../tasks/store';
 import { todayYmd } from '../../utils/mapTasks';
@@ -20,7 +20,12 @@ import {
   type Goal,
   type GoalsData,
 } from '../model';
-import { bumpTarget, createGoalTask, deleteGoal, linkTask, setGoalStatus, setManualProgress, updateGoal } from '../store';
+import { bumpTarget, createGoalTask, linkTask, setGoalStatus, setManualProgress, updateGoal } from '../store';
+import { GoalDeleteAsk } from './GoalDeleteAsk';
+import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
+import { Chip } from '../../ui/kit/Chip';
+import { Slider } from '../../ui/kit/Slider';
+import { Button } from '../../ui/kit/Button';
 import { areaColor, areaOf, ProgressBar, ProgressRing, Sheet, useTaskLookup } from './parts';
 import { AddInput, StagesSection, TaskMini } from './Stages';
 import { SavingsBlock } from './Savings';
@@ -38,6 +43,9 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
   // копилка: прогресс зависит от остатка счёта — перерисовываемся при изменении финансов
   useFinance((s) => (goal.mode === 'savings' ? s.data : null));
   const [picker, setPicker] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const today = todayYmd();
   const area = areaOf(data, goal.areaId);
   const color = areaColor(area);
@@ -47,8 +55,14 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
   const elapsed = goal.status === 'active' ? timeElapsed(goal, today) : null;
   const prio = GOAL_PRIORITIES.find((p) => p.v === goal.priority);
 
-  // без подтверждения: после удаления есть «Отменить» во всплывашке
-  const remove = () => deleteGoal(goal.id);
+  // главное действие внизу зависит от состояния цели; остальное — в «⋯»
+  const st = goal.status;
+  const main =
+    st === 'active'
+      ? { label: t('Цель достигнута'), onClick: () => setGoalStatus(goal.id, 'done') }
+      : st === 'paused'
+        ? { label: t('Возобновить'), onClick: () => setGoalStatus(goal.id, 'active') }
+        : { label: t('Вернуть в работу'), onClick: () => setGoalStatus(goal.id, 'active') };
 
   const head = (
     <div className="gl-detail-head grow">
@@ -77,7 +91,21 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
 
   return (
     <>
-      <Sheet onClose={onClose} className="gl-detail" head={head}>
+      <Sheet
+        onClose={onClose}
+        className="gl-detail"
+        head={head}
+        label={goal.title}
+        size="tall"
+        width={600}
+        trail={
+          <button ref={more} type="button" className="icon-btn gl-more" aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(true)}>
+            <DotsThree size={22} weight="bold" />
+          </button>
+        }
+        secondary={{ label: t('Изменить'), onClick: onEdit }}
+        primary={main}
+      >
         {goal.why && (
           <div className="gl-why" style={{ '--c': color } as CSSProperties}>
             <Quotes size={16} />
@@ -102,13 +130,14 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
             </div>
           )}
           {goal.mode !== 'savings' && (
-          <div className="segmented gl-mode-seg">
-            {MODES.filter((m) => m.v !== 'savings').map((m) => (
-              <button key={m.v} className={goal.mode === m.v ? 'active' : ''} onClick={() => updateGoal(goal.id, { mode: m.v })} title={m.hint}>
-                {m.label}
-              </button>
-            ))}
-          </div>
+            // чипы, а не сегменты: четыре слова («Тапсырмалар», «Вручную») в равные доли на узком экране не помещаются
+            <div className="hgf-chips gl-mode-chips" role="group" aria-label={t('Как считать прогресс')}>
+              {MODES.filter((m) => m.v !== 'savings').map((m) => (
+                <Chip key={m.v} selected={goal.mode === m.v} onClick={() => goal.mode !== m.v && updateGoal(goal.id, { mode: m.v })}>
+                  {m.label}
+                </Chip>
+              ))}
+            </div>
           )}
           {goal.mode === 'savings' && <SavingsBlock goal={goal} onEdit={onEdit} />}
           {goal.mode === 'manual' && <ManualSlider goal={goal} />}
@@ -154,41 +183,34 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
 
         <HistorySection goal={goal} />
 
-        <div className="gl-detail-actions">
-          {goal.status === 'active' && (
-            <>
-              <button className="btn btn-primary gl-complete-btn" onClick={() => setGoalStatus(goal.id, 'done')}>
-                <CheckCircle size={17} /> {t('Цель достигнута')}
-              </button>
-              <button className="btn" onClick={() => setGoalStatus(goal.id, 'paused')}>
-                <Pause size={16} /> {t('Отложить')}
-              </button>
-            </>
-          )}
-          {goal.status === 'paused' && (
-            <button className="btn btn-primary" onClick={() => setGoalStatus(goal.id, 'active')}>
-              <Play size={16} /> {t('Возобновить')}
-            </button>
-          )}
-          {(goal.status === 'done' || goal.status === 'archived') && (
-            <button className="btn" onClick={() => setGoalStatus(goal.id, 'active')}>
-              <ArrowCounterClockwise size={16} /> {t('Вернуть в работу')}
-            </button>
-          )}
-          {goal.status !== 'archived' && (
-            <button className="btn btn-ghost" onClick={() => setGoalStatus(goal.id, 'archived')}>
-              <Archive size={16} /> {t('В архив')}
-            </button>
-          )}
-          <div className="grow" />
-          <button className="btn btn-ghost" onClick={onEdit}>
-            <PencilSimple size={16} /> {t('Изменить')}
-          </button>
-          <button className="btn btn-ghost btn-danger" onClick={remove} aria-label={t('Удалить цель')}>
-            <Trash size={16} />
-          </button>
-        </div>
       </Sheet>
+      {menu && (
+        <Menu anchor={more} align="end" label={t('Ещё')} title={goal.title} onClose={() => setMenu(false)}>
+          <MenuItem icon={<PencilSimple />} onClick={onEdit}>
+            {t('Изменить')}
+          </MenuItem>
+          {st === 'active' && (
+            <MenuItem icon={<Pause />} onClick={() => setGoalStatus(goal.id, 'paused')}>
+              {t('Отложить')}
+            </MenuItem>
+          )}
+          {(st === 'done' || st === 'archived') && (
+            <MenuItem icon={<ArrowCounterClockwise />} onClick={() => setGoalStatus(goal.id, 'active')}>
+              {t('Вернуть в работу')}
+            </MenuItem>
+          )}
+          {st !== 'archived' && (
+            <MenuItem icon={<Archive />} onClick={() => setGoalStatus(goal.id, 'archived')}>
+              {t('В архив')}
+            </MenuItem>
+          )}
+          <MenuSep />
+          <MenuItem icon={<Trash />} danger onClick={() => setAsk(true)}>
+            {t('Удалить цель')}
+          </MenuItem>
+        </Menu>
+      )}
+      {ask && <GoalDeleteAsk goal={goal} onClose={() => setAsk(false)} />}
       {picker && <TaskPicker goal={goal} onClose={() => setPicker(false)} />}
     </>
   );
@@ -199,18 +221,21 @@ function ManualSlider({ goal }: { goal: Goal }) {
   useEffect(() => setV(goal.manual), [goal.manual]);
   return (
     <div className="gl-manual">
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={5}
-        value={v}
-        onChange={(e) => {
-          setV(Number(e.target.value));
-          setManualProgress(goal.id, Number(e.target.value));
-        }}
-        aria-label={t('Процент выполнения')}
-      />
+      <div className="grow">
+        <Slider
+          label={t('Процент выполнения')}
+          value={v}
+          min={0}
+          max={100}
+          step={5}
+          ticks={21}
+          format={(x) => `${x}%`}
+          onChange={(x) => {
+            setV(x);
+            setManualProgress(goal.id, x);
+          }}
+        />
+      </div>
       <span className="gl-manual-val">{v}%</span>
     </div>
   );
@@ -249,12 +274,12 @@ function TargetBlock({ goal }: { goal: Goal }) {
       </div>
       <div className="gl-target-add">
         <input className="input" inputMode="decimal" placeholder={t('Своё значение')} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(1)} />
-        <button className="btn" onClick={() => add(-1)} disabled={!amount.trim()}>
+        <Button kind="secondary" onClick={() => add(-1)} disabled={!amount.trim()} label={t('Убавить')}>
           −
-        </button>
-        <button className="btn btn-primary" onClick={() => add(1)} disabled={!amount.trim()}>
+        </Button>
+        <Button onClick={() => add(1)} disabled={!amount.trim()} label={t('Прибавить')}>
           +
-        </button>
+        </Button>
       </div>
       {recent.length > 0 && (
         <div className="gl-incs">
@@ -335,7 +360,7 @@ function TaskPicker({ goal, onClose }: { goal: Goal; onClose: () => void }) {
       .slice(0, 80);
   }, [tasks, q, linked]);
   return (
-    <Sheet onClose={onClose} title={t('Привязать задачу')} className="gl-picker">
+    <Sheet onClose={onClose} title={t('Привязать задачу')} className="gl-picker" size="tall" width={520}>
       <div className="gl-search">
         <MagnifyingGlass size={16} />
         <input className="input" value={q} placeholder={t('Поиск задач')} onChange={(e) => setQ(e.target.value)} autoFocus />

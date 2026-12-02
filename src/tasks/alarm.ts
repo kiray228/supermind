@@ -12,9 +12,16 @@ let stopTimer: ReturnType<typeof setTimeout> | undefined;
 let buzz: ReturnType<typeof setInterval> | undefined;
 const RING_MS = 5 * 60_000;
 
-/** Браузер разрешает звук только после действия пользователя — готовим его при первом касании */
+/** Жесты, которые разрешают звук: touchend и click — и на iPhone (touchstart/pointerdown там не годятся), keydown — компьютер */
+const UNLOCK_EVENTS = ['touchend', 'click', 'keydown'] as const;
+
+/**
+ * Браузер разрешает звук только после действия пользователя — готовим его при первом жесте. Не в pointerdown:
+ * создание AudioContext там задерживало бы первый отклик касания (нажатие кнопки, начало жеста).
+ */
 export function primeAlarmAudio() {
   const unlock = () => {
+    for (const ev of UNLOCK_EVENTS) window.removeEventListener(ev, unlock, true);
     try {
       ctx ??= new AudioContext();
       void ctx.resume();
@@ -22,7 +29,7 @@ export function primeAlarmAudio() {
       /* звук недоступен */
     }
   };
-  for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, unlock, { once: true, capture: true });
+  for (const ev of UNLOCK_EVENTS) window.addEventListener(ev, unlock, { capture: true, passive: true });
 }
 
 function beep(c: AudioContext, out: AudioNode, at: number, freq: number) {

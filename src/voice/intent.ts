@@ -393,7 +393,8 @@ function parseHabit(raw: string, force = false): VoiceAction | null {
     perWeek = Math.min(7, Math.max(1, +n));
     return ' ';
   });
-  const p = parseTask(s);
+  // длительность привычке не передаётся — «на 10 минут» остаётся в названии
+  const p = parseTask(s, undefined, { skip: ['duration'] });
   const name = cap(tidy(p.title.replace(/^(?:что\s+бы|чтобы)\s+/iu, '')));
   if (!name) return null;
   const time = p.time ?? partTime;
@@ -434,7 +435,8 @@ function parseTaskCmd(raw: string, now: Date): { action: VoiceAction; explicit: 
   const explicit = !!lead && lead[0].trim().length > 0;
   const remind = /^(?:\s*(?:пожалуйста|слушай|так|ну)[\s,]+)*\s*напомни/iu.test(src);
   const { text, time: partTime } = normalizeRepeat(spokenHour(dayOfMonth(src.slice(lead?.[0].length ?? 0), now)));
-  const p = parseTask(text, now);
+  // длительность голосом не передаётся — «на час» остаётся в названии
+  const p = parseTask(text, now, { skip: ['duration'] });
   let title = tidy(p.title.replace(/^(?:что\s+(?:бы|нужно|надо)|чтобы|о\s+том,?\s+что(?:\s+нужно|\s+надо)?|про)\s+/iu, ''));
   title = cap(title);
   if (!title) return null;

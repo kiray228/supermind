@@ -3,7 +3,7 @@ import { ArrowDown, ArrowSquareOut, ArrowUp, Check, CircleNotch, DotsThree, List
 import { AIError } from '../../ai/claude';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
-import { dayLabel, dayLabelInline } from '../../tasks/model';
+import { dayLabel, dayLabelInline, daysBetween } from '../../tasks/model';
 import { openTask, toggleDone } from '../../tasks/store';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { aiBreakdown } from '../ai';
@@ -24,7 +24,10 @@ import {
   updateStep,
 } from '../store';
 import { ProgressRing } from './parts';
-import { isKk, t } from '../../i18n/index';
+import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
+import { Sheet } from '../../ui/sheet/Sheet';
+import { DateGrid } from '../../ui/kit/date/DateGrid';
+import { isEn, isKk, t } from '../../i18n/index';
 import { fmtDate } from '../../i18n/dates';
 
 /** Поле, которое сохраняется при потере фокуса или Enter */
@@ -111,15 +114,20 @@ export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: str
   );
 }
 
-/** Срок этапа внутри «до …»: «до завтра», «by Monday»; по-казахски слово «ертең» не склоняется, поэтому всегда дата: «27 қараша күніне дейін» */
+/**
+ * Срок этапа внутри «до …»: «до завтра», «by Monday». По-русски день недели после «до» не склоняется («до понедельник»),
+ * поэтому словом — только «завтра», иначе дата; по-казахски «ертең» не склоняется — всегда дата: «27 қараша күніне дейін»
+ */
 function deadlineText(ymd: string): string {
-  if (!isKk) return dayLabelInline(ymd);
+  if (isEn || (!isKk && daysBetween(todayYmd(), ymd) === 1)) return dayLabelInline(ymd);
   const d = fromYmd(ymd);
   return fmtDate(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage; index: number; look: TaskLookup }) {
   const [menu, setMenu] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const u = stageUnits(stage, look);
   const done = u.done === u.total;
   const simple = !stage.steps.length && !stage.taskIds.some((id) => look(id));
@@ -144,15 +152,14 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
           </ProgressRing>
         )}
         <InlineText className="gl-stage-title" value={stage.title} onCommit={(t) => updateStage(goal.id, stage.id, { title: t })} />
-        <button className={'icon-btn gl-mini-btn' + (menu ? ' active' : '')} onClick={() => setMenu(!menu)} aria-label={t('Действия с этапом')}>
+        <button ref={more} className={'icon-btn gl-mini-btn' + (menu ? ' active' : '')} onClick={() => setMenu(true)} aria-label={t('Действия с этапом')} aria-haspopup="menu" aria-expanded={menu}>
           <DotsThree size={17} />
         </button>
       </div>
       <div className="gl-stage-sub">
-        <label className={'gl-date' + (overdue ? ' is-overdue' : '')}>
+        <button type="button" className={'gl-date' + (overdue ? ' is-overdue' : '')} onClick={() => setDateOpen(true)} aria-label={`${t('Срок этапа')}: ${stage.deadline ? deadlineText(stage.deadline) : t('без срока@@goal')}`}>
           <span>{stage.deadline ? t('до {date}', { date: deadlineText(stage.deadline) }) : t('без срока@@goal')}</span>
-          <input type="date" value={stage.deadline ?? ''} onChange={(e) => updateStage(goal.id, stage.id, { deadline: e.target.value || undefined })} aria-label={t('Срок этапа')} />
-        </label>
+        </button>
         {!simple && (
           <span className="tiny faint">
             {t('{done} из {total}', { done: u.done, total: u.total })}
@@ -160,20 +167,28 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
         )}
       </div>
       {menu && (
-        <div className="gl-stage-menu">
-          <button className="btn btn-sm btn-ghost" disabled={index === 0} onClick={() => moveStage(goal.id, stage.id, -1)}>
-            <ArrowUp size={14} /> {t('Выше')}
-          </button>
-          <button className="btn btn-sm btn-ghost" disabled={index === goal.stages.length - 1} onClick={() => moveStage(goal.id, stage.id, 1)}>
-            <ArrowDown size={14} /> {t('Ниже')}
-          </button>
-          <button className="btn btn-sm btn-ghost" onClick={() => void createGoalTask(goal.id, stage.title, { stageId: stage.id, date: stage.deadline })}>
-            <ListPlus size={14} /> {t('Задача этапа')}
-          </button>
-          <button className="btn btn-sm btn-ghost btn-danger" onClick={() => void remove()}>
-            <Trash size={14} /> {t('Удалить')}
-          </button>
-        </div>
+        <Menu anchor={more} align="end" label={t('Действия с этапом')} title={stage.title} onClose={() => setMenu(false)}>
+          <MenuItem icon={<ArrowUp />} disabled={index === 0} onClick={() => moveStage(goal.id, stage.id, -1)}>
+            {t('Выше')}
+          </MenuItem>
+          <MenuItem icon={<ArrowDown />} disabled={index === goal.stages.length - 1} onClick={() => moveStage(goal.id, stage.id, 1)}>
+            {t('Ниже')}
+          </MenuItem>
+          <MenuItem icon={<ListPlus />} onClick={() => void createGoalTask(goal.id, stage.title, { stageId: stage.id, date: stage.deadline })}>
+            {t('Задача этапа')}
+          </MenuItem>
+          <MenuSep />
+          <MenuItem icon={<Trash />} danger onClick={() => void remove()}>
+            {t('Удалить')}
+          </MenuItem>
+        </Menu>
+      )}
+      {dateOpen && (
+        <StageDateSheet
+          value={stage.deadline}
+          onChange={(v) => updateStage(goal.id, stage.id, { deadline: v })}
+          onClose={() => setDateOpen(false)}
+        />
       )}
       <div className="gl-steps">
         {stage.steps.map((s) => {
@@ -275,5 +290,30 @@ export function StagesSection({ goal, area, look }: { goal: Goal; area?: LifeAre
       </div>
       <AddInput placeholder={t('Новый этап')} onAdd={(t) => addStage(goal.id, t)} />
     </section>
+  );
+}
+
+/** Срок этапа: месяц в листе; выбрали день — окно закрылось. «Без срока» снимает срок */
+function StageDateSheet({ value, onChange, onClose }: { value?: string; onChange: (v: string | undefined) => void; onClose: () => void }) {
+  const [today] = useState(todayYmd);
+  return (
+    <Sheet
+      title={t('Срок этапа')}
+      width={420}
+      className="gl-stage-date"
+      onClose={onClose}
+      secondary={value ? { label: t('Без срока'), onClick: () => (onChange(undefined), onClose()) } : undefined}
+    >
+      <DateGrid
+        label={t('Срок этапа')}
+        value={value}
+        today={today}
+        onChange={(v) => {
+          onChange(v);
+          // повторное касание выбранного дня снимает срок — окно остаётся, видно, что срока нет
+          if (v) setTimeout(onClose, 220);
+        }}
+      />
+    </Sheet>
   );
 }

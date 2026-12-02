@@ -1,10 +1,12 @@
 /**
- * Сгруппированные списки в стиле iOS («Настройки»): группы со скруглением на сером фоне,
+ * Сгруппированные списки («Настройки»): группы со скруглением на сером фоне,
  * строки 44–52 pt, тонкие разделители с отступом, цветная плитка слева, значение/шеврон справа,
- * заголовки и подписи секций. Плюс переключатель (UISwitch) и строка-выбор (меню iOS).
+ * заголовки и подписи секций. Плюс строка с переключателем (kit/Switch) и строка-выбор (лист kit/Choice).
  */
-import type { ChangeEvent, ReactNode } from 'react';
-import { CaretRight, CaretUpDown } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+import { CaretRight } from '@phosphor-icons/react';
+import { ChoiceSheet } from './kit/Choice';
+import { Switch } from './kit/Switch';
 import './list.css';
 
 interface SectionProps {
@@ -79,30 +81,8 @@ export function ListRow(p: RowProps) {
   );
 }
 
-/** Переключатель iOS (UISwitch) */
-export function Switch({
-  checked,
-  onChange,
-  disabled,
-  label,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-  label?: string;
-}) {
-  return (
-    <input
-      type="checkbox"
-      role="switch"
-      className="switch"
-      checked={checked}
-      disabled={disabled}
-      aria-label={label}
-      onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.checked)}
-    />
-  );
-}
+/** Переключатель — общий (src/ui/kit/Switch.tsx) */
+export { Switch };
 
 /** Строка с переключателем справа */
 export function SwitchRow({
@@ -137,7 +117,7 @@ export interface SelectOption {
   label: string;
 }
 
-/** Строка-выбор: значение справа с двойной стрелкой, по нажатию — системное меню/колесо */
+/** Строка-выбор: значение справа и шеврон, по нажатию — наш лист выбора с галочкой (не системное колесо) */
 export function SelectRow({
   icon,
   title,
@@ -158,26 +138,42 @@ export function SelectRow({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const cur = display ?? options.find((o) => o.value === value)?.label ?? '—';
+  const name = typeof title === 'string' ? title : '';
   return (
-    <label className={rowClass(icon, 'default', 'ls-select-row', true)}>
-      {icon && <span className="ls-icon">{icon}</span>}
-      <span className="ls-body">
-        <span className="ls-title">{title}</span>
-        {subtitle && <span className="ls-sub">{subtitle}</span>}
-      </span>
-      <span className="ls-value ls-value-pick">
-        <span className="ellipsis">{cur}</span>
-        <CaretUpDown size={14} weight="bold" />
-      </span>
-      <select className="ls-select" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <button
+        type="button"
+        className={rowClass(icon, 'default', 'ls-select-row', true)}
+        onClick={() => setOpen(true)}
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        {icon && <span className="ls-icon">{icon}</span>}
+        <span className="ls-body">
+          <span className="ls-title">{title}</span>
+          {subtitle && <span className="ls-sub">{subtitle}</span>}
+        </span>
+        <span className="ls-value ls-value-pick">
+          <span className="ellipsis">{cur}</span>
+        </span>
+        <CaretRight className="ls-chev" size={15} weight="bold" />
+      </button>
+      {open && (
+        <ChoiceSheet
+          title={name}
+          value={value}
+          options={options}
+          pick={(v) => {
+            if (v !== value) onChange(v);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

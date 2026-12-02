@@ -1,6 +1,6 @@
 /** Вкладка «Галактика»: планеты за период на орбитах, итоги и коллекция типов. Всё вычисляется из сессий фокуса */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CaretLeft, CaretRight, Clock, LockSimple, Meteor, Planet, Play, Trophy, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Clock, LockSimple, Meteor, Planet, Play, Trophy } from '@phosphor-icons/react';
 import { durationLabel, type TasksData } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { LOCALE, t, tn } from '../i18n/index';
@@ -9,6 +9,7 @@ import { PlanetCanvas, PlanetThumb } from './PlanetCanvas';
 import { buildGalaxy, galaxyLayout, galaxyStats, hash2, hoursLeft, periodRange, planetName, planetTraits, PLANETS, planetType, rng, totalMinutes, type GalaxyItem, type Period, type PlanetId } from './planets';
 import { asteroidSprite, forgetSprites, paintStars, planetSprite, reducedMotion, shadowSprite, SPRITE_PAD } from './render';
 import { setFocusTab } from './tab';
+import { Sheet } from '../ui/sheet/Sheet';
 import './galaxy.css';
 
 const PERIODS: { v: Period; label: string }[] = [
@@ -229,32 +230,26 @@ function PlanetCard({ item, task, onClose }: { item: GalaxyItem; task: string; o
   const type = planetType(item.type)!;
   const at = new Date(item.start);
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal gx-card" aria-label={planetName(item)} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="gx-card-sky">
-          <PlanetCanvas type={item.type} seed={item.start} minutes={item.minutes} size={Math.min(300, window.innerWidth - 60)} />
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <h2>{planetName(item)}</h2>
-        <p className="muted small">{type.about}</p>
-        <dl>
-          <dt>{t('Дата')}</dt>
-          <dd>
-            {fmtDate(at, { day: 'numeric', month: 'long', year: 'numeric' })}, {at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}
-          </dd>
-          <dt>{t('Фокус')}</dt>
-          <dd>{durationLabel(item.minutes)}</dd>
-          {task && (
-            <>
-              <dt>{t('Задача')}</dt>
-              <dd>{task}</dd>
-            </>
-          )}
-        </dl>
+    <Sheet title={planetName(item)} width={420} className="gx-card" onClose={onClose}>
+      <div className="gx-card-sky">
+        <PlanetCanvas type={item.type} seed={item.start} minutes={item.minutes} size={Math.min(300, window.innerWidth - 60)} />
       </div>
-    </div>
+      <p className="gx-card-about">{type.about}</p>
+      <dl>
+        <dt>{t('Дата')}</dt>
+        <dd>
+          {fmtDate(at, { day: 'numeric', month: 'long', year: 'numeric' })}, {at.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}
+        </dd>
+        <dt>{t('Фокус')}</dt>
+        <dd>{durationLabel(item.minutes)}</dd>
+        {task && (
+          <>
+            <dt>{t('Задача')}</dt>
+            <dd>{task}</dd>
+          </>
+        )}
+      </dl>
+    </Sheet>
   );
 }
 

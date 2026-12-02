@@ -1,0 +1,43 @@
+/* ================= Уведомление (Toast.tsx) — в виде дока =================
+   Тёмная плашка --toast, радиус 18, высота 56 (с «Вернуть» и шкалой-отсчётом — 64). «Вернуть» — белый текст на
+   полупрозрачной подложке, зона 44. Зона нажатия (.ts-pill) стоит на месте; входит и уходит только .ts-layer. */
+.toast {
+  position: fixed; z-index: 200; left: 0; right: 0; bottom: calc(24px + var(--safe-bottom));
+  display: flex; justify-content: center; padding: 0 10px; pointer-events: none;
+}
+/* телефон: над сферой панели вкладок (она приподнята на 14 и обведена кольцом 5) с зазором 8 */
+@media (max-width: 760px) { .toast { bottom: calc(96px + var(--safe-bottom)); } }
+.ts-pill {
+  position: relative; width: 412px; max-width: 100%; pointer-events: auto;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 760px) { .ts-pill { width: 100%; max-width: 560px; } }
+.ts-pill.is-gone { pointer-events: none; }
+/* открытому окну места не хватает — уведомление ждёт его закрытия (его 6 с идут дальше) */
+.toast.is-tucked .ts-pill { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s linear, visibility 0s linear .12s; }
+.ts-pill { transition: opacity .16s linear; }
+.ts-layer { position: relative; }
+/* тень — по обрезанной подложке: она меняет размер вместе с текстом */
+.ts-shadow { position: absolute; inset: 0; filter: drop-shadow(0 12px 22px rgba(11, 13, 18, .26)); }
+.ts-skin { position: absolute; inset: 0; background: var(--toast); box-shadow: var(--dock-edge); }
+.ts-body {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; box-sizing: border-box; padding: 8px 18px;
+  color: var(--dock-ink); font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -0.006em; animation: ts-text .16s linear;
+}
+.ts-body > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.has-action .ts-body { min-height: 64px; padding: 6px 8px 14px 18px; }
+.toast-btn {
+  position: relative; flex: none; height: 44px; padding: 0 14px; border: none; border-radius: 12px;
+  background: rgba(255, 255, 255, .12); color: var(--dock-ink); font-size: 15px; font-weight: 650; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.toast-btn:focus-visible { outline: 2px solid var(--mark-dock); outline-offset: 2px; }
+@media (hover: hover) { .toast-btn:hover { background: rgba(255, 255, 255, .2); } }
+/* шкала-отсчёт: серые риски на месте, цветные поверх тают справа налево (окно .ts-cd > i едет влево, риски в нём — обратно) */
+.ts-cd {
+  position: absolute; left: 18px; right: 18px; bottom: 4px; height: 6px; overflow: hidden; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .26) 0 2px, transparent 2px 7px);
+}
+.ts-cd > i, .ts-cd > i > b { position: absolute; inset: 0; overflow: hidden; }
+.ts-cd > i > b { background: var(--toast) repeating-linear-gradient(90deg, var(--mark-dock) 0 2px, transparent 2px 7px); }
+@keyframes ts-text { from { opacity: 0; } }

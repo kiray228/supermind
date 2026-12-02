@@ -1,6 +1,6 @@
 /** Части экрана таймера: выбор времени, планеты и строгого режима, растущая планета в кольце */
 import { useState, type ReactNode } from 'react';
-import { CaretRight, Check, CornersOut, LockSimple, Planet, Shuffle, X } from '@phosphor-icons/react';
+import { CaretRight, Check, CornersOut, LockSimple, Planet, Shuffle } from '@phosphor-icons/react';
 import { setPrefs, tasksData } from '../tasks/store';
 import { growthOf, setPick, setSmall, setStrictOn, strictWanted, useFocus } from '../tasks/focusTimer';
 import { durationLabel, type TasksData } from '../tasks/model';
@@ -10,6 +10,8 @@ import { t } from '../i18n/index';
 import { PlanetCanvas, PlanetThumb } from './PlanetCanvas';
 import { hoursLeft, PLANETS, planetType, totalMinutes } from './planets';
 import { GRACE_MS } from './strict';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Switch } from '../ui/kit/Switch';
 import './parts.css';
 import './galaxy.css';
 
@@ -70,13 +72,13 @@ export function FocusSetup({ data, strict }: { data: TasksData; strict: boolean 
       {strict && caps.leave && (
         <div className="fp-strict">
           <label>
-            <input type="checkbox" checked={on} onChange={(e) => setStrictOn(e.target.checked)} />
             <span className="fp-strict-name">
               <span className="fp-ico">
                 <LockSimple size={19} weight="fill" />
               </span>
               {t('Строгий режим')}
             </span>
+            <Switch checked={on} onChange={setStrictOn} />
           </label>
           <p>{t('Выйдете из приложения дольше чем на {n} секунд — планета рассыплется. Звонок и погасший экран не считаются. Паузы нет, но сдаться можно всегда.', { n: Math.round(GRACE_MS / 1000) })}</p>
           {on && caps.pin && <p>{t('После «Старт» Android предложит закрепить экран: согласитесь — и другие приложения не откроются до конца таймера.')}</p>}
@@ -94,39 +96,31 @@ function PlanetPicker({ pick, minutes, onClose }: { pick?: string; minutes: numb
     onClose();
   };
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal fp-picker" aria-label={t('Какую планету вырастить')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{t('Какую планету вырастить')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <p className="small muted">{t('Новые типы открываются за общее время фокуса. Каждая планета неповторима.')}</p>
-        <div className="fp-planets">
-          <button className={'fp-planet' + (pick ? '' : ' active')} aria-pressed={!pick} onClick={() => choose(undefined)}>
-            <span className="fp-any">
-              <Shuffle size={30} weight="bold" />
-            </span>
-            <b>{t('Случайная')}</b>
-            <span>{t('Из открытых')}</span>
-            {!pick && <Mark />}
-          </button>
-          {PLANETS.map((p) => {
-            const left = hoursLeft(p, minutes);
-            const active = pick === p.id;
-            return (
-              <button key={p.id} className={'fp-planet' + (active ? ' active' : '') + (left ? ' locked' : '')} disabled={left > 0} aria-pressed={active} onClick={() => choose(p.id)}>
-                <PlanetThumb type={p.id} seed={7} minutes={60} size={76} />
-                <b>{p.name}</b>
-                <span>{left ? t('ещё {n} ч', { n: left }) : p.about}</span>
-                {active && <Mark />}
-              </button>
-            );
-          })}
-        </div>
+    <Sheet title={t('Какую планету вырастить')} size="tall" width={540} className="fp-picker" onClose={onClose}>
+      <p className="fp-picker-note">{t('Новые типы открываются за общее время фокуса. Каждая планета неповторима.')}</p>
+      <div className="fp-planets">
+        <button type="button" className={'fp-planet' + (pick ? '' : ' active')} aria-pressed={!pick} onClick={() => choose(undefined)}>
+          <span className="fp-any">
+            <Shuffle size={30} weight="bold" />
+          </span>
+          <b>{t('Случайная')}</b>
+          <span>{t('Из открытых')}</span>
+          {!pick && <Mark />}
+        </button>
+        {PLANETS.map((p) => {
+          const left = hoursLeft(p, minutes);
+          const active = pick === p.id;
+          return (
+            <button key={p.id} type="button" className={'fp-planet' + (active ? ' active' : '') + (left ? ' locked' : '')} disabled={left > 0} aria-pressed={active} onClick={() => choose(p.id)}>
+              <PlanetThumb type={p.id} seed={7} minutes={60} size={76} />
+              <b>{p.name}</b>
+              <span>{left ? t('ещё {n} ч', { n: left }) : p.about}</span>
+              {active && <Mark />}
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </Sheet>
   );
 }
 

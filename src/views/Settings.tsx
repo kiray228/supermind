@@ -45,6 +45,8 @@ import { APP_VERSION } from '../store/safety';
 import { IconTile } from '../ui/icons';
 import { setMotionPref, useMotion, type MotionPref, type MotionState } from '../ui/motionMode';
 import { ListCell, ListRow, ListSection, SelectRow, SwitchRow } from '../ui/list';
+import { Segmented } from '../ui/kit/Segmented';
+import './settings.css';
 import { celebrate, celebrationsOn, setCelebrations } from '../ui/celebrate';
 import { haptic, hapticsOn, hapticsSupported, setHaptics } from '../ui/haptics';
 import { prefsShared, setPrefsShared } from '../store/sharedPrefs';
@@ -180,7 +182,7 @@ export default function Settings() {
                 onChange={(e) => setKey(e.target.value)}
                 onBlur={saveKey}
               />
-              <button className="icon-btn" onClick={() => setShow(!show)} aria-label={show ? t('Скрыть ключ') : t('Показать ключ')}>
+              <button className="icon-btn set-eye" onClick={() => setShow(!show)} aria-label={show ? t('Скрыть ключ') : t('Показать ключ')}>
                 {show ? <EyeOff /> : <Eye />}
               </button>
             </div>
@@ -223,17 +225,16 @@ export default function Settings() {
             />
             <ListRow icon={<IconTile icon={SlidersHorizontal} tone="accent" size="list" />} title={t('Нижняя панель')} subtitle={t('Какие разделы стоят внизу на телефоне')} chevron onClick={() => setEditTabs(true)} />
             <ListCell>
-              <div className="segmented" role="tablist" aria-label={t('Тема@@look')}>
-                <button className={settings.theme === 'system' ? 'active' : ''} onClick={() => setSettings({ theme: 'system' })}>
-                  <CircleHalf size={15} weight="fill" /> {t('Авто')}
-                </button>
-                <button className={settings.theme === 'light' ? 'active' : ''} onClick={() => setSettings({ theme: 'light' })}>
-                  <SunHorizon size={15} weight="fill" /> {t('Светлая')}
-                </button>
-                <button className={settings.theme === 'dark' ? 'active' : ''} onClick={() => setSettings({ theme: 'dark' })}>
-                  <Moon size={15} weight="fill" /> {t('Тёмная')}
-                </button>
-              </div>
+              <Segmented<'system' | 'light' | 'dark'>
+                label={t('Тема@@look')}
+                value={settings.theme}
+                onChange={(v) => setSettings({ theme: v })}
+                options={[
+                  { value: 'system', label: <span className="set-theme-opt"><CircleHalf size={15} weight="fill" aria-hidden="true" /> {t('Авто')}</span>, title: t('Авто') },
+                  { value: 'light', label: <span className="set-theme-opt"><SunHorizon size={15} weight="fill" aria-hidden="true" /> {t('Светлая')}</span>, title: t('Светлая') },
+                  { value: 'dark', label: <span className="set-theme-opt"><Moon size={15} weight="fill" aria-hidden="true" /> {t('Тёмная')}</span>, title: t('Тёмная') },
+                ]}
+              />
             </ListCell>
             <SelectRow
               icon={<IconTile icon={Drop} tone="cyan" size="list" />}

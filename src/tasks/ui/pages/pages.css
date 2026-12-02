@@ -1,0 +1,60 @@
+/* ================= Страницы дока: Важно, Куда, Теги (быстрый ввод и окно задачи; design-final §5) =================
+   Страница лежит в поле под доком (FieldArea: высота с клавиатуру, не меньше 318, свои отступы 16 по бокам).
+   Цвета — роли из ui/kit/tokens.css. */
+
+/* ---------- Важно: измеритель уровня ---------- */
+.kt-pg-lvl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  height: 100%;
+  min-height: 220px;
+  padding: 8px 0;
+  box-sizing: border-box;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kt-pg-lvl > button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 4px 14px;
+  border: 0;
+  border-radius: var(--kt-r-btn);
+  background: var(--well);
+  color: var(--ink);
+  font: 600 15px/1.15 var(--kt-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.kt-pg-lvl > button.is-on { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--mark); }
+.kt-pg-lvl > button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.kt-pg-bar {
+  position: relative;
+  flex: 1;
+  width: 26px;
+  max-height: 170px;
+  border-radius: 8px;
+  background: var(--well-2);
+  overflow: hidden;
+}
+.kt-pg-bar > i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px; background: var(--kt-pg-c); }
+.kt-pg-lvl > button:not(.is-on) .kt-pg-bar > i { opacity: 0.55; }
+.kt-pg-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Куда: плитки списков ---------- */
+.kt-pg-list { padding: 8px 0 4px; }
+
+/* ---------- Теги ---------- */
+.kt-pg-tags { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; padding: 8px 0 4px; }
+.kt-pg-empty { flex-basis: 100%; margin: 8px 0 0; color: var(--ink-2); font-size: 15px; line-height: 20px; }
+
+@media (hover: hover) {
+  .kt-pg-lvl > button:not(.is-on):hover { background: var(--well-2); }
+}

@@ -72,7 +72,7 @@ export default function OnboardingHost() {
     const show = async () => {
       if (decided) return;
       // открыто «Сохранить в SuperMind» (прислали из другого приложения) — окна подождут, пока его закроют
-      if (document.querySelector('#sm-share-host .modal-backdrop')) {
+      if (document.querySelector('.ssh-root:not(.is-leaving)')) {
         t = setTimeout(() => void show(), 1500);
         return;
       }

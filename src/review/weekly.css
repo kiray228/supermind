@@ -1,23 +1,12 @@
 /* ================= Итоги недели ================= */
 
-/* ---------- Лист ---------- */
-.modal-backdrop.wr-backdrop > .modal.wr-sheet {
-  width: min(560px, 100%); height: min(88vh, 900px); padding: 6px 16px calc(20px + var(--safe-bottom));
-  background: var(--bg); overscroll-behavior: contain;
-}
-@media (max-width: 640px) {
-  .modal-backdrop.wr-backdrop > .modal.wr-sheet { height: calc(var(--vvh, 100vh) - var(--safe-top) - 10px); padding-top: 14px; }
-}
-.wr-bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 44px; }
-.wr-bar-title { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; }
-.wr-close { justify-self: end; background: var(--fill-3); width: 30px; height: 30px; color: var(--text-2); }
-.wr-close svg { width: 17px; height: 17px; }
-
+/* ---------- Лист (общий Sheet, size full) ---------- */
+html:root .modal.sh-panel.wr-sheet { background: var(--bg); }
 .wr-switch { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; }
-.wr-switch .icon-btn { color: var(--accent); }
+.wr-switch .icon-btn { width: 44px; height: 44px; color: var(--ink); }
 .wr-switch-mid { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; gap: 1px; }
 .wr-switch-mid b { font-size: 22px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; }
-.wr-switch-mid span { font-size: 13px; color: var(--text-2); }
+.wr-switch-mid span { font-size: 13px; color: var(--ink-2); }
 
 .wr-stats { display: flex; flex-direction: column; gap: 12px; }
 
@@ -80,13 +69,10 @@
 /* ---------- Вопросы ---------- */
 .wr-form { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
 .wr-form-title { font-size: 20px; font-weight: 750; letter-spacing: -0.02em; margin: 0 2px; }
-.wr-q { display: flex; flex-direction: column; gap: 6px; }
-.wr-q-t { font-size: 13px; color: var(--text-2); margin-left: 4px; text-transform: uppercase; letter-spacing: -0.003em; }
-.modal.wr-sheet .wr-q-ta { background: var(--surface); min-height: 84px; border-radius: 14px; resize: none; }
+/* поля на сером фоне листа — светлые */
+.wr-form .kt-input { background: var(--surface); }
 .wr-form .wr-hint { margin: -4px 4px 0; }
-.wr-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-.wr-actions .btn { height: 50px; font-size: 17px; font-weight: 600; }
-.wr-foot { font-size: 12.5px; color: var(--text-3); text-align: center; }
+.wr-foot { font-size: 13px; color: var(--ink-2); text-align: center; }
 
 /* ---------- Карточка на экране Ассистента ---------- */
 .card.wr-entry-card {

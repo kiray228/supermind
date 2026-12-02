@@ -1,7 +1,7 @@
 import { LOCALE, t, tn } from '../i18n/index';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SkipForward, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trash, Trophy, WarningCircle, Watch, X } from '@phosphor-icons/react';
+import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SkipForward, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
 import type { Countdown, TasksData } from '../tasks/model';
 import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
 import { deleteCountdown, ensureTasks, saveCountdown, setPrefs, toggleDone, useTasks } from '../tasks/store';
@@ -28,7 +28,12 @@ import {
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import { toast } from '../store/appStore';
-import { confirmDialog } from '../ui/dialogs';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Field } from '../ui/kit/Field';
+import { Slider } from '../ui/kit/Slider';
+import { Stepper } from '../ui/kit/Stepper';
+import { DateField } from '../ui/kit/date/DateField';
+import { FormLabel, SwitchLine } from '../habits/sheetParts';
 import './focus.css';
 import { IconTile } from '../ui/icons';
 import { setFocusTab, useFocusTab } from '../focus/tab';
@@ -254,9 +259,11 @@ function PomodoroTab({ data }: { data: TasksData }) {
           ))}
         </div>
         {f.noise !== 'none' && (
-          <div className="row fx-volume">
-            <span className="tiny faint">{t('Громкость')}</span>
-            <input type="range" min={0} max={1} step={0.01} value={f.volume} onChange={(e) => setVolume(Number(e.target.value))} className="grow" />
+          <div className="fx-volume">
+            <span className="fx-volume-label">{t('Громкость')}</span>
+            <div className="grow">
+              <Slider label={t('Громкость')} value={Math.round(f.volume * 100)} min={0} max={100} step={5} ticks={21} format={(v) => `${v}%`} onChange={(v) => setVolume(v / 100)} />
+            </div>
           </div>
         )}
         {f.noise !== 'none' && !f.running && <div className="tiny faint">{t('Звук играет, пока идёт таймер')}</div>}
@@ -305,58 +312,48 @@ function TaskPicker({ data, selected, onClose }: { data: TasksData; selected?: s
     onClose();
   };
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal fx-picker" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{t('Задача для фокуса')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <div className="fx-search">
-          <MagnifyingGlass size={16} />
-          <input className="input" placeholder={t('Поиск задачи')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        </div>
-        <div className="fx-pick-list">
-          <button className={'fx-pick-item' + (!selected ? ' active' : '')} onClick={() => pick(undefined)}>
-            <span className="fx-pick-dot" style={{ background: 'var(--text-3)' }} />
-            <span className="grow">{t('Без задачи')}</span>
-            {!selected && <Check size={16} />}
-          </button>
-          {tasks.map((tk) => {
-            const l = lists.get(tk.listId);
-            return (
-              <button key={tk.id} className={'fx-pick-item' + (selected === tk.id ? ' active' : '')} onClick={() => pick(tk.id)}>
-                <span className="fx-pick-dot" style={{ background: l?.color ?? 'var(--text-3)' }} />
-                <span className="grow fx-pick-main">
-                  <span className="ellipsis">{tk.title || t('Без названия')}</span>
-                  <span className="tiny faint ellipsis">
-                    {[l?.name, whenLabel(tk), tk.focusMinutes ? t('фокус {time}', { time: durationLabel(tk.focusMinutes) }) : ''].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-                {selected === tk.id && <Check size={16} />}
-              </button>
-            );
-          })}
-          {tasks.length === 0 && <div className="faint small fx-today-empty">{q ? t('Ничего не найдено') : t('Нет активных задач')}</div>}
-        </div>
+    <Sheet title={t('Задача для фокуса')} size="tall" width={520} className="fx-picker" onClose={onClose}>
+      <div className="fx-search">
+        <MagnifyingGlass size={18} aria-hidden="true" />
+        <input className="input" type="search" placeholder={t('Поиск задачи')} aria-label={t('Поиск задачи')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-    </div>
+      <div className="fx-pick-list">
+        <button type="button" className={'fx-pick-item' + (!selected ? ' active' : '')} onClick={() => pick(undefined)}>
+          <span className="fx-pick-dot" style={{ background: 'var(--ink-3)' }} />
+          <span className="grow">{t('Без задачи')}</span>
+          {!selected && <Check size={18} weight="bold" />}
+        </button>
+        {tasks.map((tk) => {
+          const l = lists.get(tk.listId);
+          return (
+            <button key={tk.id} type="button" className={'fx-pick-item' + (selected === tk.id ? ' active' : '')} onClick={() => pick(tk.id)}>
+              <span className="fx-pick-dot" style={{ background: l?.color ?? 'var(--ink-3)' }} />
+              <span className="grow fx-pick-main">
+                <span className="ellipsis">{tk.title || t('Без названия')}</span>
+                <span className="fx-pick-sub ellipsis">
+                  {[l?.name, whenLabel(tk), tk.focusMinutes ? t('фокус {time}', { time: durationLabel(tk.focusMinutes) }) : ''].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              {selected === tk.id && <Check size={18} weight="bold" />}
+            </button>
+          );
+        })}
+        {tasks.length === 0 && <div className="fx-today-empty">{q ? t('Ничего не найдено') : t('Нет активных задач')}</div>}
+      </div>
+    </Sheet>
   );
 }
 
 function PomoSettings({ data, onClose }: { data: TasksData; onClose: () => void }) {
-  const [p, setP] = useState(() => ({ ...data.prefs.pomo }));
-  const num = (k: 'work' | 'short' | 'long' | 'longEvery', max: number) => (
-    <input
-      className="input"
-      type="number"
-      inputMode="numeric"
-      min={1}
-      max={max}
-      value={p[k] || ''}
-      onChange={(e) => setP({ ...p, [k]: Math.min(max, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
-    />
+  const [first] = useState(() => ({ ...data.prefs.pomo }));
+  const [p, setP] = useState(first);
+  const dirty = (['work', 'short', 'long', 'longEvery', 'autoNext'] as const).some((k) => p[k] !== first[k]);
+  const min = (v: number) => t('{n} мин', { n: v });
+  const num = (k: 'work' | 'short' | 'long' | 'longEvery', label: string, lo: number, hi: number, step: number, format?: (v: number) => string) => (
+    <div className="fx-set-row">
+      <span className="fx-set-label">{label}</span>
+      <Stepper label={label} value={Math.min(hi, Math.max(lo, p[k] || lo))} min={lo} max={hi} step={step} format={format} onChange={(v) => setP((x) => ({ ...x, [k]: v }))} />
+    </div>
   );
   const save = () => {
     setPrefs({
@@ -371,47 +368,14 @@ function PomoSettings({ data, onClose }: { data: TasksData; onClose: () => void 
     onClose();
   };
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{t('Настройки помодоро')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <div className="fx-grid2">
-          <div>
-            <label className="label">{t('Фокус, мин')}</label>
-            {num('work', 180)}
-          </div>
-          <div>
-            <label className="label">{t('Короткий перерыв, мин')}</label>
-            {num('short', 60)}
-          </div>
-          <div>
-            <label className="label">{t('Длинный перерыв, мин')}</label>
-            {num('long', 90)}
-          </div>
-          <div>
-            <label className="label">{t('Длинный перерыв каждые')}</label>
-            {num('longEvery', 12)}
-          </div>
-        </div>
-        <label className="row fx-check">
-          <input type="checkbox" checked={p.autoNext} onChange={(e) => setP({ ...p, autoNext: e.target.checked })} />
-          <span>{t('Автоматически начинать следующий этап')}</span>
-        </label>
-        <p className="tiny faint">{t('Новые длительности применятся со следующего запуска таймера.')}</p>
-        <div className="modal-actions">
-          <button className="btn btn-ghost" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Sheet title={t('Настройки помодоро')} width={460} className="fx-settings" onClose={onClose} dirty={dirty} onSave={save} primary={{ label: t('Сохранить'), onClick: save }}>
+      {num('work', t('Фокус'), 5, 180, 5, min)}
+      {num('short', t('Короткий перерыв'), 1, 60, 1, min)}
+      {num('long', t('Длинный перерыв'), 5, 90, 5, min)}
+      {num('longEvery', t('Длинный перерыв каждые'), 2, 12, 1, (v) => t('{n} помодоро', { n: v }))}
+      <SwitchLine label={t('Автоматически начинать следующий этап')} checked={p.autoNext} onChange={(v) => setP((x) => ({ ...x, autoNext: v }))} />
+      <p className="fx-set-note">{t('Новые длительности применятся со следующего запуска таймера.')}</p>
+    </Sheet>
   );
 }
 
@@ -682,6 +646,8 @@ function CountdownModal({ item, onClose }: { item: Countdown | null; onClose: ()
   const [emoji, setEmoji] = useState(item?.emoji ?? '🎉');
   const [color, setColor] = useState(item?.color ?? LIST_COLORS[0]);
   const [yearly, setYearly] = useState(!!item?.yearly);
+  const [first] = useState(() => JSON.stringify([title, date, emoji, color, yearly]));
+  const dirty = JSON.stringify([title, date, emoji, color, yearly]) !== first && (!!item || !!title.trim());
 
   const save = () => {
     if (!title.trim()) return toast(t('Введите название'));
@@ -691,67 +657,54 @@ function CountdownModal({ item, onClose }: { item: Countdown | null; onClose: ()
     saveCountdown(c);
     onClose();
   };
-  const remove = async () => {
+  // без вопроса: удалённое возвращается из уведомления
+  const remove = () => {
     if (!item) return;
-    if (await confirmDialog(t('Удалить отсчёт?'), t('«{name}» будет удалён.', { name: item.title }), { okText: t('Удалить'), danger: true })) {
-      deleteCountdown(item.id);
-      onClose();
-    }
+    deleteCountdown(item.id);
+    onClose();
+    toast(t('«{name}» удалён', { name: item.title }), { label: t('Вернуть'), run: () => saveCountdown(item) });
   };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{item ? t('Отсчёт') : t('Новый отсчёт')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <label className="label">{t('Название')}</label>
-        <input
-          className="input"
-          value={title}
-          placeholder={t('Например, День рождения мамы')}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && save()}
-          autoFocus={!item}
-        />
-        <label className="label">{t('Дата')}</label>
-        <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <label className="row fx-check">
-          <input type="checkbox" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />
-          <span>{t('Каждый год (дни рождения, годовщины)')}</span>
-        </label>
-        <label className="label">{t('Значок')}</label>
-        <div className="fx-emojis">
-          {EMOJIS.map((e) => (
-            <button key={e} className={'fx-emoji' + (emoji === e ? ' active' : '')} onClick={() => setEmoji(e)}>
-              {e}
-            </button>
-          ))}
-        </div>
-        <label className="label">{t('Цвет')}</label>
-        <div className="fx-swatches">
-          {LIST_COLORS.map((c) => (
-            <button key={c} className={'fx-swatch' + (color === c ? ' active' : '')} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />
-          ))}
-        </div>
-        <div className="modal-actions">
-          {item && (
-            <button className="btn btn-ghost fx-danger" onClick={() => void remove()}>
-              <Trash size={16} /> {t('Удалить')}
-            </button>
-          )}
-          <div className="grow" />
-          <button className="btn btn-ghost" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </div>
+    <Sheet
+      title={item ? t('Отсчёт') : t('Новый отсчёт')}
+      width={500}
+      className="fx-cd-sheet"
+      onClose={onClose}
+      dirty={dirty}
+      onSave={save}
+      secondary={item ? { label: t('Удалить'), danger: true, onClick: remove } : undefined}
+      primary={{ label: t('Сохранить'), onClick: save, disabled: !title.trim() || !date }}
+    >
+      <Field
+        label={t('Название')}
+        value={title}
+        placeholder={t('Например, День рождения мамы')}
+        onChange={setTitle}
+        enterKeyHint="done"
+        onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()}
+        autoFocus={!item}
+      />
+      <div className="fx-cd-date">
+        <DateField label={t('Дата')} value={date || undefined} onChange={(v) => setDate(v ?? '')} />
       </div>
-    </div>
+      <SwitchLine label={t('Каждый год (дни рождения, годовщины)')} checked={yearly} onChange={setYearly} />
+      <FormLabel>{t('Значок')}</FormLabel>
+      <div className="fx-emojis" role="group" aria-label={t('Значок')}>
+        {EMOJIS.map((e) => (
+          <button key={e} type="button" aria-pressed={emoji === e} className={'fx-emoji' + (emoji === e ? ' active' : '')} onClick={() => setEmoji(e)}>
+            {e}
+          </button>
+        ))}
+      </div>
+      <FormLabel>{t('Цвет')}</FormLabel>
+      <div className="fx-swatches" role="radiogroup" aria-label={t('Цвет')}>
+        {LIST_COLORS.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={color === c} className={'fx-swatch' + (color === c ? ' active' : '')} onClick={() => setColor(c)} aria-label={c}>
+            <i style={{ background: c }} />
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }

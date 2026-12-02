@@ -3,16 +3,20 @@
  * Всё через функции хранилища финансов (saveDebt / addDebtPayment / deleteDebt) — синхронизация и слияние работают как обычно.
  */
 import { useMemo, useState, type CSSProperties } from 'react';
-import { ArrowCounterClockwise, CheckCircle, HandCoins, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CheckCircle, HandCoins, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
 import { todayYmd } from '../../utils/mapTasks';
 import { toast } from '../../store/appStore';
-import { confirmDialog } from '../../ui/dialogs';
-import { ListRow, ListSection, SwitchRow } from '../../ui/list';
+import { ListRow, ListSection } from '../../ui/list';
+import { Chip, ChipRow } from '../../ui/kit/Chip';
+import { Choice } from '../../ui/kit/Choice';
+import { DateField } from '../../ui/kit/date/DateField';
+import { Field } from '../../ui/kit/Field';
+import { Segmented } from '../../ui/kit/Segmented';
 import { IconTile } from '../../ui/icons';
 import { curSymbol, dateLong, dateShort, debtLeft, debtPaid, debtTotals, fmtMoney, parseMoneyInput, sortedAccounts, type Debt, type FinanceData, fmtInputNum } from '../model';
 import { addDebtPayment, addTransaction, deleteDebt, deleteTransaction, financeData, removeDebtPayment, saveDebt } from '../store';
-import { AmountInput, CurrencySelect, CurTotals, Sheet, useToday } from './common';
+import { CurrencySelect, CurTotals, MoneyField, Sheet, SwitchLine, useToday } from './common';
 import { closeDebt, openDebt, useFinUi } from './state';
 import { LOCALE, t } from '../../i18n/index';
 
@@ -184,6 +188,11 @@ function DebtEditSheet({ data, debt, kind: kind0 }: { data: FinanceData; debt?: 
   const [note, setNote] = useState(debt?.note ?? '');
   const [remind, setRemind] = useState(debt?.remind ?? true);
   const people = useMemo(() => [...new Set(data.debts.map((d) => d.person))].sort((a, b) => a.localeCompare(b, LOCALE)), [data.debts]);
+  // подсказки имён: те, с кем уже были долги, — по набранному началу
+  const q = person.trim().toLocaleLowerCase();
+  const hints = people.filter((p) => p.toLocaleLowerCase() !== q && (!q || p.toLocaleLowerCase().includes(q))).slice(0, 6);
+  const form = JSON.stringify([kind, person, amount, currency, date, dueDate, note, remind]);
+  const [start] = useState(form);
   const close = () => (debt ? openDebt({ id: debt.id }) : closeDebt());
 
   const save = () => {
@@ -218,66 +227,41 @@ function DebtEditSheet({ data, debt, kind: kind0 }: { data: FinanceData; debt?: 
       title={debt ? t('Изменить долг') : t('Новый долг')}
       onClose={close}
       className="fn-debt-sheet"
-      actions={
-        <>
-          <button className="btn" onClick={close}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {debt ? t('Сохранить') : t('Добавить')}
-          </button>
-        </>
-      }
+      width={480}
+      held={form !== start}
+      onSave={save}
+      primary={{ label: debt ? t('Сохранить') : t('Добавить'), onClick: save }}
     >
-      <div className="segmented fn-seg-wide fn-debt-seg">
-        <button className={kind === 'lent' ? 'active' : ''} onClick={() => setKind('lent')}>
-          {t('Мне должны')}
-        </button>
-        <button className={kind === 'owe' ? 'active' : ''} onClick={() => setKind('owe')}>
-          {t('Я должен')}
-        </button>
-      </div>
-
-      <div className="ls-group fn-form">
-        <label className="ls-field">
-          <span className="fn-form-label">{kind === 'owe' ? t('Кому') : t('Кто')}</span>
-          <input className="ls-input fn-form-person" value={person} onChange={(e) => setPerson(e.target.value)} placeholder={t('Имя')} autoFocus={!debt} list="fn-debt-people" enterKeyHint="next" />
-          <datalist id="fn-debt-people">
-            {people.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
-        </label>
-        <label className="ls-field">
-          <span className="fn-form-label">{t('Сумма')}</span>
-          <AmountInput className="ls-input fn-form-amount" value={amount} onChange={setAmount} onEnter={save} />
-          <span className="fn-form-cur">
-            {curSymbol(currency)}
-            <CurrencySelect value={currency} onChange={setCurrency} className="fn-form-cur-select" />
-          </span>
-        </label>
-      </div>
-
-      <div className="ls-group fn-form">
-        <label className="ls-field">
-          <span className="fn-form-label">{t('Вернуть до')}</span>
-          <input type="date" className={'ls-input fn-form-date' + (dueDate ? '' : ' is-empty')} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          {dueDate && (
-            <button type="button" className="icon-btn fn-form-clear" onClick={() => setDueDate('')} aria-label={t('Без срока')}>
-              <X size={14} weight="bold" />
-            </button>
+      <div className="fn-form-stack">
+        <Segmented
+          label={t('Кто кому должен')}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'lent', label: t('Мне должны') },
+            { value: 'owe', label: t('Я должен') },
+          ]}
+        />
+        <div className="fn-person">
+          <Field label={kind === 'owe' ? t('Кому') : t('Кто')} value={person} onChange={setPerson} placeholder={t('Имя')} autoFocus={!debt} enterKeyHint="next" autoComplete="off" />
+          {hints.length > 0 && (
+            <ChipRow label={t('Уже были в долгах')}>
+              {hints.map((p) => (
+                <Chip key={p} onClick={() => setPerson(p)}>
+                  {p}
+                </Chip>
+              ))}
+            </ChipRow>
           )}
-        </label>
-        {dueDate && <SwitchRow title={t('Напомнить')} subtitle={t('В 9:00 в этот день')} checked={remind} onChange={setRemind} />}
-        {debt && (
-          <label className="ls-field">
-            <span className="fn-form-label">{t('Дата долга')}</span>
-            <input type="date" className="ls-input fn-form-date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          </label>
-        )}
-        <label className="ls-field">
-          <input className="ls-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Заметка — за что, где')} />
-        </label>
+        </div>
+        <div className="fn-grid2">
+          <MoneyField label={t('Сумма')} value={amount} onChange={setAmount} onEnter={save} />
+          <CurrencySelect value={currency} onChange={setCurrency} />
+        </div>
+        <DateField label={t('Вернуть до')} value={dueDate || undefined} onChange={(v) => setDueDate(v ?? '')} optional placeholder={t('Без срока')} />
+        {dueDate && <SwitchLine title={t('Напомнить')} sub={t('В 9:00 в этот день')} checked={remind} onChange={setRemind} />}
+        {debt && <DateField label={t('Дата долга')} value={date} onChange={(v) => v && setDate(v)} />}
+        <Field label={t('Заметка')} value={note} onChange={setNote} placeholder={t('Заметка — за что, где')} />
       </div>
     </Sheet>
   );
@@ -317,7 +301,7 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
     const tx = record(left);
     closeDebt();
     toast(t('Долг погашен'), {
-      label: t('Отменить'),
+      label: t('Вернуть'),
       run: () => {
         const y = financeData()?.debts.find((d) => d.id === debt.id);
         if (y) saveDebt({ ...y, payments: y.payments.filter((q) => before.has(q.id)), closed: false });
@@ -328,16 +312,25 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
 
   const reopen = () => saveDebt({ ...debt, closed: false });
 
-  const remove = async () => {
-    if (!(await confirmDialog(t('Удалить долг «{name}»?', { name: debt.person }), t('Возвраты по нему тоже удалятся. Операции на счетах останутся.'), { okText: t('Удалить'), danger: true }))) return;
+  // у удаления есть «Вернуть» (долг кладётся обратно целиком, с возвратами) — без вопроса (design-final §2)
+  const remove = () => {
     const copy: Debt = structuredClone(debt);
     deleteDebt(debt.id);
     closeDebt();
-    toast(t('Долг удалён'), { label: t('Отменить'), run: () => saveDebt(copy) });
+    toast(t('Долг удалён'), { label: t('Вернуть'), run: () => saveDebt(copy) });
   };
 
+  const paying = !debt.closed && pay !== null;
+
   return (
-    <Sheet title="" onClose={closeDebt} className="fn-debt-sheet fn-debt-card">
+    <Sheet
+      title=""
+      onClose={closeDebt}
+      className="fn-debt-sheet fn-debt-card"
+      width={480}
+      primary={paying ? { label: t('Записать возврат'), onClick: payPart } : undefined}
+      secondary={paying ? { label: t('Отмена'), onClick: () => setPay(null) } : undefined}
+    >
       <div className="fn-dcard-hero">
         <Avatar name={debt.person} size={64} />
         <div className="fn-dcard-name">{debt.person}</div>
@@ -368,37 +361,24 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
         {debt.note && <div className="fn-dcard-note">{debt.note}</div>}
       </div>
 
-      {!debt.closed && pay !== null && (
-        <div className="ls-group fn-form fn-pay-form">
-          <label className="ls-field">
-            <span className="fn-form-label">{t('Вернули')}</span>
-            <AmountInput className="ls-input fn-form-amount" value={pay} onChange={setPay} onEnter={payPart} autoFocus placeholder={fmtMoney(left, debt.currency).replace(/[^\d\s,.]/g, '').trim()} />
-            <span className="fn-form-cur">{curSymbol(debt.currency)}</span>
-          </label>
+      {paying && (
+        <div className="fn-form-stack fn-pay-form">
+          <MoneyField
+            label={t('Вернули, {cur}', { cur: curSymbol(debt.currency) })}
+            value={pay ?? ''}
+            onChange={setPay}
+            onEnter={payPart}
+            autoFocus
+            placeholder={fmtMoney(left, debt.currency).replace(/[^\d\s,.]/g, '').trim()}
+          />
           {accounts.length > 0 && (
-            <label className="ls-row ls-select-row fn-acc-pick">
-              <span className="ls-body">
-                <span className="ls-title">{t('Записать на счёт')}</span>
-              </span>
-              <span className="ls-value">{accounts.find((a) => a.id === accId)?.name ?? t('Не записывать')}</span>
-              <select className="ls-select" value={accId} onChange={(e) => setAccId(e.target.value)}>
-                <option value="">{t('Не записывать')}</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.emoji} {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Choice
+              label={t('Записать на счёт')}
+              value={accId}
+              onChange={setAccId}
+              options={[{ value: '', label: t('Не записывать') }, ...accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}` }))]}
+            />
           )}
-          <div className="fn-pay-form-actions">
-            <button className="btn" onClick={() => setPay(null)}>
-              {t('Отмена')}
-            </button>
-            <button className="btn btn-primary" onClick={payPart}>
-              {t('Записать возврат')}
-            </button>
-          </div>
         </div>
       )}
 
@@ -435,8 +415,8 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
                 title={fmtMoney(p.amount, debt.currency)}
                 value={dateLong(p.date)}
                 trailing={
-                  <button className="icon-btn fn-icon-sm" onClick={() => removeDebtPayment(debt.id, p.id)} aria-label={t('Удалить возврат')}>
-                    <Trash size={17} />
+                  <button className="icon-btn fn-icon-44" onClick={() => removeDebtPayment(debt.id, p.id)} aria-label={t('Удалить возврат')}>
+                    <Trash size={18} />
                   </button>
                 }
               />
@@ -444,12 +424,17 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
         </ListSection>
       )}
 
-      <ListSection>
-        {debt.closed && <ListRow title={t('Открыть долг снова')} tone="accent" onClick={reopen} />}
-        {debt.closed && <ListRow title={t('Изменить')} tone="accent" onClick={() => openDebt({ id: debt.id, edit: true })} />}
-        <ListRow title={t('Удалить долг')} tone="danger" onClick={() => void remove()} />
-      </ListSection>
-      <p className="fn-dcard-foot">{t('Записан {date}', { date: dateLong(debt.date) })}</p>
+      {/* пока вводят возврат — внизу только его кнопки, без «Удалить долг» под рукой */}
+      {!paying && (
+        <>
+          <ListSection>
+            {debt.closed && <ListRow title={t('Открыть долг снова')} tone="accent" onClick={reopen} />}
+            {debt.closed && <ListRow title={t('Изменить')} tone="accent" onClick={() => openDebt({ id: debt.id, edit: true })} />}
+            <ListRow title={t('Удалить долг')} tone="danger" onClick={remove} />
+          </ListSection>
+          <p className="fn-dcard-foot">{t('Записан {date}', { date: dateLong(debt.date) })}</p>
+        </>
+      )}
     </Sheet>
   );
 }

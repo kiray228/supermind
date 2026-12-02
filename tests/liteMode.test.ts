@@ -62,6 +62,6 @@ test('под экраном замка Escape и «назад» не закры�
 
 test('окно обновления не ждёт вечно из-за спрятанного быстрого ввода с оставшимся aria-modal', () => {
   // QuickAddHost прячется классом, а не уходит из DOM; менеджер фокуса ставит aria-modal открытому окну и не снимает
-  assert.match(read('tasks/ui/QuickAdd.tsx'), /'qa-hidden'/);
-  assert.match(read('ui/UpdateDialog.tsx'), /!el\.closest\('\.upd-backdrop, \.qa-hidden'\)/);
+  assert.match(read('tasks/ui/QuickAdd.tsx'), / is-hidden qa-hidden'/);
+  assert.match(read('ui/UpdateDialog.tsx'), /!el\.closest\('\.upd-backdrop, \.qa-hidden, \.is-leaving'\)/);
 });

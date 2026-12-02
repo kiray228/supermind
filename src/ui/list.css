@@ -8,7 +8,8 @@
 .ls-footer p { margin: 0 0 6px; }
 .ls-footer a { color: var(--accent); }
 
-.ls-group { position: relative; background: var(--surface); border-radius: var(--radius-group, 14px); overflow: hidden; }
+/* карточка — как окно и меню (--panel из kit/tokens.css): в тёмной теме не светлее окон */
+.ls-group { position: relative; background: var(--panel, var(--surface)); border-radius: var(--radius-group, 14px); overflow: hidden; }
 .ls-group > * { position: relative; }
 /* тонкий разделитель с отступом — от начала текста до края */
 .ls-group > :not(:first-child)::before {
@@ -22,8 +23,7 @@
   -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
 }
 .ls-tap { cursor: pointer; transition: background .2s; }
-.ls-tap:active { background: #d1d1d6; transition: none; }
-:root[data-theme='dark'] .ls-tap:active { background: #3a3a3c; }
+.ls-tap:active { background: var(--well-2, var(--fill-3)); transition: none; }
 @media (hover: hover) { .ls-tap:hover { background: var(--fill-4); } }
 .ls-tap:disabled { opacity: .4; cursor: default; background: none; }
 .ls-icon { display: inline-flex; flex-shrink: 0; margin-right: 0; }
@@ -33,18 +33,18 @@
 .ls-sub { font-size: 13px; line-height: 1.3; color: var(--text-2); letter-spacing: -0.005em; overflow-wrap: anywhere; }
 .ls-value { flex-shrink: 1; min-width: 0; max-width: 58%; color: var(--text-2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-chev { flex-shrink: 0; color: var(--text-3); margin-right: -4px; }
-:root[data-theme='dark'] .ls-chev { color: rgba(235, 235, 245, 0.3); }
+:root[data-theme='dark'] .ls-chev { color: var(--ink-3, var(--text-3)); }
 .ls-accent .ls-title { color: var(--accent); }
 .ls-danger .ls-title { color: var(--danger); }
 .ls-row > .btn { flex-shrink: 0; }
+/* маленькие кнопки в строке и сегменты в ячейке: видимые 30–34, зона нажатия 44 (строка 46–50 и отступы ячейки её вмещают) */
+.ls-row > .btn-sm, .ls-cell .segmented > button { position: relative; }
+.ls-row > .btn-sm::after, .ls-cell .segmented > button::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%);
+}
 
-/* выбор из списка: прозрачный <select> поверх всей строки — системное меню iOS */
-.ls-select-row { position: relative; }
-.ls-value-pick { display: inline-flex; align-items: center; gap: 5px; }
-.ls-value-pick svg { flex-shrink: 0; opacity: .8; }
-.ls-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; appearance: none; border: none; }
-.ls-select:disabled { cursor: default; }
-.ls-select-row:focus-within { background: var(--fill-4); }
+/* выбор из списка: значение справа и шеврон, касание открывает лист выбора (kit/Choice) */
+.ls-value-pick { display: inline-flex; align-items: center; min-width: 0; max-width: 55%; }
 
 /* переключатель */
 .ls-switch-row { cursor: pointer; }
@@ -59,13 +59,13 @@
   flex: 1; min-width: 0; height: 44px; border: none; outline: none; background: none; color: var(--text);
   font-size: 16px; letter-spacing: -0.02em; padding: 0;
 }
-.ls-field .icon-btn { width: 36px; height: 36px; color: var(--text-2); }
+/* зона нажатия 44 (глаз у ключа, очистка) — строка 46–50 её вмещает */
+.ls-field .icon-btn { width: 44px; height: 44px; color: var(--text-2); }
 .ls-field .icon-btn svg { width: 19px; height: 19px; }
 
 @media (max-width: 760px) {
   .ls-row { font-size: 17px; min-height: 50px; }
   .ls-input { font-size: 17px; }
-  .ls-select { font-size: 17px; }
   .ls-field { min-height: 50px; }
   .ls-section { margin-bottom: 32px; }
 }

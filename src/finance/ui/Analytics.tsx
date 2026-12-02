@@ -3,6 +3,8 @@ import { CalendarDots, PiggyBank, Sparkle, TrendDown, TrendUp } from '@phosphor-
 import { addDaysYmd, fromYmd } from '../../utils/mapTasks';
 import { toast } from '../../store/appStore';
 import { AIError } from '../../ai/claude';
+import { Segmented } from '../../ui/kit/Segmented';
+import { DateField } from '../../ui/kit/date/DateField';
 import {
   accountMap,
   addMonthsYmd,
@@ -64,25 +66,22 @@ export function Analytics({ data }: { data: FinanceData }) {
   return (
     <div className="fn-stack">
       <div className="fn-period">
-        <div className="segmented fn-seg-wide">
-          {(
-            [
-              ['week', t('Неделя')],
-              ['month', t('Месяц')],
-              ['year', t('Год')],
-              ['custom', t('Свой')],
-            ] as const
-          ).map(([k, l]) => (
-            <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('Период')}
+          className="fn-kseg"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'week', label: t('Неделя') },
+            { value: 'month', label: t('Месяц') },
+            { value: 'year', label: t('Год') },
+            { value: 'custom', label: t('Свой') },
+          ]}
+        />
         {kind === 'custom' ? (
-          <div className="fn-filter-dates">
-            <input type="date" className="input" value={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} aria-label={t('С')} />
-            <span className="faint">—</span>
-            <input type="date" className="input" value={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} aria-label={t('По')} />
+          <div className="fn-grid2 fn-filter-dates">
+            <DateField label={t('С')} value={custom.from} max={custom.to} onChange={(v) => v && setCustom({ ...custom, from: v })} />
+            <DateField label={t('По')} value={custom.to} min={custom.from} onChange={(v) => v && setCustom({ ...custom, to: v })} />
           </div>
         ) : (
           <Stepper
@@ -348,7 +347,7 @@ function DaySheet({ data, day, onClose }: { data: FinanceData; day: string; onCl
   const s = summarize(data, { from: day, to: day });
   const main = data.prefs.mainCurrency;
   return (
-    <Sheet title={dayTitle(day)} onClose={onClose}>
+    <Sheet title={dayTitle(day)} onClose={onClose} width={520} primary={{ label: t('Добавить операцию'), onClick: () => openTxSheet({ preset: { date: day } }) }}>
       <div className="row small fn-day-sum">
         {s.expense > 0 && <span className="fn-neg">{t('Расходы: {amount}', { amount: fmtMoney(s.expense, main) })}</span>}
         {s.income > 0 && <span className="fn-pos">{t('Доходы: {amount}', { amount: fmtMoney(s.income, main) })}</span>}
@@ -362,11 +361,6 @@ function DaySheet({ data, day, onClose }: { data: FinanceData; day: string; onCl
       ) : (
         <p className="muted">{t('В этот день операций нет.')}</p>
       )}
-      <div className="modal-actions">
-        <button className="btn btn-primary" onClick={() => openTxSheet({ preset: { date: day } })}>
-          {t('Добавить операцию')}
-        </button>
-      </div>
     </Sheet>
   );
 }
@@ -398,17 +392,10 @@ function AiSheet({ data, month, onClose }: { data: FinanceData; month: string; o
       title={t('ИИ-разбор: {month}', { month: monthTitle(month) })}
       onClose={onClose}
       className="fn-ai-sheet"
-      actions={
-        busy ? (
-          <button className="btn" onClick={() => ctl.current?.abort()}>
-            {t('Остановить')}
-          </button>
-        ) : (
-          <button className="btn btn-primary" onClick={onClose}>
-            {t('Готово')}
-          </button>
-        )
-      }
+      width={560}
+      size="tall"
+      primary={busy ? undefined : { label: t('Готово'), onClick: onClose }}
+      secondary={busy ? { label: t('Остановить'), onClick: () => ctl.current?.abort() } : undefined}
     >
       {!text && busy && <p className="muted">{t('Claude анализирует ваши траты…')}</p>}
       <div className="fn-ai-text">{renderMd(text)}</div>

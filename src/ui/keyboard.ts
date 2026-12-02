@@ -7,8 +7,8 @@
 let proxy: HTMLInputElement | null = null;
 
 /** Поле быстрого ввода задачи: всегда в DOM, чтобы фокус ставился прямо в касании */
-let quickInput: HTMLInputElement | null = null;
-export function registerQuickInput(el: HTMLInputElement | null) {
+let quickInput: HTMLInputElement | HTMLTextAreaElement | null = null;
+export function registerQuickInput(el: HTMLInputElement | HTMLTextAreaElement | null) {
   quickInput = el;
 }
 /** Поставить курсор в поле быстрого ввода (синхронно, в обработчике нажатия) */
@@ -37,3 +37,44 @@ export function primeKeyboard() {
     if (document.activeElement === el) el.blur();
   }, 900);
 }
+
+/** Меньше этого клавиатуры не бывает: после скрытия iOS 26 оставляет около 24 px, панели браузера — до 70 */
+const KB_MIN = 80;
+/** Настолько страница короче обычной, когда клавиатура Android сжимает её саму */
+const KB_SHRINK = 120;
+
+export interface ViewMetrics {
+  /** высота страницы (innerHeight) и наибольшая при этой ширине — без клавиатуры */
+  inner: number;
+  full: number;
+  /** visualViewport: видимая высота, сдвиг и масштаб щипком */
+  height: number;
+  top: number;
+  scale: number;
+  /** курсор стоит в поле ввода */
+  typing: boolean;
+}
+
+/**
+ * Что видно над клавиатурой. iPhone: страница прежняя, меняется только видимая часть; Android: обычно короче сама страница.
+ * kb — сколько закрыто снизу поверх страницы, vvh и vvt — видимая высота и её сдвиг, open — клавиатура на экране.
+ */
+export function keyboardArea({ inner, full, height, top, scale, typing }: ViewMetrics) {
+  // щипок тоже уменьшает видимую часть, но это не клавиатура
+  const zoomed = scale > 1.02;
+  const hidden = inner - height * scale;
+  if (!typing && hidden < KB_MIN) return { kb: 0, vvh: inner, vvt: 0, open: false };
+  const vvt = zoomed ? 0 : Math.max(0, top);
+  const vvh = Math.min(inner, height * scale);
+  return { kb: Math.max(0, inner - vvh - vvt), vvh, vvt, open: hidden >= KB_MIN || (typing && full - inner >= KB_SHRINK) };
+}
+
+const NO_TEXT = ['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden'];
+/** Поле, у которого появляется клавиатура */
+export function isTextField(el: Element | null | undefined): el is HTMLElement {
+  if (el instanceof HTMLInputElement) return !NO_TEXT.includes(el.type) && !el.readOnly;
+  return el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
+}
+
+/** Последнее измеренное (обновляет platform.ts): для движения окон. full — высота страницы без клавиатуры */
+export const viewport = { kb: 0, full: 0 };

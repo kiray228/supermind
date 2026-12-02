@@ -1,0 +1,156 @@
+/* ================= Единое окно (src/ui/sheet) =================
+   Класс .modal остаётся ради старых проверок; его размеры, отступы, прокрутка и анимации сюда не доходят.
+   Отступы и прокрутку держит само окно: класс из className меняет только вид содержимого.
+   html:root — сильнее старых правил .modal и .modal-backdrop, в том числе тёмной темы. */
+
+/* --- слой на весь экран: свободное место внутри отступов — то, что видно над клавиатурой --- */
+html:root .modal-backdrop.sh-root {
+  position: fixed; inset: 0; width: auto; height: auto; margin: 0; border: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--vvt, 0px) + 24px) calc(24px + var(--safe-right, 0px)) calc(var(--kb, 0px) + 24px) calc(24px + var(--safe-left, 0px));
+  background: none; animation: none;
+}
+.sh-dim { position: absolute; inset: 0; background: var(--sh-dim); touch-action: none; }
+.sh-root.is-leaving { pointer-events: none; }
+
+/* --- панель: шапка, содержимое, низ --- */
+html:root .modal.sh-panel {
+  position: relative; display: flex; flex-direction: column; gap: 0; box-sizing: border-box;
+  width: min(var(--sh-w, 520px), 100%); height: auto; min-height: 0; max-height: min(100%, 860px);
+  margin: 0; padding: 0; border: 0; border-radius: var(--sh-radius); overflow: visible; outline: none;
+  background: var(--sh-bg); color: var(--text); box-shadow: var(--sh-shadow-desk);
+  -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; transition: none;
+}
+html:root .modal.sh-panel::before { content: none; }
+html:root .modal.sh-panel:is(.sh-tall, .sh-full) { height: min(100%, 820px); }
+
+/* шапка: за неё лист тянется всегда, поэтому прокрутки здесь нет */
+.sh-head { flex: none; position: relative; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sh-grip { display: none; }
+.sh-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 10px 8px 4px var(--sh-pad); }
+.sh-title {
+  flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: var(--sh-title); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em;
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+/* клавиатура открыта — заголовок не съедает место у поля */
+:root[data-kb] .sh-title { -webkit-line-clamp: 2; line-clamp: 2; }
+.sh-own { flex: 1; min-width: 0; }
+/* «×»: зона 44, внутри круг 32 */
+.sh-close {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-2); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: scale var(--t-pop, .2s) var(--sp, ease-out);
+}
+.sh-close-in { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--well); transition: background-color .15s; }
+.sh-close svg { width: 16px; height: 16px; }
+.sh-close:active { scale: .9; transition-duration: 60ms; }
+.sh-close:focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
+@media (hover: hover) { .sh-close:hover > .sh-close-in { background: var(--well-2); } }
+
+/* содержимое: единственная прокрутка окна */
+.sh-body {
+  --sh-end: 16px;
+  flex: 1 1 auto; min-height: 0; position: relative; margin-bottom: calc(-1 * var(--sh-tail, 0px));
+  padding: 4px var(--sh-pad) var(--sh-end);
+  overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+/* низ ещё не доехал до места (--sh-tail): содержимое продолжается до него, а высота окна та же — отступ снизу
+   уравновешен. Не через padding: окна разделов меняют его своим классом, и окно сжималось бы само по себе */
+.sh-panel[data-tail] > .sh-body::after { content: ''; display: block; height: var(--sh-tail, 0px); pointer-events: none; }
+.sh-panel:not(.has-foot) > .sh-body {
+  --sh-end: 20px; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
+}
+.sh-end { display: block; height: 1px; margin-top: -1px; pointer-events: none; }
+
+/* низ: кнопки видны всегда. Фон свой — пока окно меняет высоту, содержимое проходит под ним */
+.sh-foot {
+  flex: none; position: relative; z-index: 1; padding: 10px var(--sh-pad) 18px; background: inherit;
+  border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; touch-action: none;
+}
+.sh-foot:empty { display: none; }
+/* низ едет вверх за клавиатурой — под ним цвет листа, а не строки */
+.sh-foot::after {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: var(--sh-tail, 0px);
+  background: inherit; pointer-events: none;
+}
+/* кнопки низа — во всю ширину, две — рядом поровну; главная --go, вторичная --well, опасная — красная заливка */
+.sh-actions { display: flex; align-items: center; gap: 8px; }
+.sh-actions > .grow { display: none; }
+.sh-actions > .btn, .sh-btn {
+  flex: 1 1 0; min-width: 0; height: 52px; padding: 0 16px; border: 0; border-radius: var(--kt-r-btn);
+  background: var(--well); color: var(--ink); font-size: 16px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap;
+}
+.sh-actions > .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sh-actions > .icon-btn { flex: none; width: 52px; padding: 0; }
+:is(.sh-actions > .btn, .sh-btn).btn-primary { background: var(--go); color: var(--on-go); }
+:is(.sh-actions > .btn, .sh-btn).btn-danger { background: var(--well); color: var(--danger-ink); }
+:is(.sh-actions > .btn, .sh-btn).sh-btn-danger { background: var(--danger-fill); color: #fff; }
+.sh-btn:focus-visible, .sh-actions > .btn:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+@media (hover: hover) {
+  :is(.sh-actions > .btn, .sh-btn):not(.btn-primary, .sh-btn-danger):not(:disabled):hover { background: var(--well-2); }
+  :is(.sh-actions > .btn, .sh-btn):is(.btn-primary, .sh-btn-danger):not(:disabled):hover { box-shadow: inset 0 0 0 100px rgba(0, 0, 0, .08); }
+}
+
+/* строки-действия во всю ширину окна */
+.sh-items { margin: 0 calc(8px - var(--sh-pad)); }
+.sh-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px calc(var(--sh-pad) - 8px); border: none;
+  border-radius: var(--kit-radius); background: none; font-size: 17px; line-height: 1.3; text-align: left; overflow-wrap: anywhere;
+}
+@media (hover: hover) { .sh-item:hover { background: var(--kit-field); } }
+.sh-item:active { background: var(--kit-press); }
+.sh-item.is-danger { color: var(--danger-ink); }
+
+/* за шапкой или под низом есть ещё содержимое */
+.sh-head::after, .sh-foot::before {
+  content: ''; position: absolute; left: 0; right: 0; height: 1px; background: var(--sh-line); opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-2) linear;
+}
+.sh-head::after { bottom: 0; }
+.sh-foot::before { top: 0; }
+.sh-panel[data-scrolled] > .sh-head::after, .sh-panel[data-more] > .sh-foot::before { opacity: 1; }
+
+/* «юбка» цвета листа под нижним краем: ни при броске, ни при смене высоты, ни под клавиатурой не видно щели */
+.sh-skirt { display: none; }
+
+/* --- телефон: лист от нижнего края --- */
+@media (max-width: 640px) {
+  html:root .modal-backdrop.sh-root {
+    align-items: flex-end;
+    padding: calc(var(--vvt, 0px) + var(--safe-top) + 10px) var(--safe-right, 0px) var(--kb, 0px) var(--safe-left, 0px);
+  }
+  html:root .modal.sh-panel {
+    width: 100%; max-height: 100%; border-radius: var(--sh-radius) var(--sh-radius) 0 0; box-shadow: var(--sh-shadow);
+  }
+  html:root .modal.sh-panel:is(.sh-tall, .sh-full) { height: 100%; }
+  html:root .modal-backdrop.sh-root-full { padding-top: var(--vvt, 0px); }
+  html:root .modal.sh-panel.sh-full { border-radius: 0; }
+  .sh-full > .sh-head { padding-top: var(--safe-top); }
+
+  .sh-skirt {
+    display: block; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: calc(var(--kb, 0px) + 120px);
+    background: inherit; pointer-events: none;
+  }
+  /* ручка: 7 рисок 2 px через 4, высоты 5·6·9·13·9·6·5, средняя 3 px цвета метки; зона 22 над шапкой */
+  .sh-grip {
+    display: flex; align-items: flex-start; gap: 4px; position: absolute; left: 50%; top: 6px; height: 14px; transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .sh-grip > i { width: 2px; height: 5px; border-radius: 2px; background: var(--sh-grip); }
+  .sh-grip > i:nth-child(2), .sh-grip > i:nth-child(6) { height: 6px; }
+  .sh-grip > i:nth-child(3), .sh-grip > i:nth-child(5) { height: 9px; }
+  .sh-grip > i:nth-child(4) { width: 3px; height: 13px; background: var(--mark); }
+  .sh-full > .sh-head > .sh-grip { top: calc(var(--safe-top) + 4px); }
+  .sh-bar { min-height: 66px; padding: 22px 6px 0 var(--sh-pad); }
+
+  /* под клавиатурой полоски «домой» нет — запас под неё не нужен */
+  .sh-panel:not(.has-foot) > .sh-body { --sh-end: max(20px, calc(var(--safe-bottom) + 12px - var(--kb, 0px))); }
+  .sh-foot { padding: 8px 10px max(10px, calc(var(--safe-bottom) + 2px - var(--kb, 0px))); }
+  :root[data-kb] .sh-panel:not(.has-foot) > .sh-body { --sh-end: 20px; }
+  :root[data-kb] .sh-foot { padding-bottom: 10px; }
+}
+/* тянут пальцем: у окна с мышью ручка обещала бы лишнее */
+@media (max-width: 640px) and (hover: hover) and (pointer: fine) {
+  .sh-grip { display: none; }
+  .sh-bar { min-height: 60px; padding-top: 12px; }
+}

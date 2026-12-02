@@ -1,9 +1,14 @@
 /**
- * Перетаскивание задач пальцем (мышью — обычный drag-and-drop браузера): строка «поднимается»,
- * едет за пальцем, место под пальцем подсвечивается, у края экрана список сам прокручивается.
+ * Перетаскивание задач пальцем (мышью — обычный drag-and-drop браузера): строка поднимается сразу после удержания,
+ * едет за пальцем 1:1, место под пальцем подсвечивается, у края экрана список сам прокручивается.
+ * Отпустили — копия с той же скоростью летит к строке на новом месте; отменили — обратно.
  * Приёмники — группы, колонки канбана, квадранты матрицы (DropZone в Tasks.tsx регистрирует себя здесь).
  */
 import { hapticTick } from '../../ui/haptics';
+import { moveAround, restRect } from '../../ui/motion/listMove';
+import { track, type Track } from '../../ui/motion/motion';
+import { fingerVelocity, type Pt } from '../../ui/motion/springCore';
+import { rowsOf } from './doneMotion';
 
 interface Zone {
   el: HTMLElement;
@@ -38,20 +43,84 @@ function scroller(el: Element | null, axis: 'x' | 'y'): HTMLElement | null {
   return null;
 }
 
+interface Lifted {
+  row: HTMLElement;
+  pos: Track<{ x: number; y: number }>;
+  /** опустить на строку to (нет — растворить на месте) */
+  land: (to: HTMLElement | null, velocity: { x: number; y: number }) => void;
+}
+
 let active = false;
+let lifted: Lifted | null = null;
+
+/** Поднять строку: копия поверх всего, настоящая остаётся бледным местом в списке */
+function lift(row: HTMLElement, x: number, y: number): Lifted {
+  const r = row.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'tk-drag-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.width = `${r.width}px`;
+  const card = document.createElement('div');
+  card.className = 'tk-drag-card';
+  card.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+  const shadow = document.createElement('div');
+  shadow.className = 'tk-drag-shadow';
+  card.append(shadow, row.cloneNode(true));
+  ghost.append(card);
+  document.body.append(ghost);
+  row.classList.add('tk-drag-src');
+
+  const pos = track({ x: r.left, y: r.top }, [{ el: ghost, css: (v) => ({ transform: `translate3d(${v.x}px, ${v.y}px, 0)` }) }]);
+  const up = track({ k: 0, o: 1 }, [
+    { el: card, css: (v) => ({ transform: `scale(${1 + 0.03 * v.k})`, opacity: String(v.o) }) },
+    { el: shadow, css: (v) => ({ opacity: String(v.k) }) },
+  ]);
+  pos.set({});
+  void up.go({ k: 1 }, 'pop');
+
+  const me: Lifted = {
+    row,
+    pos,
+    land(to, velocity) {
+      if (lifted === me) lifted = null;
+      row.classList.remove('tk-drag-src');
+      if (!to) return void up.go({ k: 0, o: 0 }, 'pop').then(() => ghost.remove());
+      const at = restRect(to);
+      // новое место не видно (за краем экрана, под нижней панелью) — копия растворяется по пути, а не ложится поверх
+      const under = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      const seen = !!under && (to.closest('.page-body') ?? document.body).contains(under);
+      if (seen) to.style.visibility = 'hidden';
+      void up.go({ k: 0, o: seen ? 1 : 0 }, seen ? 'move' : 'pop');
+      void pos.go({ x: at.left, y: at.top }, 'move', { velocity, maxOver: 12 }).then(() => {
+        to.style.visibility = '';
+        ghost.remove();
+      });
+    },
+  };
+  lifted = me;
+  return me;
+}
+
+/** Удержали — строка поднялась. Возвращает «положить обратно» (отпустили на месте или отменили) */
+export function liftRow(row: HTMLElement, x: number, y: number): () => void {
+  if (active) return () => undefined;
+  const me = lift(row, x, y);
+  return () => {
+    if (lifted === me && !active) me.land(row, { x: 0, y: 0 });
+  };
+}
 
 /** Начать перетаскивание строки задачи пальцем из точки (x, y) */
 export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: number) {
   if (active) return;
   active = true;
-  const r = row.getBoundingClientRect();
-  const dx = x - r.left;
-  const dy = y - r.top;
-  const ghost = row.cloneNode(true) as HTMLElement;
-  ghost.classList.add('tk-drag-ghost');
-  Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', width: `${r.width}px`, margin: '0', zIndex: '1000', pointerEvents: 'none' });
-  document.body.appendChild(ghost);
-  row.classList.add('tk-drag-src');
+  const item = lifted?.row === row ? lifted : lift(row, x, y);
+  const { pos } = item;
+  // точка захвата: копия не прыгает под палец
+  const from = pos.read().x;
+  const dx = x - from.x;
+  const dy = y - from.y;
+  const path: { x: Pt[]; y: Pt[] } = { x: [], y: [] };
   let px = x;
   let py = y;
   let over: Zone | null = null;
@@ -67,11 +136,6 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     if (axis === 'y') s.scrollTop += v;
     else s.scrollLeft += v;
   };
-
-  const place = () => {
-    ghost.style.transform = `translate(${px - dx}px, ${py - dy}px) rotate(1.5deg)`;
-  };
-  place();
 
   const setOver = (z: Zone | null) => {
     if (z === over) return;
@@ -115,12 +179,14 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
   const move = (e: PointerEvent) => {
     px = e.clientX;
     py = e.clientY;
-    place();
+    path.x.push({ t: e.timeStamp, p: px });
+    path.y.push({ t: e.timeStamp, p: py });
+    pos.set({ x: px - dx, y: py - dy });
     setOver(zoneAt(px, py));
     if (!raf) raf = setTimeout(tick, 16);
   };
   const block = (e: TouchEvent) => e.cancelable && e.preventDefault();
-  const end = (drop: boolean) => {
+  const end = (drop: boolean, at = 0) => {
     if (!active) return;
     active = false;
     if (raf) clearTimeout(raf);
@@ -128,18 +194,24 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);
     window.removeEventListener('touchmove', block);
+    document.removeEventListener('visibilitychange', cancel);
     const z = over;
     setOver(null);
-    ghost.remove();
-    row.classList.remove('tk-drag-src');
     for (const [s, v] of unsnapped) s.style.scrollSnapType = v;
-    if (drop && z) z.onDrop(taskId);
+    if (!drop || !z) return item.land(row.isConnected ? row : null, { x: 0, y: 0 });
+    moveAround([row], () => z.onDrop(taskId));
+    item.land(rowsOf(taskId)[0]?.querySelector<HTMLElement>(':scope > .sw-row') ?? null, {
+      x: fingerVelocity(path.x, at),
+      y: fingerVelocity(path.y, at),
+    });
   };
-  const up = () => end(true);
+  const up = (e: PointerEvent) => end(true, e.timeStamp);
   const cancel = () => end(false);
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', cancel);
   window.addEventListener('touchmove', block, { passive: false });
+  // свернули приложение посреди перетаскивания — отменить
+  document.addEventListener('visibilitychange', cancel);
   setOver(zoneAt(px, py));
 }

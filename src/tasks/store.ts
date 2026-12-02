@@ -6,6 +6,8 @@ import { uid } from '../utils/tree';
 import { addDaysYmd, todayYmd, toYmd, updateMapTask } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
+import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
+import type { QuickPreset } from './quickResolve';
 import {
   advanceRepeatSteps,
   pinRule,
@@ -58,7 +60,7 @@ interface TasksState {
   /** открытая карточка задачи (окно подробностей поверх любого раздела) */
   openTaskId: ID | null;
   /** быстрое добавление: окно с предзаполненными полями */
-  quickAdd: Partial<TaskItem> | null;
+  quickAdd: QuickPreset | null;
 }
 
 export const useTasks = create<TasksState>(() => ({ data: null, openTaskId: null, quickAdd: null }));
@@ -72,7 +74,7 @@ function normalize(raw: Partial<TasksData> | undefined): TasksData {
     ...base,
     ...raw,
     lists: raw.lists?.length ? raw.lists : base.lists,
-    tasks: (raw.tasks ?? []).map((t) => ({
+    tasks: (raw.tasks ?? []).map((t) => healWhen({
       ...t,
       tags: t.tags ?? [],
       reminders: t.reminders ?? [],
@@ -221,7 +223,7 @@ function makeTask(d: TasksData, p: Partial<TaskItem>): TaskItem {
 export function addTask(p: Partial<TaskItem>): TaskItem | null {
   const d = useTasks.getState().data;
   if (!d) return null;
-  const t = makeTask(d, p);
+  const t = makeTask(d, normalizeWhen(p));
   t.listId = p.listId && d.lists.some((l) => l.id === p.listId) ? p.listId : INBOX;
   if (t.repeat && t.date) {
     t.date = snapToRule(t.repeat, t.date);
@@ -235,16 +237,8 @@ export function updateTask(id: ID, patch: Partial<TaskItem>) {
   mutateTask(id, (next, d) => {
     const old = { ...next };
     Object.assign(next, patch, { updatedAt: Date.now() });
-    // как в TickTick: при появлении даты/времени — напоминания по умолчанию
-    if (('date' in patch || 'time' in patch) && !('reminders' in patch) && next.date) {
-      if (!old.date || !!old.time !== !!next.time) next.reminders = defaultReminders(d, !!next.time);
-    }
-    // без даты нет ни времени, ни повтора (иначе они «всплывут» при следующем выборе даты)
-    if (!next.date) {
-      delete next.time;
-      delete next.repeat;
-    }
-    if (!next.time) delete next.duration;
+    // правила даты, времени, повтора и напоминаний — в when.ts (пустые поля удаляются ниже)
+    if (touchesWhen(patch)) Object.assign(next, editWhen(old, next, patch, { timed: d.prefs.timedReminders, allDay: d.prefs.allDayReminders }));
     // новое правило повтора закрепляем по дате; перенос задачи расписание не меняет
     if ('repeat' in patch && next.repeat && next.date) {
       if (!('date' in patch)) next.date = snapToRule(next.repeat, next.date);
@@ -709,7 +703,7 @@ export function setPrefs(patch: Partial<TaskPrefs>) {
 export function openTask(id: ID | null) {
   useTasks.setState({ openTaskId: id });
 }
-export function openQuickAdd(p: Partial<TaskItem> = {}) {
+export function openQuickAdd(p: QuickPreset = {}) {
   // iOS открывает клавиатуру только при фокусе прямо в обработчике касания:
   // поле ввода уже есть на странице (скрыто), курсор ставится сразу
   focusQuickInput();

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
-import { Copy, Loader2, X } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
+import { Copy, Loader2 } from 'lucide-react';
 import { toast } from '../../store/appStore';
 import { allDuplicates, markNotDuplicate, mergeNotes } from '../mentionsRuntime';
 import { openNote, useNotes } from '../store';
@@ -15,7 +15,6 @@ export function DuplicatesSheet({ onClose }: { onClose: () => void }) {
   const [pairs, setPairs] = useState<Pair[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  useEffect(() => onBack(() => (onClose(), true)));
   useEffect(() => {
     let alive = true;
     void allDuplicates()
@@ -65,15 +64,13 @@ export function DuplicatesSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal nt-dups" role="dialog" aria-label={t('Дубли заметок')}>
-        <div className="nt-ask-head">
-          <Copy size={19} className="nt-ask-logo" />
-          <h2 className="grow">{t('Дубли заметок')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Дубли заметок')}
+      onClose={onClose}
+      className="nt-dups"
+      width={680}
+      lead={<Copy size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         {!pairs ? (
           <div className="nt-ask-status">
             <Loader2 size={15} className="spin" /> {t('Ищу почти одинаковые заметки…')}
@@ -105,7 +102,6 @@ export function DuplicatesSheet({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

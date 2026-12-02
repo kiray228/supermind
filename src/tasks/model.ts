@@ -171,6 +171,8 @@ export interface TaskPrefs {
   /** скрывать выполненные в списках */
   hideCompleted: boolean;
   sortBy: 'date' | 'priority' | 'title' | 'created';
+  /** дата новой задачи, если её не выбрали и не написали: без даты (по умолчанию) или сегодня */
+  newTaskDate?: 'none' | 'today';
   /** «настойчивое» напоминание — повторяется каждые N минут, пока не отметите (0 — выкл) */
   nag: number;
   /** утренний брифинг: время HH:MM, '' — выключен (по умолчанию 08:00) */
@@ -229,6 +231,7 @@ export const DEFAULT_PREFS: TaskPrefs = {
   pomo: { work: 25, short: 5, long: 15, longEvery: 4, autoNext: false },
   hideCompleted: false,
   sortBy: 'date',
+  newTaskDate: 'none',
   nag: 0,
 };
 
@@ -325,6 +328,8 @@ export function pinRule(rule: RepeatRule, date: string): RepeatRule {
     r.day ??= d.getDate();
     r.month ??= d.getMonth();
   }
+  // окончание раньше самой задачи (дату сдвинули к расписанию) — задача пропала бы из календаря
+  if (r.until && r.until < date) r.until = date;
   return r;
 }
 
@@ -554,7 +559,8 @@ const EVERY_WD = [t('Каждое воскресенье'), t('Каждый по
 export const WD_SHORT = [t('Вс'), t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб')];
 const NTH = { 1: t('первый'), 2: t('второй'), 3: t('третий'), 4: t('четвёртый'), [-1]: t('последний') } as Record<number, string>;
 
-export function repeatLabel(r: RepeatRule): string {
+/** «Каждую неделю: вт, чт, до 30 ноя» — год у даты окончания только не текущий (относительно today) */
+export function repeatLabel(r: RepeatRule, today = todayYmd()): string {
   const iv = r.interval || 1;
   let s: string;
   switch (r.freq) {
@@ -586,7 +592,10 @@ export function repeatLabel(r: RepeatRule): string {
       break;
   }
   if (r.fromCompletion) s += t(', от даты выполнения');
-  if (r.until) s += t(', до {date}', { date: fromYmd(r.until).toLocaleDateString(LOCALE) });
+  if (r.until) {
+    const u = fromYmd(r.until);
+    s += t(', до {date}', { date: dayMonth(u, u.getFullYear() !== fromYmd(today).getFullYear(), true) });
+  }
   if (r.count) s += `, ${r.count} ${tn(r.count, 'раз', 'раза', 'раз')}`;
   return s;
 }

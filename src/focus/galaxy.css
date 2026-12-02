@@ -66,16 +66,13 @@
 /* ещё не открыта — силуэт */
 .gx-type.locked canvas, .fp-planet.locked canvas { filter: brightness(0) invert(1); opacity: .15; }
 
-.gx-card { max-width: 400px; }
 .gx-card-sky {
-  position: relative; display: flex; align-items: center; justify-content: center; margin: -4px -4px 12px; border-radius: 22px; overflow: hidden;
+  position: relative; display: flex; align-items: center; justify-content: center; margin: 0 0 12px; border-radius: 22px; overflow: hidden;
   background: radial-gradient(circle at 50% 46%, #1c2350, #070920 76%);
 }
-.gx-card-sky .icon-btn { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; color: #f5f6ff; background: rgba(190, 200, 255, .16); border-radius: 50%; }
-.gx-card h2 { margin: 0 0 2px; }
-.gx-card p { margin: 0 0 10px; }
+.gx-card-about { margin: 0 0 12px; font-size: 15px; line-height: 1.4; color: var(--ink-2); }
 .gx-card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 15px; }
-.gx-card dt { color: var(--text-2); }
+.gx-card dt { color: var(--ink-2); }
 .gx-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {

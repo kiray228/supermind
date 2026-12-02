@@ -15,7 +15,6 @@ import {
   Settings2,
   Smile,
   Sparkles,
-  X,
 } from 'lucide-react';
 import type { Habit, PlannerData, PlannerDay } from '../types';
 import { useTasks, ensureTasks, addTask } from '../tasks/store';
@@ -30,12 +29,14 @@ import { useToday } from '../ui/useToday';
 import type { MapTask } from '../utils/mapTasks';
 import { openDoc } from '../actions';
 import { toast } from '../store/appStore';
-import { activeHabits, cleanHabit, countOn, doneOn, dueOn, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
-import { HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
+import { activeHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
+import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers } from '../habits/freezeActions';
 import { hapticSuccess } from '../ui/haptics';
+import { Sheet } from '../ui/sheet/Sheet';
 import './views.css';
+import './plannerSheet.css';
 
 // ---------- Константы ----------
 
@@ -104,6 +105,8 @@ export default function Planner() {
   const [editing, setEditing] = useState<Habit | 'new' | null>(null);
   /** лист «Пауза…» для привычки */
   const [pauseId, setPauseId] = useState<string | null>(null);
+  /** вопрос об удалении привычки с историей */
+  const [askDel, setAskDel] = useState<Habit | null>(null);
   const tasksDataState = useTasks((s) => s.data);
   const today = useToday();
   // открыт «сегодняшний» день, а наступил новый — показать новый
@@ -322,8 +325,13 @@ export default function Planner() {
     toast(archived ? t('Привычка в архиве — история сохранена') : t('Привычка снова активна'));
     if (archived) setDetailId(null);
   };
-  /** Удалить сразу — с «Вернуть» в течение нескольких секунд (как в разделе «Привычки») */
+  /** Удалить: привычку с историей — после вопроса с деревом последствий (как в разделе «Привычки»), без истории — сразу */
   const deleteHabit = (h: Habit) => {
+    if (historyDays(dataRef.current!.days, h)) return setAskDel(h);
+    removeHabit(h);
+  };
+  /** Удалить сразу — с «Вернуть» в течение нескольких секунд */
+  const removeHabit = (h: Habit) => {
     const p = dataRef.current!;
     const orig = p.habits.find((x) => x.id === h.id);
     if (!orig) return;
@@ -551,23 +559,16 @@ export default function Planner() {
       </div>
 
       {calOpen && (
-        <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setCalOpen(false)}>
-          <div className="modal pl-cal-modal" onKeyDown={(e) => e.key === 'Escape' && setCalOpen(false)}>
-            <div className="row" style={{ marginBottom: 8 }}>
-              <h2 className="grow">{t('Календарь')}</h2>
-              <button className="icon-btn" onClick={() => setCalOpen(false)} aria-label={t('Закрыть')}>
-                <X />
-              </button>
-            </div>
-            <MonthCalendar selected={date} today={today} marks={marks} onPick={pick} />
-            <CalendarLegend />
-            <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={() => pick(today)}>
-                {t('Сегодня')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Sheet
+          title={t('Календарь')}
+          width={420}
+          className="pl-cal-sheet"
+          onClose={() => setCalOpen(false)}
+          secondary={date === today ? undefined : { label: t('Сегодня'), onClick: () => pick(today) }}
+        >
+          <MonthCalendar selected={date} today={today} marks={marks} onPick={pick} />
+          <CalendarLegend />
+        </Sheet>
       )}
 
       {habitsOpen && (
@@ -620,6 +621,19 @@ export default function Planner() {
           }}
           onDelete={editing === 'new' ? undefined : () => deleteHabit(editing)}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {askDel && (
+        <HabitDeleteAsk
+          h={askDel}
+          days={data.days}
+          today={today}
+          onYes={() => removeHabit(askDel)}
+          onArchive={() => {
+            setEditing(null);
+            archiveHabit(askDel, true);
+          }}
+          onClose={() => setAskDel(null)}
         />
       )}
     </div>

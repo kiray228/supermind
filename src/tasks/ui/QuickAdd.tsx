@@ -1,256 +1,156 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowUp, Bell, CalendarDays, Flag, HelpCircle, Inbox, Repeat, Tag, X } from 'lucide-react';
-import { PRIORITY_META } from '../../utils/mapTasks';
-import { parsedReminder, repeatLabel, snapToRule, whenLabel, type Priority, type TaskItem } from '../model';
-import { parseTask } from '../parse';
-import { addTask, defaultReminders, useTasks } from '../store';
-import { askNotifyIfNeeded } from '../sync';
-import { DatePicker, type When } from './DatePicker';
-import { registerQuickInput } from '../../ui/keyboard';
-import { playExit } from '../../ui/sheetMotion';
-import { Popover } from './Popover';
+/**
+ * Быстрый ввод задачи: окно (QuickAddHost) и строка ввода в списке задач (SmartInput).
+ * Окно всегда в DOM (скрыто, пока закрыто): на iPhone клавиатура поднимается, только если фокус ставится
+ * в уже существующее поле прямо в обработчике касания «+» (openQuickAdd → focusQuickInput).
+ * Само устройство окна — quick/QuickPanel.tsx; здесь — появление, уход, затемнение и смахивание вниз.
+ */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n/index';
-import './tasks.css';
+import { useTasks } from '../store';
+import type { QuickPreset } from '../quickResolve';
+import type { TaskItem } from '../model';
+import { track, type Track } from '../../ui/motion/motion';
+import { backdropPress } from '../../ui/overlay/press';
+import { attachDrag, releaseSheet } from '../../ui/sheet/gesture';
+import { QuickPanel } from './quick/QuickPanel';
+import { TaskTemplatesSheet } from './TaskTemplatesSheet';
 
-/** Окно быстрого добавления (кнопка «+» в любом разделе) */
-// Окно всегда в DOM (скрыто, пока закрыто): на iPhone клавиатура открывается, только если
-// фокус ставится в уже существующее поле прямо в обработчике нажатия на «+»
+export { SmartInput } from './quick/InlineAdd';
+
+type V = { y: number; p: number };
+const desk = () => matchMedia('(min-width: 700px)').matches;
+const unit = (x: number) => String(Math.max(0, Math.min(1, x)));
+/** Тень над панелью тоже уводим за край, px */
+const PAST = 40;
+const EMPTY: QuickPreset = {};
+/** Где стоит поле закрытой панели: ниже выреза iPhone, выше любой клавиатуры, px */
+const HIDDEN_TOP = 80;
+
 export function QuickAddHost() {
   const preset = useTasks((s) => s.quickAdd);
-  const [added, setAdded] = useState(0);
-  const [round, setRound] = useState(0);
   const open = !!preset;
-  const box = useRef<HTMLDivElement>(null);
-  const close = () => {
+  // последнее место открытия живёт, пока окно уходит
+  const [place, setPlace] = useState<QuickPreset>(preset ?? EMPTY);
+  if (preset && preset !== place) setPlace(preset);
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  // новое поле после ухода окна (черновик уже сохранён — панель возьмёт его сама)
+  const [round, setRound] = useState(0);
+  const [tpl, setTpl] = useState<Partial<TaskItem> | null>(null);
+
+  const root = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
+  const mv = useRef<Track<V> | null>(null);
+  const flingV = useRef(0);
+  const motion = () =>
+    (mv.current ??= track<V>({ y: 0, p: 1 }, [
+      {
+        el: host.current!,
+        css: (v) =>
+          desk()
+            ? { transform: v.p >= 1 ? 'none' : `translate3d(0, ${(1 - v.p) * 14}px, 0) scale(${0.97 + 0.03 * v.p})`, opacity: unit(v.p) }
+            : { transform: v.y ? `translate3d(0, ${v.y}px, 0)` : 'none', opacity: '1' },
+      },
+      { el: dim.current!, css: (v) => ({ opacity: unit(v.p) }) },
+    ]));
+  const away = () => (host.current?.offsetHeight ?? 500) + PAST;
+
+  const close = (v = 0) => {
     if (!useTasks.getState().quickAdd) return;
-    // окно не исчезает из DOM, а прячется — уходит его снимок, пока введённое ещё на месте
-    if (box.current) playExit(box.current, 'drop');
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    flingV.current = v;
+    // клавиатура уходит вместе с окном
+    const a = document.activeElement as HTMLElement | null;
+    if (a && root.current?.contains(a)) a.blur();
     useTasks.setState({ quickAdd: null });
-    setAdded(0);
-    // сбросить введённое: новое поле при следующем открытии
-    setRound((r) => r + 1);
-  };
-  return (
-    <div
-      ref={box}
-      className={open ? 'modal-backdrop qa-backdrop' : 'qa-hidden'}
-      aria-hidden={!open}
-      onPointerDown={(e) => open && e.target === e.currentTarget && close()}
-    >
-      <div className="modal qa-modal">
-        <SmartInput key={round} preset={preset ?? {}} quick hidden={!open} onAdded={() => setAdded((n) => n + 1)} onCancel={close} />
-        {added > 0 && <div className="tiny muted qa-count">{t('Добавлено: {n}. Можно ввести следующую задачу.', { n: added })}</div>}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Поле «умного ввода»: дата, время, повтор, приоритет (!1), теги (#тег) и список (~Список)
- * распознаются прямо из текста и подсвечиваются.
- */
-export function SmartInput({
-  preset,
-  quick,
-  hidden,
-  onAdded,
-  onCancel,
-  compact,
-}: {
-  preset: Partial<TaskItem>;
-  /** поле окна быстрого ввода (регистрируется для мгновенного фокуса) */
-  quick?: boolean;
-  hidden?: boolean;
-  onAdded?: (t: TaskItem) => void;
-  onCancel?: () => void;
-  compact?: boolean;
-}) {
-  const data = useTasks((s) => s.data);
-  const [text, setText] = useState('');
-  const [manual, setManual] = useState<Partial<When> & { priority?: Priority; listId?: string; tags?: string[] }>({});
-  const [picking, setPicking] = useState(false);
-  const [prioOpen, setPrioOpen] = useState(false);
-  const prioRef = useRef<HTMLButtonElement>(null);
-  const helpRef = useRef<HTMLButtonElement>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const parsed = useMemo(() => parseTask(text), [text]);
-
-  const listByName = parsed.list ? data?.lists.find((l) => l.name.toLowerCase().startsWith(parsed.list!.toLowerCase())) : undefined;
-  // «в 15:00» без даты в разделе «Завтра» или в выбранном дне календаря — на этот день, а не на сегодня
-  const rawDate = 'date' in manual ? manual.date : parsed.dateImplicit && preset.date ? preset.date : parsed.date ?? preset.date;
-  const time = 'time' in manual ? manual.time : parsed.time ?? (parsed.date ? undefined : preset.time);
-  const duration = 'duration' in manual ? manual.duration : parsed.duration ?? preset.duration;
-  const repeat = 'repeat' in manual ? manual.repeat : parsed.repeat ?? preset.repeat;
-  // «завтра каждый понедельник»: задача встанет на ближайший понедельник (так её запишет addTask) — показываем сразу эту дату
-  const date = repeat && rawDate ? snapToRule(repeat, rawDate) : rawDate;
-  const priority = manual.priority ?? parsed.priority ?? preset.priority ?? 0;
-  const listId = manual.listId ?? listByName?.id ?? preset.listId;
-  const tags = [...new Set([...(preset.tags ?? []), ...parsed.tags, ...(manual.tags ?? [])])];
-  const reminders =
-    'reminders' in manual && manual.reminders
-      ? manual.reminders
-      : parsed.reminder !== undefined
-        ? [parsedReminder(parsed.reminder, !!time)]
-        : date && data
-          ? defaultReminders(data, !!time)
-          : [];
-  const list = data?.lists.find((l) => l.id === (listId ?? 'inbox'));
-
-  const submit = () => {
-    const title = parsed.title.trim();
-    if (!title) return;
-    const t = addTask({ ...preset, title, date, time, duration, repeat, priority, listId, tags, reminders, ...(manual.alarm ? { alarm: true } : {}) });
-    if (!t) return;
-    setText('');
-    setManual({});
-    if (t.date && t.reminders.length) void askNotifyIfNeeded();
-    onAdded?.(t);
-    // клавиатура на телефоне остаётся открытой для следующей задачи
-    requestAnimationFrame(() => ref.current?.focus());
   };
 
-  // подсветка распознанных фрагментов: слой с тем же текстом под прозрачным полем
-  const highlighted = useMemo(() => {
-    const parts: { s: string; hit: boolean }[] = [];
-    let i = 0;
-    for (const [a, b] of parsed.spans) {
-      if (a > i) parts.push({ s: text.slice(i, a), hit: false });
-      parts.push({ s: text.slice(a, b), hit: true });
-      i = b;
+  // появление и уход
+  useLayoutEffect(() => {
+    if (!host.current || !dim.current) return;
+    const tr = motion();
+    if (open) {
+      // открыли снова, пока окно уходило, — возвращается с того места, где его видно
+      if (!tr.moving) tr.set({ y: away(), p: 0 });
+      void tr.go({ y: 0, p: 1 }, 'sheet', { fade: 'in' });
+      return;
     }
-    parts.push({ s: text.slice(i), hit: false });
-    return parts;
-  }, [parsed, text]);
+    if (!shown) return;
+    const v = flingV.current;
+    flingV.current = 0;
+    void tr.go({ y: away(), p: 0 }, 'leave', { velocity: v ? { y: v } : undefined, untilCross: true, near: 24, fade: 'out' }).then((ok) => {
+      if (!ok || useTasks.getState().quickAdd) return;
+      setShown(false);
+      setRound((n) => n + 1);
+    });
+    // motion и away читают только refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  const pc = priority ? PRIORITY_META[priority] : undefined;
+  // Закрытая (невидимая) панель поднята к верху экрана: фокус в её поле от касания «+» не заставит iPhone прокручивать
+  // страницу к клавиатуре. Поднимаем весь слой сдвигом, а не раскладкой: место панели на странице то же, что у открытой,
+  // и инструмент при открытии не примет переезд за скачок (иначе первое открытие летело от верха экрана вниз)
+  useLayoutEffect(() => {
+    const r = root.current;
+    const h = host.current;
+    if (!r || !h) return;
+    if (shown) return void r.style.removeProperty('transform');
+    if (mv.current && !mv.current.moving) mv.current.set({ y: 0, p: 0 });
+    r.style.removeProperty('transform');
+    const field = h.querySelector('textarea')?.getBoundingClientRect().top ?? h.offsetTop;
+    r.style.transform = `translate3d(0, ${Math.min(0, HIDDEN_TOP - field)}px, 0)`;
+  }, [shown]);
+
+  // фон и смахивание вниз (за ручку, текст, строку шага и док; страницы поля — со своими жестами)
+  useLayoutEffect(() => {
+    const d = dim.current;
+    const h = host.current;
+    if (!d || !h) return;
+    const offBack = backdropPress(d, () => close());
+    const drag = attachDrag(h, {
+      begin: (target) => {
+        if (desk() || !useTasks.getState().quickAdd || target.closest('.kt-fa, .kt-rcp')) return null;
+        const ta = target.closest('textarea');
+        if (ta && ta.scrollHeight > ta.clientHeight + 1) return null;
+        return { up: false, loose: !target.closest('[data-grip]') };
+      },
+      catching: () => !!mv.current?.moving,
+      locked: () => false,
+      grab: () => motion().grab().x.y,
+      move: (y) => motion().set({ y, p: 1 - Math.max(0, y) / away() }),
+      end: (res) => {
+        const tr = motion();
+        const y = tr.read().x.y;
+        if (res && releaseSheet(y, res.path, res.v, h.offsetHeight) === 'close') return close(res.v);
+        void tr.go({ y: 0, p: 1 }, res && Math.abs(res.v) > 500 ? 'fling' : 'sheet', { velocity: res ? { y: res.v } : undefined, maxOver: 24 });
+      },
+    });
+    return () => {
+      offBack();
+      drag.detach();
+    };
+    // close и motion читают только refs и стор
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <div className={`qa${compact ? ' compact' : ''}`}>
-      <div className="qa-field">
-        <div className="qa-hl" aria-hidden>
-          {highlighted.map((p, i) => (p.hit ? <mark key={i}>{p.s}</mark> : <span key={i}>{p.s}</span>))}
-        </div>
-        <input
-          ref={(el) => {
-            ref.current = el;
-            if (quick) registerQuickInput(el);
-          }}
-          tabIndex={hidden ? -1 : undefined}
-          className="qa-input"
-          value={text}
-          enterKeyHint="send"
-          placeholder={compact ? t('Добавить задачу…') : t('Задача, напр. «Созвон завтра в 15:00»')}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              submit();
-            } else if (e.key === 'Escape') onCancel?.();
-          }}
-        />
-        {!compact && (
-          <>
-            <button ref={helpRef} className="qa-help" onPointerDown={(e) => e.preventDefault()} onClick={() => setHelpOpen(!helpOpen)} aria-label={t('Как писать даты и метки')}>
-              <HelpCircle size={15} />
-            </button>
-            {helpOpen && (
-              <Popover anchor={helpRef} align="right" onClose={() => setHelpOpen(false)}>
-                <div className="qa-help-body">
-                  <b>{t('Пишите прямо в тексте — SuperMind поймёт:')}</b>
-                  <p>📅 <i>завтра в 18:30</i>, <i>в пятницу</i>, <i>15 октября</i>, <i>через 2 часа</i>, <i>вечером</i></p>
-                  <p>⏱ <i>с 14 до 16</i> — {t('время и длительность')}</p>
-                  <p>🔁 <i>каждый день</i>, <i>по будням</i>, <i>каждый понедельник</i>, <i>каждые 2 недели</i></p>
-                  <p>🔔 <i>напомнить за 15 минут</i></p>
-                  <p>🚩 {t('{p1} высокий, {p2} средний, {p3} низкий приоритет', { p1: '!1', p2: '!2', p3: '!3' })}</p>
-                  <p>🏷 <i>{t('#дом')}</i> — {t('тег')}, <i>{t('~Работа')}</i> — {t('список')}</p>
-                </div>
-              </Popover>
-            )}
-          </>
-        )}
-      </div>
-      {(!compact || text) && (
-        <div className="qa-bar">
-          <div className="qa-chips">
-          <button
-            className={`qa-chip${date ? ' set' : ''}`}
-            onClick={() => {
-              setPrioOpen(false);
-              // убрать клавиатуру, чтобы она не закрывала окно выбора даты
-              ref.current?.blur();
-              setPicking(true);
+    <>
+      <div ref={root} className={'kt-qa-root' + (shown ? '' : ' is-hidden qa-hidden')} data-qa-root="" data-layer="" aria-hidden={!open}>
+        <div ref={dim} className="kt-qa-dim" aria-hidden="true" />
+        <div ref={host} className="kt-qa-host" role="dialog" aria-modal={open || undefined} aria-label={t('Новая задача')}>
+          <QuickPanel
+            key={round}
+            preset={place}
+            open={open}
+            onClose={() => close()}
+            onTemplates={(p) => {
+              close();
+              setTpl(p);
             }}
-          >
-            <CalendarDays size={15} />
-            {date ? whenLabel({ date, time, duration }) : t('Дата')}
-            {repeat && <Repeat size={13} />}
-            {date && reminders.length > 0 && <Bell size={13} />}
-          </button>
-          <div className="qa-pop-anchor">
-            <button ref={prioRef} className={`qa-chip${pc ? ' set' : ''}`} style={pc ? ({ '--qc': pc.color } as CSSProperties) : undefined} onClick={() => setPrioOpen(!prioOpen)}>
-              <Flag size={15} fill={pc ? pc.color : 'none'} />
-              {pc ? pc.label : t('Приоритет')}
-            </button>
-            {prioOpen && (
-              <Popover anchor={prioRef} onClose={() => setPrioOpen(false)}>
-                {([1, 2, 3, 0] as Priority[]).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => {
-                      setManual((m) => ({ ...m, priority: p }));
-                      setPrioOpen(false);
-                    }}
-                  >
-                    <Flag size={16} color={p ? PRIORITY_META[p].color : 'var(--text-3)'} fill={p ? PRIORITY_META[p].color : 'none'} />
-                    {p ? PRIORITY_META[p].label : t('Без приоритета')}
-                  </button>
-                ))}
-              </Popover>
-            )}
-          </div>
-          <label className="qa-chip qa-list">
-            {list?.emoji ? <span>{list.emoji}</span> : <Inbox size={15} />}
-            <select value={list?.id ?? 'inbox'} onChange={(e) => setManual((m) => ({ ...m, listId: e.target.value }))}>
-              {data?.lists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <span className="ellipsis">{list?.name ?? t('Входящие')}</span>
-          </label>
-          {tags.map((g) => (
-            <span key={g} className="qa-chip set">
-              <Tag size={13} />
-              {g}
-              {manual.tags?.includes(g) && (
-                <button className="qa-x" onClick={() => setManual((m) => ({ ...m, tags: m.tags?.filter((x) => x !== g) }))}>
-                  <X size={12} />
-                </button>
-              )}
-            </span>
-          ))}
-          {repeat && <span className="qa-chip set">{repeatLabel(repeat)}</span>}
-          </div>
-          <button className="qa-send" onClick={submit} disabled={!parsed.title.trim()} aria-label={t('Добавить')}>
-            <ArrowUp size={18} />
-          </button>
+          />
         </div>
-      )}
-      {picking && (
-        <DatePicker
-          value={{ date, time, duration, repeat, reminders, alarm: manual.alarm }}
-          onClose={() => setPicking(false)}
-          onDone={(v) => {
-            setPicking(false);
-            setManual((m) => ({ ...m, date: v.date, time: v.time, duration: v.duration, repeat: v.repeat, reminders: v.reminders, alarm: v.alarm }));
-            requestAnimationFrame(() => ref.current?.focus());
-          }}
-        />
-      )}
-    </div>
+      </div>
+      {tpl && <TaskTemplatesSheet preset={tpl} onClose={() => setTpl(null)} />}
+    </>
   );
 }
-

@@ -1,0 +1,124 @@
+/* ================= Быстрый ввод задачи (design-final §5): окно, табло, строка шага =================
+   Каркас панели, док, поле под доком и квитанция — ui/kit/dock (dock.css). Цвета — роли из ui/kit/tokens.css. */
+
+/* ---------- окно: затемнение и панель у нижнего края (компьютер — окно 432 по центру) ---------- */
+.kt-qa-root { position: fixed; inset: 0; z-index: 100; }
+.kt-qa-dim { position: absolute; inset: 0; background: var(--dim); opacity: 0; }
+.kt-qa-host { position: absolute; left: 0; right: 0; bottom: 0; will-change: transform; }
+/* закрыто: поле есть (iPhone поднимает клавиатуру только от фокуса в уже готовое поле), но его не видно и не нажать.
+   Место панели в раскладке то же, что у открытой; к верху экрана её поднимает сдвиг слоя (QuickAddHost) */
+.kt-qa-root.is-hidden { opacity: 0; pointer-events: none; z-index: -1; }
+
+/* ---------- табло: поле 1–4 строки + «⋯» ---------- */
+.kt-qa-board { display: flex; align-items: flex-start; gap: 4px; padding: 0 8px 0 20px; }
+.kt-qa-text { position: relative; flex: 1; min-width: 0; }
+.kt-qa-mirror,
+.kt-qa-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  font: 600 21px/28px var(--kt-font);
+  letter-spacing: -0.016em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.kt-qa-mirror { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
+.kt-qa-mirror mark {
+  color: transparent;
+  background: repeating-linear-gradient(90deg, var(--mark) 0 2px, transparent 2px 6px) 0 100% / auto 5px repeat-x;
+  padding-bottom: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.kt-qa-input {
+  position: relative;
+  display: block;
+  height: 44px;
+  max-height: 128px;
+  resize: none;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--mark);
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-qa-input::-webkit-scrollbar { display: none; }
+.kt-qa-input::placeholder { color: var(--ink-2); font-weight: 450; opacity: 1; }
+.kt-qa-more {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.kt-qa-more:focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
+.kt-qa-more[aria-expanded='true'] { background: var(--well); }
+
+/* ---------- строка следующего шага ---------- */
+.kt-qa-step { height: 56px; display: flex; align-items: center; --kt-row-pad: 16px; }
+.kt-qa-step > * { flex: 1; min-width: 0; }
+
+/* ---------- сфера слушает ---------- */
+.kt-qa.is-listening .kt-dock-orb .orb-swirl { animation-duration: 3s; }
+.kt-qa.is-listening .kt-dock-orb .orb-s2 { animation-duration: 2.2s; }
+.kt-qa.is-listening .kt-dock-orb .orb-core { animation-duration: 1.1s; }
+
+/* ---------- строка ввода в списке (SmartInput): одна строка, распознанное — риски, под ней «когда» и «Подробнее…» ---------- */
+.kt-qi { display: flex; flex-direction: column; gap: 4px; }
+.kt-qi-field { position: relative; border-radius: var(--kt-r-field); background: var(--panel); }
+.kt-qi-mirror,
+.kt-qi-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  font: 500 16px/48px var(--kt-font);
+  letter-spacing: 0;
+  white-space: pre;
+}
+.kt-qi-mirror { position: absolute; inset: 0; overflow: hidden; color: transparent; pointer-events: none; }
+.kt-qi-mirror mark {
+  color: transparent;
+  background: repeating-linear-gradient(90deg, var(--mark) 0 2px, transparent 2px 6px) 0 calc(50% + 12px) / auto 4px repeat-x;
+}
+.kt-qi-input {
+  position: relative;
+  display: block;
+  border-radius: inherit;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--mark);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.kt-qi-input::placeholder { color: var(--ink-2); opacity: 1; }
+.kt-qi-input:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+/* «Подробнее…» закреплено справа; уезжающие чипы уходят под него в цвет фона страницы */
+.kt-qi-row { --kt-row-bg: var(--bg, var(--panel)); }
+/* в квадранте матрицы — без подложки, текст по краю названий задач */
+.tk-quad-add .kt-qi-field { background: none; }
+.tk-quad-add :is(.kt-qi-mirror, .kt-qi-input) { padding-left: 50px; }
+.tk-quad-add .kt-qi-row { --kt-row-bg: var(--surface, var(--panel)); padding: 0 8px 6px 42px; }
+
+@media (min-width: 700px) {
+  .kt-qa-host { left: 50%; right: auto; bottom: auto; top: 11vh; width: 432px; margin-left: -216px; }
+}
+@media (hover: hover) {
+  .kt-qa-more:hover { background: var(--well); }
+}

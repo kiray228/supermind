@@ -10,6 +10,8 @@ import { todayYmd } from '../../utils/mapTasks';
 import { fullDate, sortedAreas, weakestAreas, wheelAverage, wheelDue, wheelSorted, type GoalsData, type LifeArea, type WheelSnapshot } from '../model';
 import { deleteWheel, saveWheel, setGoalsPrefs } from '../store';
 import { Sheet } from './parts';
+import { Slider } from '../../ui/kit/Slider';
+import { Field } from '../../ui/kit/Field';
 
 const CX = 150;
 const R = 118;
@@ -236,43 +238,39 @@ function RateModal({ areas, initial, onClose, onSaved }: { areas: LifeArea[]; in
   const [scores, setScores] = useState<Record<string, number>>(() => Object.fromEntries(areas.map((a) => [a.id, initial?.scores[a.id] ?? 5])));
   // сегодня уже оценивали — заметка той оценки (новая оценка в тот же день заменяет прежнюю)
   const [note, setNote] = useState(() => (initial && initial.date === todayYmd() ? (initial.note ?? '') : ''));
+  const [first] = useState(() => JSON.stringify(scores));
+  const [firstNote] = useState(note);
   const save = () => {
     if (saveWheel(scores, note.trim())) toast(t('Оценка сохранена'));
     onSaved();
   };
   return (
-    <Sheet onClose={onClose} title={t('Оцените сферы жизни')} className="gl-rate">
-      <div className="small muted gl-rate-hint">{t('Насколько вы довольны каждой сферой сейчас? 1 — совсем плохо, 10 — идеально.')}</div>
+    <Sheet
+      onClose={onClose}
+      title={t('Оцените сферы жизни')}
+      className="gl-rate"
+      size="tall"
+      width={520}
+      dirty={JSON.stringify(scores) !== first || note !== firstNote}
+      onSave={save}
+      primary={{ label: t('Сохранить'), onClick: save }}
+    >
+      <div className="gl-rate-hint">{t('Насколько вы довольны каждой сферой сейчас? 1 — совсем плохо, 10 — идеально.')}</div>
       <div className="gl-rate-list">
         {areas.map((a) => (
           <div key={a.id} className="gl-rate-row" style={{ '--c': a.color } as CSSProperties}>
-            <div className="row">
-              <span className="grow small">
+            <div className="gl-rate-top">
+              <span className="grow">
                 {a.emoji} {a.name}
               </span>
               <b className="gl-rate-val">{scores[a.id]}</b>
             </div>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              step={1}
-              value={scores[a.id]}
-              onChange={(e) => setScores({ ...scores, [a.id]: Number(e.target.value) })}
-              aria-label={a.name}
-            />
+            <Slider label={a.name} value={scores[a.id]} min={1} max={10} step={1} ticks={10} onChange={(v) => setScores((x) => ({ ...x, [a.id]: v }))} />
           </div>
         ))}
       </div>
-      <label className="label">{t('Заметка')}</label>
-      <input className="input" value={note} placeholder={t('Что сейчас влияет на баланс?')} onChange={(e) => setNote(e.target.value)} />
-      <div className="modal-actions">
-        <button className="btn btn-ghost" onClick={onClose}>
-          {t('Отмена')}
-        </button>
-        <button className="btn btn-primary" onClick={save}>
-          {t('Сохранить')}
-        </button>
+      <div className="gl-rate-note">
+        <Field label={t('Заметка')} value={note} placeholder={t('Что сейчас влияет на баланс?')} onChange={setNote} />
       </div>
     </Sheet>
   );

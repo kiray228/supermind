@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../../i18n/index';
+import { moveAround } from '../../ui/motion/listMove';
 
 const KEY = 'sm-swipe-hint';
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -28,8 +29,8 @@ const subscribe = (f: () => void) => {
   };
 };
 
-/** Свайп освоен (или «Понятно») — больше не показывать */
-export function hideSwipeHint() {
+/** Свайп освоен (или «Понятно») — больше не показывать. now — список меняется прямо сейчас, двинется всё вместе */
+export function hideSwipeHint(now = false) {
   if (seen) return;
   seen = true;
   try {
@@ -37,7 +38,9 @@ export function hideSwipeHint() {
   } catch {
     /* хранилище недоступно — до перезапуска */
   }
-  emit();
+  if (now) emit();
+  // после текущего рендера: список сходится плавно
+  else queueMicrotask(() => moveAround([document.querySelector('.tkd-hint')], emit));
 }
 
 /** skip — у повторяющейся задачи свайп влево пропускает только этот повтор */
@@ -58,7 +61,7 @@ export function SwipeHint({ skip }: { skip: boolean }) {
   return (
     <div className="tkd-hint" role="note">
       <span>{skip ? t('Смахните вправо — готово, влево — пропустить') : t('Смахните вправо — готово, влево — удалить')}</span>
-      <button type="button" onClick={hideSwipeHint}>
+      <button type="button" onClick={() => hideSwipeHint()}>
         {t('Понятно')}
       </button>
     </div>

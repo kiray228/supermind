@@ -1,6 +1,8 @@
 /** «Текст с фото»: выбрать или снять фото → распознанный текст для проверки → новая заметка, вставка в заметку или копия */
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Copy, Images, Loader2, ScanText, ShieldCheck, StickyNote, TextCursorInput } from 'lucide-react';
+import { Camera, ChevronLeft, Copy, Images, Loader2, ScanText, ShieldCheck, StickyNote, TextCursorInput } from 'lucide-react';
+import { Sheet } from '../../ui/sheet/Sheet';
+import { Switch } from '../../ui/kit/Switch';
 import { toast } from '../../store/appStore';
 import { isNative } from '../../platform';
 import { t } from '../../i18n/index';
@@ -56,13 +58,6 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
     ac.current?.abort();
     onClose();
   };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   /** Распознать готовые снимки (data URL) по очереди */
   const run = async (pics: string[]) => {
@@ -179,10 +174,21 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
   const big = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: 'auto', padding: '14px 6px', whiteSpace: 'normal', lineHeight: 1.2 } as const;
 
   return (
-    // z-index ниже окон подтверждения (100): окно согласия на ИИ должно быть поверх
-    <div className="modal-backdrop" style={{ zIndex: 99 }} onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal" style={{ width: 'min(520px,100%)' }} role="dialog" aria-label={t('Текст с фото')}>
-        <h2>{t('Текст с фото')}</h2>
+    // окно согласия на ИИ открывается позже — и встаёт поверх этого
+    <Sheet
+      title={t('Текст с фото')}
+      onClose={close}
+      width={520}
+      className="ocr-sheet"
+      dirty={stage === 'review' && !!text.trim()}
+      lead={
+        stage === 'review' && (
+          <button type="button" className="icon-btn ocr-back" onClick={() => setStage('pick')} aria-label={t('Другое фото')} title={t('Другое фото')}>
+            <ChevronLeft size={22} />
+          </button>
+        )
+      }
+    >
         {stage === 'pick' && (
           <>
             <p className="muted" style={{ margin: '6px 0 0' }}>
@@ -232,8 +238,9 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
             </div>
             <textarea className="textarea" style={{ marginTop: 12, minHeight: 200 }} rows={10} value={text} onChange={(e) => setText(e.target.value)} aria-label={t('Распознанный текст')} />
             {images.length > 0 && (
-              <label className="small" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                <input type="checkbox" checked={attach} onChange={(e) => setAttach(e.target.checked)} /> {t('Добавить фото в заметку')}
+              <label className="ocr-switch">
+                <span className="grow">{t('Добавить фото в заметку')}</span>
+                <Switch checked={attach} onChange={setAttach} />
               </label>
             )}
             <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
@@ -254,17 +261,6 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
             </div>
           </>
         )}
-        <div className="modal-actions" style={{ marginTop: 10 }}>
-          {stage === 'review' && (
-            <button className="btn btn-ghost" onClick={() => setStage('pick')}>
-              {t('Другое фото')}
-            </button>
-          )}
-          <button className="btn btn-ghost" onClick={close}>
-            {t('Отмена')}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

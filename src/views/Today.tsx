@@ -2,7 +2,7 @@
  * «Сегодня» — главный экран телефона: календарь с планом выбранного дня, «Сейчас» с фокусом, привычки дня и деньги за день.
  * Блоки открывают свой раздел целиком (календарь, привычки, финансы, задачи).
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Plant, Play, Wallet } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
@@ -85,6 +85,7 @@ export default function Today() {
   const { newcomer, card } = useFirstSteps();
   const [dayEmpty, setDayEmpty] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
   const noHabits = !!planner && activeHabits(planner.habits).length === 0;
   // черновики заранее (если включены в настройках) — когда задачи загрузились
   useEffect(() => {
@@ -101,8 +102,9 @@ export default function Today() {
         </button>
       </div>
       <div className="page-body">
-        <div className="td-wrap">
+        <div className="td-wrap" ref={wrap}>
           <CalendarCard
+            around={wrap}
             today={today}
             tasks={tasks}
             onEmpty={setDayEmpty}
@@ -156,7 +158,7 @@ function Starter({ today, withHabit }: { today: string; withHabit: boolean }) {
   return (
     <div className="td-start">
       <p>{t('На сегодня задач нет. С чего начнём?')}</p>
-      <button className="btn btn-primary" onClick={() => openQuickAdd({ date: today })}>
+      <button className="btn btn-primary" onClick={() => openQuickAdd({ hintDate: today })}>
         <CheckCircle size={19} weight="bold" /> {t('Добавить задачу')}
       </button>
       {withHabit && (

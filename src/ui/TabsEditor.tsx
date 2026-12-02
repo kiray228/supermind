@@ -1,16 +1,19 @@
 /** Настройка нижней панели телефона: какие три раздела в ней стоят и в каком порядке («Ещё» — всегда) */
 import { Fragment, useState } from 'react';
-import { CaretLeft, Check, DotsThreeCircle, Microphone, X } from '@phosphor-icons/react';
+import { CaretLeft, Check, DotsThreeCircle, Microphone } from '@phosphor-icons/react';
 import { toast, useApp } from '../store/appStore';
 import { DEFAULT_TABS, TAB_BLOCKS, TAB_INFO, TAB_SLOTS, type TabBlock } from '../store/phoneNav';
 import { IconTile } from './icons';
+import { Sheet } from './sheet/Sheet';
 import { tabIcon } from './tabIcons';
 import { t } from '../i18n/index';
 import './tabs-editor.css';
 
 export function TabsEditor({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState<TabBlock[]>(() => useApp.getState().tabs);
+  const [first] = useState(sel);
   const left = TAB_SLOTS - sel.length;
+  const changed = !same(sel, first);
 
   // по свежему состоянию: несколько быстрых нажатий подряд не теряются
   const toggle = (tab: TabBlock) => {
@@ -32,14 +35,27 @@ export function TabsEditor({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal te-modal" role="dialog" aria-modal="true" aria-label={t('Нижняя панель')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row te-head">
-          <h2 className="grow">{t('Нижняя панель')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Нижняя панель')}
+      onClose={onClose}
+      width={480}
+      className="te-modal"
+      dirty={changed && left === 0}
+      onSave={save}
+      secondary={{ label: t('По умолчанию'), onClick: () => setSel(DEFAULT_TABS), disabled: same(sel, DEFAULT_TABS) }}
+      primary={{
+        label:
+          left > 0 ? (
+            t('Выберите ещё {n}', { n: left })
+          ) : (
+            <>
+              <Check size={16} weight="bold" aria-hidden="true" /> {t('Готово')}
+            </>
+          ),
+        onClick: save,
+        disabled: left > 0,
+      }}
+    >
         <p className="te-text">{t('Выберите {n} раздела, которыми пользуетесь чаще всего. Остальные будут в «Ещё».', { n: TAB_SLOTS })}</p>
 
         <div className="te-bar" aria-label={t('Как будет выглядеть панель')}>
@@ -86,23 +102,11 @@ export function TabsEditor({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-
-        <div className="modal-actions te-actions">
-          <button className="btn btn-ghost" onClick={() => setSel(DEFAULT_TABS)}>
-            {t('По умолчанию')}
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={left > 0}>
-            {left > 0 ? t('Выберите ещё {n}', { n: left }) : (
-              <>
-                <Check size={16} weight="bold" /> {t('Готово')}
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
+
+const same = (a: TabBlock[], b: TabBlock[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 function TabIco({ id }: { id: TabBlock }) {
   const I = tabIcon(id);

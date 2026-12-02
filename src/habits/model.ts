@@ -541,6 +541,13 @@ function countScheduledDone(days: Days, h: Habit, from: string, to: string): num
 }
 
 /** Всего дней с выполнением */
+/** Дни, где у привычки есть след: отметка, счётчик или пропуск */
+export function historyDays(days: Days, h: Habit): number {
+  let n = 0;
+  for (const d of Object.values(days)) if (d.habits?.includes(h.id) || (d.habitCounts?.[h.id] ?? 0) > 0 || d.skipped?.includes(h.id)) n++;
+  return n;
+}
+
 export function totalDone(days: Days, h: Habit): number {
   let n = 0;
   for (const k of Object.keys(days)) if (doneOn(days, h, k)) n++;

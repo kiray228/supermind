@@ -1,50 +1,72 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+/**
+ * Окно задачи (design-final §6): неподвижная шапка (список, «Сохранено», «⋯», «×») → кружок и название →
+ * строка «когда» (месяц или лента раскрываются на месте) → одна прокрутка: «Сделать с ИИ», подзадачи-ветка,
+ * заметки, повтор итогом, связи, история → неподвижный низ: док Важно · Куда · Теги + «Выполнить».
+ * Всё сохраняется само («Сохранено»). Удаление — из «⋯», без вопроса, с тостом «Вернуть».
+ * Телефон — лист почти во весь экран, компьютер — окно 520 по центру.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
-  Bell,
-  CalendarDays,
+  ArrowCounterClockwise,
+  ArrowElbowLeftUp,
   CalendarPlus,
+  CaretRight,
+  Check,
   Copy,
-  LayoutTemplate,
-  CornerLeftUp,
-  SquareArrowOutUpRight,
-  Flag,
-  GripVertical,
-  MoreHorizontal,
-  Network,
-  Pin,
-  Plus,
+  DotsThree,
+  Graph,
+  Layout,
+  NotePencil,
+  Prohibit,
+  PushPin,
   Repeat,
-  Sparkles,
-  Tag,
+  Sparkle,
   Timer,
-  Trash2,
-  X,
-  Ban,
-  Undo2,
-  NotebookPen,
-} from 'lucide-react';
+  Trash,
+} from '@phosphor-icons/react';
 import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';
 import { openDoc } from '../../actions';
-import { isOverdue, repeatLabel, reminderLabel, whenLabel, type ChecklistItem, type Priority, type TaskItem } from '../model';
-import { allTags, childTasks, promoteChecklistItem, updateChecklist, duplicateTask, openTask, purgeTask, restoreTask, setWontDo, toggleDone, trashTask, updateTask, useTasks } from '../store';
+import { isOverdue, whenLabel, type ChecklistItem, type TaskItem } from '../model';
+import {
+  childTasks,
+  duplicateTask,
+  getTask,
+  openTask,
+  promoteChecklistItem,
+  purgeTask,
+  restoreTask,
+  setWontDo,
+  toggleDone,
+  trashTask,
+  updateChecklist,
+  updateTask,
+  useTasks,
+} from '../store';
 import { addTaskToCalendar, askNotifyIfNeeded } from '../sync';
 import { saveTaskTemplate } from '../templates';
+import { busyIntervals, clearDate, draftOf, draftWhen, whenCtx, WHEN_KEYS, type WhenDraft } from '../when';
 import { askText } from '../../ui/dialogs';
-import { useSheetMotion } from '../../ui/sheetMotion';
-import { DatePicker } from './DatePicker';
-import { TaskCheck } from './TaskRow';
-import { Popover } from './Popover';
+import { hapticSelection, hapticSuccess } from '../../ui/haptics';
+import { Sheet } from '../../ui/sheet/Sheet';
+import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
+import { usePress } from '../../ui/kit/usePress';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
-import './tasks.css';
 import { RelatedNotes } from '../../notes/ui/RelatedNotes';
 import { itemId } from '../../notes/brainDocs';
 import { openAiDo } from '../aiDoState';
 import { openAiNote } from '../aiRun';
 import { Orb } from '../../voice/Orb';
-import './aido.css';
+import { WhenRow, type WhenSlot } from './detail/WhenRow';
+import { Subtasks } from './detail/Subtasks';
+import { DetailDock, type DockPage } from './detail/DetailDock';
+import { ListPage } from './pages/ListPage';
+import { PriorityPage } from './pages/PriorityPage';
+import { TagsPage } from './pages/TagsPage';
+import { repEnd, repShort } from './when/timeWords';
+import './detail/detail.css';
 
 /** Окно задачи поверх любого раздела */
 export function TaskDetailHost() {
@@ -54,66 +76,87 @@ export function TaskDetailHost() {
   return <TaskDetail key={id} task={task} onClose={() => openTask(null)} />;
 }
 
-const PRIORITIES: { p: Priority; label: string; color: string }[] = [
-  { p: 1, label: t('Высокий'), color: PRIORITY_META[1].color },
-  { p: 2, label: t('Средний'), color: PRIORITY_META[2].color },
-  { p: 3, label: t('Низкий'), color: PRIORITY_META[3].color },
-  { p: 0, label: t('Без приоритета'), color: 'var(--text-3)' },
-];
+/** Название и заметки пишутся сами — через столько после последней буквы, мс */
+const SAVE_MS = 700;
+
+const whenKey = (x: Partial<TaskItem> | undefined) => JSON.stringify(WHEN_KEYS.map((k) => x?.[k] ?? null));
+const stamp = (ms: number) => fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () => void }) {
   const data = useTasks((s) => s.data)!;
+  const ctx = useMemo(() => whenCtx(data.prefs), [data.prefs]);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
-  const [picking, setPicking] = useState(false);
-  const [menu, setMenu] = useState<'more' | 'prio' | null>(null);
-  const prioRef = useRef<HTMLButtonElement>(null);
+  const [slot, setSlot] = useState<WhenSlot>(null);
+  const [page, setPage] = useState<DockPage>(null);
+  const [menu, setMenu] = useState(false);
+  const [flash, setFlash] = useState(0);
   const moreRef = useRef<HTMLButtonElement>(null);
-  const [tagInput, setTagInput] = useState('');
-  const [aiBusy, setAiBusy] = useState(false);
+  const rest = useRef<HTMLDivElement>(null);
   const latest = useRef({ title, notes, task });
-  latest.current = { title, notes, task };
+  useLayoutEffect(() => {
+    latest.current = { title, notes, task };
+  });
 
-  // несохранённые название и описание записываются при закрытии окна
-  useEffect(
-    () => () => {
-      const { title: ti, notes: n, task: tk } = latest.current;
-      const patch: Partial<TaskItem> = {};
-      if (ti.trim() && ti.trim() !== tk.title) patch.title = ti.trim();
-      if (n !== (tk.notes ?? '')) patch.notes = n || undefined;
-      if (Object.keys(patch).length) updateTask(tk.id, patch);
-    },
-    [],
-  );
+  // «когда» — черновик окна (в нём то, чего нет в задаче: время до «весь день», прежнее до «Без даты»)
+  const [draft, setDraft] = useState<WhenDraft>(() => draftOf(task));
+  const [known, setKnown] = useState(() => whenKey(task));
+  const outside = whenKey(task);
+  if (outside !== known) {
+    // задачу поменяли не здесь (синхронизация, другое окно, «Выполнить» у повтора) — черновик заново
+    setKnown(outside);
+    setDraft(draftOf(task));
+  }
 
-  // подзадача и тег записываются, когда курсор уходит из поля: при закрытии — тоже (крестик, фон, «назад», смахивание)
+  const saved = () => setFlash((n) => n + 1);
+  const save = (p: Partial<TaskItem>) => {
+    updateTask(task.id, p);
+    saved();
+  };
+
+  // название и заметки пишутся сами; при закрытии — то, что не успело
+  const commit = () => {
+    const { title: ti, notes: n, task: tk } = latest.current;
+    const patch: Partial<TaskItem> = {};
+    if (ti.trim() && ti.trim() !== tk.title) patch.title = ti.trim();
+    if (n !== (tk.notes ?? '')) patch.notes = n || undefined;
+    if (!Object.keys(patch).length) return false;
+    updateTask(tk.id, patch);
+    return true;
+  };
+  useEffect(() => {
+    const id = setTimeout(() => commit() && saved(), SAVE_MS);
+    return () => clearTimeout(id);
+  }, [title, notes]);
+  useEffect(() => () => void commit(), []);
+
+  const changeWhen = (next: WhenDraft) => {
+    setDraft(next);
+    const w = draftWhen(next);
+    updateTask(task.id, w);
+    setKnown(whenKey(getTask(task.id)));
+    saved();
+    if (w.date && w.reminders.length && todayYmd() <= w.date) void askNotifyIfNeeded();
+  };
+
+  // строка или поле, в котором курсор, записывается при уходе курсора — и при закрытии тоже
   const onClose = () => {
     const el = document.activeElement;
-    if (el instanceof HTMLElement && el.closest('.td-backdrop')) el.blur();
+    if (el instanceof HTMLElement && el.closest('.tdx')) el.blur();
     closeNow();
   };
-  const backdrop = useSheetMotion<HTMLDivElement>(onClose);
 
-  const save = (p: Partial<TaskItem>) => updateTask(task.id, p);
-  const commitTitle = () => title.trim() && title.trim() !== task.title && save({ title: title.trim() });
-  const commitNotes = () => notes !== (task.notes ?? '') && save({ notes: notes || undefined });
-
-  const setChecklist = (fn: (c: ChecklistItem[]) => ChecklistItem[]) => updateChecklist(task.id, fn);
-  const children = childTasks(data, task.id);
-  const parent = task.parentId ? data.tasks.find((t) => t.id === task.parentId && !t.deleted) : undefined;
-  const list = data.lists.find((l) => l.id === task.listId);
-  const pc = task.priority ? PRIORITY_META[task.priority] : undefined;
-  const overdue = isOverdue(task);
-  const tags = allTags(data).filter((g) => !task.tags.includes(g) && g.toLowerCase().includes(tagInput.toLowerCase().replace(/^#/, '')));
-
-  const addTag = (g: string) => {
-    const v = g.trim().replace(/^#/, '').replace(/\s+/g, '_');
-    if (v && !task.tags.includes(v)) save({ tags: [...task.tags, v] });
-    setTagInput('');
+  const setChecklist = (fn: (c: ChecklistItem[]) => ChecklistItem[]) => {
+    updateChecklist(task.id, fn);
+    saved();
   };
+  const children = childTasks(data, task.id);
+  const parent = task.parentId ? data.tasks.find((x) => x.id === task.parentId && !x.deleted) : undefined;
+  const list = data.lists.find((l) => l.id === task.listId);
+  const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id }), [data.tasks, draft.date, ctx.today, task.id]);
+  const closed = task.done || task.wontDo;
 
   const aiSplit = async () => {
-    setAiBusy(true);
     try {
       const { streamText } = await import('../../ai/claude');
       const r = await streamText({
@@ -130,8 +173,6 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
       toast(t('Добавлено подзадач: {n}', { n: steps.length }));
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
-    } finally {
-      setAiBusy(false);
     }
   };
 
@@ -148,419 +189,301 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
     }
   };
 
-  return (
-    <div ref={backdrop} className="modal-backdrop td-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        className="modal td-modal shm-grab"
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      >
-        {/* верхняя строка: выполнено, дата, приоритет, меню */}
-        <div className="td-top" data-sheet-head>
-          <TaskCheck task={task} onToggle={() => toggleDone(task.id)} />
-          <button className={`td-when${overdue ? ' overdue' : ''}${task.date ? ' set' : ''}`} onClick={() => setPicking(true)}>
-            <CalendarDays size={16} />
-            <span className="ellipsis">{task.date ? whenLabel(task) : t('Дата и напоминание')}</span>
-            {task.repeat && <Repeat size={13} />}
-            {task.date && task.reminders.length > 0 && <Bell size={13} />}
-          </button>
-          <div className="grow" />
-          <div className="td-pop-anchor">
-            <button ref={prioRef} className="icon-btn" onClick={() => setMenu(menu === 'prio' ? null : 'prio')} aria-label={t('Приоритет')} style={pc ? { color: pc.color } : undefined}>
-              <Flag fill={pc ? pc.color : 'none'} />
-            </button>
-            {menu === 'prio' && (
-              <Popover anchor={prioRef} align="right" onClose={() => setMenu(null)}>
-                {PRIORITIES.map((p) => (
-                  <button
-                    key={p.p}
-                    className={task.priority === p.p ? 'active' : ''}
-                    onClick={() => {
-                      save({ priority: p.p });
-                      setMenu(null);
-                    }}
-                  >
-                    <Flag size={16} color={p.color} fill={p.p ? p.color : 'none'} /> {p.label}
-                  </button>
-                ))}
-              </Popover>
-            )}
-          </div>
-          <div className="td-pop-anchor">
-            <button ref={moreRef} className="icon-btn" onClick={() => setMenu(menu === 'more' ? null : 'more')} aria-label={t('Ещё')}>
-              <MoreHorizontal />
-            </button>
-            {menu === 'more' && (
-              <Popover anchor={moreRef} align="right" onClose={() => setMenu(null)}>
-                <button onClick={() => (setMenu(null), void addTaskToCalendar(task))}>
-                  <CalendarPlus size={16} /> {t('Добавить в календарь телефона')}
-                </button>
-                <button onClick={() => (setMenu(null), void startFocus())}>
-                  <Timer size={16} /> {t('Начать фокус (помодоро)')}
-                </button>
-                <button onClick={() => (setMenu(null), void aiSplit())} disabled={aiBusy}>
-                  <Sparkles size={16} /> {t('ИИ: разбить на подзадачи')}
-                </button>
-                <button onClick={() => (setMenu(null), save({ pinned: !task.pinned || undefined }))}>
-                  <Pin size={16} /> {task.pinned ? t('Открепить') : t('Закрепить сверху')}
-                </button>
-                <button
-                  onClick={() => {
-                    setMenu(null);
-                    const c = duplicateTask(task.id);
-                    if (c) openTask(c.id);
-                  }}
-                >
-                  <Copy size={16} /> {t('Дублировать')}
-                </button>
-                <button
-                  onClick={async () => {
-                    setMenu(null);
-                    const name = await askText(t('Сохранить как шаблон'), { value: task.title, message: t('Название, описание, чек-лист, теги и время — для похожих задач. Новая задача по шаблону: «Задачи» → «⋯» → «Из шаблона…».') });
-                    if (name?.trim() && saveTaskTemplate(task.id, name)) toast(t('Шаблон «{name}» сохранён', { name: name.trim() }));
-                  }}
-                >
-                  <LayoutTemplate size={16} /> {t('Сохранить как шаблон')}
-                </button>
-                {!task.done && !task.wontDo && (
-                  <button onClick={() => (setMenu(null), setWontDo(task.id))}>
-                    <Ban size={16} /> {t('Не буду делать')}
-                  </button>
-                )}
-                {task.source && (
-                  <button onClick={() => (onClose(), void openDoc(task.source!.docId, task.source!.topicId))}>
-                    <Network size={16} /> {t('Открыть в карте')}
-                  </button>
-                )}
-                <div className="sep" />
-                {task.deleted ? (
-                  <>
-                    <button onClick={() => (setMenu(null), restoreTask(task.id))}>
-                      <Undo2 size={16} /> {t('Восстановить')}
-                    </button>
-                    <button className="danger" onClick={() => (onClose(), purgeTask(task.id))}>
-                      <Trash2 size={16} /> {t('Удалить навсегда')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    className="danger"
-                    onClick={() => {
-                      onClose();
-                      trashTask(task.id);
-                      toast(t('Задача удалена'), { label: t('Вернуть'), run: () => restoreTask(task.id) });
-                    }}
-                  >
-                    <Trash2 size={16} /> {t('Удалить')}
-                  </button>
-                )}
-              </Popover>
-            )}
-          </div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
+  const remove = () => {
+    onClose();
+    trashTask(task.id);
+    toast(t('Задача удалена'), { label: t('Вернуть'), run: () => restoreTask(task.id) });
+  };
 
+  // главная кнопка дока
+  const action = task.deleted
+    ? { label: t('Восстановить'), onClick: () => (hapticSelection(), restoreTask(task.id)) }
+    : closed
+      ? { label: t('Вернуть'), onClick: () => (hapticSelection(), toggleDone(task.id)) }
+      : {
+          label: t('Выполнить'),
+          onClick: () => {
+            hapticSuccess();
+            commit();
+            onClose();
+            toggleDone(task.id);
+          },
+        };
+
+  const pages = {
+    prio: <PriorityPage value={task.priority} onChange={(p) => save({ priority: p })} />,
+    list: (
+      <ListPage
+        value={task.listId}
+        onChange={(id) => {
+          save({ listId: id });
+          setPage(null);
+        }}
+      />
+    ),
+    tags: <TagsPage value={task.tags} onChange={(tags) => save({ tags })} />,
+  };
+
+  return (
+    <Sheet
+      onClose={onClose}
+      size="tall"
+      width={520}
+      className="tdx"
+      label={task.title || t('Задача')}
+      // Escape и «назад»: сначала свернуть месяц/ленту или страницу дока, потом уже закрыть окно
+      back={() => {
+        if (slot) setSlot(null);
+        else if (page) setPage(null);
+        else return false;
+        return true;
+      }}
+      head={
+        <button type="button" className="tdx-crumb" onClick={() => setPage(page === 'list' ? null : 'list')} aria-label={`${t('Список')}: ${list?.name ?? ''}`}>
+          <u style={{ background: list?.color ?? 'var(--ink-3)' }} aria-hidden="true" />
+          <span>{list ? (list.emoji ? `${list.emoji} ${list.name}` : list.name) : t('Входящие')}</span>
+        </button>
+      }
+      trail={
+        <>
+          <Saved n={flash} />
+          <button ref={moreRef} type="button" className="icon-btn tdx-ib" aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <DotsThree weight="bold" />
+          </button>
+        </>
+      }
+      foot={<DetailDock task={task} list={list} page={page} onPage={setPage} pages={pages} action={action} />}
+    >
+      <div className="tdx-in">
         {(task.deleted || task.wontDo) && (
-          <div className="td-banner">
+          <div className="tdx-banner" role="status">
             {task.deleted ? t('Задача в корзине') : t('Отмечено «Не буду делать»')}
-            <button className="btn btn-sm" onClick={() => (task.deleted ? restoreTask(task.id) : toggleDone(task.id))}>
+            <button type="button" className="tdx-banner-btn" onClick={() => (task.deleted ? restoreTask(task.id) : toggleDone(task.id))}>
               {t('Вернуть')}
             </button>
           </div>
         )}
 
-        <AutoText
-          className={`td-title${task.done ? ' done' : ''}`}
-          value={title}
-          placeholder={t('Что нужно сделать?')}
-          onChange={setTitle}
-          onBlur={commitTitle}
-          onEnter={commitTitle}
-        />
-        <AutoText className="td-notes" value={notes} placeholder={t('Описание, заметки, ссылки…')} onChange={setNotes} onBlur={commitNotes} multiline />
-
-        {/* ИИ делает задачу за человека: результат — в заметку, привязанную к задаче */}
-        {!task.deleted && (
-          <div className="td-ai">
-            {!task.done && (
-              <button className="td-ai-btn" onClick={() => (commitNotes(), openAiDo(task.id))}>
-                <Orb size={26} />
-                {t('Сделать с ИИ')}
-              </button>
-            )}
-            {task.aiNoteId && (
-              <button className="td-ai-btn ghost" onClick={() => void openAiNote(task.aiNoteId!)}>
-                <NotebookPen size={16} /> {t('Результат ИИ')}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* подзадачи */}
-        <div className="td-section">
-          {task.checklist.length > 0 && (
-            <div className="td-progress">
-              <span style={{ width: `${(task.checklist.filter((c) => c.done).length / task.checklist.length) * 100}%` }} />
-            </div>
-          )}
-          {task.checklist.map((c, i) => (
-            <ChecklistRow
-              key={c.id}
-              item={c}
-              onChange={(p) => setChecklist((all) => all.map((x) => (x.id === c.id ? { ...x, ...p } : x)))}
-              onDelete={() => setChecklist((all) => all.filter((x) => x.id !== c.id))}
-              onPromote={() => {
-                const n = promoteChecklistItem(task.id, c.id);
-                if (n) toast(t('«{title}» — теперь отдельная задача', { title: n.title }), { label: t('Открыть'), run: () => openTask(n.id) });
-              }}
-              onEnter={() => {
-                const n = { id: uid(), text: '', done: false };
-                setChecklist((all) => [...all.slice(0, i + 1), n, ...all.slice(i + 1)]);
-                setTimeout(() => document.querySelector<HTMLInputElement>(`[data-ck="${n.id}"]`)?.focus(), 30);
-              }}
-              onMove={(dir) =>
-                setChecklist((all) => {
-                  const j = i + dir;
-                  if (j < 0 || j >= all.length) return all;
-                  const a = [...all];
-                  [a[i], a[j]] = [a[j], a[i]];
-                  return a;
-                })
-              }
-            />
-          ))}
-          <AddLine
-            placeholder={t('Добавить подзадачу')}
-            onAdd={(text) => setChecklist((all) => [...all, { id: uid(), text, done: false }])}
-          />
-          {children.length > 0 && (
-            <div className="td-children">
-              <div className="td-children-h">{t('Отдельные задачи')}</div>
-              {children.map((c) => (
-                <div key={c.id} className={`td-child${c.done ? ' done' : ''}`}>
-                  <TaskCheck task={c} onToggle={() => toggleDone(c.id)} />
-                  <button className="td-child-title ellipsis" onClick={() => openTask(c.id)}>
-                    {c.title || t('Без названия')}
-                  </button>
-                  {c.date && <span className={`td-child-when${isOverdue(c) ? ' overdue' : ''}`}>{whenLabel(c, todayYmd())}</span>}
-                </div>
-              ))}
-            </div>
-          )}
-          {parent && (
-            <button className="td-parent" onClick={() => openTask(parent.id)}>
-              <CornerLeftUp size={14} /> {t('Из задачи «{title}»', { title: parent.title || t('Без названия') })}
-            </button>
-          )}
+        <div className="tdx-tt">
+          <DoneRing task={task} />
+          <AutoText className={'tdx-title' + (closed ? ' is-done' : '')} value={title} placeholder={t('Что нужно сделать?')} label={t('Название задачи')} onChange={setTitle} onEnter={() => commit() && saved()} />
         </div>
 
-        {/* параметры */}
-        <div className="td-props">
-          <label className="td-prop">
-            <span className="td-prop-label">{t('Список')}</span>
-            <span className="td-list-dot" style={{ background: list?.color }} />
-            <select className="td-select" value={task.listId} onChange={(e) => save({ listId: e.target.value })}>
-              {data.lists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.emoji ? l.emoji + ' ' : ''}
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        <WhenRow
+          draft={draft}
+          ctx={ctx}
+          slot={slot}
+          onSlot={(s) => {
+            setSlot(s);
+            if (s) setPage(null);
+          }}
+          onChange={changeWhen}
+          onClear={() => changeWhen(clearDate(draft))}
+          busy={busy}
+          overdue={isOverdue(task)}
+          rest={rest}
+        />
 
-          <div className="td-prop td-tags">
-            <span className="td-prop-label">
-              <Tag size={14} /> {t('Теги')}
-            </span>
-            {task.tags.map((g) => (
-              <span key={g} className="tk-tag big" style={data.tagColors[g] ? ({ '--tc': data.tagColors[g] } as CSSProperties) : undefined}>
-                #{g}
-                <button onClick={() => save({ tags: task.tags.filter((x) => x !== g) })} aria-label={t('Убрать тег')}>
-                  <X size={12} />
+        <div ref={rest} className="tdx-rest">
+          {!task.deleted && (
+            <div className="tdx-ai">
+              {!closed && <AiButton onClick={() => (commit(), openAiDo(task.id))} />}
+              {task.aiNoteId && (
+                <button type="button" className="tdx-ai-res" onClick={() => void openAiNote(task.aiNoteId!)}>
+                  <NotePencil /> {t('Результат ИИ')}
                 </button>
-              </span>
-            ))}
-            <input
-              className="td-tag-input"
-              placeholder={t('+ тег')}
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
-                  e.preventDefault();
-                  addTag(tagInput);
-                }
-              }}
-              onBlur={() => tagInput.trim() && addTag(tagInput)}
-            />
-            {tagInput && tags.length > 0 && (
-              <div className="td-tag-sugg">
-                {tags.slice(0, 6).map((g) => (
-                  <button key={g} className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => addTag(g)}>
-                    #{g}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
-          {task.date && (
-            <button className="td-prop td-prop-btn" onClick={() => setPicking(true)}>
-              <span className="td-prop-label">
-                <Bell size={14} /> {t('Напоминания')}
-              </span>
-              <span className="small grow">{task.reminders.length ? task.reminders.map((r) => reminderLabel(r, !!task.time)).join(', ') : t('нет')}</span>
+          <Subtasks
+            list={task.checklist}
+            setList={setChecklist}
+            onPromote={(cid) => {
+              const n = promoteChecklistItem(task.id, cid);
+              if (n) toast(t('«{title}» — теперь отдельная задача', { title: n.title }), { label: t('Открыть'), run: () => openTask(n.id) });
+            }}
+          />
+
+          {children.length > 0 && (
+            <section className="tdx-kids" aria-label={t('Отдельные задачи')}>
+              <h3 className="tdx-sec">{t('Отдельные задачи')}</h3>
+              {children.map((c) => (
+                <button key={c.id} type="button" className={'tdx-kid' + (c.done ? ' is-done' : '')} onClick={() => openTask(c.id)}>
+                  <span className="tdx-kid-tx">{c.title || t('Без названия')}</span>
+                  {c.date && <small className={isOverdue(c) ? 'is-late' : ''}>{whenLabel(c, todayYmd())}</small>}
+                  <CaretRight aria-hidden="true" />
+                </button>
+              ))}
+            </section>
+          )}
+          {parent && (
+            <button type="button" className="tdx-parent" onClick={() => openTask(parent.id)}>
+              <ArrowElbowLeftUp /> {t('Из задачи «{title}»', { title: parent.title || t('Без названия') })}
             </button>
           )}
+
+          <h3 className="tdx-sec">{t('Заметки')}</h3>
+          <AutoText className="tdx-notes" value={notes} placeholder={t('Описание, заметки, ссылки…')} label={t('Заметки')} onChange={setNotes} multiline />
+
           {task.repeat && (
-            <button className="td-prop td-prop-btn" onClick={() => setPicking(true)}>
-              <span className="td-prop-label">
-                <Repeat size={14} /> {t('Повтор')}
+            <button type="button" className="tdx-rep" onClick={() => setSlot('time')}>
+              <Repeat weight="bold" aria-hidden="true" />
+              <span>
+                <b>{repShort(task.repeat)}</b>
+                <small>{repEnd(task.repeat, task.date)}</small>
               </span>
-              <span className="small grow">{repeatLabel(task.repeat)}</span>
+              <CaretRight aria-hidden="true" />
             </button>
           )}
           {task.source && (
-            <button className="td-prop td-prop-btn" onClick={() => (onClose(), void openDoc(task.source!.docId, task.source!.topicId))}>
-              <span className="td-prop-label">
-                <Network size={14} /> {t('Карта')}
+            <button type="button" className="tdx-rep" onClick={() => (onClose(), void openDoc(task.source!.docId, task.source!.topicId))}>
+              <Graph aria-hidden="true" />
+              <span>
+                <b>{task.source.docTitle || t('Открыть тему')}</b>
+                <small>{t('Карта')}</small>
               </span>
-              <span className="small grow ellipsis">{task.source.docTitle || t('Открыть тему')}</span>
+              <CaretRight aria-hidden="true" />
             </button>
           )}
-        </div>
 
-        {/* заметки, карты и цели на ту же тему — связи находятся сами */}
-        <div className="td-related">
-          <RelatedNotes id={itemId('task', task.id)} compact />
-        </div>
+          <div className="td-related tdx-related">
+            <RelatedNotes id={itemId('task', task.id)} compact />
+          </div>
 
-        <div className="td-foot tiny faint">
-          {t('Создано {date}', { date: stamp(task.createdAt) })}
-          {task.completedAt && t(' · выполнено {date}', { date: stamp(task.completedAt) })}
-          {!!task.repeatDone && t(' · повторов выполнено: {n}', { n: task.repeatDone })}
-          {!!task.focusMinutes && t(' · фокус: {n} мин', { n: task.focusMinutes })}
+          <p className="tdx-hist">
+            {t('Создано {date}', { date: stamp(task.createdAt) })}
+            {task.completedAt && t(' · выполнено {date}', { date: stamp(task.completedAt) })}
+            {!!task.repeatDone && t(' · повторов выполнено: {n}', { n: task.repeatDone })}
+            {!!task.focusMinutes && t(' · фокус: {n} мин', { n: task.focusMinutes })}
+          </p>
         </div>
       </div>
 
-      {picking && (
-        <DatePicker
-          value={task}
-          onClose={() => setPicking(false)}
-          onDone={(v) => {
-            setPicking(false);
-            save({ date: v.date, time: v.time, duration: v.duration, reminders: v.reminders, repeat: v.repeat, alarm: v.alarm });
-            if (v.date && v.reminders.length && todayYmd() <= v.date) void askNotifyIfNeeded();
-          }}
-        />
+      {menu && (
+        <Menu anchor={moreRef} align="end" onClose={() => setMenu(false)} label={t('Действия с задачей')}>
+          <MenuItem icon={<Timer />} onClick={() => void startFocus()}>
+            {t('Начать фокус (помодоро)')}
+          </MenuItem>
+          <MenuItem icon={<Sparkle />} onClick={() => void aiSplit()}>
+            {t('ИИ: разбить на подзадачи')}
+          </MenuItem>
+          <MenuItem icon={<PushPin />} onClick={() => save({ pinned: !task.pinned || undefined })}>
+            {task.pinned ? t('Открепить') : t('Закрепить сверху')}
+          </MenuItem>
+          <MenuItem
+            icon={<Copy />}
+            onClick={() => {
+              const c = duplicateTask(task.id);
+              if (c) openTask(c.id);
+            }}
+          >
+            {t('Дублировать')}
+          </MenuItem>
+          <MenuItem
+            icon={<Layout />}
+            onClick={async () => {
+              const name = await askText(t('Сохранить как шаблон'), { value: task.title, message: t('Название, описание, чек-лист, теги и время — для похожих задач. Новая задача по шаблону: «Задачи» → «⋯» → «Из шаблона…».') });
+              if (name?.trim() && saveTaskTemplate(task.id, name)) toast(t('Шаблон «{name}» сохранён', { name: name.trim() }));
+            }}
+          >
+            {t('Сохранить как шаблон')}
+          </MenuItem>
+          <MenuItem icon={<CalendarPlus />} onClick={() => void addTaskToCalendar(task)}>
+            {t('Добавить в календарь телефона')}
+          </MenuItem>
+          {task.source && (
+            <MenuItem icon={<Graph />} onClick={() => (onClose(), void openDoc(task.source!.docId, task.source!.topicId))}>
+              {t('Открыть в карте')}
+            </MenuItem>
+          )}
+          {!closed && (
+            <MenuItem icon={<Prohibit />} onClick={() => setWontDo(task.id)}>
+              {t('Не буду делать')}
+            </MenuItem>
+          )}
+          <MenuSep />
+          {task.deleted ? (
+            <>
+              <MenuItem icon={<ArrowCounterClockwise />} onClick={() => restoreTask(task.id)}>
+                {t('Восстановить')}
+              </MenuItem>
+              <MenuItem icon={<Trash />} danger onClick={() => (onClose(), purgeTask(task.id))}>
+                {t('Удалить навсегда')}
+              </MenuItem>
+            </>
+          ) : (
+            <MenuItem icon={<Trash />} danger onClick={remove}>
+              {t('Удалить')}
+            </MenuItem>
+          )}
+        </Menu>
       )}
-    </div>
+    </Sheet>
   );
 }
 
-const stamp = (ms: number) => fmtDateTime(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-function ChecklistRow({
-  item,
-  onChange,
-  onDelete,
-  onEnter,
-  onMove,
-  onPromote,
-}: {
-  item: ChecklistItem;
-  onChange: (p: Partial<ChecklistItem>) => void;
-  onDelete: () => void;
-  onPromote: () => void;
-  onEnter: () => void;
-  onMove: (dir: -1 | 1) => void;
-}) {
-  const [text, setText] = useState(item.text);
-  useEffect(() => setText(item.text), [item.text]);
+/** «Сохранено» — тихо, 13; после каждой записи проявляется заново (новый узел — новая вспышка) */
+function Saved({ n }: { n: number }) {
   return (
-    <div className={`td-ck${item.done ? ' done' : ''}`}>
-      <GripVertical size={14} className="td-grip" />
-      <button className={`td-ck-box${item.done ? ' on' : ''}`} onClick={() => onChange({ done: !item.done })} aria-label={t('Готово')}>
-        {item.done && '✓'}
-      </button>
-      <input
-        data-ck={item.id}
-        className="td-ck-text"
-        value={text}
-        placeholder={t('Подзадача')}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => (text.trim() ? text !== item.text && onChange({ text }) : onDelete())}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (text.trim()) {
-              if (text !== item.text) onChange({ text });
-              onEnter();
-            }
-          } else if (e.key === 'Backspace' && !text) {
-            e.preventDefault();
-            onDelete();
-          } else if (e.altKey && e.key === 'ArrowUp') onMove(-1);
-          else if (e.altKey && e.key === 'ArrowDown') onMove(1);
-        }}
-      />
-      <button className="td-ck-del" onClick={onPromote} aria-label={t('Сделать отдельной задачей')} title={t('Сделать отдельной задачей — со своей датой и напоминанием')}>
-        <SquareArrowOutUpRight size={14} />
-      </button>
-      <button className="td-ck-del" onClick={onDelete} aria-label={t('Удалить подзадачу')}>
-        <X size={14} />
-      </button>
-    </div>
+    <span key={n} className={'tdx-saved' + (n ? ' is-on' : '')} role="status" aria-live="polite">
+      <Check weight="bold" aria-hidden="true" />
+      {t('Сохранено')}
+    </span>
   );
 }
 
-export function AddLine({ placeholder, onAdd }: { placeholder: string; onAdd: (t: string) => void }) {
-  const [text, setText] = useState('');
+/** Кружок выполнения 28 в зоне 44: цвет — важность, выполнено — заливка с галочкой */
+function DoneRing({ task }: { task: TaskItem }) {
+  const { ref, onPointerDown, onClickCapture } = usePress<HTMLButtonElement>({ scale: 0.9 });
+  const done = task.done;
+  const c = task.priority ? PRIORITY_META[task.priority].color : undefined;
   return (
-    <div className="td-add">
-      <Plus size={16} />
-      <input
-        value={text}
-        placeholder={placeholder}
-        enterKeyHint="done"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && text.trim()) {
-            e.preventDefault();
-            onAdd(text.trim());
-            setText('');
-          }
-        }}
-        onBlur={() => {
-          if (text.trim()) {
-            onAdd(text.trim());
-            setText('');
-          }
-        }}
-      />
-    </div>
+    <button
+      ref={ref}
+      type="button"
+      className={'tdx-ring' + (done ? ' is-done' : '') + (task.wontDo ? ' is-wont' : '')}
+      role="checkbox"
+      aria-checked={done}
+      aria-label={done ? t('Вернуть в работу') : t('Выполнить')}
+      style={c ? ({ '--c': c } as CSSProperties) : undefined}
+      onPointerDown={onPointerDown}
+      onClickCapture={onClickCapture}
+      onClick={() => {
+        if (done) hapticSelection();
+        else hapticSuccess();
+        toggleDone(task.id);
+      }}
+    >
+      <i aria-hidden="true">{done && <Check weight="bold" />}</i>
+    </button>
   );
 }
 
-/** Поле, растущее по высоте текста */
-function AutoText({
-  value,
-  onChange,
-  onBlur,
-  onEnter,
-  placeholder,
-  className,
-  multiline,
-}: {
+/** «Сделать с ИИ» со сферой, 64 */
+function AiButton({ onClick }: { onClick(): void }) {
+  const { ref, onPointerDown, onClickCapture } = usePress<HTMLButtonElement>();
+  return (
+    <button ref={ref} type="button" className="tdx-ai-btn" onPointerDown={onPointerDown} onClickCapture={onClickCapture} onClick={onClick}>
+      <Orb size={38} className="tdx-orb" />
+      <span className="tdx-ai-tx">
+        {t('Сделать с ИИ')}
+        <small>{t('Черновик по вашим заметкам')}</small>
+      </span>
+      <CaretRight aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Поле, растущее по высоте текста; без multiline — Enter не переносит строку, а записывает */
+function AutoText({ value, onChange, onEnter, placeholder, className, multiline, label }: {
   value: string;
   onChange: (v: string) => void;
-  onBlur?: () => void;
   onEnter?: () => void;
   placeholder: string;
   className: string;
   multiline?: boolean;
+  label?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -576,8 +499,9 @@ function AutoText({
       className={className}
       value={value}
       placeholder={placeholder}
+      aria-label={label}
+      enterKeyHint={multiline ? undefined : 'done'}
       onChange={(e) => onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, ' '))}
-      onBlur={onBlur}
       onKeyDown={(e) => {
         if (!multiline && e.key === 'Enter') {
           e.preventDefault();

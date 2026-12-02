@@ -1,0 +1,466 @@
+/* ==========================================================================
+   Время: лента дня (kt-tape-), обзор дня (kt-ov-), цифры (kt-tdg-), цифровой блок (kt-kp-), поле формы (kt-tf-),
+   страница инструмента (kt-tp-), полки «Напомнить» (kt-rem-) и «Повтор» (kt-rep-). Чипы, шаговик — kit.css.
+   Цвета — роли из tokens.css: метка и полоса отрезка — --mark, накладка — --warn-mark, «сейчас» — --danger.
+   ========================================================================== */
+
+:root {
+  --kt-tape-hatch: rgba(11, 13, 18, 0.16);
+  --kt-cap: #ffffff;
+}
+:root[data-theme='dark'] {
+  --kt-tape-hatch: rgba(255, 255, 255, 0.14);
+  --kt-cap: #f6f7f9;
+}
+
+/* ---------- лента дня ----------
+   98 px: сверху 0–50 — всегда прокрутка (занятые плашки 5–33), снизу 50–98 — зона каретки конца.
+   Риски нарисованы в полную высоту; «колокол» — неподвижная накладка цвета фона с вырезом */
+.kt-tape {
+  --kt-tape-bg: var(--panel);
+  position: relative;
+  /* свои слои (метка, каретка, плашки) не всплывают над соседями — над липкой шапкой и т. п. */
+  isolation: isolate;
+  height: 98px;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-tape-sc {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* горизонталь — ленте, вертикаль — окну (решает сам браузер по первому движению) */
+  touch-action: pan-x pan-y;
+  outline: none;
+  cursor: grab;
+}
+.kt-tape-sc::-webkit-scrollbar { display: none; }
+.kt-tape-sc:focus-visible { box-shadow: inset 0 0 0 2px var(--mark); border-radius: 12px; }
+.kt-tape-pad { flex: 0 0 50%; }
+.kt-tape-day { position: relative; flex: none; width: 2304px; height: 100%; }
+.kt-tape-tk {
+  position: absolute;
+  bottom: 20px;
+  width: 1.5px;
+  height: 37px;
+  margin-left: -0.75px;
+  border-radius: 1.5px 1.5px 0 0;
+  background: var(--ink-3);
+  scroll-snap-align: center;
+}
+.kt-tape-tk.q { background: var(--ink-2); }
+.kt-tape-tk.h { width: 2.5px; margin-left: -1.25px; background: var(--ink); }
+.kt-tape-hr {
+  position: absolute;
+  bottom: 0;
+  width: 40px;
+  margin-left: -20px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 620;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.kt-tape-past {
+  position: absolute;
+  left: -400px;
+  top: 0;
+  bottom: 20px;
+  z-index: 2;
+  pointer-events: none;
+  background: repeating-linear-gradient(115deg, var(--kt-tape-hatch) 0 1.5px, transparent 1.5px 7px);
+}
+.kt-tape-now { position: absolute; top: 0; bottom: 20px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--danger); z-index: 2; pointer-events: none; }
+.kt-tape-busy {
+  position: absolute;
+  top: 5px;
+  height: 28px;
+  z-index: 3;
+  border-radius: 7px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 28px;
+  font-weight: 560;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* пересекающиеся дела — два ряда по половине высоты */
+.kt-tape-busy.is-lane0, .kt-tape-busy.is-lane1 { height: 13px; line-height: 13px; border-radius: 4px; }
+.kt-tape-busy.is-lane1 { top: 20px; }
+.kt-tape-busy:is(.is-lane0, .is-lane1)::after { top: 3px; bottom: 3px; }
+.kt-tape-busy::before { content: ''; position: absolute; inset: 0; background: var(--c, var(--ink-3)); opacity: 0.2; }
+.kt-tape-busy::after { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--c, var(--ink-3)); }
+.kt-tape-busy > span {
+  position: sticky;
+  /* название не заходит под метку: держится в 8 px справа от неё */
+  left: var(--kt-tape-label, 50%);
+  display: inline-block;
+  max-width: calc(100% - 17px);
+  padding: 0 6px 0 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+.kt-tape-clash { position: absolute; top: 5px; height: 28px; z-index: 3; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--warn-mark); pointer-events: none; }
+.kt-tape-cover { position: absolute; left: 0; right: 0; bottom: 30px; height: 27px; display: flex; z-index: 1; pointer-events: none; }
+.kt-tape-cover::before, .kt-tape-cover::after { content: ''; flex: 1; background: var(--kt-tape-bg); }
+.kt-tape-cover svg { display: block; flex: none; width: 190px; height: 27px; margin: 0 -1px; fill: var(--kt-tape-bg); }
+.kt-tape-seg { position: absolute; left: 0; top: 0; bottom: 20px; width: 100px; transform-origin: 0 0; z-index: 2; pointer-events: none; }
+.kt-tape-seg::before { content: ''; position: absolute; inset: 0; background: var(--accent, #007aff); opacity: 0.22; }
+:root[data-theme='dark'] .kt-tape-seg::before { opacity: 0.36; }
+.kt-tape-seg::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: var(--mark); }
+.kt-tape::before, .kt-tape::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 22px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--kt-tape-bg), transparent);
+}
+.kt-tape::after { left: auto; right: 0; transform: scaleX(-1); }
+.kt-tape-ndl {
+  position: absolute;
+  left: 50%;
+  top: 1px;
+  width: 3px;
+  height: 77px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--mark);
+  transform-origin: 50% 4px;
+  z-index: 5;
+  pointer-events: none;
+}
+.kt-tape-ndl::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 0 3px var(--kt-tape-bg);
+}
+/* каретка другого конца: зона 48×48 только в нижних 48 px */
+.kt-tape-cap {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  z-index: 6;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-tape-knob {
+  position: absolute;
+  left: 14px;
+  top: 2px;
+  width: 20px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--kt-cap);
+  box-shadow: var(--kt-shadow-cap), 0 0 0 0.5px rgba(11, 13, 18, 0.16);
+  pointer-events: none;
+}
+.kt-tape-knob::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin: -8px 0 0 -1.5px;
+  border-radius: 2px;
+  background: var(--mark);
+}
+.kt-tape-cap:focus-visible .kt-tape-knob { box-shadow: 0 0 0 2px var(--mark); }
+.kt-tape.is-idle .kt-tape-seg,
+.kt-tape.is-idle .kt-tape-cap { display: none; }
+
+/* ---------- обзор дня 0–24: касание ставит начало, протяжка — грубая прокрутка ленты ---------- */
+.kt-ov { position: relative; height: 44px; touch-action: pan-y; cursor: pointer; outline: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.kt-ov:focus-visible { box-shadow: 0 0 0 2px var(--mark); border-radius: 8px; }
+.kt-ov-bar { position: absolute; left: 0; right: 0; top: 5px; height: 12px; border-radius: 6px; background: var(--well-2); overflow: hidden; }
+.kt-ov-past { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(115deg, var(--kt-tape-hatch) 0 1.5px, transparent 1.5px 5px); }
+.kt-ov-busy { position: absolute; top: 0; bottom: 0; background: var(--c, var(--ink-3)); opacity: 0.85; }
+.kt-ov-sel { position: absolute; top: 20px; height: 4px; min-width: 4px; border-radius: 2px; background: var(--ink); }
+.kt-ov-hr { position: absolute; top: 26px; font-size: 13px; line-height: 17px; color: var(--ink-2); font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; }
+.kt-ov-hr:first-of-type { transform: none; }
+.kt-ov-hr:last-of-type { transform: translateX(-100%); }
+
+/* ---------- цифры «17:00 — 18:30» ---------- */
+.kt-tdg { display: flex; align-items: center; height: 48px; margin: 0 -4px; min-width: 0; }
+.kt-tdg-n {
+  position: relative;
+  flex: none;
+  height: 48px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-family: var(--kt-font);
+  font-size: 42px;
+  line-height: 48px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-tdg-n.on { color: var(--ink); }
+/* активный конец читается и без цвета: риска под ним */
+.kt-tdg-n.on::after { content: ''; position: absolute; left: 6px; bottom: 0; width: 24px; height: 3px; border-radius: 2px; background: var(--mark); }
+.kt-tdg-n.is-typing::after { width: calc(100% - 12px); opacity: 0.5; }
+.kt-tdg-n em { font-style: normal; color: var(--ink-3); }
+.kt-tdg-none { color: var(--ink-3); letter-spacing: 0.08em; }
+.kt-tdg-n sup { margin-left: 2px; font-size: 15px; font-weight: 650; letter-spacing: 0; vertical-align: 18px; color: var(--ink-2); }
+.kt-tdg-n:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.kt-tdg-to { flex: none; width: 20px; height: 3px; margin: 4px 10px 0; border-radius: 2px; background: var(--ink-3); }
+
+/* ---------- цифровой блок ---------- */
+.kt-kp {
+  --kt-kp-h: 58px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, var(--kt-kp-h));
+  gap: 6px;
+  align-content: center;
+  height: 100%;
+  min-height: 0;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.kt-kp.kt-kp-money { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kt-kp-k {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--well);
+  color: var(--ink);
+  font-family: var(--kt-font);
+  font-size: 27px;
+  font-weight: 560;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-kp-k:active:not(:disabled) { background: var(--well-2); }
+.kt-kp-k.is-op { background: none; font-size: 26px; font-weight: 450; }
+.kt-kp-k.is-op:active:not(:disabled) { background: var(--well); }
+.kt-kp-k.is-gap { visibility: hidden; }
+.kt-kp-k:disabled { opacity: 0.4; cursor: default; }
+.kt-kp-k:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.kt-kp-k svg { width: 26px; height: 26px; }
+@media (max-width: 370px) { .kt-kp { --kt-kp-h: 52px; } }
+@media (hover: hover) { .kt-kp-k:not(:disabled):not(.is-op):hover { background: var(--well-2); } }
+
+/* ---------- поле времени в формах ---------- */
+.kt-tf { display: flex; flex-direction: column; min-width: 0; }
+.kt-tf-pane { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 2px; }
+.kt-tf-keys { height: 250px; }
+.kt-tf .kt-tape { margin: 0 calc(-1 * var(--kt-tf-bleed, 0px)); }
+
+/* ---------- страница «Время» в поле инструмента (318+) ----------
+   цифры 48 → итог 22 → обзор 44 → лента 98 → варианты 52 → «Напомнить | Повтор» 44 */
+.kt-tp {
+  --kt-tape-bg: var(--panel);
+  --kt-row-bg: var(--panel);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: 0 16px 4px;
+  color: var(--ink);
+  font-family: var(--kt-font);
+}
+.kt-tp-top { flex: none; }
+.kt-tp-idle { display: flex; align-items: center; gap: 12px; height: 48px; }
+/* чип не режется: если тесно (kk, 360), уступает крупная подпись «Весь день» */
+.kt-tp-idle > .kt-chip { flex: none; }
+.kt-tp-allday { flex: 1 1 auto; min-width: 0; font-size: 28px; line-height: 48px; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* итог — строка 22; длинный (en, kk, длинное название дела) переносится на вторую строку, а не режется.
+   Над соседями (z-index): зоны 44 у «1 ч 30 мин» и «Сдвинуть на…» заходят на 11 px в цифры и в обзор дня */
+.kt-tp-sum { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 7px; min-height: 22px; box-sizing: border-box; padding-top: 1.5px; min-width: 0; font-size: 14px; line-height: 19px; color: var(--ink-2); white-space: nowrap; }
+.kt-tp-sum b { flex: none; font-weight: 650; color: var(--ink); }
+.kt-tp-sum button.kt-tp-dur { flex: none; position: relative; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 650; color: var(--ink); cursor: pointer; }
+.kt-tp-sum button.kt-tp-dur::before { content: ''; position: absolute; inset: -12.5px -6px; } /* 19 + 12,5 × 2 = 44 */
+.kt-tp-rest { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kt-tp-sum i { flex: none; width: 8px; height: 8px; margin-top: 5.5px; border-radius: 50%; background: var(--mark); }
+/* итог в две строки: обзор дня без подписей часов (они есть на ленте) — страница по-прежнему без прокрутки */
+.kt-tp.is-sum2 .kt-tp-sum { padding-top: 0; }
+.kt-tp.is-sum2 .kt-ov { height: 28px; }
+.kt-tp.is-sum2 .kt-ov-hr { display: none; }
+.kt-tp-sum.is-warn b { color: var(--warn-ink); }
+.kt-tp-sum.is-warn i { border-radius: 2px; background: var(--warn-mark); transform: rotate(45deg) scale(0.9); }
+.kt-tp-sum.is-idle i { display: none; }
+.kt-tp-move {
+  position: relative;
+  flex: none;
+  /* по центру первой строки итога */
+  margin: -4.5px 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* зона нажатия 44 */
+.kt-tp-move::before { content: ''; position: absolute; inset: -8px -4px; }
+.kt-tp-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.kt-tp-view { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.kt-tp-view > .kt-tape { flex: none; margin: 0 -16px; }
+.kt-tp-view > .kt-ov { flex: none; }
+.kt-tp-chips { --kt-row-pad: 16px; flex: none; margin: 0 -16px; }
+.kt-tp-keys { flex: 1 1 auto; min-height: 0; padding: 4px 0 2px; }
+.kt-tp-rows { display: flex; flex: none; gap: 8px; height: 44px; margin-top: 2px; }
+.kt-tp-shb {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  border-radius: var(--kt-r-chip);
+  background: var(--well);
+  color: var(--ink);
+}
+.kt-tp-shb.is-set { background: var(--tint); }
+.kt-tp-shb.is-open { box-shadow: inset 0 0 0 2px var(--ink); }
+.kt-tp-shb-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+}
+.kt-tp-shb-main:disabled { color: var(--ink-3); cursor: default; }
+.kt-tp-shb-main svg { flex: none; width: 18px; height: 18px; }
+.kt-tp-shb-main > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-tp-shb-main > b { flex: none; margin-left: -4px; font-weight: 600; color: var(--ink-2); }
+.kt-tp-shb.is-set .kt-tp-shb-main { padding-left: 9px; padding-right: 0; }
+.kt-tp-shb u { flex: none; width: 3px; height: 16px; border-radius: 2px; background: var(--mark); }
+.kt-tp-shb-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.kt-tp-shb-main:focus-visible, .kt-tp-shb-x:focus-visible, .kt-tp-move:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+/* подстраница поверх всей страницы: месяц «до даты», число повторов, своё напоминание */
+.kt-tp-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 0 16px 4px;
+  background: var(--panel);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kt-tp-cover-head { display: flex; flex: none; align-items: center; gap: 8px; height: 48px; }
+.kt-tp-cover-title { flex: 1 1 auto; min-width: 0; font-size: 28px; line-height: 48px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt-tp-cover-title.is-small { font-size: 21px; letter-spacing: -0.01em; }
+.kt-tp-cover-title em { font-style: normal; color: var(--ink-3); }
+.kt-tp-cover-title small { margin-left: 6px; font-size: 17px; font-weight: 560; letter-spacing: 0; color: var(--ink-2); }
+.kt-tp-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 0 0 -10px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
+.kt-tp-back:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.kt-tp-cover .kt-kp { flex: 1 1 auto; }
+.kt-tp-cover-seg { flex: none; margin-bottom: 6px; }
+/* месяц «до даты»: лента месяцев на месте, «назад» — в её левом углу (соседний месяц там почти прозрачен) */
+.kt-tp-until { padding-top: 0; padding-bottom: 0; }
+.kt-tp-until > .kt-tp-back { position: absolute; left: 6px; top: 0; z-index: 2; margin: 0; }
+/* месяц до краёв поля и ровно 318: лента 34 + 2 + дни недели 16 + 2 + 6 рядов по 44 */
+.kt-tp-until .kt-dg { --kt-dg-bleed: 16px; }
+/* над лентой — край поля (вверх зоне некуда): все 10 px запаса — вниз, на дни недели */
+.kt-tp-until .kt-dg-head { margin: 0 0 -10px; }
+.kt-tp-until .kt-dg-names, .kt-tp-until .kt-dg-tick { top: 0; }
+.kt-tp-until .kt-dg-name::before { inset: 0 0 -10px; }
+.kt-tp-until .kt-dg-body,
+.kt-tp-until .kt-dg-view { margin-top: 2px; }
+
+/* ---------- полка «Напомнить» ---------- */
+.kt-rem { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 2px; }
+.kt-rem-row { --kt-row-pad: 16px; margin: 0 -16px; }
+.kt-rem-sum { min-height: 22px; font-size: 14px; line-height: 19px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-rem-sum b { font-weight: 650; color: var(--ink); }
+.kt-rem-alarm { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; cursor: pointer; }
+.kt-rem-alarm > span { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 20px; }
+.kt-rem-alarm small { display: block; font-size: 13px; line-height: 17px; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- полка «Повтор» ---------- */
+.kt-rep { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.kt-rep-row { --kt-row-pad: 16px; margin: 0 -16px; }
+.kt-rep-wd { display: flex; justify-content: space-between; gap: 2px; height: 44px; flex: none; }
+.kt-rep-day {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--well);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kt-rep-day.on { background: var(--tint); }
+.kt-rep-day.on::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 12px; height: 3px; margin-left: -6px; border-radius: 2px; background: var(--mark); }
+.kt-rep-day:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.kt-rep-mid { display: flex; align-items: center; gap: 12px; height: 44px; flex: none; min-width: 0; }
+.kt-rep-sum { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 18px; }
+.kt-rep-sum > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kt-rep-sum > span:first-child { font-weight: 650; }
+.kt-rep-sum > span + span { color: var(--ink-2); }
+.kt-rep-sum.is-bad > span + span { color: var(--danger-ink); }
+.kt-rep-none { padding: 10px 0; font-size: 14px; line-height: 19px; color: var(--ink-2); }

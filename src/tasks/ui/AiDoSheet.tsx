@@ -1,6 +1,9 @@
-/** «Сделать с ИИ»: встроенный ИИ сразу делает результат (презентацию, текст, письмо…) и кладёт его в заметки */
+/**
+ * «Сделать с ИИ»: встроенный ИИ сразу делает результат (презентацию, текст, письмо…) и кладёт его в заметки.
+ * Окно — Sheet: шапка со сферой и задачей, главная кнопка внизу всегда видна (Сделать / Остановить / Открыть).
+ */
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, NotePencil, Sparkle, Stop, X } from '@phosphor-icons/react';
+import { Check, Copy, NotePencil, Sparkle } from '@phosphor-icons/react';
 import { closeAiDo, useAiDo } from '../aiDoState';
 import { aiNoteAlive, doTaskWithAi, openAiNote } from '../aiRun';
 import { toggleDone, useTasks } from '../store';
@@ -10,6 +13,7 @@ import { Markdown } from '../../assistant/Markdown';
 import { Orb } from '../../voice/Orb';
 import { ReportAI } from '../../ui/ReportAI';
 import { t } from '../../i18n/index';
+import { Sheet } from '../../ui/sheet/Sheet';
 import '../../views/assistant.css';
 import './aido.css';
 
@@ -41,12 +45,7 @@ function AiDoSheet({ taskId }: { taskId: string }) {
 
   useEffect(() => {
     void aiNoteAlive(task.aiNoteId).then(setPrevNote);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeAiDo();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      abort.current?.abort();
-    };
+    return () => abort.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,93 +74,90 @@ function AiDoSheet({ taskId }: { taskId: string }) {
     }
   };
 
+  const idle = !out && !busy;
+  const primary = busy
+    ? { label: t('Остановить'), onClick: () => abort.current?.abort() }
+    : noteId
+      ? { label: t('Открыть'), onClick: () => (closeAiDo(), void openAiNote(noteId)) }
+      : { label: error && !out ? t('Попробовать ещё раз') : t('Сделать сейчас'), onClick: () => void run() };
+  const secondary = !busy && noteId ? { label: t('Ещё вариант'), onClick: () => void run() } : undefined;
+
   return (
-    <div className="modal-backdrop aid-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && closeAiDo()}>
-      <div className="modal aid-sheet" role="dialog" aria-label={t('Сделать с ИИ')}>
-        <button className="aid-close" onClick={closeAiDo} aria-label={t('Закрыть')}>
-          <X size={18} weight="bold" />
-        </button>
+    <Sheet
+      onClose={closeAiDo}
+      className="aid-sheet"
+      width={520}
+      label={t('Сделать с ИИ')}
+      head={
         <div className="aid-head">
-          <Orb size={44} state={busy ? 'thinking' : 'idle'} />
+          <Orb size={44} state={busy ? 'thinking' : 'idle'} className="aid-orb" />
           <div className="aid-head-x">
             <small>{t('ИИ сделает за вас')}</small>
             <b>{task.title || t('Без названия')}</b>
             {task.date && <span className="aid-when">{whenLabel(task)}</span>}
           </div>
         </div>
-
-        {!out && !busy && (
+      }
+      primary={primary}
+      secondary={secondary}
+    >
+      <div className="aid-in">
+        {idle && (
           <>
             <textarea
               className="aid-wish"
               rows={2}
               value={wish}
+              aria-label={t('Пожелания')}
               onChange={(e) => setWish(e.target.value)}
               placeholder={t('Пожелания, если есть: «10 слайдов, для начальства», «коротко и по делу»…')}
             />
-            <button className="aid-main" onClick={() => void run()}>
-              <Sparkle size={20} weight="fill" />
-              <span>
-                <b>{t('Сделать сейчас')}</b>
-                <small>{t('Встроенный ИИ SuperMind · результат сохранится в заметки')}</small>
-              </span>
-            </button>
+            <p className="aid-note">
+              <Sparkle weight="fill" aria-hidden="true" /> {t('Встроенный ИИ SuperMind · результат сохранится в заметки')}
+            </p>
             {prevNote && task.aiNoteId && (
-              <button className="aid-link" onClick={() => (closeAiDo(), void openAiNote(task.aiNoteId!))}>
-                <NotePencil size={15} /> {t('Открыть прошлый результат')}
+              <button type="button" className="aid-link" onClick={() => (closeAiDo(), void openAiNote(task.aiNoteId!))}>
+                <NotePencil aria-hidden="true" /> {t('Открыть прошлый результат')}
               </button>
             )}
           </>
         )}
 
         {(busy || out) && (
-          <div className="aid-out">
+          <div className="aid-out" aria-live="polite">
             {out ? <Markdown text={out} /> : <p className="aid-wait">{t('Думаю над задачей…')}</p>}
           </div>
         )}
-        {error && <div className="aid-error">{error}</div>}
-
-        {busy && (
-          <button className="aid-btn" onClick={() => abort.current?.abort()}>
-            <Stop size={16} weight="fill" /> {t('Остановить')}
-          </button>
+        {error && (
+          <div className="aid-error" role="alert">
+            {error}
+          </div>
         )}
+
         {!busy && noteId && (
           <div className="aid-done">
             <p className="aid-saved">
-              <Check size={15} weight="bold" /> {t('Сохранено в заметки и привязано к задаче')}
+              <Check weight="bold" aria-hidden="true" /> {t('Сохранено в заметки и привязано к задаче')}
             </p>
-            <div className="aid-row">
-              <button className="aid-btn primary" onClick={() => (closeAiDo(), void openAiNote(noteId))}>
-                <NotePencil size={16} /> {t('Открыть')}
-              </button>
-              <button className="aid-btn" onClick={() => void copy(out).then((ok) => ok && toast(t('Скопировано')))}>
-                <Copy size={16} /> {t('Копировать')}
-              </button>
-              <button className="aid-btn" onClick={() => void run()}>
-                <Sparkle size={16} /> {t('Ещё вариант')}
-              </button>
-            </div>
+            <button type="button" className="aid-link" onClick={() => void copy(out).then((ok) => ok && toast(t('Скопировано')))}>
+              <Copy aria-hidden="true" /> {t('Копировать')}
+            </button>
             <ReportAI text={out} where={t('Сделать с ИИ')} />
             {!task.done && (
               <button
+                type="button"
                 className="aid-link"
                 onClick={() => {
                   toggleDone(task.id);
                   closeAiDo();
                 }}
               >
-                <Check size={15} weight="bold" /> {t('Задача сделана — отметить')}
+                <Check weight="bold" aria-hidden="true" /> {t('Задача сделана — отметить')}
               </button>
             )}
           </div>
         )}
-        {!busy && error && !out && (
-          <button className="aid-btn" onClick={() => void run()}>
-            {t('Попробовать ещё раз')}
-          </button>
-        )}
       </div>
-    </div>
+    </Sheet>
   );
 }

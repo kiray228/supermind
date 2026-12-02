@@ -14,6 +14,7 @@ import { closeVoice, useVoice } from './state';
 import { speak, speakEnabled, setSpeakEnabled, stopSpeaking } from './speak';
 import { t } from '../i18n/index';
 import { Orb } from './Orb';
+import { Sheet } from '../ui/sheet/Sheet';
 import './voice.css';
 
 /** Окно открыто, пока VoiceHost в DOM; закрывается снаружи через closeVoice */
@@ -151,15 +152,12 @@ function VoiceSheet() {
     alive.current = true;
     if (voiceOk) void start();
     else setTimeout(() => inputRef.current?.focus(), 50);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
     return () => {
       alive.current = false;
       listenSeq.current++;
       rec.current?.abort();
       rec.current = null;
       void stopSpeaking();
-      window.removeEventListener('keydown', onKey);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -201,11 +199,61 @@ function VoiceSheet() {
               ? t('Нажмите на сферу и скажите команду')
               : t('Напишите команду');
 
+  const FOOT = (
+    <div className="vc-foot">
+      <form
+        className="vc-input"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitTyped();
+        }}
+      >
+        <input
+          ref={inputRef}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onFocus={() => {
+            if (!listening) return;
+            listenSeq.current++;
+            listeningNow.current = false;
+            rec.current?.abort();
+            rec.current = null;
+            setPhase('idle');
+          }}
+          placeholder={voiceOk ? t('Или напишите команду') : isIOS() && !isNative() ? t('Напишите или нажмите 🎤 на клавиатуре') : t('Например: купить хлеб завтра')}
+          enterKeyHint="send"
+          aria-label={t('Голосовая команда')}
+        />
+        <button type="submit" className="vc-send" disabled={!typed.trim() || phase === 'thinking'} aria-label={t('Выполнить@@action')}>
+          <ArrowUp size={18} weight="bold" />
+        </button>
+      </form>
+      {phase === 'done' && (
+        <div className="vc-actions">
+          {voiceOk && (
+            <button className="vc-again" onClick={() => void start()}>
+              <Microphone size={18} weight="fill" /> {t('Ещё команда')}
+            </button>
+          )}
+          <button className="vc-finish" onClick={close}>
+            <Check size={18} weight="bold" /> {t('Готово')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="modal-backdrop vc-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal vc-sheet" role="dialog" aria-label={t('Голосовая команда')}>
+    <Sheet
+      title={t('Голосовая команда')}
+      onClose={close}
+      width={460}
+      className="vc-sheet"
+      rootClassName="vc-backdrop"
+      trail={
         <button
-          className="vc-speaker"
+          type="button"
+          className="icon-btn vc-speaker"
           onClick={() => {
             const on = !voiceOut;
             setVoiceOut(on);
@@ -215,11 +263,11 @@ function VoiceSheet() {
           aria-label={voiceOut ? t('Не озвучивать ответы') : t('Озвучивать ответы')}
           title={voiceOut ? t('Ответы озвучиваются') : t('Ответы без звука')}
         >
-          {voiceOut ? <SpeakerHigh size={18} weight="fill" /> : <SpeakerSlash size={18} weight="fill" />}
+          {voiceOut ? <SpeakerHigh size={20} weight="fill" /> : <SpeakerSlash size={20} weight="fill" />}
         </button>
-        <button className="vc-close" onClick={close} aria-label={t('Закрыть')}>
-          <X size={18} weight="bold" />
-        </button>
+      }
+      foot={FOOT}
+    >
 
         <div className="vc-top">
           {voiceOk && (
@@ -282,45 +330,6 @@ function VoiceSheet() {
           </div>
         )}
 
-        <form
-          className="vc-input"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitTyped();
-          }}
-        >
-          <input
-            ref={inputRef}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onFocus={() => {
-              if (!listening) return;
-              listenSeq.current++;
-              listeningNow.current = false;
-              rec.current?.abort();
-              rec.current = null;
-              setPhase('idle');
-            }}
-            placeholder={voiceOk ? t('Или напишите команду') : isIOS() && !isNative() ? t('Напишите или нажмите 🎤 на клавиатуре') : t('Например: купить хлеб завтра')}
-            enterKeyHint="send"
-          />
-          <button type="submit" className="vc-send" disabled={!typed.trim() || phase === 'thinking'} aria-label={t('Выполнить@@action')}>
-            <ArrowUp size={18} weight="bold" />
-          </button>
-        </form>
-        {phase === 'done' && (
-          <div className="vc-actions">
-            {voiceOk && (
-              <button className="vc-again" onClick={() => void start()}>
-                <Microphone size={18} weight="fill" /> {t('Ещё команда')}
-              </button>
-            )}
-            <button className="vc-finish" onClick={close}>
-              <Check size={18} weight="bold" /> {t('Готово')}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

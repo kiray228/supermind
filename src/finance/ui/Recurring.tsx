@@ -23,7 +23,12 @@ import {
   fmtInputNum
 } from '../model';
 import { deleteSubscription, paySubscription, saveSubscription, skipSubscription } from '../store';
-import { AmountInput, CatIcon, CurTotals, Money, Sheet, useToday } from './common';
+import { CatIcon, CurTotals, DangerLine, Money, MoneyField, Sheet, SwitchLine, useToday } from './common';
+import { Choice } from '../../ui/kit/Choice';
+import { DateField } from '../../ui/kit/date/DateField';
+import { Field } from '../../ui/kit/Field';
+import { Segmented } from '../../ui/kit/Segmented';
+import { Stepper } from '../../ui/kit/Stepper';
 import { LOCALE, t } from '../../i18n/index';
 
 // ================= Подписки и регулярные платежи =================
@@ -126,12 +131,15 @@ function SubSheet({ data, sub, onClose }: { data: FinanceData; sub: Subscription
   const [accountId, setAccountId] = useState(sub?.accountId ?? data.prefs.lastAccountId ?? accounts[0]?.id ?? '');
   const [categoryId, setCategoryId] = useState(sub?.categoryId ?? (data.categories.some((c) => c.id === 'c-subs') ? 'c-subs' : ''));
   const [period, setPeriod] = useState<PeriodOpt>(sub ? (sub.period === 'month' && sub.every > 1 ? 'months' : sub.period) : 'month');
-  const [every, setEvery] = useState(String(sub?.every ?? 3));
+  const [every, setEvery] = useState(Math.max(2, sub?.every ?? 3));
   const [nextDate, setNextDate] = useState(sub?.nextDate ?? todayYmd());
   const [remindDays, setRemindDays] = useState(sub?.remindDays ?? 1);
   const [active, setActive] = useState(sub?.active ?? true);
   const [note, setNote] = useState(sub?.note ?? '');
   const cur = accounts.find((a) => a.id === accountId)?.currency ?? data.prefs.mainCurrency;
+  const form = JSON.stringify([name, income, amount, accountId, categoryId, period, every, nextDate, remindDays, active, note]);
+  const [start] = useState(form);
+  const dirty = form !== start;
 
   const save = () => {
     const v = parseMoneyInput(amount);
@@ -140,7 +148,7 @@ function SubSheet({ data, sub, onClose }: { data: FinanceData; sub: Subscription
     if (!accountId) return toast(t('Выберите счёт'));
     if (!nextDate) return toast(t('Укажите дату платежа'));
     const p: SubPeriod = period === 'months' ? 'month' : period;
-    const n = period === 'months' ? Math.max(1, Math.round(Number(every) || 1)) : 1;
+    const n = period === 'months' ? Math.max(1, Math.round(every)) : 1;
     // день месяца сохраняем, чтобы 31-е не «сползало» после коротких месяцев
     // дата не менялась (например, 28 февраля при платеже 31-го) — прежний день сохраняется
     const keepAnchor = sub && sub.nextDate === nextDate && sub.period !== 'week' && sub.anchorDay;
@@ -165,142 +173,107 @@ function SubSheet({ data, sub, onClose }: { data: FinanceData; sub: Subscription
 
   const remove = async () => {
     if (!sub) return;
-    if (!(await confirmDialog(t('Удалить «{name}»?', { name: sub.name }), t('Уже записанные платежи останутся в операциях.'), { okText: t('Удалить'), danger: true }))) return;
+    const c = sub.categoryId ? data.categories.find((x) => x.id === sub.categoryId) : undefined;
+    const ok = await confirmDialog(t('Удалить «{name}»?', { name: sub.name }), undefined, {
+      okText: t('Удалить'),
+      cancelText: t('Оставить'),
+      danger: true,
+      tree: {
+        root: { icon: <span className="fn-ask-emo">{c?.emoji ?? (sub.income ? '💰' : '🔁')}</span>, title: sub.name, sub: `${fmtMoney(sub.amount, cur)} · ${periodText(sub)}` },
+        lose: [sub.income ? t('Напоминания о поступлении') : t('Напоминания о платеже')],
+        keep: [t('Уже записанные платежи останутся в операциях.')],
+      },
+    });
+    if (!ok) return;
     deleteSubscription(sub.id);
     onClose();
+  };
+
+  const setKind = (v: 'expense' | 'income') => {
+    setIncome(v === 'income');
+    if (categoryId && !sortedCategories(data, v).some((c) => c.id === categoryId)) setCategoryId('');
   };
 
   return (
     <Sheet
       title={sub ? (income ? t('Регулярный доход') : t('Регулярный платёж')) : income ? t('Новый регулярный доход') : t('Новый регулярный платёж')}
       onClose={onClose}
-      actions={
-        <>
-          {sub && (
-            <button className="btn btn-ghost btn-danger" onClick={() => void remove()}>
-              {t('Удалить')}
-            </button>
-          )}
-          <span className="grow" />
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </>
-      }
+      width={520}
+      held={dirty}
+      onSave={save}
+      primary={{ label: t('Сохранить'), onClick: save }}
     >
-      <div className="segmented fn-kind-seg">
-        <button
-          className={income ? '' : 'active'}
-          onClick={() => {
-            setIncome(false);
-            if (categoryId && !sortedCategories(data, 'expense').some((c) => c.id === categoryId)) setCategoryId('');
-          }}
-        >
-          {t('Расход')}
-        </button>
-        <button
-          className={income ? 'active' : ''}
-          onClick={() => {
-            setIncome(true);
-            if (categoryId && !sortedCategories(data, 'income').some((c) => c.id === categoryId)) setCategoryId('');
-          }}
-        >
-          {t('Доход')}
-        </button>
-      </div>
-      <label className="label">{t('Название')}</label>
-      <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={income ? t('Зарплата, аванс, аренда…') : t('Netflix, аренда, кредит…')} autoFocus={!sub} />
-      <div className="fn-grid2">
-        <div>
-          <label className="label">{t('Сумма, {cur}', { cur: curSymbol(cur) })}</label>
-          <AmountInput value={amount} onChange={setAmount} onEnter={save} />
+      <div className="fn-form-stack">
+        <Segmented
+          label={t('Платёж или поступление')}
+          value={income ? 'income' : 'expense'}
+          onChange={setKind}
+          options={[
+            { value: 'expense', label: t('Расход') },
+            { value: 'income', label: t('Доход') },
+          ]}
+        />
+        <Field label={t('Название')} value={name} onChange={setName} placeholder={income ? t('Зарплата, аванс, аренда…') : t('Netflix, аренда, кредит…')} autoFocus={!sub} />
+        <div className="fn-grid2">
+          <MoneyField label={t('Сумма, {cur}', { cur: curSymbol(cur) })} value={amount} onChange={setAmount} onEnter={save} />
+          <DateField label={income ? t('Следующее поступление') : t('Следующий платёж')} value={nextDate} onChange={(v) => v && setNextDate(v)} />
         </div>
-        <div>
-          <label className="label">{income ? t('Следующее поступление') : t('Следующий платёж')}</label>
-          <input type="date" className="input" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
-        </div>
-        <div>
-          <label className="label">{t('Периодичность')}</label>
-          <select className="select" value={period} onChange={(e) => setPeriod(e.target.value as PeriodOpt)}>
-            <option value="week">{t('Каждую неделю')}</option>
-            <option value="month">{t('Каждый месяц')}</option>
-            <option value="months">{t('Раз в N месяцев')}</option>
-            <option value="year">{t('Каждый год')}</option>
-          </select>
-        </div>
-        {period === 'months' ? (
-          <div>
-            <label className="label">{t('Каждые N месяцев')}</label>
-            <input className="input" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, ''))} />
-          </div>
-        ) : (
-          <div>
-            <label className="label">{t('Напомнить')}</label>
-            <RemindSelect value={remindDays} onChange={setRemindDays} />
-          </div>
-        )}
-        <div>
-          <label className="label">{t('Счёт')}</label>
-          <select className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">{t('Категория')}</label>
-          <select className="select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">{t('Без категории')}</option>
-            {sortedCategories(data, income ? 'income' : 'expense').map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.emoji} {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Choice
+          label={t('Периодичность')}
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: 'week', label: t('Каждую неделю') },
+            { value: 'month', label: t('Каждый месяц') },
+            { value: 'months', label: t('Раз в N месяцев') },
+            { value: 'year', label: t('Каждый год') },
+          ]}
+        />
         {period === 'months' && (
-          <div>
-            <label className="label">{t('Напомнить')}</label>
-            <RemindSelect value={remindDays} onChange={setRemindDays} />
+          <div className="fn-step-line">
+            <span>{t('Каждые N месяцев')}</span>
+            <Stepper label={t('Каждые N месяцев')} value={every} min={2} max={24} onChange={setEvery} />
           </div>
         )}
+        <Choice label={t('Напомнить')} value={String(remindDays)} onChange={(v) => setRemindDays(Number(v))} options={remindOptions()} />
+        <div className="fn-grid2">
+          <Choice label={t('Счёт')} value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}`, hint: a.currency }))} />
+          <Choice
+            label={t('Категория')}
+            value={categoryId}
+            onChange={setCategoryId}
+            options={[{ value: '', label: t('Без категории') }, ...sortedCategories(data, income ? 'income' : 'expense').map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))]}
+          />
+        </div>
+        <Field label={t('Заметка')} value={note} onChange={setNote} />
+        <SwitchLine title={t('Активен')} sub={active ? undefined : t('Напоминаний не будет, в итоги месяца не входит')} checked={active} onChange={setActive} />
+        {sub?.active && (
+          <button
+            type="button"
+            className="fn-link fn-link-44"
+            onClick={() => {
+              skipSubscription(sub.id);
+              toast(t('Платёж пропущен'));
+              onClose();
+            }}
+          >
+            {t('Пропустить ближайший платёж ({date})', { date: dateShort(sub.nextDate) })}
+          </button>
+        )}
+        {sub && <DangerLine onClick={() => void remove()}>{t('Удалить')}</DangerLine>}
       </div>
-      <label className="label">{t('Заметка')}</label>
-      <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className="row fn-check">
-        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-        <span>{t('Активен')}</span>
-      </label>
-      {sub?.active && (
-        <button
-          className="fn-link small"
-          onClick={() => {
-            skipSubscription(sub.id);
-            toast(t('Платёж пропущен'));
-            onClose();
-          }}
-        >
-          {t('Пропустить ближайший платёж ({date})', { date: dateShort(sub.nextDate) })}
-        </button>
-      )}
     </Sheet>
   );
 }
 
-function RemindSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <select className="select" value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      <option value={-1}>{t('Не напоминать')}</option>
-      <option value={0}>{t('В день платежа')}</option>
-      <option value={1}>{t('За 1 день')}</option>
-      <option value={2}>{t('За 2 дня')}</option>
-      <option value={3}>{t('За 3 дня')}</option>
-      <option value={7}>{t('За неделю')}</option>
-    </select>
-  );
+/** Когда напомнить о платеже: −1 — не напоминать */
+function remindOptions() {
+  return [
+    { value: '-1', label: t('Не напоминать') },
+    { value: '0', label: t('В день платежа') },
+    { value: '1', label: t('За 1 день') },
+    { value: '2', label: t('За 2 дня') },
+    { value: '3', label: t('За 3 дня') },
+    { value: '7', label: t('За неделю') },
+  ];
 }

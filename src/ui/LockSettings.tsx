@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { EyeSlash, Fingerprint, LockKey, Timer, Password } from '@phosphor-icons/react';
 import { toast } from '../store/appStore';
 import { IconTile } from './icons';
@@ -7,7 +6,7 @@ import { ListRow, ListSection, SelectRow, SwitchRow } from './list';
 import { biometricAvailable, biometricKind, biometricLabels, biometricOn, disableLock, LOCK_AFTER_OPTIONS, lockConfig, secureWindow, setBiometric, setLockAfter, setPin, setSecure, useLock } from './lock';
 import { isAndroidApp } from '../platform';
 import { PinPad } from './LockScreen';
-import { onBack } from './dialogs';
+import { Sheet } from './sheet/Sheet';
 import { t } from '../i18n/index';
 
 /** Установка кода: придумать и повторить */
@@ -15,7 +14,6 @@ function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => onBack(() => (onClose(), true)), [onClose]);
 
   const done = async (pin: string) => {
     if (!first) {
@@ -40,24 +38,17 @@ function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void
     }
   };
 
-  // в корень страницы: у разделов настроек своё «стекло», внутри него окно не легло бы поверх экрана
-  return createPortal(
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal pin-sheet" role="dialog" aria-label={t('Код-пароль')}>
-        <PinPad
-          key={first ? 'repeat' : 'first'}
-          title={first ? t('Повторите код') : t('Придумайте код')}
-          hint={first ? undefined : t('От 4 до 6 цифр')}
-          error={error}
-          busy={busy}
-          onDone={(p) => void done(p)}
-        />
-        <button className="lock-forgot" onClick={onClose}>
-          {t('Отмена')}
-        </button>
-      </div>
-    </div>,
-    document.body,
+  return (
+    <Sheet title={t('Код-пароль')} onClose={onClose} width={400} className="pin-sheet" locked={busy}>
+      <PinPad
+        key={first ? 'repeat' : 'first'}
+        title={first ? t('Повторите код') : t('Придумайте код')}
+        hint={first ? undefined : t('От 4 до 6 цифр')}
+        error={error}
+        busy={busy}
+        onDone={(p) => void done(p)}
+      />
+    </Sheet>
   );
 }
 

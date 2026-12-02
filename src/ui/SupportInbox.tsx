@@ -4,12 +4,15 @@
  *    (видит только владелец), снимок экрана и сведения для диагностики.
  *  · Ошибки: автоматические отчёты приложения — что падает, сколько раз, в какой версии.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { ArrowClockwise, Image as ImageIcon, PaperPlaneTilt, Stethoscope, Bug } from '@phosphor-icons/react';
+import { ArrowClockwise, Image as ImageIcon, PaperPlaneTilt, Stethoscope, Bug, CaretDown } from '@phosphor-icons/react';
 import { api, useCloud } from '../store/cloud';
 import { toast } from '../store/appStore';
 import { confirmDialog } from './dialogs';
+import { Sheet } from './sheet/Sheet';
+import { Segmented } from './kit/Segmented';
+import { Menu, MenuItem } from './menu/Menu';
 import { KIND_ICON, STATUS_LABEL, Thread, when, type Kind, type Msg } from './Support';
 import './support.css';
 
@@ -116,31 +119,42 @@ function InboxSheet() {
   const list = tab === 'feedback' ? items : errors;
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal sp-sheet sp-inbox" role="dialog" aria-label="Входящие поддержки">
-        <div className="sp-bar">
-          <button className="sp-text-btn" onClick={close}>
-            Закрыть
-          </button>
-          <b>Входящие</b>
-          <button className="sp-text-btn sp-send" onClick={() => void load()} disabled={busy} aria-label="Обновить">
-            <ArrowClockwise size={20} weight="bold" />
-          </button>
-        </div>
-
-        <div className="segmented sp-seg">
-          <button className={tab === 'feedback' ? 'active' : ''} onClick={() => setTab('feedback')}>
-            Обращения
-          </button>
-          <button className={tab === 'errors' ? 'active' : ''} onClick={() => setTab('errors')}>
-            <Bug size={16} /> Ошибки
-          </button>
-        </div>
+    // только для владельца: строки не переводим
+    <Sheet
+      title="Входящие"
+      label="Входящие поддержки"
+      onClose={close}
+      width={640}
+      size="tall"
+      className="sp-sheet sp-inbox"
+      trail={
+        <button type="button" className="icon-btn sp-reload" onClick={() => void load()} disabled={busy} aria-label="Обновить">
+          <ArrowClockwise size={20} weight="bold" />
+        </button>
+      }
+    >
+        <Segmented<'feedback' | 'errors'>
+          label="Что показать"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'feedback', label: 'Обращения' },
+            {
+              value: 'errors',
+              label: (
+                <span className="sp-seg-opt">
+                  <Bug size={16} aria-hidden="true" /> Ошибки
+                </span>
+              ),
+              title: 'Ошибки',
+            },
+          ]}
+        />
         <div className="sp-filter">
-          <button className={!all ? 'active' : ''} onClick={() => setAll(false)}>
+          <button type="button" className={!all ? 'active' : ''} onClick={() => setAll(false)}>
             Открытые · {open}
           </button>
-          <button className={all ? 'active' : ''} onClick={() => setAll(true)}>
+          <button type="button" className={all ? 'active' : ''} onClick={() => setAll(true)}>
             Все · {total}
           </button>
         </div>
@@ -154,8 +168,30 @@ function InboxSheet() {
         ) : (
           errors!.map((er) => <ErrorCard key={er.id} er={er} onChange={(c) => setErrors((l) => l?.map((x) => (x.id === er.id ? { ...x, ...c } : x)) ?? null)} />)
         )}
-      </div>
-    </div>
+    </Sheet>
+  );
+}
+
+/** Статус обращения или ошибки: цветная кнопка, выбор — меню */
+function StatusPick({ value, options, onPick }: { value: string; options: [string, string][]; onPick: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={btn} type="button" className={`sp-status ${value}`} aria-haspopup="menu" aria-expanded={open} aria-label={`Статус: ${options.find(([s]) => s === value)?.[1] ?? value}`} onClick={() => setOpen(true)}>
+        {options.find(([s]) => s === value)?.[1] ?? value}
+        <CaretDown size={12} weight="bold" aria-hidden="true" />
+      </button>
+      {open && (
+        <Menu anchor={btn} align="end" label="Статус" title="Статус" onClose={() => setOpen(false)}>
+          {options.map(([s, label]) => (
+            <MenuItem key={s} checked={s === value} onClick={() => s !== value && onPick(s)}>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
   );
 }
 
@@ -240,13 +276,7 @@ function InboxCard({ it, onChange }: { it: InboxItem; onChange: (c: Partial<Inbo
             {it.name ? ` · ${it.email}` : ''}
           </div>
         </div>
-        <select className={`sp-status ${it.status}`} value={it.status} onChange={(e) => void save({ status: e.target.value })} aria-label="Статус">
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
+        <StatusPick value={it.status} options={STATUSES.map((s) => [s, STATUS_LABEL[s]])} onPick={(s) => void save({ status: s })} />
       </div>
 
       <div className="sp-card-text">{it.text}</div>
@@ -317,13 +347,7 @@ function ErrorCard({ er, onChange }: { er: ClientError; onChange: (c: Partial<Cl
             {er.firstAt !== er.lastAt ? ` · первая ${when(er.firstAt)}` : ''}
           </div>
         </div>
-        <select className={`sp-status ${er.status}`} value={er.status} onChange={(e) => void save({ status: e.target.value })} aria-label="Статус">
-          {Object.entries(ERROR_STATUS).map(([s, label]) => (
-            <option key={s} value={s}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <StatusPick value={er.status} options={Object.entries(ERROR_STATUS)} onPick={(s) => void save({ status: s })} />
       </div>
       <div className="sp-card-text sp-mono">{er.message}</div>
       {er.stack && (

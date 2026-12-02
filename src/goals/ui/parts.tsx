@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { X } from '@phosphor-icons/react';
+import { Sheet as Window, type SheetProps } from '../../ui/sheet/Sheet';
 import { useTasks } from '../../tasks/store';
 import { makeTaskLookup, type GoalsData, type LifeArea, type TaskLookup } from '../model';
-import { t } from '../../i18n/index';
 
 /** Поиск задач по id (обновляется вместе с задачами) */
 export function useTaskLookup(): TaskLookup {
@@ -17,23 +16,9 @@ export function areaOf(d: GoalsData, id: string | undefined): LifeArea | undefin
 
 export const areaColor = (a: LifeArea | undefined) => a?.color ?? 'var(--accent)';
 
-/** Окно (на телефоне — шторка снизу). Вложенные окна выводятся рядом, а не внутри — так карточка задачи откроется поверх */
-export function Sheet({ onClose, className, children, title, head }: { onClose: () => void; className?: string; children: ReactNode; title?: ReactNode; head?: ReactNode }) {
-  return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={'modal gl-modal' + (className ? ' ' + className : '')} role="dialog">
-        {(title || head) && (
-          <div className="row gl-modal-head">
-            {head ?? <h2 className="grow">{title}</h2>}
-            <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-              <X />
-            </button>
-          </div>
-        )}
-        {children}
-      </div>
-    </div>
-  );
+/** Окно «Целей»: общий лист со всеми его свойствами (кнопки внизу — primary/secondary, несохранённое — dirty) */
+export function Sheet({ className, ...rest }: SheetProps) {
+  return <Window {...rest} className={`gl-modal${className ? ' ' + className : ''}`} />;
 }
 
 /** Кольцо прогресса */

@@ -9,27 +9,25 @@
     border-radius: 50%; border: 0; padding: 0; cursor: pointer; color: #fff; background: var(--accent);
     box-shadow: 0 0 0 5px var(--bg), 0 8px 22px color-mix(in srgb, var(--accent) 45%, transparent);
     transition: transform .25s var(--ease-spring);
-    -webkit-touch-callout: none; user-select: none;
+    -webkit-touch-callout: none; user-select: none; touch-action: none;
   }
   .vc-fab:active { transform: translateY(-14px) scale(.9); }
 }
 
-/* ================= «Создать»: меню при удержании микрофона ================= */
-.vc-create-layer {
-  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  gap: 12px; padding-bottom: calc(96px + var(--safe-bottom)); background: rgba(0, 0, 0, 0.36); animation: fade .18s ease;
+/* ================= «Создать»: меню при удержании микрофона (src/ui/menu) — ровная сетка 4 × 2 ================= */
+.mn-panel.vc-create { width: min(360px, calc(100vw - 24px)); max-width: none; padding: 8px; }
+.vc-create .mn-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.vc-create .mn-list > .mn-item {
+  flex-direction: column; justify-content: center; gap: 6px; min-height: 84px; padding: 10px 2px 8px;
+  background: var(--mn-tile, var(--kit-field)); font-size: 13px; font-weight: 500; text-align: center; white-space: normal;
 }
-.vc-create { display: grid; grid-template-columns: repeat(3, 92px); gap: 10px; animation: vc-pop .26s var(--ease-pop); }
-.vc-create-item {
-  display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px; border: none; border-radius: 18px;
-  background: var(--lg-sheet, var(--surface)); color: var(--text); font-size: 13px; font-weight: 500; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+/* затемнение под «Создать» не гасит сферу, из которой меню выросло: круглое окно на её месте */
+.mn-root:has(> .mn-panel.vc-create) > .mn-dim {
+  -webkit-mask: radial-gradient(circle 38px at var(--vc-x, 50%) var(--vc-y, 100%), transparent 97%, #000 100%);
+  mask: radial-gradient(circle 38px at var(--vc-x, 50%) var(--vc-y, 100%), transparent 97%, #000 100%);
 }
-.vc-create-item:active { transform: scale(.94); }
-/* одинокий пункт последнего ряда — по центру */
-.vc-create-item:last-child:nth-child(3n + 1) { grid-column: 2; }
-.vc-create-hint { margin: 0; color: #fff; font-size: 13px; text-align: center; padding: 0 24px; }
-@keyframes vc-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } }
-@media (prefers-reduced-motion: reduce) { .vc-create, .vc-create-layer { animation: none; } }
+.vc-create .mn-ic, .vc-create .mn-ic > * { width: 32px; height: 32px; }
+.vc-create .mn-tx { flex: none; max-width: 100%; line-height: 1.2; }
 
 /* ================= Сфера голосового помощника ================= */
 /* слои: переливы (крутятся навстречу друг другу, размыты) → светлое ядро → блик и тень для объёма */

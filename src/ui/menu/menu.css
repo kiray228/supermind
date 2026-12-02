@@ -1,0 +1,85 @@
+/* ================= Единое меню (src/ui/menu) =================
+   Вид — только переменные --mn-* из src/ui/kit/tokens.css. Место, размер, рост и уход ставит control.ts. */
+
+/* слой на весь экран: нажатие мимо меню закрывает его и больше ничего не нажимает */
+.mn-root { position: fixed; inset: 0; z-index: 300; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.mn-root.is-leaving { pointer-events: none; }
+.mn-dim { position: absolute; inset: 0; background: var(--mn-dim, var(--sh-dim)); pointer-events: none; }
+
+.mn-panel {
+  position: fixed; left: 0; top: 0; box-sizing: border-box;
+  width: max-content; min-width: min(var(--mn-min-w, 240px), calc(100vw - 16px)); max-width: min(var(--mn-max-w, 300px), calc(100vw - 16px));
+  padding: var(--mn-pad); border-radius: var(--mn-radius); background: var(--mn-bg); color: var(--ink);
+  box-shadow: var(--mn-shadow); outline: none; overflow: hidden auto; overscroll-behavior: contain;
+  /* палец ведёт по пунктам, а не тянет страницу; длинное меню прокручивается само */
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.mn-panel[data-scroll] { touch-action: pan-y; }
+.mn-list { display: flex; flex-direction: column; }
+
+/* пункт: MenuItem или прямая кнопка-ребёнок старого меню (вложенные кнопки — поля, цвета — не трогаем) */
+.mn-list > button, .mn-row > button, .mn-item {
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--mn-item); margin: 0;
+  padding: 0 12px; border: 0; border-radius: var(--mn-item-radius); background: none; color: inherit;
+  font: inherit; font-size: var(--mn-font, 16px); line-height: 1.25; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.mn-list > button > svg:first-child, .mn-ic { flex: none; width: 20px; height: 20px; color: var(--mn-icon, var(--ink-2)); }
+.mn-ic { display: inline-flex; align-items: center; justify-content: center; }
+.mn-ic > svg { width: 20px; height: 20px; }
+.mn-tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mn-hint { flex: none; margin-left: auto; color: var(--ink-2); font-size: 13px; }
+.mn-check { flex: none; width: 18px; height: 18px; margin-left: auto; color: var(--mark); }
+.mn-hint + .mn-check { margin-left: 4px; }
+
+@media (hover: hover) { .mn-list button[role^='menuitem']:not(:disabled):hover { background: var(--mn-active); } }
+.mn-list button[role^='menuitem']:focus-visible, .mn-list [data-hot] { background: var(--mn-active); outline: none; }
+.mn-list button[role^='menuitem']:not(:disabled):active { background: var(--mn-active); }
+.mn-list > button.active, .mn-item.is-checked { font-weight: 600; }
+.mn-list > button.danger, .mn-item.is-danger, .mn-item.is-danger .mn-ic, .mn-list > button.danger > svg { color: var(--danger-ink); }
+.mn-list button[role^='menuitem']:disabled { opacity: 0.45; cursor: default; }
+
+/* подписи и разделители */
+.mn-title {
+  padding: 6px 12px 8px; color: var(--ink-2); font-size: 13px; font-weight: 600; line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mn-label, .mn-list > .td-pop-label { padding: 10px 12px 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* группы разделены отступом 8, без линий */
+.mn-sep, .mn-list > .sep { flex: none; height: 0; margin: 4px 0; background: none; }
+
+/* ряд коротких пунктов: значок над подписью, ровные доли */
+.mn-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 4px; }
+.mn-row > button {
+  flex-direction: column; justify-content: center; gap: 4px; min-height: 62px; padding: 6px 4px;
+  background: var(--mn-tile, var(--kit-field)); font-size: 13px; text-align: center;
+}
+.mn-row > button .mn-tx { flex: none; max-width: 100%; }
+.mn-row > button .mn-check { display: none; }
+.mn-row > button.is-checked { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--mark); }
+
+/* мышь: пункты плотнее */
+@media (pointer: fine) {
+  .mn-panel { min-width: var(--mn-min-w-desk, 240px); }
+  .mn-list > button, .mn-item { min-height: var(--mn-item-desk, 40px); font-size: var(--mn-font-desk, 15px); }
+  .mn-list > button > svg:first-child, .mn-ic, .mn-ic > svg { width: 18px; height: 18px; }
+  .mn-row > button { min-height: 52px; }
+}
+
+/* лист вместо меню: строки во всю ширину окна */
+.mn-sheet .mn-list { margin: 0 calc(8px - var(--sh-pad)); }
+.mn-sheet .mn-list > button, .mn-sheet .mn-item { min-height: 52px; padding: 0 calc(var(--sh-pad) - 8px); font-size: 17px; border-radius: var(--kit-radius); white-space: normal; }
+.mn-sheet .mn-row { margin: 0 calc(var(--sh-pad) - 8px) 8px; }
+.mn-sheet .mn-row > button { min-height: 64px; padding: 6px 4px; font-size: 13px; }
+.mn-sheet .mn-label, .mn-sheet .mn-list > .td-pop-label { padding-left: calc(var(--sh-pad) - 8px); }
+
+/* текущий вариант (папка, подсказка под стрелками) */
+.mn-item.is-current { background: var(--mn-active); font-weight: 600; }
+.mn-item.is-current .mn-ic { color: var(--mark); }
+/* пустое место под значок в старых пунктах — шириной со значок */
+.mn-list > button > .tk-sp:first-child { flex: none; width: 20px; }
+@media (pointer: fine) { .mn-list > button > .tk-sp:first-child { width: 18px; } }
+/* сочетание клавиш в подсказке — только там, где есть клавиатура */
+.mn-hint > .kbd { font-size: 13px; color: var(--ink-2); }
+@media (pointer: coarse) { .mn-hint:has(> .kbd) { display: none; } }
+/* с рядом быстрых пунктов — шире, чтобы подписи помещались */
+.mn-panel:has(.mn-row) { min-width: min(300px, calc(100vw - 16px)); }

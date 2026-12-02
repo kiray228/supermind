@@ -12,6 +12,9 @@ import { toast } from '../store/appStore';
 import { pickFile } from '../io/download';
 import { deviceInfo, diagnostics } from './errorReport';
 import { t } from '../i18n/index';
+import { Sheet } from './sheet/Sheet';
+import { Segmented } from './kit/Segmented';
+import { Switch } from './kit/Switch';
 import { fmtDateTime } from '../i18n/dates';
 import './support.css';
 
@@ -181,21 +184,30 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
 
   const title = kind === 'question' ? t('Вопрос') : t('Поддержка');
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && close()}>
-      <div className="modal sp-sheet" role="dialog" aria-label={t('Поддержка')}>
-        <div className="sp-bar">
-          <button className="sp-text-btn" onClick={close} disabled={busy}>
-            {sent ? t('Готово') : t('Отмена')}
-          </button>
-          <b>{title}</b>
-          {sent ? (
-            <span className="sp-text-btn" />
-          ) : (
-            <button className="sp-text-btn sp-send" onClick={() => void send()} disabled={busy || text.trim().length < 3}>
-              {busy ? '…' : t('Отправить')}
-            </button>
-          )}
-        </div>
+    <Sheet
+      title={title}
+      onClose={close}
+      width={520}
+      size="tall"
+      className="sp-sheet"
+      locked={busy}
+      dirty={!sent && (text.trim().length > 0 || !!image)}
+      secondary={sent ? { label: t('Написать ещё'), onClick: () => setSent(null) } : undefined}
+      primary={
+        sent
+          ? { label: t('Готово'), onClick: close }
+          : {
+              label: (
+                <>
+                  <PaperPlaneTilt size={18} weight="fill" aria-hidden="true" /> {busy ? t('Отправляю…') : t('Отправить')}
+                </>
+              ),
+              onClick: () => void send(),
+              disabled: text.trim().length < 3,
+              busy,
+            }
+      }
+    >
 
         {sent ? (
           <div className="sp-done">
@@ -213,24 +225,27 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
                 <p>{email ? t('Мы прочитаем его и ответим на {email} — ответ появится и здесь, в «Мои обращения».', { email }) : t('Мы прочитаем его и ответим на вашу почту — ответ появится и здесь, в «Мои обращения».')}</p>
               </>
             )}
-            <button className="btn" onClick={() => setSent(null)}>
-              {t('Написать ещё')}
-            </button>
           </div>
         ) : (
           <>
-            <div className="segmented sp-seg">
-              {(['problem', 'idea', 'question'] as const).map((k) => {
+            <Segmented<Kind>
+              label={t('Тема обращения')}
+              value={kind}
+              onChange={setKind}
+              options={(['problem', 'idea', 'question'] as const).map((k) => {
                 const Icon = KIND_ICON[k];
-                return (
-                  <button key={k} className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
-                    <Icon size={16} weight={kind === k ? 'fill' : 'regular'} /> {k === 'problem' ? t('Проблема') : k === 'idea' ? t('Идея') : t('Вопрос')}
-                  </button>
-                );
+                return {
+                  value: k,
+                  label: (
+                    <span className="sp-seg-opt">
+                      <Icon size={16} weight={kind === k ? 'fill' : 'regular'} aria-hidden="true" /> {k === 'problem' ? t('Проблема') : k === 'idea' ? t('Идея') : t('Вопрос')}
+                    </span>
+                  ),
+                };
               })}
-            </div>
+            />
 
-            <textarea ref={textRef} className="sp-text" autoFocus rows={6} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[kind]} />
+            <textarea ref={textRef} className="sp-text" autoFocus rows={6} aria-label={title} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[kind]} />
 
             {image ? (
               <div className="sp-shot">
@@ -246,18 +261,14 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
             )}
 
             <label className="sp-check">
-              <input type="checkbox" checked={withInfo} onChange={(e) => setWithInfo(e.target.checked)} />
               <span>
                 {t('Добавить сведения для диагностики')}
                 <small>
                   {t('{device} · последние ошибки приложения и состояние синхронизации. Ваши заметки, задачи и другие данные не отправляются.', { device: deviceInfo() })}
                 </small>
               </span>
+              <Switch checked={withInfo} onChange={setWithInfo} />
             </label>
-
-            <button className="btn btn-primary sp-big" onClick={() => void send()} disabled={busy || text.trim().length < 3}>
-              <PaperPlaneTilt size={18} weight="fill" /> {busy ? t('Отправляю…') : t('Отправить')}
-            </button>
             <p className="sp-note">{kind === 'question' ? t('На частые вопросы ИИ ответит сразу, на остальные — человек.') : email ? t('Ответ придёт на {email} и появится здесь.', { email }) : t('Ответ придёт на почту аккаунта и появится здесь.')}</p>
           </>
         )}
@@ -270,8 +281,7 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState, type KeyboardEvent, useId } from 'react';
+import { useId, useRef, useState, type ComponentProps } from 'react';
 import { t } from '../i18n/index';
 import { pushDialog as push, settleDialog, useDialogs, type DialogReq } from './dialogQueue';
-import { OVERLAYS, useSheetMotion } from './sheetMotion';
+import { primeKeyboard } from './keyboard';
+import { AskTree } from './kit/AskTree';
+import { closeTopLayer, hasLayers } from './overlay/stack';
+import { Sheet } from './sheet/Sheet';
 import './dialogs.css';
 
-/** Запросить строку у пользователя. null — отмена */
+// вопрос с несколькими ответами: askChoice('Удалить повтор?', undefined, [{ id: 'one', label: 'Только эту', primary: true }, …])
+export { askChoice } from './dialogQueue';
+
+/** iPhone и iPad (iPadOS выдаёт себя за Mac, но с пальцем) */
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Запросить строку у пользователя. null — отмена.
+ * Звать прямо в обработчике касания: на iPhone клавиатура поднимается только от фокуса, поставленного в касании, —
+ * askText сразу ставит его в поле-заглушку, окно потом переносит курсор в своё поле.
+ */
 export function askText(
   title: string,
   opts: { value?: string; placeholder?: string; message?: string; okText?: string; multiline?: boolean } = {},
 ): Promise<string | null> {
+  if (isIOS()) primeKeyboard();
   return push({ kind: 'prompt', title, ...opts }) as Promise<string | null>;
 }
 
@@ -16,7 +30,19 @@ export function askPassword(title: string, message?: string): Promise<string | n
   return push({ kind: 'password', title, message, okText: t('Открыть') }) as Promise<string | null>;
 }
 
-export function confirmDialog(title: string, message?: string, opts: { okText?: string; cancelText?: string; danger?: boolean } = {}): Promise<boolean> {
+/** Что удалится и что останется: карточка объекта, а при двух последствиях и больше — дерево (kit/AskTree) */
+export type AskTreeProps = ComponentProps<typeof AskTree>;
+
+/**
+ * Вопрос «да/нет». danger — опасное действие (красная кнопка, фокус на «Отмене»).
+ * tree — объект и последствия: confirmDialog('Удалить список «Работа»?', '30 дней его можно вернуть из Корзины.',
+ *   { danger: true, okText: t('Удалить'), cancelText: t('Оставить'), tree: { root: { icon, title, sub }, lose: [...], keep: [...] } })
+ */
+export function confirmDialog(
+  title: string,
+  message?: string,
+  opts: { okText?: string; cancelText?: string; danger?: boolean; tree?: AskTreeProps } = {},
+): Promise<boolean> {
   return push({ kind: 'confirm', title, message, ...opts }).then((v) => v === true);
 }
 
@@ -35,21 +61,17 @@ const underLock = () => !!document.querySelector('.lock-screen');
 
 /** Есть ли открытое окно/меню поверх экрана */
 export function hasOverlay(): boolean {
-  return !!cover || !!document.querySelector(OVERLAYS);
+  return !!cover || hasLayers();
 }
 
-/** Закрыть верхнее окно/меню (как нажатие на затемнение). true — если что-то закрыли */
+/** Закрыть верхнее окно/меню — ровно одно, с его проверками. true — было что закрывать (окно могло в ответ спросить) */
 export function closeTopOverlay(): boolean {
   if (underLock()) return false;
   if (cover && !coverHidden()) {
     cover();
     return true;
   }
-  const all = document.querySelectorAll<HTMLElement>(OVERLAYS);
-  const top = all[all.length - 1];
-  if (!top) return false;
-  top.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-  return true;
+  return closeTopLayer();
 }
 
 /** Обработчики «назад» (кнопка Android, Escape): последний зарегистрированный — первый */
@@ -70,118 +92,103 @@ export function runBack(): boolean {
 
 export function DialogHost() {
   const queue = useDialogs((s) => s.queue);
-  const req = queue[0];
-  if (!req) return null;
-  return <Dialog key={req.id} req={req} />;
+  const next = queue.find((r) => !r.over);
+  return (
+    <>
+      {queue
+        .filter((r) => r.over || r === next)
+        .map((r) => (
+          <Dialog key={r.id} req={r} />
+        ))}
+    </>
+  );
 }
 
-const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
-
 function Dialog({ req }: { req: DialogReq }) {
-  const [value, setValue] = useState(req.value ?? '');
+  const { kind, title, message, danger, options = [] } = req;
+  const first = req.value ?? '';
+  const [value, setValue] = useState(first);
   const msgId = useId();
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const [phone] = useState(isPhone);
-  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const okRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    setTimeout(() => {
-      // опасное действие (удалить) — фокус на «Отмене»: случайный Enter ничего не удалит
-      if (req.kind === 'confirm') (req.danger ? cancelRef.current : okRef.current)?.focus({ preventScroll: true });
-      else {
-        ref.current?.focus();
-        ref.current?.select();
-      }
-    }, 30);
-  }, [req.kind, req.danger]);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  // прежнее значение выделяем один раз — чтобы сразу заменить его
+  const fresh = useRef(true);
+  const text = kind === 'prompt' || kind === 'password';
   // ответ — сразу, уход окна его не задерживает
-  const cancel = () => settleDialog(req, req.kind === 'confirm' ? false : null);
-  const ok = () => settleDialog(req, req.kind === 'confirm' ? true : value);
-  const backdrop = useSheetMotion<HTMLDivElement>(cancel, false, req.kind !== 'confirm' && value !== (req.value ?? ''));
-  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
-  const okText = req.okText ?? (req.kind === 'confirm' ? 'OK' : t('Готово'));
-  const cancelText = req.cancelText ?? t('Отмена');
+  const cancel = () => settleDialog(req, kind === 'confirm' ? false : null);
+  const ok = () => settleDialog(req, kind === 'confirm' ? true : value);
 
-  // подтверждение на телефоне — «лист действий» iOS снизу
-  if (req.kind === 'confirm' && phone)
-    return (
-      <div ref={backdrop} className="modal-backdrop dlg-backdrop dlg-as-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
-        <div className="dlg-as" role="alertdialog" aria-label={req.title} aria-describedby={req.message ? msgId : undefined} onKeyDown={onKey}>
-          <div className="dlg-as-group">
-            <div className="dlg-as-head" data-sheet-head>
-              <div className="dlg-as-title">{req.title}</div>
-              {req.message && (
-                <div className="dlg-as-msg" id={msgId}>
-                  {req.message}
-                </div>
-              )}
-            </div>
-            <button ref={okRef} className={`dlg-as-btn${req.danger ? ' danger' : ''}`} onClick={ok}>
-              {okText}
-            </button>
-          </div>
-          <button ref={cancelRef} className="dlg-as-btn dlg-as-cancel" onClick={cancel}>
-            {cancelText}
-          </button>
-        </div>
-      </div>
-    );
+  const input = {
+    ref: field,
+    value,
+    onChange: (e: { target: { value: string } }) => setValue(e.target.value),
+    onFocus: () => {
+      if (fresh.current) field.current?.select();
+      fresh.current = false;
+    },
+  };
+  const main = options.find((o) => o.primary) ?? options[options.length - 1];
+  // главный ответ опасный (удалить все) — фокус на первом безопасном: случайный Enter ничего не удалит
+  const safe = main?.danger ? options.find((o) => !o.danger) : undefined;
 
-  const field =
-    req.kind !== 'confirm' &&
-    (req.multiline ? (
-      <textarea ref={ref} className="textarea dlg-field" value={value} placeholder={req.placeholder} onChange={(e) => setValue(e.target.value)} rows={5} />
-    ) : (
-      <input
-        ref={ref}
-        className="input dlg-field"
-        type={req.kind === 'password' ? 'password' : 'text'}
-        autoComplete={req.kind === 'password' ? 'off' : undefined}
-        value={value}
-        placeholder={req.placeholder ?? (req.kind === 'password' ? t('Пароль') : '')}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && ok()}
-      />
-    ));
-
-  // ввод на телефоне — лист с панелью «Отмена · Заголовок · Готово»
-  if (phone)
-    return (
-      <div ref={backdrop} className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
-        <div className="modal dlg-sheet" role="dialog" aria-label={req.title} onKeyDown={onKey}>
-          <div className="dlg-bar" data-sheet-head>
-            <button className="dlg-bar-btn" onClick={cancel}>
-              {cancelText}
-            </button>
-            <div className="dlg-bar-title ellipsis">{req.title}</div>
-            <button className="dlg-bar-btn dlg-bar-ok" onClick={ok}>
-              {okText}
-            </button>
-          </div>
-          {req.message && <p className="dlg-sheet-msg">{req.message}</p>}
-          {field}
-        </div>
-      </div>
-    );
-
-  // компьютер — окно-предупреждение iOS/macOS по центру
   return (
-    <div ref={backdrop} className="modal-backdrop dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && cancel()}>
-      <div className={`modal dlg-alert${req.kind !== 'confirm' ? ' has-field' : ''}`} role={req.kind === 'confirm' ? 'alertdialog' : 'dialog'} aria-label={req.title} aria-describedby={req.message ? msgId : undefined} onKeyDown={onKey}>
-        <div className="dlg-alert-body">
-          <h2>{req.title}</h2>
-          {req.message && <p id={msgId}>{req.message}</p>}
-          {field}
-        </div>
-        <div className="dlg-alert-actions">
-          <button ref={cancelRef} className="dlg-alert-btn" onClick={cancel}>
-            {cancelText}
-          </button>
-          <button ref={okRef} className={`dlg-alert-btn dlg-alert-ok${req.danger ? ' danger' : ''}`} onClick={ok}>
-            {okText}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Sheet
+      className={`dlg dlg-${kind}`}
+      role={text ? 'dialog' : 'alertdialog'}
+      title={title}
+      describedBy={message ? msgId : undefined}
+      width={text ? 440 : 400}
+      closeButton={false}
+      onClose={cancel}
+      dirty={kind === 'prompt' && value !== first}
+      onSave={ok}
+      // опасное действие (удалить) — фокус на «Отмене»: случайный Enter ничего не удалит
+      initialFocus={text ? field : danger || safe ? 'secondary' : 'primary'}
+      primary={kind === 'choice' ? undefined : { label: req.okText ?? (kind === 'confirm' ? 'OK' : t('Готово')), onClick: ok, danger }}
+      secondary={kind === 'choice' ? undefined : { label: req.cancelText ?? t('Отмена'), onClick: cancel }}
+      foot={
+        kind === 'choice' && (
+          <div className="dlg-choices">
+            {options.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                // главный опасный ответ — красная заливка, как «Удалить» в confirmDialog; второстепенный — красный текст на --well
+                className={`btn sh-btn${o.primary ? (o.danger ? ' sh-btn-danger' : ' btn-primary') : o.danger ? ' btn-danger' : ''}`}
+                data-role={o === main ? 'primary' : o === safe ? 'secondary' : undefined}
+                onClick={() => settleDialog(req, o.id)}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    >
+      {message && (
+        <p className="dlg-msg" id={msgId}>
+          {message}
+        </p>
+      )}
+      {req.tree && <AskTree {...req.tree} />}
+      {text &&
+        (req.multiline ? (
+          <textarea {...input} className="textarea dlg-field" placeholder={req.placeholder} rows={5} />
+        ) : (
+          <input
+            {...input}
+            className="input dlg-field"
+            type={kind === 'password' ? 'password' : 'text'}
+            autoComplete={kind === 'password' ? 'off' : undefined}
+            enterKeyHint="done"
+            placeholder={req.placeholder ?? (kind === 'password' ? t('Пароль') : '')}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              // фокус вернётся к кнопке, открывшей вопрос: без preventDefault этот же Enter нажмёт её и откроет вопрос снова
+              e.preventDefault();
+              ok();
+            }}
+          />
+        ))}
+    </Sheet>
   );
 }

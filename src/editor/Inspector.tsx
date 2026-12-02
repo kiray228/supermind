@@ -10,6 +10,13 @@ import { toast } from '../store/appStore';
 import { MARKER_GROUPS, MARKERS, toggleMarker } from '../markers';
 import { COLOR_SWATCHES, THEMES } from '../themes';
 import { StructureIcon } from './StructureIcon';
+import { ColorSheet } from './ColorSheet';
+import { Slider } from '../ui/kit/Slider';
+import { Segmented } from '../ui/kit/Segmented';
+import { Choice } from '../ui/kit/Choice';
+import { Switch } from '../ui/kit/Switch';
+import { Field } from '../ui/kit/Field';
+import { DateField } from '../ui/kit/date/DateField';
 import { t } from '../i18n/index';
 
 export type InspectorTab = 'topic' | 'style' | 'map';
@@ -64,7 +71,8 @@ function ShapePreview({ shape }: { shape: ShapeType }) {
 function beginRangeBatch() {
   beginBatch();
   const end = () => {
-    endBatch();
+    // после своего pointerup ползунок ещё «садится на деление» (onChange) — закрыть пакет после него
+    setTimeout(endBatch, 0);
     window.removeEventListener('pointerup', end, true);
     window.removeEventListener('pointercancel', end, true);
   };
@@ -72,22 +80,40 @@ function beginRangeBatch() {
   window.addEventListener('pointercancel', end, true);
 }
 
-/** Ползунок: всё перетаскивание — один шаг отмены */
-function Range(props: React.InputHTMLAttributes<HTMLInputElement>) {
+/** Ползунок набора с подписью и значением: всё перетаскивание — один шаг отмены */
+function Range({ label, value, min, max, step, onChange, format = String }: { label: string; value: number; min: number; max: number; step: number; onChange(v: number): void; format?(v: number): string }) {
   return (
-    <input
-      type="range"
-      {...props}
-      onPointerDown={beginRangeBatch}
-      onPointerUp={endBatch}
-      onPointerCancel={endBatch}
-      onBlur={endBatch}
-      onKeyUp={endBatch}
-    />
+    <div className="ins-range" onPointerDownCapture={beginRangeBatch}>
+      <div className="ins-range-top">
+        <span>{label}</span>
+        <b>{format(value)}</b>
+      </div>
+      <Slider label={label} value={value} min={min} max={max} step={step} onChange={onChange} format={format} />
+    </div>
   );
 }
 
+/** Переключатель строкой: подпись слева, переключатель справа */
+function SwitchLine({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
+  return (
+    <label className="ins-switch">
+      <span className="grow">{label}</span>
+      <Switch checked={checked} onChange={onChange} />
+    </label>
+  );
+}
+
+/** Исполнитель: правка пишется в карту, когда поле отпустили — одна правка, один шаг отмены */
+function Assignee({ value, onCommit }: { value: string; onCommit(v: string): void }) {
+  const [v, setV] = useState(value);
+  return <Field label={t('Исполнитель')} placeholder={t('Имя')} value={v} onChange={setV} onBlur={() => v.trim() !== value && onCommit(v.trim())} autoComplete="off" />;
+}
+
+const fmtNum = (v: number) => String(+v.toFixed(2)).replace('.', ',');
+
 function Swatches({ value, onChange, allowNone = true }: { value?: string; onChange(v: string | undefined): void; allowNone?: boolean }) {
+  const [own, setOwn] = useState(false);
+  const custom = !!value && value.startsWith('#') && !COLOR_SWATCHES.includes(value);
   return (
     <div className="swatches">
       {allowNone && (
@@ -104,9 +130,15 @@ function Swatches({ value, onChange, allowNone = true }: { value?: string; onCha
           onClick={() => onChange(c)}
         />
       ))}
-      <label className="swatch custom" title={t('Свой цвет')}>
-        <input type="color" value={value && value.startsWith('#') && value.length === 7 ? value : '#ff4a2b'} onChange={(e) => onChange(e.target.value)} />
-      </label>
+      <button
+        type="button"
+        className={`swatch custom ${custom ? 'active' : ''}`}
+        style={custom ? { background: value } : undefined}
+        title={t('Свой цвет')}
+        aria-label={t('Свой цвет')}
+        onClick={() => setOwn(true)}
+      />
+      {own && <ColorSheet value={value} onPick={onChange} onClose={() => setOwn(false)} />}
     </div>
   );
 }
@@ -123,17 +155,16 @@ export function Inspector({ tab, setTab, onClose }: { tab: InspectorTab; setTab(
   return (
     <aside className="inspector">
       <div className="inspector-head">
-        <div className="segmented">
-          <button className={tab === 'topic' ? 'active' : ''} onClick={() => setTab('topic')}>
-            <Note size={15} weight={tab === 'topic' ? 'fill' : 'regular'} /> {t('Тема')}
-          </button>
-          <button className={tab === 'style' ? 'active' : ''} onClick={() => setTab('style')}>
-            <Palette size={15} weight={tab === 'style' ? 'fill' : 'regular'} /> {t('Стиль')}
-          </button>
-          <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-            <MapIcon size={15} weight={tab === 'map' ? 'fill' : 'regular'} /> {t('Карта@@view')}
-          </button>
-        </div>
+        <Segmented<InspectorTab>
+          label={t('Формат')}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'topic', label: <span className="ins-tab"><Note size={15} weight={tab === 'topic' ? 'fill' : 'regular'} aria-hidden="true" /> {t('Тема')}</span>, title: t('Тема') },
+            { value: 'style', label: <span className="ins-tab"><Palette size={15} weight={tab === 'style' ? 'fill' : 'regular'} aria-hidden="true" /> {t('Стиль')}</span>, title: t('Стиль') },
+            { value: 'map', label: <span className="ins-tab"><MapIcon size={15} weight={tab === 'map' ? 'fill' : 'regular'} aria-hidden="true" /> {t('Карта@@view')}</span>, title: t('Карта@@view') },
+          ]}
+        />
         <button className="icon-btn" onClick={onClose} title={t('Закрыть')} aria-label={t('Закрыть')}>
           <X weight="bold" />
         </button>
@@ -248,39 +279,27 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
         </button>
       ) : (
         <div className="card-lite col">
-          <div className="segmented" style={{ width: '100%' }}>
-            {(['todo', 'doing', 'done'] as TaskStatus[]).map((s) => (
-              <button key={s} className={task.status === s ? 'active' : ''} style={{ flex: 1 }} onClick={() => setTask({ status: s, progress: s === 'done' ? 100 : task.progress })}>
-                {s === 'todo' ? t('К выполнению') : s === 'doing' ? t('В работе') : t('Готово')}
-              </button>
-            ))}
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 80 }}>{t('Приоритет')}</span>
-            <select className="select" value={task.priority ?? 0} onChange={(e) => setTask({ priority: Number(e.target.value) || undefined })}>
-              <option value={0}>{t('Нет')}</option>
-              <option value={1}>{t('🔴 Высокий')}</option>
-              <option value={2}>{t('🟠 Средний')}</option>
-              <option value={3}>{t('🔵 Низкий')}</option>
-            </select>
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 80 }}>{t('Начало')}</span>
-            <input className="input" type="date" value={task.start ?? ''} onChange={(e) => setTask({ start: e.target.value || undefined })} />
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 80 }}>{t('Срок')}</span>
-            <input className="input" type="date" value={task.due ?? ''} onChange={(e) => setTask({ due: e.target.value || undefined })} />
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 80 }}>{t('Исполнит.')}</span>
-            <input className="input" placeholder={t('Имя')} defaultValue={task.assignee ?? ''} onBlur={(e) => setTask({ assignee: e.target.value || undefined })} />
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 80 }}>{t('Прогресс')}</span>
-            <Range min={0} max={100} step={5} className="grow" value={task.progress ?? 0} onChange={(e) => setTask({ progress: Number(e.target.value) })} />
-            <span className="small bold" style={{ width: 38, textAlign: 'right' }}>{task.progress ?? 0}%</span>
-          </div>
+          <Choice<TaskStatus>
+            label={t('Статус')}
+            value={task.status}
+            onChange={(s) => setTask({ status: s, progress: s === 'done' ? 100 : task.progress })}
+            options={(['todo', 'doing', 'done'] as TaskStatus[]).map((s) => ({ value: s, label: s === 'todo' ? t('К выполнению') : s === 'doing' ? t('В работе') : t('Готово') }))}
+          />
+          <Choice<'0' | '1' | '2' | '3'>
+            label={t('Приоритет')}
+            value={String(task.priority ?? 0) as '0' | '1' | '2' | '3'}
+            onChange={(v) => setTask({ priority: Number(v) || undefined })}
+            options={[
+              { value: '0', label: t('Нет') },
+              { value: '1', label: t('Высокий') },
+              { value: '2', label: t('Средний') },
+              { value: '3', label: t('Низкий') },
+            ]}
+          />
+          <DateField label={t('Начало')} value={task.start} onChange={(v) => setTask({ start: v })} optional max={task.due} />
+          <DateField label={t('Срок')} value={task.due} onChange={(v) => setTask({ due: v })} optional min={task.start} />
+          <Assignee key={tp.id} value={task.assignee ?? ''} onCommit={(v) => setTask({ assignee: v || undefined })} />
+          <Range label={t('Прогресс')} min={0} max={100} step={5} value={task.progress ?? 0} onChange={(v) => setTask({ progress: v })} format={(v) => `${v}%`} />
           <button className="btn btn-sm" onClick={() => void remindTopic(tp, task.due, task.priority)}>
             <Bell size={14} /> {t('Напоминание, время и календарь')}
           </button>
@@ -424,13 +443,13 @@ function StylePanel({ tp, ids }: { tp: Topic; ids: string[] }) {
         ))}
       </div>
       <label className="label">{t('Текст')}</label>
-      <div className="row">
-        <select className="select" style={{ width: 90 }} value={s.fontSize ?? ''} onChange={(e) => set({ fontSize: e.target.value ? Number(e.target.value) : undefined })}>
-          <option value="">{t('Авто')}</option>
-          {[10, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48].map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
+      <Choice
+        label={t('Размер')}
+        value={String(s.fontSize ?? '')}
+        onChange={(v) => set({ fontSize: v ? Number(v) : undefined })}
+        options={[{ value: '', label: t('Авто') }, ...[10, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48].map((n) => ({ value: String(n), label: String(n) }))]}
+      />
+      <div className="row ins-text-btns">
         <button className={`icon-btn ${s.bold ? 'active' : ''}`} onClick={() => set({ bold: s.bold ? undefined : true })} title={t('Жирный')}><TextB /></button>
         <button className={`icon-btn ${s.italic ? 'active' : ''}`} onClick={() => set({ italic: s.italic ? undefined : true })} title={t('Курсив')}><TextItalic /></button>
         <button className={`icon-btn ${s.strike ? 'active' : ''}`} onClick={() => set({ strike: s.strike ? undefined : true })} title={t('Зачёркнутый')}><TextStrikethrough /></button>
@@ -441,22 +460,16 @@ function StylePanel({ tp, ids }: { tp: Topic; ids: string[] }) {
       <Swatches value={s.fill} onChange={(v) => set({ fill: v })} />
       <label className="label">{t('Рамка')}</label>
       <Swatches value={s.borderColor} onChange={(v) => set({ borderColor: v, borderWidth: v && v !== 'transparent' ? s.borderWidth ?? 2 : s.borderWidth })} />
-      <div className="row">
-        <span className="small muted">{t('Толщина')}</span>
-        <Range className="grow" min={0} max={6} step={0.5} value={s.borderWidth ?? 0} onChange={(e) => set({ borderWidth: Number(e.target.value) })} />
-      </div>
+      <Range label={t('Толщина')} min={0} max={6} step={0.5} value={s.borderWidth ?? 0} onChange={(v) => set({ borderWidth: v })} format={fmtNum} />
       <label className="label">{t('Линия ветви')}</label>
       <Swatches value={s.lineColor} onChange={(v) => set({ lineColor: v })} />
-      <select className="select" value={s.lineStyle ?? ''} onChange={(e) => set({ lineStyle: (e.target.value || undefined) as LineStyle })}>
-        <option value="">{t('Как у карты')}</option>
-        {LINES.map((l) => (
-          <option key={l.id} value={l.id}>{l.name}</option>
-        ))}
-      </select>
-      <div className="row">
-        <span className="small muted">{t('Толщина')}</span>
-        <Range className="grow" min={0.5} max={8} step={0.5} value={s.lineWidth ?? 2} onChange={(e) => set({ lineWidth: Number(e.target.value) })} />
-      </div>
+      <Choice<LineStyle | ''>
+        label={t('Вид линии')}
+        value={s.lineStyle ?? ''}
+        onChange={(v) => set({ lineStyle: v || undefined })}
+        options={[{ value: '', label: t('Как у карты') }, ...LINES.map((l) => ({ value: l.id, label: l.name }))]}
+      />
+      <Range label={t('Толщина')} min={0.5} max={8} step={0.5} value={s.lineWidth ?? 2} onChange={(v) => set({ lineWidth: v })} format={fmtNum} />
       <button className="btn btn-sm btn-ghost" style={{ marginTop: 12 }} onClick={() => st.updateTopics(ids, (x) => void delete x.style)}>
         {t('Сбросить стиль')}
       </button>
@@ -509,19 +522,14 @@ function MapPanel() {
           </div>
         </div>
       ))}
-      <label className="row small" style={{ marginTop: 12, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!sheet.rainbow} onChange={(e) => st.setSheetProps({ rainbow: e.target.checked })} />
-        {t('Радужные ветви')}
-      </label>
-      <label className="label">{t('Линии')}</label>
-      <select className="select" value={sheet.lineStyle ?? ''} onChange={(e) => st.setSheetProps({ lineStyle: (e.target.value || undefined) as LineStyle })}>
-        <option value="">{t('Как в теме')}</option>
-        {LINES.map((l) => (
-          <option key={l.id} value={l.id}>{l.name}</option>
-        ))}
-      </select>
-      <label className="label">{t('Плотность')}</label>
-      <Range min={0.6} max={2} step={0.1} value={sheet.spacing ?? 1} onChange={(e) => st.setSheetProps({ spacing: Number(e.target.value) })} />
+      <SwitchLine label={t('Радужные ветви')} checked={!!sheet.rainbow} onChange={(v) => st.setSheetProps({ rainbow: v })} />
+      <Choice<LineStyle | ''>
+        label={t('Линии')}
+        value={sheet.lineStyle ?? ''}
+        onChange={(v) => st.setSheetProps({ lineStyle: v || undefined })}
+        options={[{ value: '', label: t('Как в теме') }, ...LINES.map((l) => ({ value: l.id, label: l.name }))]}
+      />
+      <Range label={t('Плотность')} min={0.6} max={2} step={0.1} value={sheet.spacing ?? 1} onChange={(v) => st.setSheetProps({ spacing: v })} format={fmtNum} />
       <label className="label">{t('Фон')}</label>
       <Swatches value={sheet.background} onChange={(v) => st.setSheetProps({ background: v === 'transparent' ? undefined : v })} />
       <div className="divider" />
@@ -544,11 +552,8 @@ function RelationshipPanel({ id }: { id: string }) {
       <input className="input" defaultValue={r.label} key={r.id} placeholder={t('Например: влияет на')} onBlur={(e) => st.updateRelationship(id, { label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       <label className="label">{t('Цвет')}</label>
       <Swatches value={r.color} onChange={(v) => st.updateRelationship(id, { color: v })} />
-      <label className="row small" style={{ marginTop: 10 }}>
-        <input type="checkbox" checked={r.dashed !== false} onChange={(e) => st.updateRelationship(id, { dashed: e.target.checked })} /> {t('Пунктир')}
-      </label>
-      <label className="label">{t('Изгиб')}</label>
-      <Range min={-250} max={250} step={5} value={r.bend ?? 0} onChange={(e) => st.updateRelationship(id, { bend: Number(e.target.value) })} />
+      <SwitchLine label={t('Пунктир')} checked={r.dashed !== false} onChange={(v) => st.updateRelationship(id, { dashed: v })} />
+      <Range label={t('Изгиб')} min={-250} max={250} step={5} value={r.bend ?? 0} onChange={(v) => st.updateRelationship(id, { bend: v })} />
       <button className="btn btn-sm btn-danger" style={{ marginTop: 14 }} onClick={() => st.removeRelationship(id)}>
         <Trash size={14} /> {t('Удалить связь')}
       </button>
