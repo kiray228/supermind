@@ -306,3 +306,13 @@ export const alreadyMade = (list: { id: string }[], gone: Record<string, number>
 /** id отдельной задачи, в которую вынесен повтор серии: по нему отметка «выполнено» из виджета находит эту задачу */
 export const movedCopyId = (uid: string, seriesId: string) => `w-${uid}.${seriesId}`;
 export const isMovedCopy = (id: string, seriesId: string) => id.startsWith('w-') && id.endsWith('.' + seriesId);
+
+/**
+ * Android: через сколько мс снова спросить очередь (consumePending → wait). Пока в виджете открыта полоска
+ * «Отменить», приложение в фоне не забирает это действие и всё после него. 0 — спрашивать не нужно.
+ * Время с запасом: полоска к этому моменту точно закрыта; не больше 3 минут (полоска видна 2)
+ */
+export function holdDelay(wait: unknown): number {
+  if (typeof wait !== 'number' || !Number.isFinite(wait) || wait <= 0) return 0;
+  return Math.min(wait, 180_000) + 700;
+}

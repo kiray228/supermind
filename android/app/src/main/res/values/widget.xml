@@ -74,6 +74,8 @@
     <color name="widget_chip">#F1F2F5</color>
     <color name="widget_track">#E2E4EA</color>
     <color name="widget_danger">#E5484D</color>
+    <!-- галочка «Сделано» на полоске «Отменить» -->
+    <color name="widget_done">#34C759</color>
     <!-- Окно выбора карты для виджета -->
     <style name="WidgetConfigTheme" parent="Theme.AppCompat.DayNight.Dialog">
         <item name="windowNoTitle">true</item>

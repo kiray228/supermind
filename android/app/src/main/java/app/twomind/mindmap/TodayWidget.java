@@ -50,6 +50,12 @@ public class TodayWidget extends AppWidgetProvider {
     private static final String KEY_RECENT_ACTIONS = "recentActions";
     static final String ACTION_COMPLETE = "app.twomind.mindmap.widget.COMPLETE";
     static final String ACTION_MOVE_OVERDUE = "app.twomind.mindmap.widget.MOVE_OVERDUE";
+    /** «Отменить» на полоске и конец её показа */
+    static final String ACTION_UNDO = "app.twomind.mindmap.widget.UNDO";
+    static final String ACTION_UNDO_END = "app.twomind.mindmap.widget.UNDO_END";
+    /** Полоски «Отменить»: в «Сегодня» — задача из окна записи и «На сегодня», в «Финансах» — трата */
+    static final String KIND_TODAY = "today", KIND_FINANCE = "finance";
+    private static final String KEY_BAR = "undoBar.";
     static final String EXTRA_ACTION = "sm_action";
     /** Действия, меняющие данные: в них — метка владельца (own), чтобы записи одного человека не достались другому */
     private static final Set<String> OWNED = new HashSet<>(Arrays.asList("add_task", "add_tx", "move_overdue", "complete", "habit"));
@@ -100,6 +106,9 @@ public class TodayWidget extends AppWidgetProvider {
             if ("complete".equals(action.optString("type"))) {
                 String id = action.optString("id");
                 list = withoutMove(list, id);
+                // отметили только что добавленную задачу — отменять её добавление уже незачем (как на iPhone)
+                WidgetCore.Bar bar = bar(p, KIND_TODAY);
+                if (bar != null && "add_task".equals(bar.what) && id.equals("w-" + bar.uid)) p.edit().remove(KEY_BAR + KIND_TODAY).commit();
                 // этот перенос приложение уже забрало: выполняется повтор нового дня, прежнего уже нет
                 String to = movedTo(taken, id, action.optString("date"));
                 if (to != null) action.put("date", to);
@@ -158,33 +167,58 @@ public class TodayWidget extends AppWidgetProvider {
         return data == null || data.isNull("own") ? "" : data.optString("own");
     }
 
+    /** Что отдать приложению: действия по порядку и через сколько мс закроется полоска, которая держит остальные */
+    static final class Drain {
+        final JSONArray actions = new JSONArray();
+        long wait;
+        /** забрано действие, у которого была видна полоска «Отменить», — виджеты перерисовать */
+        boolean barGone;
+    }
+
     /**
      * Забрать очередь действий. Выполненные задачи и новые записи остаются учтёнными в виджете до следующего update.
      * Update приходит, когда приложение всё сохранило. Если процесс закрыли раньше, записи с uid отдаются ещё раз
      * при следующем запуске: повтор безопасен — у записи тот же id.
+     * Приложение в фоне (all = false) не забирает действие, которое ещё можно отменить в виджете, и всё, что после него
+     * (порядок не меняется): их оно заберёт, когда полоска закроется или приложение откроют. Открытое приложение (all)
+     * забирает всё — полоска уходит.
      */
-    static synchronized JSONArray drainPending(Context ctx) {
+    static synchronized Drain drainPending(Context ctx, boolean all) {
         SharedPreferences p = prefs(ctx);
         JSONArray list = list(p, KEY_PENDING);
+        List<WidgetCore.Act> queue = acts(list);
+        String own = owner(SmWidgets.data(ctx));
+        long now = System.currentTimeMillis();
+        List<WidgetCore.Bar> bars = bars(p);
+        Set<String> held = WidgetCore.held(bars, queue, own, now);
+        int n = WidgetCore.ready(queue, held, all);
         Set<String> recent = new HashSet<>(p.getStringSet(KEY_RECENT, Collections.<String>emptySet()));
-        recent.addAll(completedIds(list));
         // отметки привычек тоже видны до следующего update — виджет не «откатывается»
         JSONArray habits = list(p, KEY_RECENT_HABITS);
         JSONArray actions = list(p, KEY_RECENT_ACTIONS);
-        JSONArray out = new JSONArray();
+        Drain d = new Drain();
+        JSONArray out = d.actions, taken = new JSONArray(), rest = new JSONArray();
         if (!drained) for (int i = 0; i < actions.length(); i++) out.put(actions.opt(i));
         for (int i = 0; i < list.length(); i++) {
+            if (i >= n) {
+                rest.put(list.opt(i));
+                continue;
+            }
             out.put(list.opt(i));
+            taken.put(list.opt(i));
             JSONObject o = list.optJSONObject(i);
             if (o == null) continue;
             String type = o.optString("type");
             if ("habit".equals(type)) habits.put(o);
             else if (SHOWN.contains(type) && !o.optString("uid").isEmpty()) actions.put(o);
+            if (held.contains(o.optString("uid"))) d.barGone = true;
         }
-        boolean saved = p.edit().putString(KEY_PENDING, "[]").putStringSet(KEY_RECENT, recent)
+        recent.addAll(completedIds(taken));
+        boolean saved = p.edit().putString(KEY_PENDING, rest.toString()).putStringSet(KEY_RECENT, recent)
             .putString(KEY_RECENT_HABITS, habits.toString()).putString(KEY_RECENT_ACTIONS, actions.toString()).commit();
         if (saved) drained = true;
-        return out;
+        d.wait = WidgetCore.wait(bars, queue.subList(n, queue.size()), own, now);
+        return d;
     }
 
     /** Новые записи и переносы этого же владельца, которых ещё нет в данных приложения, — по порядку */
@@ -202,13 +236,18 @@ public class TodayWidget extends AppWidgetProvider {
         return out;
     }
 
+    /** То же как действия ядра */
+    static List<WidgetCore.Act> shownActs(Context ctx, JSONObject data) {
+        List<WidgetCore.Act> out = new ArrayList<>();
+        for (JSONObject o : shownActions(ctx, data)) out.add(act(o));
+        return out;
+    }
+
     /** Невыполненные задачи с датой: данные приложения плюс добавленное и перенесённое из виджета */
     static List<WidgetCore.Task> tasks(Context ctx, JSONObject data) {
-        List<WidgetCore.Task> out = new ArrayList<>();
+        List<WidgetCore.Task> base = new ArrayList<>();
         JSONArray tasks = data != null ? data.optJSONArray("tasks") : null;
-        if (tasks == null) return out;
-        Set<String> hidden = hiddenIds(ctx);
-        Set<String> known = new HashSet<>();
+        if (tasks == null) return base;
         for (int i = 0; i < tasks.length(); i++) {
             JSONObject o = tasks.optJSONObject(i);
             if (o == null) continue;
@@ -216,30 +255,186 @@ public class TodayWidget extends AppWidgetProvider {
             t.id = o.optString("id");
             t.date = t.origDate = o.optString("d");
             if (t.id.isEmpty() || t.date.isEmpty()) continue;
-            known.add(t.id);
-            if (hidden.contains(t.id)) continue;
             t.title = o.optString("t");
             t.time = o.optString("tm", "");
             t.duration = o.optInt("du", 0);
             t.priority = o.optInt("p", 0);
-            out.add(t);
+            base.add(t);
         }
-        for (JSONObject a : shownActions(ctx, data)) {
-            String type = a.optString("type");
-            if ("add_task".equals(type) && WidgetCore.isDate(a.optString("date"))) {
-                WidgetCore.Task t = new WidgetCore.Task();
-                t.id = "w-" + a.optString("uid");
-                t.title = a.optString("title");
-                t.date = t.origDate = a.optString("date");
-                if (known.add(t.id) && !hidden.contains(t.id)) out.add(t);
-            } else if ("move_overdue".equals(type)) {
-                Set<String> ids = new HashSet<>();
-                JSONArray list = a.optJSONArray("ids");
-                for (int i = 0; list != null && i < list.length(); i++) ids.add(list.optString(i));
-                WidgetCore.move(out, ids, a.optString("to"));
+        return WidgetCore.tasks(base, shownActs(ctx, data), hiddenIds(ctx));
+    }
+
+    // ---------- Действия ядра и полоска «Отменить» ----------
+
+    /** Запись очереди → действие ядра (сама запись — в raw) */
+    static WidgetCore.Act act(Object item) {
+        WidgetCore.Act a = new WidgetCore.Act();
+        a.raw = item;
+        if (!(item instanceof JSONObject)) return a;
+        JSONObject o = (JSONObject) item;
+        a.type = o.optString("type");
+        a.uid = o.optString("uid");
+        a.own = o.isNull("own") ? "" : o.optString("own");
+        a.src = o.optString("src");
+        a.id = o.optString("id");
+        a.title = o.optString("title");
+        a.date = o.optString("date");
+        a.to = o.optString("to");
+        double v = o.optDouble("amount", 0);
+        a.amount = Double.isNaN(v) ? 0 : v;
+        JSONArray ids = o.optJSONArray("ids");
+        for (int i = 0; ids != null && i < ids.length(); i++) a.ids.add(ids.optString(i));
+        return a;
+    }
+
+    private static List<WidgetCore.Act> acts(JSONArray list) {
+        List<WidgetCore.Act> out = new ArrayList<>();
+        for (int i = 0; i < list.length(); i++) out.add(act(list.opt(i)));
+        return out;
+    }
+
+    private static JSONArray toJson(List<WidgetCore.Act> acts) {
+        JSONArray out = new JSONArray();
+        for (WidgetCore.Act a : acts) {
+            if (a.edited && a.raw instanceof JSONObject) {
+                try {
+                    ((JSONObject) a.raw).put("ids", new JSONArray(a.ids));
+                } catch (JSONException ignored) {
+                    // строки — не бывает
+                }
             }
+            out.put(a.raw);
         }
         return out;
+    }
+
+    private static WidgetCore.Bar bar(SharedPreferences p, String kind) {
+        String raw = p.getString(KEY_BAR + kind, null);
+        if (raw == null) return null;
+        try {
+            JSONObject o = new JSONObject(raw);
+            WidgetCore.Bar b = new WidgetCore.Bar();
+            b.what = o.optString("what");
+            b.uid = o.optString("uid");
+            b.own = o.optString("own");
+            b.text = o.optString("text");
+            b.tomorrow = o.optBoolean("tomorrow");
+            b.until = o.optLong("until");
+            return b;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private static List<WidgetCore.Bar> bars(SharedPreferences p) {
+        List<WidgetCore.Bar> out = new ArrayList<>();
+        for (String kind : new String[] { KIND_TODAY, KIND_FINANCE }) {
+            WidgetCore.Bar b = bar(p, kind);
+            if (b != null) out.add(b);
+        }
+        return out;
+    }
+
+    /** Действие только что записано: показать в виджете kind полоску «Отменить» (новая заменяет прежнюю) */
+    static void showBar(Context ctx, String kind, JSONObject action, String text, boolean tomorrow) {
+        WidgetCore.Bar b = WidgetCore.bar(act(action), text, tomorrow, System.currentTimeMillis());
+        try {
+            JSONObject o = new JSONObject().put("what", b.what).put("uid", b.uid).put("own", b.own).put("text", b.text)
+                .put("tomorrow", b.tomorrow).put("until", b.until);
+            synchronized (TodayWidget.class) {
+                prefs(ctx).edit().putString(KEY_BAR + kind, o.toString()).commit();
+            }
+        } catch (JSONException ignored) {
+            // строки — не бывает
+        }
+        scheduleUndoEnd(ctx);
+    }
+
+    /** Полоска, которую сейчас видно в виджете kind; null — нет */
+    static synchronized WidgetCore.Bar visibleBar(Context ctx, String kind, JSONObject data) {
+        SharedPreferences p = prefs(ctx);
+        WidgetCore.Bar b = bar(p, kind);
+        return WidgetCore.visible(b, acts(list(p, KEY_PENDING)), owner(data), System.currentTimeMillis()) ? b : null;
+    }
+
+    /** «Отменить»: убрать действие из очереди, если приложение его ещё не забрало. false — уже забрало */
+    static synchronized boolean undo(Context ctx, String kind, String uid) {
+        SharedPreferences p = prefs(ctx);
+        SharedPreferences.Editor e = p.edit();
+        WidgetCore.Bar b = bar(p, kind);
+        // кнопка прежнего действия не убирает полоску нового
+        if (b != null && b.uid.equals(uid)) e.remove(KEY_BAR + kind);
+        List<WidgetCore.Act> rest = WidgetCore.undo(acts(list(p, KEY_PENDING)), uid, owner(SmWidgets.data(ctx)));
+        if (rest != null) e.putString(KEY_PENDING, toJson(rest).toString());
+        return e.commit() && rest != null;
+    }
+
+    /** Будильник на закрытие ближайшей полоски: перерисовать виджеты и отдать приложению отложенное */
+    static void scheduleUndoEnd(Context ctx) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(ctx, TodayWidget.class).setAction(ACTION_UNDO_END);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 8, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            long now = System.currentTimeMillis(), at = 0;
+            List<WidgetCore.Bar> bars;
+            synchronized (TodayWidget.class) {
+                bars = bars(prefs(ctx));
+            }
+            for (WidgetCore.Bar b : bars) if (b.until > now && (at == 0 || b.until < at)) at = b.until;
+            if (at == 0) {
+                am.cancel(pi);
+                return;
+            }
+            at += 500;
+            // точно — если разрешено (это разрешение нужно будильникам задач); иначе система может задержать на минуту-другую
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+            else am.set(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (RuntimeException ignored) {
+            // без будильника полоска закроется при следующей перерисовке, а приложение заберёт действия при открытии
+        }
+    }
+
+    /** Убрать закрывшиеся полоски */
+    private static synchronized void dropExpiredBars(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        SharedPreferences.Editor e = p.edit();
+        long now = System.currentTimeMillis();
+        for (String kind : new String[] { KIND_TODAY, KIND_FINANCE }) {
+            WidgetCore.Bar b = bar(p, kind);
+            if (b != null && b.until <= now) e.remove(KEY_BAR + kind);
+        }
+        e.commit();
+    }
+
+    /** Кнопка «Отменить» полоски */
+    static PendingIntent undoIntent(Context ctx, String kind, String uid) {
+        Intent i = new Intent(ctx, TodayWidget.class).setAction(ACTION_UNDO)
+            .setData(Uri.parse("supermind-widget://undo/" + kind + "/" + Uri.encode(uid)))
+            .putExtra("sm_kind", kind).putExtra("sm_uid", uid);
+        return PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Полоска «✓ … Отменить» внизу виджета; bar == null — спрятать */
+    static void fillUndo(Context ctx, RemoteViews rv, String kind, WidgetCore.Bar bar, String title) {
+        rv.setViewVisibility(R.id.w_undo, bar == null ? View.GONE : View.VISIBLE);
+        if (bar == null) return;
+        String undo = Lang.t(ctx, "Отменить", "Undo", "Болдырмау");
+        rv.setTextViewText(R.id.w_undo_text, title);
+        rv.setTextViewText(R.id.w_undo_btn, undo);
+        rv.setContentDescription(R.id.w_undo_btn, undo + ": " + title);
+        rv.setOnClickPendingIntent(R.id.w_undo_btn, undoIntent(ctx, kind, bar.uid));
+    }
+
+    /** Подпись полоски «Сегодня» — как на iPhone (TodayHome.doneTitle); narrow — узкий виджет, подпись короче */
+    static String undoTitle(Context ctx, WidgetCore.Bar b, boolean narrow) {
+        String x = b.text;
+        if (narrow && !b.tomorrow) {
+            // места мало: галочка слева уже говорит, что готово
+            return "move_overdue".equals(b.what) ? Lang.t(ctx, "Перенесено: " + x, "Moved: " + x, "Ауыстырылды: " + x) : x;
+        }
+        if ("move_overdue".equals(b.what)) return Lang.t(ctx, "Перенесено на сегодня: " + x, "Moved to today: " + x, "Бүгінге ауыстырылды: " + x);
+        return b.tomorrow ? Lang.t(ctx, "На завтра: " + x, "Tomorrow: " + x, "Ертеңге: " + x) : Lang.t(ctx, "Добавлено: " + x, "Added: " + x, "Қосылды: " + x);
     }
 
     /** Общие поля нового действия */
@@ -254,7 +449,8 @@ public class TodayWidget extends AppWidgetProvider {
         // второе нажатие подряд: переносить уже нечего
         if (ids.isEmpty()) return;
         try {
-            queue(ctx, newAction("move_overdue", UUID.randomUUID().toString()).put("ids", new JSONArray(ids)).put("to", today));
+            JSONObject a = newAction("move_overdue", UUID.randomUUID().toString()).put("ids", new JSONArray(ids)).put("to", today);
+            if (queue(ctx, a)) showBar(ctx, KIND_TODAY, a, String.valueOf(ids.size()), false);
         } catch (JSONException ignored) {
         }
         refreshAll(ctx);
@@ -479,6 +675,25 @@ public class TodayWidget extends AppWidgetProvider {
             moveOverdue(ctx);
             return;
         }
+        if (ACTION_UNDO.equals(intent.getAction())) {
+            String kind = intent.getStringExtra("sm_kind"), uid = intent.getStringExtra("sm_uid");
+            if (kind == null || uid == null) return;
+            undo(ctx, kind, uid);
+            refreshAll(ctx);
+            FinanceWidget.refreshAll(ctx);
+            CalendarWidget.refreshAll(ctx);
+            scheduleUndoEnd(ctx);
+            return;
+        }
+        if (ACTION_UNDO_END.equals(intent.getAction())) {
+            dropExpiredBars(ctx);
+            refreshAll(ctx);
+            FinanceWidget.refreshAll(ctx);
+            scheduleUndoEnd(ctx);
+            // приложение в фоне забирает то, что ждало конца полоски
+            WidgetBridgePlugin.notifyPending();
+            return;
+        }
         if (SmWidgets.ACTION_TICK.equals(intent.getAction())) {
             SmWidgets.refreshAll(ctx);
             return;
@@ -508,6 +723,8 @@ public class TodayWidget extends AppWidgetProvider {
         int moreOverdue, moreToday;
         int habitsDone, habitsTotal;
         List<HabitsWidget.Row> habits;
+        /** полоска «Отменить»; null — нет */
+        WidgetCore.Bar bar;
     }
 
     private static Model model(Context ctx) {
@@ -541,6 +758,7 @@ public class TodayWidget extends AppWidgetProvider {
                 mo.moreToday = Math.max(0, total.optInt(1) - today);
             }
         }
+        mo.bar = visibleBar(ctx, KIND_TODAY, mo.data);
         mo.habits = HabitsWidget.rows(ctx, mo.data, mo.today);
         if (mo.habits != null) {
             mo.habitsTotal = mo.habits.size();
@@ -590,7 +808,8 @@ public class TodayWidget extends AppWidgetProvider {
         RemoteViews rv = new RemoteViews(pkg, R.layout.widget_today);
         int nOver = mo.overdue.size(), nToday = mo.tasks.size();
         int total = nOver + nToday + mo.moreOverdue + mo.moreToday;
-        WidgetCore.Plan p = WidgetCore.plan(width, height, ctx.getResources().getConfiguration().fontScale,
+        // полоска «Отменить» внизу забирает часть высоты
+        WidgetCore.Plan p = WidgetCore.plan(width, height - (mo.bar != null ? WidgetCore.UNDO_BAR : 0), ctx.getResources().getConfiguration().fontScale,
             nOver, nToday, mo.moreOverdue + mo.moreToday, mo.habitsTotal, mo.habits != null, mo.next.size());
 
         rv.setTextViewText(R.id.w_title, Lang.str(ctx, R.string.w_today_title));
@@ -659,6 +878,7 @@ public class TodayWidget extends AppWidgetProvider {
         rv.setOnClickPendingIntent(R.id.w_more, openTasks);
         rv.setOnClickPendingIntent(R.id.w_empty, openTasks);
         rv.setOnClickPendingIntent(R.id.w_habits, openHabits);
+        fillUndo(ctx, rv, KIND_TODAY, mo.bar, mo.bar == null ? "" : undoTitle(ctx, mo.bar, width < 260));
         return rv;
     }
 

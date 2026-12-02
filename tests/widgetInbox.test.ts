@@ -612,3 +612,29 @@ describe('данные для виджетов', () => {
     assert.equal(r[50].date, day(1));
   });
 });
+
+describe('Android: полоска «Отменить» держит действие, пока открыта', () => {
+  test('wait из consumePending → когда спросить снова', () => {
+    assert.equal(ib.holdDelay(undefined), 0);
+    assert.equal(ib.holdDelay(0), 0);
+    assert.equal(ib.holdDelay(-5), 0);
+    assert.equal(ib.holdDelay(Number.NaN), 0);
+    assert.equal(ib.holdDelay('1000'), 0);
+    // с запасом, чтобы полоска точно закрылась
+    assert.equal(ib.holdDelay(119_000), 119_700);
+    // не дольше 3 минут, даже если пришло странное
+    assert.equal(ib.holdDelay(1e12), 180_700);
+  });
+
+  test('приложение открыли — забирает всё; в фоне — только то, что уже нельзя отменить', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/native/widget.ts', import.meta.url), 'utf8');
+    // запуск и возврат в приложение — all: true; событие pending (приложение в фоне) — без него
+    assert.match(src, /addListener\('resume', \(\) => \{\s*invalidatePhoneEvents\(\);\s*void applyPending\(true\);/);
+    assert.match(src, /addListener\('pending', \(\) => void applyPending\(\)\)/);
+    assert.match(src, /consumePending\(\{ all \}\)/);
+    const java = readFileSync(new URL('../android/app/src/main/java/app/twomind/mindmap/WidgetBridgePlugin.java', import.meta.url), 'utf8');
+    assert.match(java, /getBoolean\("all", false\)\) \|\| onScreen\(\)/);
+    assert.match(java, /r\.put\("wait", d\.wait\)/);
+  });
+});

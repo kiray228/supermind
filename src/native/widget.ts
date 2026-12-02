@@ -22,7 +22,7 @@ import { buildAgenda, buildHabits, buildMaps, invalidatePhoneEvents, subscribeGo
 import { joinShared, type SharedImage, type SharedText } from './share';
 import { actionFromUrl } from './widgetUrl';
 import { quickTasks, trimTasks, widgetJson } from './widgetCore';
-import { isRecord, isYmd } from './widgetInbox';
+import { holdDelay, isRecord, isYmd } from './widgetInbox';
 import { reportRun, widgetInbox } from './widgetApply';
 import { readOwner } from './widgetOwner';
 import { useCloud } from '../store/cloud';
@@ -74,7 +74,11 @@ interface WidgetBridgePlugin {
   setWindowColor(o: { color: string }): Promise<void>;
   biometricAvailable(): Promise<{ available: boolean }>;
   biometricVerify(o: { title: string; subtitle?: string; negative?: string }): Promise<{ ok: boolean; error?: string }>;
-  consumePending(): Promise<{ actions: PendingAction[] }>;
+  /**
+   * all — приложение открыли: забрать всё. Android в фоне не отдаёт действие, которое ещё можно отменить в виджете,
+   * и всё после него; wait — через сколько мс спросить снова (iPhone его не присылает)
+   */
+  consumePending(o?: { all?: boolean }): Promise<{ actions: PendingAction[]; wait?: number }>;
   installSource(): Promise<{ installer: string }>;
   openUrl(o: { url: string }): Promise<void>;
   addListener(event: 'pending', fn: () => void): Promise<PluginListenerHandle>;
@@ -197,6 +201,9 @@ function pushSoon(ms = 800) {
 
 let applying = false;
 let again = false;
+let againAll = false;
+/** Android: проверить очередь, когда закроется полоска «Отменить» в виджете (вдобавок к событию pending) */
+let holdTimer: ReturnType<typeof setTimeout> | null = null;
 const inbox = widgetInbox(openShare);
 
 const VIEWS: View[] = ['today', 'home', 'tasks', 'calendar', 'planner', 'habits', 'notes', 'goals', 'finance', 'assistant', 'progress', 'focus', 'board', 'settings'];
@@ -286,10 +293,14 @@ async function runAction(a: PendingAction) {
 /** траты, которые ждут подходящего счёта */
 let waitingTx = 0;
 
-/** Забрать и выполнить действия из виджета и «Поделиться» */
-async function applyPending() {
+/**
+ * Забрать и выполнить действия из виджета и «Поделиться». all — приложение открыли (запуск, возврат): забрать всё,
+ * в том числе то, что в виджете ещё можно отменить, — полоска «Отменить» там уходит, отменить можно здесь
+ */
+async function applyPending(all = false) {
   if (applying) {
     again = true;
+    againAll ||= all;
     return;
   }
   applying = true;
@@ -298,7 +309,11 @@ async function applyPending() {
     await ensureTasks();
     // сначала журнал, потом очередь: забранное сразу записывается в него и не теряется
     await inbox.open();
-    const { actions: fromWidget } = await WidgetBridge.consumePending().catch(() => ({ actions: [] as PendingAction[] }));
+    const got = await WidgetBridge.consumePending({ all }).catch(() => ({ actions: [] as PendingAction[], wait: 0 }));
+    const fromWidget = got.actions;
+    if (holdTimer) clearTimeout(holdTimer);
+    const wait = holdDelay(got.wait);
+    holdTimer = wait ? setTimeout(() => void applyPending(), wait) : null;
     // ссылки supermind://… из виджетов iPhone — перед очередью нажатий
     const actions = [...urlQueue.splice(0), ...(fromWidget ?? [])];
     if (!actions.length && !inbox.size()) return;
@@ -314,7 +329,11 @@ async function applyPending() {
     /* виджет необязателен */
   } finally {
     applying = false;
-    if (again) void applyPending();
+    if (again) {
+      const next = againAll;
+      againAll = false;
+      void applyPending(next);
+    }
   }
 }
 
@@ -422,13 +441,13 @@ export function initWidget() {
     }
     void App.addListener('resume', () => {
       invalidatePhoneEvents();
-      void applyPending();
+      void applyPending(true);
       pushSoon(300);
     });
     // перед уходом в фон — сразу, чтобы виджет показывал свежее
     void App.addListener('pause', () => void pushNow());
   });
-  void applyPending();
+  void applyPending(true);
   // задачи и вход к этому моменту уже прочитаны, и изменений может не быть: после обновления приложения
   // виджетам нужны новые поля, а на экране входа — пустые данные
   pushSoon();

@@ -33,7 +33,10 @@ public class CalendarWidget extends AppWidgetProvider {
 
     static final int DAYS = 14;
 
-    /** Строка повестки: 0 — заголовок дня, 1 — пункт, 2 — «свободно» */
+    /**
+     * Строка повестки: 0 — заголовок дня, 1 — пункт, 2 — «свободно». Подписи заголовков и «свободно» —
+     * на языке приложения в момент показа (rowView), а не при сборе строк: язык мог смениться после
+     */
     static final class Item {
         int type;
         String kind = "", id, title = "", day, time = "", end = "", emoji = "";
@@ -128,12 +131,12 @@ public class CalendarWidget extends AppWidgetProvider {
         for (Item it : items) {
             if (!it.day.equals(cur)) {
                 if (!todayShown && it.day.compareTo(today) > 0) {
-                    rows.add(header(ctx, today, today));
-                    rows.add(free(ctx));
+                    rows.add(header(today));
+                    rows.add(free());
                     todayShown = true;
                 }
                 cur = it.day;
-                rows.add(header(ctx, it.day, today));
+                rows.add(header(it.day));
                 if (it.day.equals(today)) todayShown = true;
             }
             if (it.day.equals(today) && !it.time.isEmpty()) {
@@ -143,28 +146,31 @@ public class CalendarWidget extends AppWidgetProvider {
             rows.add(it);
         }
         if (!todayShown) {
-            rows.add(0, header(ctx, today, today));
-            rows.add(1, free(ctx));
+            rows.add(0, header(today));
+            rows.add(1, free());
         }
         return rows;
     }
 
-    private static Item header(Context ctx, String day, String today) {
+    private static Item header(String day) {
         Item h = new Item();
         h.type = 0;
         h.day = day;
-        Calendar c = SmWidgets.parseYmd(day);
-        String shortDay = SmWidgets.fmt(ctx, "EE, d MMM", "EEE, MMM d", c);
-        if (day.equals(today)) h.title = Lang.t(ctx, "Сегодня · ", "Today · ", "Бүгін · ") + shortDay;
-        else if (day.equals(SmWidgets.addDays(today, 1))) h.title = Lang.t(ctx, "Завтра · ", "Tomorrow · ", "Ертең · ") + shortDay;
-        else h.title = SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMM", "EEEE, MMM d", c));
         return h;
     }
 
-    private static Item free(Context ctx) {
+    /** Заголовок дня на языке приложения: «Сегодня · ср, 2 дек», «Tomorrow · Thu, Dec 3», «Сенбі, 5 жел.» */
+    static String headerTitle(Context ctx, String day, String today) {
+        Calendar c = SmWidgets.parseYmd(day);
+        String shortDay = SmWidgets.fmt(ctx, "EE, d MMM", "EEE, MMM d", c);
+        if (day.equals(today)) return Lang.t(ctx, "Сегодня · ", "Today · ", "Бүгін · ") + shortDay;
+        if (day.equals(SmWidgets.addDays(today, 1))) return Lang.t(ctx, "Завтра · ", "Tomorrow · ", "Ертең · ") + shortDay;
+        return SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMM", "EEEE, MMM d", c));
+    }
+
+    private static Item free() {
         Item f = new Item();
         f.type = 2;
-        f.title = Lang.t(ctx, "Ничего не запланировано", "Nothing planned", "Жоспар жоқ");
         return f;
     }
 
@@ -196,6 +202,7 @@ public class CalendarWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(ctx, CalendarWidget.class));
         if (ids.length == 0) return;
         for (int id : ids) render(ctx, m, id);
+        // до Android 12 строки собирает CalendarWidgetService — каждое обновление пересобирает список
         m.notifyAppWidgetViewDataChanged(ids, R.id.w_cal_list);
     }
 
@@ -253,11 +260,19 @@ public class CalendarWidget extends AppWidgetProvider {
             }
         }
 
-        // прокручиваемая повестка
-        Intent svc = new Intent(ctx, CalendarWidgetService.class);
-        svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid);
-        svc.setData(Uri.parse("supermind-widget://calendar/" + wid));
-        rv.setRemoteAdapter(R.id.w_cal_list, svc);
+        // прокручиваемая повестка. Android 12+: строки — прямо в обновлении виджета, на языке и с данными этого обновления
+        // (через RemoteViewsService лаунчер мог пропустить пересборку и минутами показывать прежние строки и язык)
+        if (Build.VERSION.SDK_INT >= 31) {
+            RemoteViews.RemoteCollectionItems.Builder list = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(3);
+            List<Item> rows = rows(ctx);
+            for (int i = 0; i < rows.size(); i++) list.addItem(i, rowView(ctx, rows.get(i), today));
+            rv.setRemoteAdapter(R.id.w_cal_list, list.build());
+        } else {
+            Intent svc = new Intent(ctx, CalendarWidgetService.class);
+            svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid);
+            svc.setData(Uri.parse("supermind-widget://calendar/" + wid));
+            rv.setRemoteAdapter(R.id.w_cal_list, svc);
+        }
         rv.setEmptyView(R.id.w_cal_list, R.id.w_cal_empty);
         rv.setTextViewText(R.id.w_cal_empty, Lang.t(ctx, "Откройте SuperMind, чтобы увидеть планы", "Open SuperMind to see your plans", "Жоспарларды көру үшін SuperMind-ты ашыңыз"));
         rv.setContentDescription(R.id.w_cal_add, Lang.str(ctx, R.string.w_add_task));
@@ -280,7 +295,7 @@ public class CalendarWidget extends AppWidgetProvider {
         Intent fill = new Intent();
         if (it.type == 0) {
             RemoteViews v = new RemoteViews(pkg, R.layout.widget_cal_dayhead);
-            v.setTextViewText(R.id.w_ch, it.title);
+            v.setTextViewText(R.id.w_ch, headerTitle(ctx, it.day, today));
             SmWidgets.textColor(ctx, v, R.id.w_ch, it.day.equals(today) ? R.color.widget_accent : R.color.widget_text);
             fill.putExtra(TodayWidget.EXTRA_ACTION, "open_view");
             fill.putExtra("sm_view", "calendar");
@@ -289,7 +304,7 @@ public class CalendarWidget extends AppWidgetProvider {
         }
         if (it.type == 2) {
             RemoteViews v = new RemoteViews(pkg, R.layout.widget_cal_free);
-            v.setTextViewText(R.id.w_cf, it.title);
+            v.setTextViewText(R.id.w_cf, Lang.t(ctx, "Ничего не запланировано", "Nothing planned", "Жоспар жоқ"));
             fill.putExtra(TodayWidget.EXTRA_ACTION, "quick_add");
             v.setOnClickFillInIntent(R.id.w_cf, fill);
             return v;

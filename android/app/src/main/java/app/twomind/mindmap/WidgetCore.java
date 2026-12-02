@@ -5,7 +5,9 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Виджеты и окно быстрой записи: разбор и вид суммы, порядок задач и сколько строк помещается —
@@ -153,6 +155,170 @@ final class WidgetCore {
         return ids;
     }
 
+    // ---------- Очередь действий и «Отменить» ----------
+
+    /** Полоска «✓ … Отменить» видна столько же, сколько на iPhone (SmOps.ttl) */
+    static final long UNDO_MS = 120_000;
+
+    /** Действие очереди виджетов — то, что нужно для показа, отмены и выдачи приложению */
+    static final class Act {
+        String type = "", uid = "", own = "", src = "", id = "", title = "", date = "", to = "";
+        double amount;
+        List<String> ids = new ArrayList<>();
+        /** исходная запись очереди (JSONObject) — ядро её не читает */
+        Object raw;
+        /** ids поменялись — запись очереди нужно переписать */
+        boolean edited;
+    }
+
+    /** Полоска «Сделано … Отменить» (как SmUi с mode .done на iPhone) */
+    static final class Bar {
+        /** 'add_task', 'add_tx' или 'move_overdue' */
+        String what = "";
+        String uid = "", own = "";
+        /** название задачи, «сумма · категория» или количество перенесённых */
+        String text = "";
+        boolean tomorrow;
+        /** до какого времени видна, мс с 1970 */
+        long until;
+    }
+
+    /** Отменить в виджете можно то же, что на iPhone: задачу из виджета, трату и «На сегодня» */
+    static boolean undoable(Act a) {
+        if (a == null || a.uid.isEmpty()) return false;
+        return ("add_task".equals(a.type) && "widget".equals(a.src)) || "add_tx".equals(a.type) || "move_overdue".equals(a.type);
+    }
+
+    /** Полоска для только что записанного действия */
+    static Bar bar(Act a, String text, boolean tomorrow, long now) {
+        Bar b = new Bar();
+        b.what = a.type;
+        b.uid = a.uid;
+        b.own = a.own;
+        b.text = text == null ? "" : text;
+        b.tomorrow = tomorrow;
+        b.until = now + UNDO_MS;
+        return b;
+    }
+
+    static int indexOf(List<Act> queue, String uid) {
+        if (uid == null || uid.isEmpty()) return -1;
+        for (int i = 0; i < queue.size(); i++) if (uid.equals(queue.get(i).uid)) return i;
+        return -1;
+    }
+
+    /**
+     * Показывать ли полоску: не истекла, данные того же человека и действие ещё в очереди.
+     * Приложение его забрало (а значит, уже применило) — отменять в виджете больше нечего
+     */
+    static boolean visible(Bar b, List<Act> queue, String own, long now) {
+        return b != null && b.until > now && own != null && !own.isEmpty() && own.equals(b.own) && indexOf(queue, b.uid) >= 0;
+    }
+
+    /**
+     * Отменить действие uid: новая очередь без него; null — его уже нет в очереди (приложение забрало) или оно
+     * другого человека. С задачей из виджета уходят её отметка и перенос
+     */
+    static List<Act> undo(List<Act> queue, String uid, String own) {
+        int i = indexOf(queue, uid);
+        if (i < 0) return null;
+        Act a = queue.get(i);
+        if (!a.own.isEmpty() && !a.own.equals(own == null ? "" : own)) return null;
+        List<Act> out = new ArrayList<>();
+        String id = "w-" + uid;
+        boolean task = "add_task".equals(a.type);
+        for (int k = 0; k < queue.size(); k++) {
+            Act o = queue.get(k);
+            if (k == i) continue;
+            if (task && "complete".equals(o.type) && id.equals(o.id)) continue;
+            if (task && "move_overdue".equals(o.type) && o.ids.contains(id)) {
+                o.ids = new ArrayList<>(o.ids);
+                o.ids.remove(id);
+                o.edited = true;
+                if (o.ids.isEmpty()) continue;
+            }
+            out.add(o);
+        }
+        return out;
+    }
+
+    /** uid действий, у которых в виджете ещё открыта полоска «Отменить» */
+    static Set<String> held(List<Bar> bars, List<Act> queue, String own, long now) {
+        Set<String> out = new HashSet<>();
+        for (Bar b : bars) if (visible(b, queue, own, now)) out.add(b.uid);
+        return out;
+    }
+
+    /**
+     * Сколько действий из начала очереди отдать приложению. Приложение на экране (all) — все; в фоне — до первого,
+     * которое ещё можно отменить в виджете: порядок действий не меняется, а отменённое приложение не увидит
+     */
+    static int ready(List<Act> queue, Set<String> held, boolean all) {
+        if (all) return queue.size();
+        for (int i = 0; i < queue.size(); i++) if (held.contains(queue.get(i).uid)) return i;
+        return queue.size();
+    }
+
+    /** Через сколько мс закроется ближайшая полоска (тогда приложение заберёт остальное); 0 — открытых нет */
+    static long wait(List<Bar> bars, List<Act> queue, String own, long now) {
+        long out = 0;
+        for (Bar b : bars) {
+            if (!visible(b, queue, own, now)) continue;
+            long left = b.until - now;
+            if (out == 0 || left < out) out = left;
+        }
+        return out;
+    }
+
+    /**
+     * Задачи виджета: данные приложения (base, в том числе выполненные) без выполненных в виджете (hidden) плюс
+     * добавленное и перенесённое действиями shown — по порядку. Отменённого действия в shown нет — его след
+     * пропадает сам, а остальные действия очереди остаются учтены
+     */
+    static List<Task> tasks(List<Task> base, List<Act> shown, Set<String> hidden) {
+        List<Task> out = new ArrayList<>();
+        Set<String> known = new HashSet<>();
+        for (Task t : base) {
+            known.add(t.id);
+            if (hidden.contains(t.id)) continue;
+            // перенос меняет день копии: данные приложения остаются прежними
+            Task c = new Task();
+            c.id = t.id;
+            c.title = t.title;
+            c.time = t.time;
+            c.date = t.date;
+            c.origDate = t.origDate;
+            c.duration = t.duration;
+            c.priority = t.priority;
+            out.add(c);
+        }
+        for (Act a : shown) {
+            if ("add_task".equals(a.type) && isDate(a.date)) {
+                Task t = new Task();
+                t.id = "w-" + a.uid;
+                t.title = a.title;
+                t.date = t.origDate = a.date;
+                if (known.add(t.id) && !hidden.contains(t.id)) out.add(t);
+            } else if ("move_overdue".equals(a.type)) {
+                move(out, a.ids, a.to);
+            }
+        }
+        return out;
+    }
+
+    /** Траты из виджета, которых ещё нет в данных приложения: [сегодня, этот месяц] */
+    static BigDecimal[] spent(List<Act> shown, String today) {
+        BigDecimal day = BigDecimal.ZERO, month = BigDecimal.ZERO;
+        for (Act a : shown) {
+            if (!"add_tx".equals(a.type)) continue;
+            double v = a.amount;
+            if (!(v > 0) || v > 1e12 || today.length() < 7 || !a.date.startsWith(today.substring(0, 7))) continue;
+            month = month.add(BigDecimal.valueOf(v));
+            if (today.equals(a.date)) day = day.add(BigDecimal.valueOf(v));
+        }
+        return new BigDecimal[] { day, month };
+    }
+
     // ---------- Виджет «Календарь» ----------
 
     /** Повтор выполненной в виджете задачи скрыть: по сегодня и её день (taskDay); следующие повторы серии остаются */
@@ -179,6 +345,8 @@ final class WidgetCore {
      * остаток места строки делят поровну.
      */
     static final int ROW = 36, ROW_BIG = 52, NOTE = 52, SECTION = 26, SECTION_BTN = 40, MORE = 20, HABIT = 58, HABITS_BAR = 36, PADDING = 26;
+    /** Полоска «Отменить» внизу виджета (widget_undo: 40dp и отступ сверху) */
+    static final int UNDO_BAR = 46;
     /** Столько места пустует — под задачами спокойная подпись */
     private static final int CALM = 60;
     /** Свободного места много — над подписью значок */

@@ -46,16 +46,12 @@ public class FinanceWidget extends AppWidgetProvider {
         boolean sameMonth = fin != null && today.substring(0, 7).equals(fin.optString("m"));
         String zero = fin != null ? fin.optString("zs", "0") : "—";
 
-        // траты из виджета, которых ещё нет в данных приложения
+        // траты из виджета, которых ещё нет в данных приложения (отменённой в очереди уже нет)
         BigDecimal addDay = BigDecimal.ZERO, addMonth = BigDecimal.ZERO;
         if (fin != null) {
-            for (JSONObject a : TodayWidget.shownActions(ctx, data)) {
-                if (!"add_tx".equals(a.optString("type"))) continue;
-                double v = a.optDouble("amount", 0);
-                if (!(v > 0) || v > 1e12 || !a.optString("date").startsWith(today.substring(0, 7))) continue;
-                addMonth = addMonth.add(BigDecimal.valueOf(v));
-                if (today.equals(a.optString("date"))) addDay = addDay.add(BigDecimal.valueOf(v));
-            }
+            BigDecimal[] add = WidgetCore.spent(TodayWidget.shownActs(ctx, data), today);
+            addDay = add[0];
+            addMonth = add[1];
         }
         boolean added = addMonth.signum() > 0;
         double monthSum = (sameMonth ? num(fin, "mo") : 0) + addMonth.doubleValue();
@@ -96,6 +92,9 @@ public class FinanceWidget extends AppWidgetProvider {
         rv.setOnClickPendingIntent(R.id.w_fin_add, QuickEntryActivity.canAddExpense(data)
             ? QuickEntryActivity.intent(ctx, QuickEntryActivity.EXPENSE) : SmWidgets.activityIntent(ctx, 4100, "add_expense", null, null));
         rv.setOnClickPendingIntent(R.id.w_fin_body, SmWidgets.activityIntent(ctx, 4101, "open_view", null, "finance"));
+        // только что записанная трата: «✓ Записано 4 500 ₸ · Кафе  Отменить»
+        WidgetCore.Bar bar = fin != null ? TodayWidget.visibleBar(ctx, TodayWidget.KIND_FINANCE, data) : null;
+        TodayWidget.fillUndo(ctx, rv, TodayWidget.KIND_FINANCE, bar, bar == null ? "" : Lang.t(ctx, "Записано ", "Saved ", "Жазылды ") + bar.text);
         m.updateAppWidget(wid, rv);
     }
 

@@ -155,4 +155,6 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <include layout="@layout/widget_undo" />
 </LinearLayout>

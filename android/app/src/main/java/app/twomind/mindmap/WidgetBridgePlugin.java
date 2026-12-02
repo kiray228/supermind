@@ -7,7 +7,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 
 import java.lang.ref.WeakReference;
@@ -52,16 +51,36 @@ public class WidgetBridgePlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Действия из очереди. all — приложение открыли (resume, запуск): забрать всё. Иначе забирается всё, только если
+     * приложение на экране; в фоне действие с открытой в виджете полоской «Отменить» и всё после него остаются —
+     * wait (мс) говорит, когда спросить снова (тогда же придёт и событие pending)
+     */
     @PluginMethod
     public void consumePending(PluginCall call) {
-        JSONArray list = TodayWidget.drainPending(getContext());
+        boolean all = Boolean.TRUE.equals(call.getBoolean("all", false)) || onScreen();
+        TodayWidget.Drain d = TodayWidget.drainPending(getContext(), all);
+        if (d.barGone) {
+            // полоска «Отменить» уходит сразу: действие уже у приложения
+            TodayWidget.refreshAll(getContext());
+            FinanceWidget.refreshAll(getContext());
+            TodayWidget.scheduleUndoEnd(getContext());
+        }
         JSObject r = new JSObject();
         try {
-            r.put("actions", new JSArray(list.toString()));
+            r.put("actions", new JSArray(d.actions.toString()));
         } catch (JSONException e) {
             r.put("actions", new JSArray());
         }
+        r.put("wait", d.wait);
         call.resolve(r);
+    }
+
+    /** Окно приложения видно (хотя бы частично — например, рядом с главным экраном) */
+    private boolean onScreen() {
+        android.app.Activity a = getActivity();
+        return a instanceof androidx.lifecycle.LifecycleOwner && !a.isFinishing()
+            && ((androidx.lifecycle.LifecycleOwner) a).getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED);
     }
 
     /** Есть ли отпечаток или распознавание лица, которые можно использовать для входа */

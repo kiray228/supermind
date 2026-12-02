@@ -60,6 +60,8 @@ public class QuickEntryActivity extends AppCompatActivity {
     private String acc = "";
     private int dec;
     private String zero = "0";
+    /** названия категорий (без значка) — для полоски «Отменить» в виджете «Финансы», как на iPhone */
+    private final java.util.Map<String, String> catNames = new java.util.HashMap<>();
     private EditText input, note;
     private TextView error;
     private Button save;
@@ -277,6 +279,7 @@ public class QuickEntryActivity extends AppCompatActivity {
             JSONObject c = cats.optJSONObject(i);
             if (c == null || c.optString("id").isEmpty()) continue;
             addChoice(group, i, (c.optString("e") + " " + c.optString("n")).trim(), c.optString("id"));
+            catNames.put(c.optString("id"), c.optString("n"));
         }
     }
 
@@ -336,7 +339,7 @@ public class QuickEntryActivity extends AppCompatActivity {
             return;
         }
         Calendar now = Calendar.getInstance();
-        String today = SmWidgets.ymd(now), message;
+        String today = SmWidgets.ymd(now), message, barText;
         JSONObject action;
         try {
             if (expense) {
@@ -362,6 +365,8 @@ public class QuickEntryActivity extends AppCompatActivity {
                 String text = WidgetCore.clean(note.getText().toString(), WidgetCore.MAX_NOTE);
                 if (!text.isEmpty()) action.put("note", text);
                 message = Lang.t(this, "Записано ", "Saved ", "Жазылды: ") + money(amount) + " · " + ((RadioButton) chosen).getText();
+                String cat = catNames.get(choice);
+                barText = money(amount) + (cat == null || cat.isEmpty() ? "" : " · " + cat);
             } else {
                 String title = WidgetCore.clean(input.getText().toString(), WidgetCore.MAX_TITLE);
                 if (title.isEmpty()) {
@@ -370,6 +375,7 @@ public class QuickEntryActivity extends AppCompatActivity {
                     return;
                 }
                 action = TodayWidget.newAction("add_task", uid).put("src", "widget").put("title", title);
+                barText = title;
                 if (DATE_KEYS[0].equals(choice)) {
                     action.put("date", today);
                     message = Lang.t(this, "Задача добавлена на сегодня", "Task added for today", "Тапсырма бүгінге қосылды");
@@ -388,6 +394,8 @@ public class QuickEntryActivity extends AppCompatActivity {
         }
         saved = true;
         save.setEnabled(false);
+        // «Отменить» — в виджете, пока приложение не забрало запись (как на iPhone)
+        TodayWidget.showBar(this, expense ? TodayWidget.KIND_FINANCE : TodayWidget.KIND_TODAY, action, barText, !expense && DATE_KEYS[1].equals(choice));
         TodayWidget.refreshAll(this);
         if (expense) FinanceWidget.refreshAll(this);
         else CalendarWidget.refreshAll(this);

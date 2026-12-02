@@ -151,4 +151,6 @@
         android:textSize="12sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <include layout="@layout/widget_undo" />
 </LinearLayout>
