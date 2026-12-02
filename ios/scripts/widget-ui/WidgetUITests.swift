@@ -535,9 +535,11 @@ final class WidgetUITests: XCTestCase {
         if appUp { tree("f-app", app) }
         // в интерфейсе приложения: перенесённые задачи — по одному разу
         var uiCounts: [String: Int] = [:]
-        let appTexts = appUp ? q(app, "elementType == %d", XCUIElement.ElementType.staticText.rawValue) : []
-        for t in overdue + [weekly] + todayTitles {
-            uiCounts[t] = appTexts.filter { $0.label == t }.count
+        // в веб-интерфейсе название задачи — кнопка с этим текстом (рядом кнопка «Выполнено: …»)
+        let titles = overdue + [weekly] + todayTitles
+        let appNodes = appUp ? q(app, "label IN %@", titles) : []
+        for t in titles {
+            uiCounts[t] = appNodes.filter { $0.label == t }.count
         }
         facts["f.uiCounts"] = uiCounts
         evaluate(report(), uiCounts, shots)
