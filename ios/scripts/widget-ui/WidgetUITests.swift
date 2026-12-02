@@ -91,12 +91,12 @@ final class WidgetUITests: XCTestCase {
         @objc let value: String
         @objc let elementType: UInt
         let frame: CGRect
-        init(_ s: XCUIElementSnapshot) {
+        init(_ s: XCUIElementSnapshot, frame f: CGRect? = nil) {
             label = s.label
             identifier = s.identifier
             value = (s.value as? String) ?? ""
             elementType = s.elementType.rawValue
-            frame = s.frame
+            frame = f ?? s.frame
         }
     }
 
@@ -118,7 +118,18 @@ final class WidgetUITests: XCTestCase {
     }
 
     func qp(_ root: XCUIElement, _ p: NSPredicate) -> [Node] {
-        root.descendants(matching: .any).matching(p).allElementsBoundByIndex.compactMap { e in (try? e.snapshot()).map { Node($0) } }
+        root.descendants(matching: .any).matching(p).allElementsBoundByIndex.compactMap { node($0) }
+    }
+
+    /// Снимок элемента — есть ли он сейчас; рамка — от самого элемента: у содержимого виджета рамка в снимке
+    /// считается от виджета, а нужна экранная. Если элемент исчез именно между двумя вызовами — ошибка ожидаемая
+    func node(_ e: XCUIElement) -> Node? {
+        guard let s = try? e.snapshot() else { return nil }
+        var f = CGRect.zero
+        let opts = XCTExpectedFailure.Options()
+        opts.isStrict = false
+        XCTExpectFailure("элемент мог исчезнуть", options: opts) { f = e.frame }
+        return f.isEmpty ? nil : Node(s, frame: f)
     }
 
     lazy var screen: CGRect = sb.frame
@@ -501,7 +512,13 @@ final class WidgetUITests: XCTestCase {
             log("шапка виджета не найдена — запуск приложения")
             app.activate()
         }
-        let fg = app.wait(for: .runningForeground, timeout: 30)
+        var fg = app.wait(for: .runningForeground, timeout: 20)
+        facts["f.openedByWidgetTap"] = fg
+        if !fg {
+            log("касание виджета не открыло приложение — запуск значком")
+            app.activate()
+            fg = app.wait(for: .runningForeground, timeout: 30)
+        }
         log("приложение на экране: \(fg)")
         var stage = ""
         var shots: [String] = [pre]
@@ -514,10 +531,11 @@ final class WidgetUITests: XCTestCase {
             }
             return s == "after-20s" || s == "error"
         }
-        tree("f-app", app)
+        let appUp = app.state == .runningForeground
+        if appUp { tree("f-app", app) }
         // в интерфейсе приложения: перенесённые задачи — по одному разу
         var uiCounts: [String: Int] = [:]
-        let appTexts = q(app, "elementType == %d", XCUIElement.ElementType.staticText.rawValue)
+        let appTexts = appUp ? q(app, "elementType == %d", XCUIElement.ElementType.staticText.rawValue) : []
         for t in overdue + [weekly] + todayTitles {
             uiCounts[t] = appTexts.filter { $0.label == t }.count
         }
