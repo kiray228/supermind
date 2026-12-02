@@ -66,6 +66,8 @@ final class WidgetUITests: XCTestCase {
     func tree(_ name: String, _ root: XCUIElement? = nil) {
         let r = root ?? sb
         write("tree/" + String(format: "%02d-%@.txt", n, name), Data(r.debugDescription.utf8))
+        let flat = nodes(r).map { "\($0.elementType) | \($0.frame) | \($0.identifier) | \($0.label) | \($0.value)" }.joined(separator: "\n")
+        write("tree/" + String(format: "%02d-%@.nodes.txt", n, name), Data(flat.utf8))
     }
 
     func check(_ id: String, _ ok: Bool, _ detail: String, _ shots: [String] = []) {
@@ -274,9 +276,18 @@ final class WidgetUITests: XCTestCase {
         sb.typeText("SuperMind")
         pause(2.5)
         tree("gallery-search")
-        // строка результата поиска, а не уже добавленный виджет «SuperMind» (Icon) за листом галереи
-        guard let row = firstVisible(q(sb, "elementType == %d AND label == 'SuperMind'", XCUIElement.ElementType.cell.rawValue))
-            ?? firstVisible(q(sb, "label == 'SuperMind' AND elementType != %d AND elementType != %d", XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.icon.rawValue)) else {
+        // подсказка клавиатуры «Speed up your typing…» закрывает список
+        if let cont = button("Continue") {
+            tap(cont)
+            pause(1.5)
+        }
+        // строка результата поиска (Cell), а не уже добавленный виджет «SuperMind» за листом галереи
+        let found = q(sb, "label == 'SuperMind'").filter { visible($0) }
+        log("«SuperMind» в дереве: " + found.map { "\($0.elementType) \($0.frame)" }.joined(separator: "; "))
+        let icon = XCUIElement.ElementType.icon.rawValue
+        let search = XCUIElement.ElementType.searchField.rawValue
+        guard let row = found.first(where: { $0.elementType == XCUIElement.ElementType.cell.rawValue })
+            ?? found.first(where: { $0.elementType != icon && $0.elementType != search && $0.frame.width > 300 && $0.frame.height < 120 && $0.frame.minY > 150 }) else {
             shot("gallery-no-app")
             return false
         }
