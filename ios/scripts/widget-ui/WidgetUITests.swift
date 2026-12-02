@@ -199,7 +199,7 @@ final class WidgetUITests: XCTestCase {
             tap(add)
             pause(2)
         }
-        let ok = waitFor(10) { self.sb.searchFields.firstMatch.exists }
+        let ok = waitFor(10) { self.firstVisible(self.sb.searchFields) != nil }
         if !ok {
             tree("no-gallery")
             shot("no-gallery")
@@ -226,10 +226,15 @@ final class WidgetUITests: XCTestCase {
     func addWidget(_ kind: String, family: Int) -> Bool {
         home()
         guard openGallery() else { return false }
-        let field = sb.searchFields.firstMatch
+        // видимое поле поиска галереи (есть ещё скрытое поле «App Library»)
+        guard let field = firstVisible(sb.searchFields) else {
+            shot("gallery-no-search")
+            return false
+        }
         tap(field)
-        pause(0.8)
-        field.typeText("SuperMind")
+        pause(1.2)
+        // текст — в поле с фокусом (XCUIApplication.typeText)
+        sb.typeText("SuperMind")
         pause(2.5)
         tree("gallery-search")
         guard let row = firstVisible(q(sb, "label == 'SuperMind' AND elementType != %d", XCUIElement.ElementType.searchField.rawValue)) else {
