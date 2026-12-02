@@ -12,6 +12,7 @@ import org.json.JSONObject;
 
 import java.text.DateFormatSymbols;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -59,15 +60,11 @@ final class SmWidgets {
 
     /** Дата на языке приложения: свой шаблон для русского (и казахского) и английского (по-английски месяц впереди: «Mon, Nov 3») */
     static String fmt(Context ctx, String ruPattern, String enPattern, Calendar c) {
-        return fmt(ctx, ruPattern, enPattern, ruPattern, c);
-    }
-
-    /** То же со своим шаблоном для казахского (по-казахски день недели в конце: «19 қараша, сәрсенбі») */
-    static String fmt(Context ctx, String ruPattern, String enPattern, String kkPattern, Calendar c) {
         String lang = Lang.code(ctx);
         if ("kk".equals(lang)) {
             // названия — свои: в данных ICU на части устройств казахского нет; L (отдельный месяц) — как M
-            return new SimpleDateFormat(kkPattern.replace('L', 'M'), kkSymbols()).format(c.getTime()).replace(".", "");
+            // точка в сокращении месяца остаётся, как в приложении: «27 қар.»
+            return new SimpleDateFormat(ruPattern.replace('L', 'M'), kkSymbols()).format(c.getTime());
         }
         return new SimpleDateFormat("en".equals(lang) ? enPattern : ruPattern, Lang.locale(ctx)).format(c.getTime()).replace(".", "");
     }
@@ -80,10 +77,12 @@ final class SmWidgets {
         if (s != null) return s;
         s = new DateFormatSymbols(Lang.KZ);
         s.setMonths(new String[] {"қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан", ""});
-        s.setShortMonths(new String[] {"қаң", "ақп", "нау", "сәу", "мам", "мау", "шіл", "там", "қыр", "қаз", "қар", "жел", ""});
+        String[] months = Arrays.copyOf(WidgetCore.MONTHS_KK, 13);
+        months[12] = "";
+        s.setShortMonths(months);
         // индекс 1 — воскресенье (Calendar.SUNDAY)
         s.setWeekdays(new String[] {"", "жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"});
-        s.setShortWeekdays(new String[] {"", "жс", "дс", "сс", "ср", "бс", "жм", "сб"});
+        s.setShortWeekdays(new String[] {"", "жс", "дс", "сс", "ср", "бс", "жм", "сн"});
         kkSymbols = s;
         return s;
     }
@@ -95,6 +94,11 @@ final class SmWidgets {
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /** Сумма по образцу из данных («0 ₸»); дробная часть — как в приложении: по-английски через точку */
+    static String money(Context ctx, double v, String zs) {
+        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, Lang.en(ctx) ? '.' : ',');
     }
 
     static int parseColor(String c, int fallback) {
@@ -126,15 +130,20 @@ final class SmWidgets {
         else rv.setTextColor(viewId, ctx.getColor(colorRes));
     }
 
-    /** Открыть приложение с действием (как кнопки виджета «Сегодня») */
-    static PendingIntent activityIntent(Context ctx, int req, String action, String id, String view) {
+    /** Запуск приложения с действием */
+    static Intent mainIntent(Context ctx, String action) {
         Intent i = new Intent(ctx, MainActivity.class);
         // своё действие (не VIEW): Capacitor не принимает его за ссылку
         i.setAction("app.twomind.mindmap.widget." + action);
         i.putExtra(TodayWidget.EXTRA_ACTION, action);
+        return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /** Открыть приложение с действием (как кнопки виджета «Сегодня») */
+    static PendingIntent activityIntent(Context ctx, int req, String action, String id, String view) {
+        Intent i = mainIntent(ctx, action);
         if (id != null) i.putExtra("sm_id", id);
         if (view != null) i.putExtra("sm_view", view);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

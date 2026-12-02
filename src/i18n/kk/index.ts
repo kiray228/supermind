@@ -11,6 +11,7 @@ import maps from './maps.ts';
 import daily from './daily.ts';
 import money from './money.ts';
 import motion from './motion.ts';
+import widgets from './widgets.ts';
 
-const kk: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion };
+const kk: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets };
 export default kk;

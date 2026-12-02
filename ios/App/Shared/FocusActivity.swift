@@ -39,18 +39,11 @@ struct FocusAttributes: ActivityAttributes {
 
 enum FocusQueue {
     static let group = "group.app.twomind.mindmap"
-    static let pendingKey = "widget-pending"
     /// тот же id, что у уведомления «Помодоро завершён» из приложения (src/tasks/focusTimer.ts)
     static let notificationId = "777001"
 
     static func push(_ action: String, at: Date) {
-        guard let d = UserDefaults(suiteName: group) else { return }
-        var list = (try? JSONSerialization.jsonObject(with: Data((d.string(forKey: pendingKey) ?? "[]").utf8))) as? [Any] ?? []
-        list.append(["type": "focus", "action": action, "at": Int(at.timeIntervalSince1970 * 1000)])
-        if list.count > 200 { list.removeFirst(list.count - 200) }
-        if let data = try? JSONSerialization.data(withJSONObject: list), let s = String(data: data, encoding: .utf8) {
-            d.set(s, forKey: pendingKey)
-        }
+        SmPending.push(["type": "focus", "action": action, "at": Int(at.timeIntervalSince1970 * 1000)], notify: false)
     }
 
     /// Новое состояние после нажатия кнопки

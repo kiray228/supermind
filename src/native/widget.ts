@@ -14,21 +14,33 @@ import type { View } from '../store/appStore';
 import type { PlannerData } from '../types';
 import type { FinanceData } from '../finance/model';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
-import { completeOccurrence, ensureTasks, flushTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
+import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
 import { isActive } from '../tasks/model';
-import { activeHabits, countOn, doneOn, dueOn } from '../habits/model';
-import { bumpHabitOn } from '../habits/store';
-import { loadPlanner } from '../store/db';
+import { activeHabits, doneOn, dueOn } from '../habits/model';
 import { ensureGoals, openGoal } from '../goals/store';
 import { buildAgenda, buildHabits, buildMaps, invalidatePhoneEvents, subscribeGoals } from './widgetData';
 import { joinShared, type SharedImage, type SharedText } from './share';
 import { actionFromUrl } from './widgetUrl';
+import { quickTasks, trimTasks, widgetJson } from './widgetCore';
+import { isRecord, isYmd } from './widgetInbox';
+import { reportRun, widgetInbox } from './widgetApply';
+import { readOwner } from './widgetOwner';
+import { useCloud } from '../store/cloud';
 import { lang, t } from '../i18n/index';
 
-export type PendingAction =
+/** У новых действий: uid — чтобы повторная доставка ничего не удвоила, at — когда нажали, own — чьи данные были в виджете */
+interface ActionMeta {
+  uid?: string;
+  at?: number;
+  own?: string;
+}
+
+export type PendingAction = ActionMeta &
+  (
   | { type: 'complete'; id: string; date?: string }
   | { type: 'open_task'; id: string }
-  | { type: 'quick_add' }
+  /** date — день, выбранный в виджете iPhone (без него — сегодня) */
+  | { type: 'quick_add'; date?: string }
   | { type: 'open_view'; view: string }
   | { type: 'share'; text: string; title?: string; images?: SharedImage[] }
   /** привычка из виджета: n — новое значение счётчика за день (0/1 для простой отметки) */
@@ -42,13 +54,19 @@ export type PendingAction =
   | { type: 'new_map' }
   /** кнопка таймера фокуса на экране блокировки: at — когда нажали; 'start' — Siri «Начни фокус» */
   | { type: 'focus'; action: string; at?: number }
-  /** Siri и «Быстрые команды» iPhone: задача и заметка без открытия приложения */
-  | { type: 'add_task'; title: string }
+  /** задача из виджета (src: 'widget', название буквально) или из Siri (дата и время — из текста) */
+  | { type: 'add_task'; title: string; src?: 'widget'; date?: string }
+  /** трата, записанная в виджете */
+  | { type: 'add_tx'; amount: number; categoryId?: string; accountId?: string; date?: string; time?: string; note?: string }
+  /** «На сегодня» в виджете: перенести просроченные на день нажатия */
+  | { type: 'move_overdue'; ids: string[]; to: string }
+  /** Siri и «Быстрые команды» iPhone: заметка без открытия приложения */
   | { type: 'add_note'; text: string }
   /** результат Spotlight */
   | { type: 'open_note'; id: string }
   /** виджет «Финансы»: окно новой траты */
-  | { type: 'add_expense' };
+  | { type: 'add_expense' }
+  );
 
 interface WidgetBridgePlugin {
   update(o: { json: string }): Promise<void>;
@@ -95,15 +113,16 @@ const DAYS_AHEAD = 7;
 const MAX_TASKS = 80;
 
 /** Данные для виджета: активные задачи с датой до +7 дней и привычки «выполнено/всего» по дням */
-async function buildPayload(): Promise<string> {
+async function buildPayload(own: string): Promise<string> {
   const data = useTasks.getState().data;
   const today = todayYmd();
   const last = addDaysYmd(today, DAYS_AHEAD);
-  const tasks = (data?.tasks ?? [])
+  const sorted = (data?.tasks ?? [])
     .filter((t) => isActive(t) && !!t.date && t.date <= last)
-    .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : (a.time ?? '99').localeCompare(b.time ?? '99')))
-    .slice(0, MAX_TASKS)
-    .map((x) => ({ id: x.id, t: x.title || t('Без названия'), d: x.date, ...(x.time ? { tm: x.time } : {}), ...(x.duration ? { du: x.duration } : {}), ...(x.priority ? { p: x.priority } : {}) }));
+    .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : (a.time ?? '99').localeCompare(b.time ?? '99')));
+  const { list: shown, tn } = trimTasks(sorted, today, MAX_TASKS);
+  const tasks = shown.map((x) => ({ id: x.id, t: x.title || t('Без названия'), d: x.date, ...(x.time ? { tm: x.time } : {}), ...(x.duration ? { du: x.duration } : {}), ...(x.priority ? { p: x.priority } : {}) }));
+  const qt = data ? quickTasks(data, today) : [];
   const habits: Record<string, [number, number]> = {};
   const p = await get<PlannerData>('planner').catch(() => undefined);
   const list = activeHabits(p?.habits);
@@ -123,10 +142,13 @@ async function buildPayload(): Promise<string> {
   ]);
   const [fin, focus] = await Promise.all([financePayload(today).catch(() => null), focusPayload().catch(() => null)]);
   // lang — язык подписей виджетов, как в приложении
-  return JSON.stringify({ v: 2, at: Date.now(), lang, tasks, habits, agenda, hab, maps, ...(fin ? { fin } : {}), ...(focus ? { focus } : {}) });
+  return widgetJson({ v: 2, at: Date.now(), lang, own, tasks, ...(tn ? { tn } : {}), qt, habits, agenda, hab, maps, ...(fin ? { fin } : {}), ...(focus ? { focus } : {}) });
 }
 
-/** Виджет «Финансы»: траты сегодня и за месяц, бюджет */
+/** Человек вышел из аккаунта: ни данных, ни кнопок записи (нет qt, fin и own) */
+const emptyPayload = () => JSON.stringify({ v: 2, at: Date.now(), lang, tasks: [], habits: {}, agenda: [], hab: { list: [], days: {} }, maps: [] });
+
+/** Виджет «Финансы»: траты сегодня и за месяц, бюджет, запись траты */
 async function financePayload(today: string) {
   const [{ useFinance }, { normalizeFinance }, { financeWidget }] = await Promise.all([import('../finance/store'), import('../finance/model'), import('./widgetCore')]);
   let d = useFinance.getState().data;
@@ -152,13 +174,20 @@ async function pushNow(force = false) {
   timer = null;
   // пока применяются действия из виджета — не отправлять промежуточное состояние
   if (applying && !force) return pushSoon(500);
-  if (!useTasks.getState().data) return;
-  const json = await buildPayload();
-  // время отправки не влияет на содержимое — сравниваем без него
-  const key = json.replace(/"at":\d+,/, '');
-  if (key === lastSent) return;
+  const owner = await readOwner().catch(() => null);
+  if (!owner || (owner.open && !useTasks.getState().data)) return;
+  const json = owner.open ? await buildPayload(owner.tag) : emptyPayload();
+  // пока собирали, сменился аккаунт — данные одного человека не отправляем с меткой другого
+  const now = await readOwner().catch(() => null);
+  if (now?.tag !== owner.tag || now.open !== owner.open) return pushSoon(300);
+  // точное время отправки не влияет на содержимое — сравниваем без него (но с днём: от него зависит tn)
+  const key = todayYmd() + json.replace(/"at":\d+,/, '');
+  // после действий из виджета он уже показывает свою версию — отправляем и без изменений
+  if (key === lastSent && !force) return;
   lastSent = key;
-  await WidgetBridge.update({ json }).catch(() => {});
+  await WidgetBridge.update({ json }).catch(() => {
+    lastSent = '';
+  });
 }
 
 function pushSoon(ms = 800) {
@@ -168,6 +197,7 @@ function pushSoon(ms = 800) {
 
 let applying = false;
 let again = false;
+const inbox = widgetInbox(openShare);
 
 const VIEWS: View[] = ['today', 'home', 'tasks', 'calendar', 'planner', 'habits', 'notes', 'goals', 'finance', 'assistant', 'progress', 'focus', 'board', 'settings'];
 
@@ -175,18 +205,6 @@ const VIEWS: View[] = ['today', 'home', 'tasks', 'calendar', 'planner', 'habits'
 async function goView(view: Exclude<View, 'editor'>) {
   const { nav } = await import('../search/sources');
   await nav(view);
-}
-
-/** Отметка привычки из виджета: привести счётчик дня к значению, которое видел пользователь */
-async function applyHabit(id: string, date: string, n: number): Promise<boolean> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const p = await loadPlanner();
-  const h = p.habits?.find((x) => x.id === id);
-  if (!h) return false;
-  const delta = Math.max(0, n) - countOn(p.days?.[date], h);
-  if (!delta) return false;
-  await bumpHabitOn(h, date, delta);
-  return true;
 }
 
 async function newNote() {
@@ -198,6 +216,76 @@ async function newNote() {
   await goView('notes');
 }
 
+/** Переходы и кнопки таймера: выполняются один раз, в журнал не попадают */
+async function runAction(a: PendingAction) {
+  // переход из виджета/ярлыка — открытый поиск не должен его заслонять
+  if (a.type !== 'search' && a.type !== 'focus') {
+    const { closeSearch } = await import('../search/state');
+    closeSearch();
+  }
+  switch (a.type) {
+    case 'open_task':
+      openTask(a.id);
+      break;
+    case 'quick_add': {
+      // из виджета «Сегодня» — сразу на сегодня или выбранный там день; окно — после того как приложение показалось
+      const date = isYmd(a.date) && a.date > todayYmd() ? a.date : todayYmd();
+      setTimeout(() => openQuickAdd({ date }), 150);
+      break;
+    }
+    case 'open_view':
+      if (VIEWS.includes(a.view as View)) await goView(a.view as Exclude<View, 'editor'>);
+      break;
+    case 'open_map': {
+      const { openDoc } = await import('../actions');
+      await openDoc(a.id);
+      break;
+    }
+    case 'open_goal':
+      await goView('goals');
+      openGoal(a.id);
+      break;
+    case 'search': {
+      const { openSearch } = await import('../search/state');
+      setTimeout(() => openSearch(), 150);
+      break;
+    }
+    case 'new_note':
+      await newNote();
+      break;
+    case 'voice': {
+      const { openVoice } = await import('../voice/state');
+      setTimeout(() => openVoice(), 150);
+      break;
+    }
+    case 'focus': {
+      const { applyFocusAction } = await import('./focusLive');
+      await applyFocusAction(a.action, a.at);
+      // «Начать» с виджета или Siri открывает приложение — показать таймер
+      if (a.action === 'start') await goView('focus');
+      break;
+    }
+    case 'add_expense': {
+      const { createThing } = await import('../ui/createActions');
+      setTimeout(() => void createThing('expense'), 150);
+      break;
+    }
+    case 'open_note': {
+      const { openNoteFromSystem } = await import('./systemActions');
+      await openNoteFromSystem(a.id);
+      break;
+    }
+    case 'new_map': {
+      const [{ createAndOpen }, { docFromTemplate, TEMPLATES }] = await Promise.all([import('../actions'), import('../templates')]);
+      await createAndOpen(docFromTemplate(TEMPLATES[0]));
+      break;
+    }
+  }
+}
+
+/** траты, которые ждут подходящего счёта */
+let waitingTx = 0;
+
 /** Забрать и выполнить действия из виджета и «Поделиться» */
 async function applyPending() {
   if (applying) {
@@ -208,87 +296,20 @@ async function applyPending() {
   again = false;
   try {
     await ensureTasks();
+    // сначала журнал, потом очередь: забранное сразу записывается в него и не теряется
+    await inbox.open();
     const { actions: fromWidget } = await WidgetBridge.consumePending().catch(() => ({ actions: [] as PendingAction[] }));
     // ссылки supermind://… из виджетов iPhone — перед очередью нажатий
     const actions = [...urlQueue.splice(0), ...(fromWidget ?? [])];
-    if (!actions.length) return;
-    let completed = 0;
-    for (const a of actions) {
-      // переход из виджета/ярлыка — открытый поиск не должен его заслонять
-      if (a.type !== 'search' && a.type !== 'complete' && a.type !== 'habit' && a.type !== 'focus' && a.type !== 'add_task' && a.type !== 'add_note') {
-        const { closeSearch } = await import('../search/state');
-        closeSearch();
-      }
-      switch (a.type) {
-        case 'complete':
-          if (completeOccurrence(a.id, a.date)) completed++;
-          break;
-        case 'open_task':
-          openTask(a.id);
-          break;
-        case 'quick_add':
-          // из виджета «Сегодня» — сразу на сегодня; окно — после того как приложение показалось
-          setTimeout(() => openQuickAdd({ date: todayYmd() }), 150);
-          break;
-        case 'open_view':
-          if (VIEWS.includes(a.view as View)) await goView(a.view as Exclude<View, 'editor'>);
-          break;
-        case 'habit':
-          await applyHabit(a.id, a.date, a.n).catch(() => false);
-          break;
-        case 'open_map': {
-          const { openDoc } = await import('../actions');
-          await openDoc(a.id);
-          break;
-        }
-        case 'open_goal':
-          await goView('goals');
-          openGoal(a.id);
-          break;
-        case 'search': {
-          const { openSearch } = await import('../search/state');
-          setTimeout(() => openSearch(), 150);
-          break;
-        }
-        case 'new_note':
-          await newNote();
-          break;
-        case 'voice': {
-          const { openVoice } = await import('../voice/state');
-          setTimeout(() => openVoice(), 150);
-          break;
-        }
-        case 'focus': {
-          const { applyFocusAction } = await import('./focusLive');
-          await applyFocusAction(a.action, a.at);
-          // «Начать» с виджета или Siri открывает приложение — показать таймер
-          if (a.action === 'start') await goView('focus');
-          break;
-        }
-        case 'add_expense': {
-          const { createThing } = await import('../ui/createActions');
-          setTimeout(() => void createThing('expense'), 150);
-          break;
-        }
-        case 'add_task':
-        case 'add_note':
-        case 'open_note': {
-          const { applySystemAction } = await import('./systemActions');
-          await applySystemAction(a);
-          break;
-        }
-        case 'new_map': {
-          const [{ createAndOpen }, { docFromTemplate, TEMPLATES }] = await Promise.all([import('../actions'), import('../templates')]);
-          await createAndOpen(docFromTemplate(TEMPLATES[0]));
-          break;
-        }
-        case 'share':
-          openShare({ text: a.text ?? '', title: a.title, ...(a.images?.length ? { images: a.images } : {}) });
-          break;
-      }
-    }
-    if (completed) await flushTasks();
-    await pushNow(true);
+    if (!actions.length && !inbox.size()) return;
+    const direct = await inbox.take(actions);
+    if (actions.some((a) => isRecord(a) && a.type === 'share')) (await import('../search/state')).closeSearch();
+    // записи сохраняются до переходов и до обновления виджетов; ошибка в одном действии не отменяет остальные
+    const r = await inbox.run().catch(() => ({ done: [], waiting: [], failed: [] }));
+    waitingTx = r.waiting.length;
+    for (const a of direct) await runAction(a).catch(() => {});
+    reportRun(r, () => void goView('finance'));
+    if (actions.length || r.done.length) await pushNow(true);
   } catch {
     /* виджет необязателен */
   } finally {
@@ -297,11 +318,18 @@ async function applyPending() {
   }
 }
 
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** Применить оставшееся в журнале, когда появилась возможность (вошли в аккаунт, добавили счёт) */
+function retrySoon(ms = 1000) {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => void applyPending(), ms);
+}
+
 let shareRoot: Root | null = null;
 
 /** Окно «Сохранить в SuperMind» — отдельный React-корень поверх приложения; новое сообщение заменяет прежнее */
-function openShare(s: SharedText) {
-  void import('./ShareSheet').then(({ default: ShareSheet }) => {
+function openShare(s: SharedText): Promise<void> {
+  return import('./ShareSheet').then(({ default: ShareSheet }) => {
     if (!shareRoot) {
       const host = document.createElement('div');
       host.id = 'sm-share-host';
@@ -350,7 +378,23 @@ export function initWidget() {
   window.addEventListener('sm-planner-changed', () => pushSoon());
   subscribeGoals(() => pushSoon());
   // виджеты «Финансы» и «Фокус»: траты и режим таймера
-  void import('../finance/store').then(({ useFinance }) => useFinance.subscribe((s, p) => s.data !== p.data && pushSoon()));
+  void import('../finance/store').then(({ useFinance }) => useFinance.subscribe((s, p) => {
+    if (s.data === p.data) return;
+    pushSoon();
+    // трата из виджета ждала счёт — возможно, его добавили
+    if (waitingTx && !applying) retrySoon();
+  }));
+  // вход, выход, другой аккаунт; первая синхронизация после входа
+  const ownerChanged = () => {
+    lastSent = '';
+    pushSoon(0);
+    retrySoon(0);
+  };
+  useCloud.subscribe((s, p) => {
+    if (s.account !== p.account) ownerChanged();
+    else if (s.lastSync !== p.lastSync && inbox.size() && !inbox.owner()?.ready) retrySoon();
+  });
+  void import('../ui/AuthGate').then((m) => window.addEventListener(m.LOCAL_ONLY_EVENT, ownerChanged));
   void import('../tasks/focusTimer').then(({ useFocus }) => useFocus.subscribe((s, p) => s.mode !== p.mode && pushSoon()));
   onDirty(() => pushSoon(1500));
   // таймер фокуса — на экран блокировки
@@ -385,4 +429,7 @@ export function initWidget() {
     void App.addListener('pause', () => void pushNow());
   });
   void applyPending();
+  // задачи и вход к этому моменту уже прочитаны, и изменений может не быть: после обновления приложения
+  // виджетам нужны новые поля, а на экране входа — пустые данные
+  pushSoon();
 }

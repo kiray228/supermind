@@ -18,6 +18,7 @@ import {
   emptyTasksData,
   INBOX,
   LIST_COLORS,
+  shortDate,
   type Countdown,
   type FocusSession,
   type TaskFilter,
@@ -26,7 +27,7 @@ import {
   type TaskPrefs,
   type TasksData,
 } from './model';
-import { planMove, undoMove } from './reschedule';
+import { planMove, undoMove, type MoveUndo } from './reschedule';
 import { t } from '../i18n/index';
 
 const KEY = 'tasks';
@@ -47,6 +48,7 @@ const MSG = {
     tomorrow: (n: number) => t('Перенесено на завтра: {n}', { n }),
     none: (n: number) => t('Дата убрана: {n}', { n }),
   },
+  movedTo: (to: string, n: number) => t('Перенесено на {date}: {n}', { date: shortDate(to), n }),
   keptAfterMove: (n: number) => t('Оставлены как есть, вы их уже изменили: {n}', { n }),
   wontDo: () => t('Отмечено «Не буду делать»'),
   copy: (title: string) => t('{title} (копия)', { title }),
@@ -153,12 +155,25 @@ const store = blobSync<TasksData>({
   read: () => useTasks.getState().data,
   write: (data) => useTasks.setState({ data }),
   normalize: (raw) => normalize(raw),
-  onError: () => toast(MSG.saveFailed()),
+  onError: () => {
+    saveFailed = true;
+    toast(MSG.saveFailed());
+  },
 });
+/** последняя запись не удалась: изменения есть только в памяти */
+let saveFailed = false;
 
 export function flushTasks(): Promise<void> {
   // сохраняем только несохранённые изменения
   return store.flush();
+}
+
+/** Сохранить сейчас; false — не удалось (данные виджета тогда остаются в его журнале) */
+export async function saveTasksNow(): Promise<boolean> {
+  if (saveFailed) store.schedule();
+  saveFailed = false;
+  await store.flush();
+  return !saveFailed;
 }
 
 /** Изменить данные задач: fn получает копию, изменения сохраняются автоматически */
@@ -297,13 +312,19 @@ export function toggleDone(id: ID) {
     if (t.source) void updateMapTask(t.source.docId, t.source.topicId, { status: 'todo' }).catch(() => {});
     return;
   }
+  completeNow(t, Date.now());
+}
+
+/** Выполнить задачу; at — когда её отметили (в виджете — раньше, чем открыли приложение) */
+function completeNow(t: TaskItem, at: number) {
+  const id = t.id;
   const snap = snapshotOf(t, true);
-  const adv = t.repeat ? advanceRepeatSteps(t, todayYmd()) : null;
+  const adv = t.repeat ? advanceRepeatSteps(t, toYmd(new Date(at))) : null;
   const next = adv?.next ?? null;
   mutateTask(id, (x, d) => {
     // повтор: чек-лист сейчас сбросится — отмеченные пункты остаются в журнале (их опыт не пропадёт)
     const ck = next ? x.checklist.filter((c) => c.done).length : 0;
-    pushLog(d, { taskId: x.id, title: x.title, listId: x.listId, at: Date.now(), date: x.date, ...(ck ? { ck } : {}) });
+    pushLog(d, { taskId: x.id, title: x.title, listId: x.listId, at, date: x.date, ...(ck ? { ck } : {}) });
     if (next) {
       x.date = next;
       x.repeatDone = (x.repeatDone ?? 0) + (adv?.steps ?? 1);
@@ -311,7 +332,7 @@ export function toggleDone(id: ID) {
       if (x.repeat) x.repeat = pruneSkip(x.repeat, next);
     } else {
       x.done = true;
-      x.completedAt = Date.now();
+      x.completedAt = at;
     }
     x.updatedAt = Date.now();
   });
@@ -327,9 +348,9 @@ export function toggleDone(id: ID) {
 }
 
 /**
- * Выполнить конкретный повтор (из уведомления). false — если этот повтор уже выполнен.
+ * Выполнить конкретный повтор (из уведомления или виджета; at — когда отметили). false — если этот повтор уже выполнен.
  */
-export function completeOccurrence(id: ID, date?: string): boolean {
+export function completeOccurrence(id: ID, date?: string, at = Date.now()): boolean {
   const t = getTask(id);
   if (!t || t.done || t.wontDo || t.deleted) return false;
   if (t.repeat && date && t.date && date < t.date) return false;
@@ -338,14 +359,14 @@ export function completeOccurrence(id: ID, date?: string): boolean {
   if (t.repeat && date && t.date && date > t.date) {
     const snap = snapshotOf(t, true);
     mutateTask(id, (x, d) => {
-      pushLog(d, { taskId: x.id, title: x.title, listId: x.listId, at: Date.now(), date });
+      pushLog(d, { taskId: x.id, title: x.title, listId: x.listId, at, date });
       x.repeat = { ...x.repeat!, skip: [...new Set([...(x.repeat!.skip ?? []), date])].sort() };
       x.updatedAt = Date.now();
     });
     toast(MSG.doneOccurrence(date), { label: MSG.undo(), run: () => restoreSnapshot(id, snap) });
     return true;
   }
-  toggleDone(id);
+  completeNow(t, at);
   return true;
 }
 
@@ -428,11 +449,42 @@ export function rescheduleTasks(ids: ID[], to: 'today' | 'tomorrow' | 'none'): n
   const today = todayYmd();
   const day = to === 'none' ? null : to === 'today' ? today : addDaysYmd(today, 1);
   const { tasks, undo } = planMove(cur.tasks, ids, day, today);
-  if (!undo.length) return 0;
+  commitMove(tasks, undo, MSG.movedAll[to])?.();
+  return undo.length;
+}
+
+/**
+ * «На сегодня» в виджете: перенести просроченные на день нажатия to (приложение могли открыть позже), если с тех пор
+ * их не перенесли дальше. Правила — как у rescheduleTasks. copyId — id задачи, в которую выносится повтор серии.
+ * Возвращает показ уведомления с «Отменить» или null, если переносить нечего.
+ */
+export function moveOverdueTo(ids: ID[], to: string, copyId: (seriesId: ID) => ID): (() => void) | null {
+  const cur = useTasks.getState().data;
+  if (!cur) return null;
+  let tasks = cur.tasks;
+  const undo: MoveUndo = [];
+  for (const x of cur.tasks) {
+    if (!ids.includes(x.id) || !x.date || x.date >= to) continue;
+    let first = true;
+    const r = planMove(tasks, [x.id], to, to, Date.now(), () => {
+      const id = first ? copyId(x.id) : uid();
+      first = false;
+      return id;
+    });
+    tasks = r.tasks;
+    undo.push(...r.undo);
+  }
+  return commitMove(tasks, undo, to === todayYmd() ? MSG.movedAll.today : (n) => MSG.movedTo(to, n));
+}
+
+/** Записать перенос; возвращает показ уведомления с одной кнопкой «Отменить» на всех */
+function commitMove(tasks: TaskItem[], undo: MoveUndo, message: (n: number) => string): (() => void) | null {
+  const cur = useTasks.getState().data;
+  if (!cur || !undo.length) return null;
   useTasks.setState({ data: { ...cur, tasks } });
   store.schedule();
   let used = false;
-  toast(MSG.movedAll[to](undo.length), {
+  const notify = () => toast(message(undo.length), {
     label: MSG.undo(),
     run: () => {
       const d = useTasks.getState().data;
@@ -449,7 +501,7 @@ export function rescheduleTasks(ids: ID[], to: 'today' | 'tomorrow' | 'none'): n
       if (r.kept) setTimeout(() => toast(MSG.keptAfterMove(r.kept)), 50);
     },
   });
-  return undo.length;
+  return notify;
 }
 
 /** «Не буду делать»: у повторяющейся задачи пропускается только этот повтор */

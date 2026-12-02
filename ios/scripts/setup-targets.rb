@@ -125,6 +125,13 @@ Dir[File.join(ROOT, 'SuperMindWidget', '*.swift')].sort.each do |path|
   puts "SuperMindWidget: + #{name}"
 end
 
+# 6а. Логика очереди без WidgetKit нужна и приложению (её использует Shared/SmPending.swift)
+core = wgroup.files.find { |f| f.path == 'WidgetCore.swift' } or abort('нет SuperMindWidget/WidgetCore.swift')
+unless app.source_build_phase.files_references.include?(core)
+  app.add_file_references([core])
+  puts 'App: + SuperMindWidget/WidgetCore.swift'
+end
+
 app_settings = app.build_configurations.first.build_settings
 widget.build_configurations.each do |c|
   s = c.build_settings

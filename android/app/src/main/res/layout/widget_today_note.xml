@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Всё сделано» или подпись под задачами: берёт почти весь остаток места, не меньше WidgetCore.NOTE -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_note"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:layout_weight="8"
+    android:ellipsize="end"
+    android:gravity="center"
+    android:lineSpacingExtra="2dp"
+    android:maxLines="3"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp"
+    android:textColor="@color/widget_text2"
+    android:textSize="14sp" />

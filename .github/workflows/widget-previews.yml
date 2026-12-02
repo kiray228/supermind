@@ -1,0 +1,59 @@
+name: Widget previews (iPhone)
+
+# Виджеты iPhone: сборка приложения с расширением, проверки логики и картинки всех размеров (ios/scripts/widget-previews.sh).
+# PNG — в артефакте widget-previews. Секреты не нужны.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/widgets]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widget-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  previews:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: xcodebuild -version
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Цели проекта (виджеты, права)
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/setup-targets.rb
+
+      # после первой ошибки сборка идёт дальше: за один запуск видны ошибки всех целей
+      - name: Сборка приложения (симулятор, без подписи)
+        run: |
+          xcodebuild build -IDEBuildingContinueBuildingAfterErrors=YES \
+            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO > xcodebuild.log 2>&1 || { grep -E 'error:|warning: unable|BUILD FAILED' xcodebuild.log | sort -u | sed -n 1,80p; tail -n 40 xcodebuild.log; mkdir -p widget-previews; cp xcodebuild.log widget-previews/; exit 1; }
+          tail -n 5 xcodebuild.log
+
+      # и при ошибке сборки: хост собирается отдельно, его ошибки тоже нужны
+      - name: Проверки логики и картинки виджетов
+        if: ${{ !cancelled() }}
+        run: bash ios/scripts/widget-previews.sh widget-previews
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-previews
+          path: widget-previews
+          if-no-files-found: warn
+          retention-days: 30

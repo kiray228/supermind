@@ -88,15 +88,6 @@ public class HabitsWidget extends AppWidgetProvider {
         return out;
     }
 
-    /** «Выполнено / всего» на день — для виджета «Сегодня»; null — нет подробных данных */
-    static int[] progress(Context ctx, JSONObject data, String day) {
-        List<Row> rows = rows(ctx, data, day);
-        if (rows == null) return null;
-        int done = 0;
-        for (Row r : rows) if (r.done()) done++;
-        return new int[] { done, rows.size() };
-    }
-
     // ---------- Жизненный цикл ----------
 
     @Override
@@ -117,8 +108,7 @@ public class HabitsWidget extends AppWidgetProvider {
             String date = intent.getStringExtra("sm_date");
             if (id != null && date != null) {
                 try {
-                    JSONObject o = new JSONObject();
-                    o.put("type", "habit");
+                    JSONObject o = TodayWidget.newAction("habit", java.util.UUID.randomUUID().toString());
                     o.put("id", id);
                     o.put("date", date);
                     o.put("n", intent.getIntExtra("sm_n", 0));
@@ -170,7 +160,7 @@ public class HabitsWidget extends AppWidgetProvider {
         if (rows != null) for (Row r : rows) if (r.done()) done++;
 
         rv.setTextViewText(R.id.w_hb_date, total > 0 && done == total ? Lang.t(ctx, "Всё выполнено 🎉", "All done 🎉", "Бәрі орындалды 🎉")
-            : SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", now)));
+            : SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", now)));
         rv.setTextViewText(R.id.w_hb_title, Lang.str(ctx, R.string.w_habits_title));
         rv.setViewVisibility(R.id.w_hb_count, total > 0 ? View.VISIBLE : View.GONE);
         rv.setViewVisibility(R.id.w_hb_ring, total > 0 ? View.VISIBLE : View.GONE);
@@ -221,7 +211,8 @@ public class HabitsWidget extends AppWidgetProvider {
         m.updateAppWidget(wid, rv);
     }
 
-    private static void fillChip(Context ctx, RemoteViews chip, Row r, String today, int wid, int k) {
+    /** Строка привычки — ещё и в большом виджете «Сегодня» */
+    static void fillChip(Context ctx, RemoteViews chip, Row r, String today, int wid, int k) {
         boolean done = r.done();
         chip.setInt(R.id.w_hb_icon_bg, "setColorFilter", r.color);
         chip.setInt(R.id.w_hb_icon_bg, "setImageAlpha", done ? 80 : 48);

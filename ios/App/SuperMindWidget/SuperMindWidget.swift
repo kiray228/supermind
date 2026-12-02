@@ -5,12 +5,12 @@ import WidgetKit
 // Виджеты SuperMind для iPhone: «Сегодня» (задачи и привычки дня) и «Привычки» — на экране «Домой»
 // и на экране блокировки; кнопки «Новая задача» и «Голосом» для экрана блокировки; таймер фокуса (Live Activity).
 // Данные кладёт приложение (WidgetBridgePlugin.update) в общую группу App Group — тот же JSON, что у Android-виджетов.
-// Нажатия «выполнить» и «отметить» сразу меняют виджет и копятся очередью действий: приложение применяет их,
-// когда открывается (src/native/widget.ts → consumePending). Переходы в приложение — ссылки supermind://…
+// Нажатия сразу меняют виджет и копятся очередью действий: приложение применяет их, когда открывается
+// (src/native/widget.ts → consumePending). Переходы в приложение — ссылки supermind://…
+// Кнопки — WidgetActions.swift, вид «Сегодня» — TodayHome.swift, логика без WidgetKit — WidgetCore.swift.
 
 let appGroup = "group.app.twomind.mindmap"
 let dataKey = "widget-json"
-let pendingKey = "widget-pending"
 
 // MARK: - Данные
 
@@ -62,8 +62,19 @@ enum StringOrInt: Codable, Hashable {
 struct Payload: Codable {
     var tasks: [WTask]?
     var hab: WHabits?
-    /// язык приложения: "ru" / "en"
+    /// язык приложения: "ru" / "en" / "kk"
     var lang: String?
+    /// чьи данные (метка без личных данных); после выхода из аккаунта её нет
+    var own: String?
+    /// когда приложение прислало данные, мс
+    var at: Double?
+    /// настоящие количества [просрочено, сегодня] на день отправки (список tasks может быть урезан)
+    var tn: [Int]?
+    /// частые задачи для панели «+»
+    var qt: [String]?
+
+    /// то же правило, что SmOps.hasData
+    var hasData: Bool { tasks != nil && (own != nil || tasks?.isEmpty == false || hab?.list.isEmpty == false) }
 }
 
 /// Язык системы — до первого запуска приложения и для названий в галерее виджетов
@@ -88,31 +99,17 @@ let kkWidget: [String: String] = [
     "Добавить задачу с экрана блокировки.": "Құлып экранынан тапсырма қосу.",
     "Задач нет 🎉": "Тапсырма жоқ 🎉",
     "Задач нет": "Тапсырма жоқ",
-    "Задачи и привычки на сегодня: отмечайте прямо на экране «Домой».": "Бүгінгі тапсырмалар мен әдеттер: «Үй» экранында белгілеңіз.",
-    "На сегодня задач нет 🎉": "Бүгінге тапсырма жоқ 🎉",
+    "Задачи и привычки на сегодня: отмечайте и добавляйте прямо на экране «Домой».": "Бүгінгі тапсырмалар мен әдеттер: «Үй» экранында белгілеп, жаңасын қосыңыз.",
     "На сегодня привычек нет": "Бүгінге әдет жоқ",
     "Новая задача": "Жаңа тапсырма",
     "Откройте SuperMind": "SuperMind-ты ашыңыз",
-    "Откройте SuperMind, чтобы виджет показал ваш день": "Виджет күніңізді көрсетуі үшін SuperMind-ты ашыңыз",
-    "Откройте SuperMind, чтобы виджет показал привычки": "Виджет әдеттерді көрсетуі үшін SuperMind-ты ашыңыз",
     "Привычки на сегодня: касание — отметка.": "Бүгінгі әдеттер: түрту — белгілеу.",
     "Привычки": "Әдеттер",
     "Сегодня": "Бүгін",
     "задачи": "тапсырма",
-    "из": "/",
-    "привычки": "әдеттер",
-    "просрочено": "мерзімі өтті",
     "задача": "тапсырма",
 ]
 func isEn(_ p: Payload?) -> Bool { p?.lang.map { $0 == "en" } ?? systemEn }
-
-/// 1 задача / 2 задачи / 5 задач — или 1 task / 2 tasks
-func count(_ n: Int, _ en: Bool, _ one: String, _ few: String, _ many: String, _ eOne: String, _ eMany: String) -> String {
-    if en { return "\(n) " + (n == 1 ? eOne : eMany) }
-    if widgetLang() == .kk { return "\(n) " + (kkWidget[one] ?? one) }
-    let a = n % 100, b = n % 10
-    return "\(n) " + ((a > 10 && a < 20) ? many : b == 1 ? one : (b > 1 && b < 5) ? few : many)
-}
 
 /// Привычка на день: сколько сделано и серия
 struct HabitDay: Hashable {
@@ -130,32 +127,9 @@ enum Store {
         guard let raw = defaults?.string(forKey: dataKey) else { return nil }
         return try? JSONDecoder().decode(Payload.self, from: Data(raw.utf8))
     }
-
-    /// Сохранить данные, не трогая поля, которых виджет не знает (календарь, карты — для Android)
-    static func edit(_ change: (inout [String: Any]) -> Void) {
-        guard let d = defaults, let raw = d.string(forKey: dataKey),
-              var obj = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] else { return }
-        change(&obj)
-        if let data = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: data, encoding: .utf8) {
-            d.set(s, forKey: dataKey)
-        }
-    }
-
-    static func push(_ action: [String: Any]) {
-        guard let d = defaults else { return }
-        var list = (try? JSONSerialization.jsonObject(with: Data((d.string(forKey: pendingKey) ?? "[]").utf8))) as? [Any] ?? []
-        list.append(action)
-        if list.count > 200 { list.removeFirst(list.count - 200) }
-        if let data = try? JSONSerialization.data(withJSONObject: list), let s = String(data: data, encoding: .utf8) {
-            d.set(s, forKey: pendingKey)
-        }
-    }
 }
 
-func ymd(_ date: Date) -> String {
-    let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-}
+func ymd(_ date: Date) -> String { SmDates.ymd(date) }
 
 func habitsOn(_ p: Payload?, _ day: String) -> [HabitDay] {
     guard let hab = p?.hab, let rows = hab.days[day] else { return [] }
@@ -164,16 +138,6 @@ func habitsOn(_ p: Payload?, _ day: String) -> [HabitDay] {
         guard r.count >= 3, let h = byId[r[0].str] else { return nil }
         return HabitDay(h: h, count: r[1].int, streak: r[2].int)
     }
-}
-
-/// Задачи на сегодня и просроченные: сначала просроченные, затем по времени
-func tasksOn(_ p: Payload?, _ day: String) -> [WTask] {
-    (p?.tasks ?? []).filter { ($0.d ?? "9999") <= day }
-        .sorted { a, b in
-            let ao = (a.d ?? "") < day, bo = (b.d ?? "") < day
-            if ao != bo { return ao }
-            return (a.tm ?? "99") < (b.tm ?? "99")
-        }
 }
 
 func color(_ hex: String?, _ fallback: Color = .green) -> Color {
@@ -189,146 +153,117 @@ func link(_ type: String, _ q: [String: String] = [:]) -> URL {
     return c.url ?? URL(string: "supermind://open")!
 }
 
-// MARK: - Действия в виджете (iOS 17+)
-
-struct CompleteTaskIntent: AppIntent {
-    static var title: LocalizedStringResource = "Выполнить задачу"
-    static var isDiscoverable: Bool = false
-    @Parameter(title: "Задача") var id: String
-    @Parameter(title: "Дата") var date: String
-
-    init() {}
-    init(id: String, date: String) {
-        self.id = id
-        self.date = date
-    }
-
-    func perform() async throws -> some IntentResult {
-        Store.push(["type": "complete", "id": id, "date": date])
-        Store.edit { obj in
-            if var tasks = obj["tasks"] as? [[String: Any]] {
-                tasks.removeAll { ($0["id"] as? String) == id }
-                obj["tasks"] = tasks
-            }
-        }
-        return .result()
-    }
-}
-
-struct HabitIntent: AppIntent {
-    static var title: LocalizedStringResource = "Отметить привычку"
-    static var isDiscoverable: Bool = false
-    @Parameter(title: "Привычка") var id: String
-    @Parameter(title: "Дата") var date: String
-    @Parameter(title: "Значение") var n: Int
-
-    init() {}
-    init(id: String, date: String, n: Int) {
-        self.id = id
-        self.date = date
-        self.n = n
-    }
-
-    func perform() async throws -> some IntentResult {
-        Store.push(["type": "habit", "id": id, "date": date, "n": n])
-        Store.edit { obj in
-            guard var hab = obj["hab"] as? [String: Any], var days = hab["days"] as? [String: Any],
-                  var rows = days[date] as? [[Any]] else { return }
-            for i in rows.indices where (rows[i].first as? String) == id && rows[i].count >= 2 {
-                rows[i][1] = n
-            }
-            days[date] = rows
-            hab["days"] = days
-            obj["hab"] = hab
-        }
-        return .result()
-    }
-}
-
 // MARK: - Таймлайн
 
 struct Entry: TimelineEntry {
     let date: Date
     let payload: Payload?
+    /// открытая панель или «Отменить»
+    var ui: SmUi?
+    /// номера будущих действий: повторное нажатие той же кнопки ничего не удваивает (последний — для «На сегодня»)
+    var uids: [String] = []
 }
 
 struct Provider: TimelineProvider {
+    /// вид виджета, у которого есть панель
+    var kind: String?
+
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), payload: nil) }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(Entry(date: Date(), payload: Store.load()))
+        let now = Date()
+        completion(entry(now, Store.load(), kind.flatMap { SmPending.ui($0, now: now) }))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let now = Date()
         let payload = Store.load()
-        // обновить после полуночи: «сегодня» виджет считает сам
-        let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400)).addingTimeInterval(60)
-        completion(Timeline(entries: [Entry(date: now, payload: payload)], policy: .after(min(midnight, now.addingTimeInterval(3 * 3600)))))
+        let ui = kind.flatMap { SmPending.ui($0, now: now) }
+        // панель закрывается сама, а после полуночи «сегодня» виджет считает сам
+        let entries = SmDates.timeline(now, until: ui?.until).map { entry($0, payload, ui) }
+        completion(Timeline(entries: entries, policy: .after(min(SmDates.midnight(after: now), now.addingTimeInterval(3 * 3600)))))
+    }
+
+    private func entry(_ date: Date, _ payload: Payload?, _ ui: SmUi?) -> Entry {
+        let open = ui.map { $0.until > date.timeIntervalSince1970 } ?? false
+        return Entry(date: date, payload: payload, ui: open ? ui : nil, uids: kind == nil ? [] : (0..<9).map { _ in SmOps.newUid() })
     }
 }
 
 // MARK: - Вид
 
+/// Кружок привычки: сколько сделано
+struct HabitRing: View {
+    let d: HabitDay
+    let size: CGFloat
+
+    var body: some View {
+        let line = max(3, size * 0.11)
+        ZStack {
+            Circle().stroke(color(d.h.c).opacity(0.25), lineWidth: line)
+            Circle().trim(from: 0, to: CGFloat(min(d.count, d.target)) / CGFloat(d.target))
+                .stroke(color(d.h.c), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable()
+            Text(d.h.e?.isEmpty == false ? d.h.e! : (d.done ? "✓" : ""))
+                .font(.system(size: size * 0.46))
+        }
+        .padding(line / 2)
+        .frame(width: size, height: size)
+    }
+}
+
 struct HabitButton: View {
+    enum Look {
+        /// только кружок; кружок и название в строку; крупный кружок, название под ним
+        case ring, row, tile
+    }
+
     let d: HabitDay
     let day: String
-    var compact = false
-    var en = false
+    let l: WidgetLang
+    var ring: CGFloat = 28
+    var look = Look.row
+    var scale = 1.0
 
     var body: some View {
         let next = d.done ? (d.target > 1 ? max(0, d.count - 1) : 0) : d.count + 1
         Button(intent: HabitIntent(id: d.h.id, date: day, n: next)) {
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle().stroke(color(d.h.c).opacity(0.3), lineWidth: 3)
-                    Circle().trim(from: 0, to: CGFloat(min(d.count, d.target)) / CGFloat(d.target))
-                        .stroke(color(d.h.c), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text(d.h.e?.isEmpty == false ? d.h.e! : (d.done ? "✓" : ""))
-                        .font(.system(size: 13))
-                }
-                .frame(width: 26, height: 26)
-                if !compact {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(d.h.n).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                            .strikethrough(d.done && d.target == 1, color: .secondary)
-                            .foregroundStyle(d.done ? .secondary : .primary)
-                        if d.target > 1 {
-                            Text("\(d.count) \(L(en, "из", "of")) \(d.target)\(d.h.u.map { " " + $0 } ?? "")").font(.system(size: 11)).foregroundStyle(.secondary)
-                        }
-                    }
+            switch look {
+            case .ring:
+                HabitRing(d: d, size: ring).contentShape(Rectangle())
+            case .row:
+                HStack(spacing: 8) {
+                    HabitRing(d: d, size: ring)
+                    texts(.leading)
                     Spacer(minLength: 0)
                 }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            case .tile:
+                VStack(spacing: 8) {
+                    HabitRing(d: d, size: ring)
+                    texts(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(d.h.n + (d.target > 1 ? " \(d.count)/\(d.target)" : ""))
     }
-}
 
-struct TaskRow: View {
-    let t: WTask
-    let day: String
-    var en = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(intent: CompleteTaskIntent(id: t.id, date: t.d ?? day)) {
-                Image(systemName: "circle")
-                    .font(.system(size: 17))
-                    .foregroundStyle(t.p == 1 ? Color.red : t.p == 2 ? Color.orange : Color.secondary)
-            }
-            .buttonStyle(.plain)
-            Link(destination: link("open_task", ["id": t.id])) {
-                HStack(spacing: 4) {
-                    Text(t.t).font(.system(size: 13)).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if let d = t.d, d < day {
-                        Text(L(en, "просрочено", "overdue")).font(.system(size: 10)).foregroundStyle(.red)
-                    } else if let tm = t.tm {
-                        Text(tm).font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
+    private func texts(_ align: HorizontalAlignment) -> some View {
+        let font: Double = ring >= 40 ? 16 : 13
+        let unit = d.h.u.map { " " + $0 } ?? ""
+        let amount = "\(d.count) \(L(l, "из", "of", "/")) \(d.target)\(unit)"
+        return VStack(alignment: align, spacing: 1) {
+            Text(d.h.n).font(.system(size: font * scale, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .strikethrough(d.done && d.target == 1, color: .secondary)
+                .foregroundStyle(d.done ? Color.secondary : Color.primary)
+            if d.target > 1 {
+                Text(amount)
+                    .font(.system(size: (font - 2) * scale)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
@@ -339,19 +274,18 @@ struct TodayView: View {
     let entry: Entry
 
     var body: some View {
-        let day = ymd(entry.date)
-        let tasks = tasksOn(entry.payload, day)
-        let habits = habitsOn(entry.payload, day)
-        let doneH = habits.filter(\.done).count
+        let data = TodayData(entry.payload, ymd(entry.date))
+        let tasks = data.overdue + data.today
+        let total = data.total
         let en = isEn(entry.payload)
         switch family {
         case .accessoryInline:
-            Label(tasks.isEmpty ? L(en, "Задач нет", "No tasks") : count(tasks.count, en, "задача", "задачи", "задач", "task", "tasks"), systemImage: "checkmark.circle")
+            Label(total == 0 ? L(en, "Задач нет", "No tasks") : tasksCount(total, WidgetLang.of(entry.payload?.lang)), systemImage: "checkmark.circle")
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Text("\(tasks.count)").font(.system(size: 22, weight: .bold)).minimumScaleFactor(0.6)
+                    Text("\(total)").font(.system(size: 22, weight: .bold)).minimumScaleFactor(0.6)
                     Text(L(en, "задачи", "tasks")).font(.system(size: 9)).lineLimit(1)
                 }
             }
@@ -359,57 +293,20 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L(en, "Сегодня", "Today")).font(.headline).widgetAccentable()
                 if tasks.isEmpty {
-                    Text(entry.payload == nil ? L(en, "Откройте SuperMind", "Open SuperMind") : L(en, "Задач нет 🎉", "No tasks 🎉")).font(.caption)
+                    Text(entry.payload?.hasData != true ? L(en, "Откройте SuperMind", "Open SuperMind") : L(en, "Задач нет 🎉", "No tasks 🎉")).font(.caption)
                 }
                 ForEach(tasks.prefix(2), id: \.self) { t in
                     Text("○ " + t.t).font(.caption).lineLimit(1)
                 }
-                if tasks.count > 2 {
-                    Text(L(en, "ещё \(tasks.count - 2)", "+\(tasks.count - 2) more")).font(.caption2).foregroundStyle(.secondary)
+                if total > 2 {
+                    Text(L(en, "ещё \(total - 2)", "+\(total - 2) more")).font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            home(day: day, tasks: tasks, habits: habits, doneH: doneH, en: en)
-        }
-    }
-
-    @ViewBuilder
-    func home(day: String, tasks: [WTask], habits: [HabitDay], doneH: Int, en: Bool) -> some View {
-        let maxTasks = family == .systemLarge ? 7 : family == .systemMedium ? 3 : 2
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(L(en, "Сегодня", "Today")).font(.system(size: 15, weight: .bold))
-                Spacer()
-                if !habits.isEmpty {
-                    Text(L(en, "привычки", "habits") + " \(doneH)/\(habits.count)").font(.system(size: 11)).foregroundStyle(.secondary)
-                }
-                if family != .systemSmall {
-                    Link(destination: link("quick_add")) {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 20)).foregroundStyle(Color.accentColor)
-                    }
-                }
+            GeometryReader { g in
+                TodayHome(entry: entry, size: SmSize(family), width: g.size.width, height: g.size.height)
             }
-            if entry.payload == nil {
-                Text(L(en, "Откройте SuperMind, чтобы виджет показал ваш день", "Open SuperMind to see your day here")).font(.system(size: 12)).foregroundStyle(.secondary)
-            } else if tasks.isEmpty {
-                Text(L(en, "На сегодня задач нет 🎉", "Nothing due today 🎉")).font(.system(size: 12)).foregroundStyle(.secondary)
-            }
-            ForEach(tasks.prefix(maxTasks), id: \.self) { t in
-                TaskRow(t: t, day: day, en: en)
-            }
-            if tasks.count > maxTasks {
-                Text(L(en, "ещё \(tasks.count - maxTasks)", "+\(tasks.count - maxTasks) more")).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            if family != .systemSmall && !habits.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(habits.prefix(family == .systemLarge ? 8 : 6), id: \.self) { h in
-                        HabitButton(d: h, day: day, compact: true, en: en)
-                    }
-                }
-                .padding(.top, 2)
-            }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -437,7 +334,7 @@ struct HabitsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(L(en, "Привычки", "Habits") + " \(doneH)/\(habits.count)").font(.headline).widgetAccentable()
                 if habits.isEmpty {
-                    Text(entry.payload == nil ? L(en, "Откройте SuperMind", "Open SuperMind") : L(en, "На сегодня привычек нет", "No habits today")).font(.caption)
+                    Text(entry.payload?.hasData != true ? L(en, "Откройте SuperMind", "Open SuperMind") : L(en, "На сегодня привычек нет", "No habits today")).font(.caption)
                 }
                 ForEach(habits.prefix(3), id: \.self) { h in
                     Text((h.done ? "✓ " : "○ ") + h.h.n).font(.caption).lineLimit(1)
@@ -445,34 +342,78 @@ struct HabitsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            home(day: day, habits: habits, doneH: doneH, en: en)
+            GeometryReader { g in
+                HabitsHome(entry: entry, size: SmSize(family), width: g.size.width, height: g.size.height)
+            }
         }
+    }
+}
+
+/// «Привычки» на экране «Домой»: строки и плитки занимают всю высоту
+struct HabitsHome: View {
+    let entry: Entry
+    let size: SmSize
+    let width: CGFloat
+    let height: CGFloat
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let l = WidgetLang.of(entry.payload?.lang)
+        let day = ymd(entry.date)
+        let habits = habitsOn(entry.payload, day)
+        let k = widgetTextScale(typeSize)
+        let head = 24 * k
+        let g = SmHabitGrid.make(size: size, height: Double(height) - head, count: habits.count, scale: k)
+        let shown = habits.count - g.more
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                Text(L(l, "Привычки", "Habits", "Әдеттер")).font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                if !habits.isEmpty {
+                    Text("\(habits.filter(\.done).count)/\(habits.count)").font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(.secondary)
+                }
+            }
+            .frame(height: head, alignment: .top)
+            if habits.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "flame.fill").font(.system(size: size == .large ? 40 : 24)).foregroundStyle(Color.orange).widgetAccentable()
+                    Text(entry.payload?.hasData != true
+                        ? L(l, "Откройте SuperMind, чтобы виджет показал привычки", "Open SuperMind to see your habits here", "Виджет әдеттерді көрсетуі үшін SuperMind-ты ашыңыз")
+                        : L(l, "На сегодня привычек нет", "No habits today", "Бүгінге әдет жоқ"))
+                        .font(.system(size: 12 * k)).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(0..<g.rows, id: \.self) { r in
+                    HStack(spacing: 10) {
+                        ForEach(0..<g.cols, id: \.self) { c in
+                            let i = r * g.cols + c
+                            if i < shown {
+                                cell(habits[i], day, l, g.row, k)
+                            } else if g.cols > 1, habits.count > 1 {
+                                Color.clear.frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                    .frame(height: g.row)
+                }
+                if g.more > 0 {
+                    Text(L(l, "Ещё \(g.more)", "\(g.more) more", "Тағы \(g.more)"))
+                        .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(.secondary)
+                        .frame(height: SmHabitGrid.moreHeight(k))
+                }
+            }
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     @ViewBuilder
-    func home(day: String, habits: [HabitDay], doneH: Int, en: Bool) -> some View {
-        let cap = family == .systemLarge ? 10 : family == .systemMedium ? 4 : 3
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(L(en, "Привычки", "Habits")).font(.system(size: 15, weight: .bold))
-                Spacer()
-                Text("\(doneH)/\(habits.count)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-            }
-            if habits.isEmpty {
-                Text(entry.payload == nil ? L(en, "Откройте SuperMind, чтобы виджет показал привычки", "Open SuperMind to see your habits here") : L(en, "На сегодня привычек нет", "No habits today"))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-            }
-            if family == .systemMedium {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-                    ForEach(habits.prefix(cap), id: \.self) { h in HabitButton(d: h, day: day, en: en) }
-                }
-            } else {
-                ForEach(habits.prefix(cap), id: \.self) { h in HabitButton(d: h, day: day, en: en) }
-            }
-            if habits.count > cap {
-                Text(L(en, "ещё \(habits.count - cap)", "+\(habits.count - cap) more")).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+    private func cell(_ h: HabitDay, _ day: String, _ l: WidgetLang, _ row: Double, _ k: Double) -> some View {
+        if row >= 88 * k {
+            HabitButton(d: h, day: day, l: l, ring: CGFloat(min(96, row - 54 * k)), look: .tile, scale: k)
+        } else {
+            HabitButton(d: h, day: day, l: l, ring: CGFloat(min(52, row - 6)), look: .row, scale: k)
         }
     }
 }
@@ -481,22 +422,22 @@ struct HabitsView: View {
 
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SuperMindToday", provider: Provider()) { entry in
+        StaticConfiguration(kind: SmKind.today, provider: Provider(kind: SmKind.today)) { entry in
             TodayView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) { WidgetBack() }
                 .widgetURL(link("open_view", ["view": "today"]))
         }
         .configurationDisplayName(L(systemEn, "Сегодня", "Today"))
-        .description(L(systemEn, "Задачи и привычки на сегодня: отмечайте прямо на экране «Домой».", "Today's tasks and habits: check them off right from your Home Screen."))
+        .description(L(systemEn, "Задачи и привычки на сегодня: отмечайте и добавляйте прямо на экране «Домой».", "Today's tasks and habits: check them off and add new ones right from your Home Screen."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
 struct HabitsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SuperMindHabits", provider: Provider()) { entry in
+        StaticConfiguration(kind: SmKind.habits, provider: Provider()) { entry in
             HabitsView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) { WidgetBack() }
                 .widgetURL(link("open_view", ["view": "habits"]))
         }
         .configurationDisplayName(L(systemEn, "Привычки", "Habits"))
@@ -669,6 +610,8 @@ struct FocusLiveWidget: Widget {
     }
 }
 
+// в режиме картинок (ios/scripts/widget-previews.sh) точка входа — маленький хост
+#if !WIDGET_PREVIEW
 @main
 struct SuperMindWidgets: WidgetBundle {
     var body: some Widget {
@@ -686,3 +629,4 @@ struct SuperMindWidgets: WidgetBundle {
         }
     }
 }
+#endif

@@ -6,6 +6,7 @@ import { actionFromUrl } from '../src/native/widgetUrl.ts';
 test('ссылки виджетов iPhone разбираются в действия', () => {
   assert.deepEqual(actionFromUrl('supermind://open_task?id=abc'), { type: 'open_task', id: 'abc' });
   assert.deepEqual(actionFromUrl('supermind://quick_add'), { type: 'quick_add' });
+  assert.deepEqual(actionFromUrl('supermind://quick_add?date=2026-12-02'), { type: 'quick_add', date: '2026-12-02' }, '«Завтра» в виджете');
   assert.deepEqual(actionFromUrl('supermind://open_view?view=habits'), { type: 'open_view', view: 'habits' });
   // быстрые действия с иконки iPhone
   assert.deepEqual(actionFromUrl('supermind://voice'), { type: 'voice' });

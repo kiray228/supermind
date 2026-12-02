@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Строка задачи: наименьшая высота — WidgetCore.ROW, остаток места строки делят поровну -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_row"
     android:layout_width="match_parent"
-    android:layout_height="40dp"
+    android:layout_height="36dp"
+    android:layout_weight="1"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
     <ImageView
         android:id="@+id/w_row_check"
-        android:layout_width="36dp"
-        android:layout_height="40dp"
+        android:layout_width="40dp"
+        android:layout_height="match_parent"
         android:contentDescription="@string/w_complete"
         android:paddingStart="2dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="10dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="7dp"
         android:scaleType="fitCenter"
         android:src="@drawable/widget_check" />
 

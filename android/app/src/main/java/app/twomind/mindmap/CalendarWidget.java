@@ -17,8 +17,11 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -51,6 +54,14 @@ public class CalendarWidget extends AppWidgetProvider {
         if (legacy) agenda = data.optJSONArray("tasks");
         if (agenda == null) return out;
         int accent = ctx.getColor(R.color.widget_accent);
+        int[] pc = { accent, 0xFFEF4444, 0xFFF59E0B, 0xFF3B82F6 };
+        // день задачи: в «Сегодня» отмечают именно его
+        Map<String, String> taskDays = new HashMap<>();
+        JSONArray tasks = data.optJSONArray("tasks");
+        for (int i = 0; tasks != null && i < tasks.length(); i++) {
+            JSONObject o = tasks.optJSONObject(i);
+            if (o != null) taskDays.put(o.optString("id"), o.optString("d"));
+        }
         for (int i = 0; i < agenda.length(); i++) {
             JSONObject o = agenda.optJSONObject(i);
             if (o == null) continue;
@@ -60,28 +71,57 @@ public class CalendarWidget extends AppWidgetProvider {
             it.id = o.optString("id", null);
             it.day = o.optString("d");
             if (it.day.length() != 10 || it.day.compareTo(today) < 0 || it.day.compareTo(last) > 0) continue;
-            if ("t".equals(it.kind) && it.id != null && hidden.contains(it.id) && it.day.compareTo(today) <= 0) continue;
+            if ("t".equals(it.kind) && it.id != null && hidden.contains(it.id) && WidgetCore.agendaDone(it.day, taskDays.get(it.id), today)) continue;
             it.title = o.optString("t");
             it.time = o.optString("tm", "");
             it.end = o.optString("te", "");
             it.emoji = o.optString("e", "");
-            int[] pc = { accent, 0xFFEF4444, 0xFFF59E0B, 0xFF3B82F6 };
             int p = o.optInt("p", 0);
             it.color = SmWidgets.parseColor(o.optString("c", null), legacy && p >= 1 && p <= 3 ? pc[p] : "g".equals(it.kind) ? 0xFFF59E0B : accent);
             out.add(it);
         }
+        // добавленное и перенесённое из виджета, пока приложение не прислало повестку с ним (у серии в ней есть другие дни)
+        Set<String> known = new HashSet<>();
+        List<String> days = new ArrayList<>(), times = new ArrayList<>();
+        for (Item it : out) {
+            if (it.id != null) known.add(it.id + "|" + it.day);
+            days.add(it.day);
+            times.add(it.time);
+        }
+        for (WidgetCore.Task t : TodayWidget.tasks(ctx, data)) {
+            if (!WidgetCore.agendaAdds(t, today, last) || !known.add(t.id + "|" + t.date)) continue;
+            Item it = new Item();
+            it.type = 1;
+            it.kind = "t";
+            it.id = t.id;
+            it.day = t.date;
+            it.title = t.title;
+            it.time = t.time;
+            int end = SmWidgets.minutesOf(t.time) + t.duration;
+            if (!t.time.isEmpty() && t.duration > 0 && end < 24 * 60) it.end = String.format(Locale.US, "%02d:%02d", end / 60, end % 60);
+            it.color = t.priority >= 1 && t.priority <= 3 ? pc[t.priority] : accent;
+            int k = WidgetCore.agendaIndex(days, times, it.day, it.time);
+            out.add(k, it);
+            days.add(k, it.day);
+            times.add(k, it.time);
+        }
         return out;
+    }
+
+    /** Данных нет: приложение ещё не открывали или вышли из аккаунта */
+    private static boolean closed(JSONObject data, List<Item> items) {
+        return data == null || (items.isEmpty() && TodayWidget.owner(data).isEmpty());
     }
 
     /** Строки списка: заголовки дней и пункты; сегодня показывается всегда */
     static List<Item> rows(Context ctx) {
         List<Item> rows = new ArrayList<>();
         JSONObject data = SmWidgets.data(ctx);
-        if (data == null) return rows;
         Calendar now = Calendar.getInstance();
         String today = SmWidgets.ymd(now);
         int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         List<Item> items = items(ctx, data, today);
+        if (closed(data, items)) return rows;
         // agenda уже отсортирована по дню и времени; для старых данных — тоже по дню
         String cur = null;
         boolean todayShown = false;
@@ -114,10 +154,10 @@ public class CalendarWidget extends AppWidgetProvider {
         h.type = 0;
         h.day = day;
         Calendar c = SmWidgets.parseYmd(day);
-        String shortDay = SmWidgets.fmt(ctx, "EE, d MMM", "EEE, MMM d", "d MMM, EE", c);
+        String shortDay = SmWidgets.fmt(ctx, "EE, d MMM", "EEE, MMM d", c);
         if (day.equals(today)) h.title = Lang.t(ctx, "Сегодня · ", "Today · ", "Бүгін · ") + shortDay;
         else if (day.equals(SmWidgets.addDays(today, 1))) h.title = Lang.t(ctx, "Завтра · ", "Tomorrow · ", "Ертең · ") + shortDay;
-        else h.title = SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMM", "EEEE, MMM d", "d MMM, EEEE", c));
+        else h.title = SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMM", "EEEE, MMM d", c));
         return h;
     }
 
@@ -176,7 +216,7 @@ public class CalendarWidget extends AppWidgetProvider {
             busy.add(it.day);
             if (it.day.equals(today)) todayCount++;
         }
-        rv.setTextViewText(R.id.w_cal_sub, data == null ? SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", "d MMMM, EEEE", now))
+        rv.setTextViewText(R.id.w_cal_sub, closed(data, items) ? SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", now))
             : todayCount == 0 ? Lang.t(ctx, "Сегодня свободно", "Free today", "Бүгін бос")
             : Lang.en(ctx) ? todayCount + " " + (todayCount == 1 ? "item" : "items") + " today"
             : Lang.kk(ctx) ? "Бүгін " + todayCount + " іс"
