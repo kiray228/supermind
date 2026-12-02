@@ -22,6 +22,7 @@ for want in "${WUI_IOS:-18}" 26 ""; do
 done
 [ -n "$UDID" ] || { echo "::error::Нет симулятора iPhone Pro"; exit 1; }
 xcrun simctl list devices | grep "$UDID" | sed 's/^ */Симулятор: /'
+echo "Система: $(xcrun simctl list devices | awk -v u="$UDID" 'index($0,"-- ")==1{os=$0} index($0,u){print os}')"
 xcrun simctl shutdown "$UDID" 2>/dev/null || true
 xcrun simctl erase "$UDID"
 xcrun simctl boot "$UDID"

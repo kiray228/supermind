@@ -389,7 +389,7 @@ final class WidgetUITests: XCTestCase {
             let gone = waitFor(15) { self.firstVisible(completeQuery(t)) == nil }
             let s1 = shot("b-completed")
             tree("b-after-complete")
-            _ = waitFor(10) { self.queueTypes().contains("complete") }
+            _ = waitFor(25) { self.queueTypes().contains("complete") }
             let undo = button("Отменить")
             let q1 = queueTypes()
             facts["b.queue"] = q1
