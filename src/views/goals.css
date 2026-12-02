@@ -427,7 +427,7 @@
 .gl-wh-item { position: relative; }
 .gl-wh-item + .gl-wh-item::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: var(--hairline); background: var(--separator); }
 .gl-wh-item.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.gl-wh-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 10px 16px; min-height: 52px; justify-content: center; border: none; background: none; text-align: left; color: var(--text); }
+.gl-wh-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1px; padding: 10px 16px; min-height: 52px; justify-content: center; border: none; background: none; text-align: left; color: var(--text); }
 
 .gl-rate { width: min(520px, 100%); }
 .gl-rate-hint { margin-bottom: 8px; }

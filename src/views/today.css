@@ -38,7 +38,7 @@
   display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-radius: 18px; color: #fff;
   background: linear-gradient(135deg, color-mix(in srgb, #af52de 82%, #000), #af52de);
 }
-.td-now-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; border: none; background: none; color: inherit; text-align: left; padding: 0; }
+.td-now-x { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; border: none; background: none; color: inherit; text-align: left; padding: 0; }
 .td-now-x small { font-size: 12px; opacity: 0.82; }
 .td-now-x b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-play { width: 42px; height: 42px; border-radius: 50%; border: none; background: #fff; color: #af52de; display: grid; place-items: center; flex-shrink: 0; }
@@ -84,8 +84,10 @@
 .td-t b { font-size: 13px; font-weight: 600; color: var(--text); }
 .td-t i { font-style: normal; font-size: 11.5px; color: var(--text-3); }
 .td-bar { width: 4px; align-self: stretch; margin: 5px 0; border-radius: 2px; flex-shrink: 0; }
+/* align-items: stretch у кнопок-колонок: старый Android WebView (Chrome 124) ставит кнопкам flex-start,
+   и длинное название не обрезается многоточием, а наезжает на соседей (тест buttonFlex) */
 .td-ttl {
-  flex: 1; min-width: 0; min-height: 38px; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0; border: none; background: none;
+  flex: 1; min-width: 0; min-height: 38px; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 0; border: none; background: none;
   text-align: left; font: inherit; font-size: 15px; color: var(--text);
 }
 .td-ttl small { font-size: 12px; color: var(--ios-red); }
@@ -133,7 +135,7 @@
 .td-aihelp { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 10px 14px; border-radius: 18px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--orb-a) 25%, transparent); }
 .td-aihelp-h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .td-aihelp-row { display: flex; align-items: center; gap: 10px; }
-.td-aihelp-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 0; background: none; padding: 2px 0; text-align: left; color: var(--text); }
+.td-aihelp-x { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1px; border: 0; background: none; padding: 2px 0; text-align: left; color: var(--text); }
 .td-aihelp-x b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-aihelp-x small { font-size: 12px; color: var(--text-2); }
 .td-aihelp-go { flex-shrink: 0; min-height: 32px; padding: 0 14px; border-radius: 999px; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; color: #fff; background: linear-gradient(135deg, var(--orb-a), var(--orb-b)); }

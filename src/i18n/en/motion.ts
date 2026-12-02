@@ -16,7 +16,7 @@ const motion: Record<string, string> = {
   'Всё, что помещается': 'Everything that fits',
   'Виджет «Сегодня» показывает столько задач, сколько помещается, а в свободном месте — дела на ближайшие дни.': 'The Today widget shows as many tasks as fit and uses spare room for the next few days.',
   'Дела — прямо в виджете': 'Get things done in the widget',
-  'Отметьте задачу, перенесите просроченное на сегодня или запишите трату, не открывая приложение. Ошиблись — «Отменить» тут же, в виджете.': 'Check off a task, move overdue ones to today or log an expense without opening the app. Made a mistake? Undo is right there in the widget.',
+  'Отметьте задачу, перенесите просроченное на сегодня или запишите трату, не открывая приложение. Перенесли или записали не то — «Отменить» тут же, в виджете.': 'Check off a task, move overdue ones to today or log an expense without opening the app. Moved or saved the wrong thing? Undo is right there in the widget.',
   'Быстрый ввод на Android': 'Quick entry on Android',
   'На Android задачу или трату можно ввести в маленьком окне прямо с экрана «Домой» — приложение открывать не нужно. Виджет «Календарь» сразу учитывает то, что вы отметили или перенесли в «Сегодня».': 'On Android, type a task or an expense in a small window right from the Home screen, no need to open the app. The Calendar widget instantly reflects what you check off or move in Today.',
   'Казахский язык': 'Kazakh language',
