@@ -1,0 +1,129 @@
+name: Widget UI test (iPhone simulator)
+
+# Виджеты iPhone «как у человека» на симуляторе: виджеты добавляются через галерею экрана «Домой»,
+# кнопки нажимаются касанием, затем приложение открывается с холодного старта и проверяет,
+# что каждое действие записано ровно один раз. Снимки, видео, журналы и xcresult — в артефакте widget-ui.
+# Скрипты: ios/scripts/widget-ui/ (seed.ts подменяет самопроверку в тестовой сборке, run.sh, WidgetUITests.swift).
+on:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: 'Версия iOS симулятора (18 или 26)'
+        default: '18'
+  push:
+    branches: [test/ios-widgets-ui]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widget-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  widget-ui:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: xcodebuild -version
+
+      # приложение пересобирается только при изменении его исходников или seed.ts
+      - name: Готовая сборка приложения
+        id: appcache
+        uses: actions/cache/restore@v4
+        with:
+          path: appbuild
+          key: widget-ui-app-v1-${{ hashFiles('src/**', 'ios/App/**', 'ios/scripts/setup-targets.rb', 'ios/scripts/widget-ui/seed.ts', 'package-lock.json', 'capacitor.config.ts', 'index.html', 'vite.config.ts', 'public/**') }}
+
+      - uses: actions/setup-node@v4
+        if: steps.appcache.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Тестовая сборка веб-части (самопроверка заменена на seed.ts)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          cp ios/scripts/widget-ui/seed.ts src/selftest/run.ts
+          VITE_SELFTEST=1 npm run build
+          npx cap sync ios
+      - name: Цели проекта (виджеты, права)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/setup-targets.rb
+      # подпись «для запуска на этом Mac» (-) с файлами прав: так на симуляторе работает App Group
+      - name: Сборка приложения для симулятора (ad-hoc подпись с правами)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES > xcodebuild-app.log 2>&1 \
+            || { grep -E 'error:|BUILD FAILED' xcodebuild-app.log | sort -u | head -n 60; tail -n 40 xcodebuild-app.log; exit 1; }
+          tail -n 5 xcodebuild-app.log
+          rm -rf appbuild && mkdir appbuild
+          cp -R build/Build/Products/Debug-iphonesimulator/App.app appbuild/
+      # сохранить сразу: тест может не пройти, а сборка годится для следующего запуска
+      - uses: actions/cache/save@v4
+        if: steps.appcache.outputs.cache-hit != 'true'
+        with:
+          path: appbuild
+          key: ${{ steps.appcache.outputs.cache-primary-key }}
+
+      - name: Права в подписи
+        run: |
+          A=appbuild/App.app
+          echo "--- приложение"; codesign -d --entitlements - "$A" 2>&1 | tail -n 20
+          echo "--- виджеты"; codesign -d --entitlements - "$A/PlugIns/SuperMindWidget.appex" 2>&1 | tail -n 20
+          echo "--- App Group в бинарниках (simulated entitlements):"
+          for b in "$A/App" "$A/PlugIns/SuperMindWidget.appex/SuperMindWidget"; do
+            printf '%s: ' "$b"; grep -a -c group.app.twomind.mindmap "$b" || true
+          done
+
+      - name: UI-тест — проект и сборка
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/widget-ui/make-project.rb "$RUNNER_TEMP/wui"
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project "$RUNNER_TEMP/wui/WidgetUI.xcodeproj" -scheme WidgetUITests \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/wui/dd" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES > xcodebuild-uitest.log 2>&1 \
+            || { grep -E 'error:|BUILD FAILED' xcodebuild-uitest.log | sort -u | head -n 60; tail -n 40 xcodebuild-uitest.log; exit 1; }
+          tail -n 3 xcodebuild-uitest.log
+
+      - name: Выдача разрешений симулятору (applesimutils)
+        run: |
+          brew tap wix/brew && { brew trust wix/brew 2>/dev/null || true; } && brew install applesimutils || echo "::warning::applesimutils не установился"
+
+      - name: Виджеты на экране «Домой»
+        env:
+          WUI_IOS: ${{ inputs.ios || '18' }}
+        run: bash ios/scripts/widget-ui/run.sh appbuild/App.app "$RUNNER_TEMP/wui" widget-ui
+
+      - name: Итог
+        if: always()
+        run: |
+          if [ -f widget-ui/results.json ]; then
+            python3 ios/scripts/widget-ui/summary.py widget-ui/results.json >> "$GITHUB_STEP_SUMMARY"
+            cat widget-ui/results.json
+          fi
+          if [ -f widget-ui/events.log ]; then tail -n 150 widget-ui/events.log; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-ui
+          path: |
+            widget-ui
+            xcodebuild-*.log
+          if-no-files-found: warn
+          retention-days: 30
