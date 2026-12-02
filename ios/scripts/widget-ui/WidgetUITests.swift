@@ -111,9 +111,14 @@ final class WidgetUITests: XCTestCase {
         return out
     }
 
+    /// Поиск через запрос XCTest (снимок всего дерева урезан и не видит, например, строки галереи),
+    /// а рамка и подпись — из снимка каждого найденного: исчезнувший элемент пропускается, а не роняет тест
     func q(_ root: XCUIElement, _ format: String, _ args: Any...) -> [Node] {
-        let p = NSPredicate(format: format, argumentArray: args)
-        return nodes(root).filter { p.evaluate(with: $0) }
+        qp(root, NSPredicate(format: format, argumentArray: args))
+    }
+
+    func qp(_ root: XCUIElement, _ p: NSPredicate) -> [Node] {
+        root.descendants(matching: .any).matching(p).allElementsBoundByIndex.compactMap { e in (try? e.snapshot()).map { Node($0) } }
     }
 
     lazy var screen: CGRect = sb.frame
@@ -138,13 +143,11 @@ final class WidgetUITests: XCTestCase {
     }
 
     func has(_ format: String, _ args: Any...) -> Bool {
-        let p = NSPredicate(format: format, argumentArray: args)
-        return nodes(sb).contains { p.evaluate(with: $0) && visible($0) }
+        qp(sb, NSPredicate(format: format, argumentArray: args)).contains { visible($0) }
     }
 
     func labels(_ format: String, _ args: Any...) -> [String] {
-        let p = NSPredicate(format: format, argumentArray: args)
-        return nodes(sb).filter { p.evaluate(with: $0) && visible($0) }.map(\.label)
+        qp(sb, NSPredicate(format: format, argumentArray: args)).filter { visible($0) }.map(\.label)
     }
 
     /// Касание середины элемента экрана «Домой» (координаты снимка — точки экрана)
@@ -514,7 +517,7 @@ final class WidgetUITests: XCTestCase {
         tree("f-app", app)
         // в интерфейсе приложения: перенесённые задачи — по одному разу
         var uiCounts: [String: Int] = [:]
-        let appTexts = nodes(app).filter { $0.elementType == XCUIElement.ElementType.staticText.rawValue }
+        let appTexts = q(app, "elementType == %d", XCUIElement.ElementType.staticText.rawValue)
         for t in overdue + [weekly] + todayTitles {
             uiCounts[t] = appTexts.filter { $0.label == t }.count
         }
