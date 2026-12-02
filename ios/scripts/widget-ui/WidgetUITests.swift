@@ -97,8 +97,10 @@ final class WidgetUITests: XCTestCase {
         return all.first
     }
 
+    /// Кнопка по подписи; у кнопок виджетов подпись бывает повторена: «Новая трата, Новая трата»
     func button(_ label: String) -> XCUIElement? {
-        firstVisible(q(sb, "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, label))
+        let b = XCUIElement.ElementType.button.rawValue
+        return firstVisible(q(sb, "elementType == %d AND (label == %@ OR label BEGINSWITH %@)", b, label, label + ","))
             ?? firstVisible(q(sb, "label == %@", label))
     }
 
@@ -237,7 +239,10 @@ final class WidgetUITests: XCTestCase {
         sb.typeText("SuperMind")
         pause(2.5)
         tree("gallery-search")
-        guard let row = firstVisible(q(sb, "label == 'SuperMind' AND elementType != %d", XCUIElement.ElementType.searchField.rawValue)) else {
+        // строка результата поиска, а не уже добавленный виджет «SuperMind» (Icon) за листом галереи
+        let sheet = sb.collectionViews["add-sheet-collection-view"]
+        guard let row = firstVisible(sheet.cells.matching(NSPredicate(format: "label == 'SuperMind'")))
+            ?? firstVisible(q(sb, "label == 'SuperMind' AND elementType != %d AND elementType != %d", XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.icon.rawValue)) else {
             shot("gallery-no-app")
             return false
         }
@@ -305,7 +310,7 @@ final class WidgetUITests: XCTestCase {
         tree("home-widgets")
 
         // a. большой «Сегодня» с задачами
-        let completeButtons = labels("label BEGINSWITH 'Выполнить: '")
+        let completeButtons = labels("elementType == %d AND label BEGINSWITH 'Выполнить: '", XCUIElement.ElementType.button.rawValue)
         let a = shot("a-today-large-filled")
         facts["a.rows"] = completeButtons
         facts["a.more"] = labels("label BEGINSWITH 'Ещё '")
@@ -468,7 +473,7 @@ final class WidgetUITests: XCTestCase {
         pause(6)
         let after = shot("f-widget-after-open")
         tree("f-widget-after-open")
-        let rows = labels("label BEGINSWITH 'Выполнить: '")
+        let rows = labels("elementType == %d AND label BEGINSWITH 'Выполнить: '", XCUIElement.ElementType.button.rawValue)
         facts["f.widgetRows"] = rows
         let qEnd = queueTypes()
         check("f-widget-after-open", qEnd.isEmpty && !has("label BEGINSWITH 'Просрочено'") && !rows.contains { $0.contains(milk) },
