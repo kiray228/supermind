@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: widget-ui-${{ github.ref }}
+  group: widget-ui-${{ github.ref }}-${{ inputs.ios || '18' }}
   cancel-in-progress: true
 
 jobs:
