@@ -169,9 +169,9 @@ public class TodayWidget extends AppWidgetProvider {
 
     /** Что отдать приложению: действия по порядку и через сколько мс закроется полоска, которая держит остальные */
     static final class Drain {
-        final JSONArray actions = new JSONArray();
+        JSONArray actions = new JSONArray();
         long wait;
-        /** забрано действие, у которого была видна полоска «Отменить», — виджеты перерисовать */
+        /** забрано действие, у которого была полоска «Отменить», — виджеты перерисовать */
         boolean barGone;
     }
 
@@ -179,9 +179,11 @@ public class TodayWidget extends AppWidgetProvider {
      * Забрать очередь действий. Выполненные задачи и новые записи остаются учтёнными в виджете до следующего update.
      * Update приходит, когда приложение всё сохранило. Если процесс закрыли раньше, записи с uid отдаются ещё раз
      * при следующем запуске: повтор безопасен — у записи тот же id.
-     * Приложение в фоне (all = false) не забирает действие, которое ещё можно отменить в виджете, и всё, что после него
-     * (порядок не меняется): их оно заберёт, когда полоска закроется или приложение откроют. Открытое приложение (all)
-     * забирает всё — полоска уходит.
+     * Приложение в фоне (all = false) не забирает действие, которое ещё можно отменить в виджете, и записи задач и трат
+     * после него (порядок не меняется; независимые — фокус, привычки — проходят): их оно заберёт, когда полоска закроется
+     * или приложение откроют. Открытое приложение (all) забирает всё. Полоска забранного действия убирается здесь же,
+     * той же записью на диск: «Отменить» после этого уже не сработает и не покажется успешным.
+     * Записать не удалось — очередь не тронута и приложению ничего не отдаётся (иначе применило бы то, что ещё можно отменить).
      */
     static synchronized Drain drainPending(Context ctx, boolean all) {
         SharedPreferences p = prefs(ctx);
@@ -190,17 +192,16 @@ public class TodayWidget extends AppWidgetProvider {
         String own = owner(SmWidgets.data(ctx));
         long now = System.currentTimeMillis();
         List<WidgetCore.Bar> bars = bars(p);
-        Set<String> held = WidgetCore.held(bars, queue, own, now);
-        int n = WidgetCore.ready(queue, held, all);
+        WidgetCore.Take plan = WidgetCore.take(queue, bars, own, now, all);
         Set<String> recent = new HashSet<>(p.getStringSet(KEY_RECENT, Collections.<String>emptySet()));
         // отметки привычек тоже видны до следующего update — виджет не «откатывается»
         JSONArray habits = list(p, KEY_RECENT_HABITS);
         JSONArray actions = list(p, KEY_RECENT_ACTIONS);
         Drain d = new Drain();
-        JSONArray out = d.actions, taken = new JSONArray(), rest = new JSONArray();
+        JSONArray out = new JSONArray(), taken = new JSONArray(), rest = new JSONArray();
         if (!drained) for (int i = 0; i < actions.length(); i++) out.put(actions.opt(i));
         for (int i = 0; i < list.length(); i++) {
-            if (i >= n) {
+            if (!plan.give[i]) {
                 rest.put(list.opt(i));
                 continue;
             }
@@ -211,13 +212,28 @@ public class TodayWidget extends AppWidgetProvider {
             String type = o.optString("type");
             if ("habit".equals(type)) habits.put(o);
             else if (SHOWN.contains(type) && !o.optString("uid").isEmpty()) actions.put(o);
-            if (held.contains(o.optString("uid"))) d.barGone = true;
         }
         recent.addAll(completedIds(taken));
-        boolean saved = p.edit().putString(KEY_PENDING, rest.toString()).putStringSet(KEY_RECENT, recent)
-            .putString(KEY_RECENT_HABITS, habits.toString()).putString(KEY_RECENT_ACTIONS, actions.toString()).commit();
-        if (saved) drained = true;
-        d.wait = WidgetCore.wait(bars, queue.subList(n, queue.size()), own, now);
+        SharedPreferences.Editor e = p.edit().putString(KEY_PENDING, rest.toString()).putStringSet(KEY_RECENT, recent)
+            .putString(KEY_RECENT_HABITS, habits.toString()).putString(KEY_RECENT_ACTIONS, actions.toString());
+        // полоска забранного действия — даже истёкшая, но ещё нарисованная (будильник может опоздать) — уходит
+        boolean barGone = false;
+        for (String kind : new String[] { KIND_TODAY, KIND_FINANCE }) {
+            WidgetCore.Bar b = bar(p, kind);
+            if (b != null && plan.bars.contains(b.uid)) {
+                e.remove(KEY_BAR + kind);
+                barGone = true;
+            }
+        }
+        if (!e.commit()) {
+            // ничего не забрано: очередь, полоски и «Отменить» — как были; приложение попробует снова через несколько секунд
+            d.wait = Math.max(WidgetCore.wait(bars, queue, own, now), 5_000);
+            return d;
+        }
+        drained = true;
+        d.actions = out;
+        d.barGone = barGone;
+        d.wait = plan.wait;
         return d;
     }
 
@@ -381,7 +397,7 @@ public class TodayWidget extends AppWidgetProvider {
             synchronized (TodayWidget.class) {
                 bars = bars(prefs(ctx));
             }
-            for (WidgetCore.Bar b : bars) if (b.until > now && (at == 0 || b.until < at)) at = b.until;
+            for (WidgetCore.Bar b : bars) if (WidgetCore.open(b, now) && (at == 0 || b.until < at)) at = b.until;
             if (at == 0) {
                 am.cancel(pi);
                 return;
@@ -402,7 +418,7 @@ public class TodayWidget extends AppWidgetProvider {
         long now = System.currentTimeMillis();
         for (String kind : new String[] { KIND_TODAY, KIND_FINANCE }) {
             WidgetCore.Bar b = bar(p, kind);
-            if (b != null && b.until <= now) e.remove(KEY_BAR + kind);
+            if (b != null && !WidgetCore.open(b, now)) e.remove(KEY_BAR + kind);
         }
         e.commit();
     }

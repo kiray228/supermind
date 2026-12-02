@@ -109,6 +109,59 @@ public class WidgetUndoTest {
     }
 
     @Test
+    public void clockMovedBackDoesNotKeepBarOrHold() {
+        WidgetCore.Act m = move("m1", "2026-12-02", "a");
+        List<WidgetCore.Act> q = new ArrayList<>(Collections.singletonList(m));
+        List<WidgetCore.Bar> bars = Collections.singletonList(WidgetCore.bar(m, "1", false, NOW));
+        // часы перевели на час назад: до until «осталось» больше окна — полоски нет, действие не держится
+        long back = NOW - 3_600_000;
+        assertFalse(WidgetCore.open(bars.get(0), back));
+        assertFalse(WidgetCore.visible(bars.get(0), q, OWN, back));
+        assertTrue(WidgetCore.held(bars, q, OWN, back).isEmpty());
+        assertEquals(0, WidgetCore.wait(bars, q, OWN, back));
+        assertArrayEquals(new boolean[] { true }, WidgetCore.take(q, WidgetCore.held(bars, q, OWN, back), false));
+        // на секунду назад — ещё в окне
+        assertTrue(WidgetCore.visible(bars.get(0), q, OWN, NOW));
+        assertFalse(WidgetCore.visible(bars.get(0), q, OWN, NOW - 1));
+    }
+
+    @Test
+    public void takingAnActionDropsItsBarEvenAfterTheWindow() {
+        WidgetCore.Act m = move("m1", "2026-12-02", "a"), t = tx("t1", 500, "2026-12-02");
+        List<WidgetCore.Act> q = Arrays.asList(m, t);
+        List<WidgetCore.Bar> bars = Arrays.asList(WidgetCore.bar(m, "1", false, NOW), WidgetCore.bar(t, "500 ₸", false, NOW + 60_000));
+        // окно переноса истекло, будильник ещё не перерисовал виджет: приложение в фоне забирает перенос — его полоска уходит
+        long late = NOW + WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS + 30_000;
+        WidgetCore.Take k = WidgetCore.take(q, bars, OWN, late, false);
+        assertArrayEquals(new boolean[] { true, false }, k.give);
+        assertEquals(Collections.singleton("m1"), k.bars);
+        assertEquals(NOW + 60_000 + WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS - late, k.wait);
+        // приложение открыли во время окна — уходят обе
+        WidgetCore.Take all = WidgetCore.take(q, bars, OWN, NOW + 1000, true);
+        assertEquals(new HashSet<>(Arrays.asList("m1", "t1")), all.bars);
+        assertEquals(0, all.wait);
+        // в фоне во время окна — ничего не забрано, полоски остаются
+        WidgetCore.Take none = WidgetCore.take(q, bars, OWN, NOW + 1000, false);
+        assertArrayEquals(new boolean[] { false, false }, none.give);
+        assertTrue(none.bars.isEmpty());
+        // после этого «Отменить» не находит действия — не успех
+        assertNull(WidgetCore.undo(new ArrayList<WidgetCore.Act>(), "m1", OWN));
+    }
+
+    @Test
+    public void heldBrieflyAfterBarCloses() {
+        WidgetCore.Act m = move("m1", "2026-12-02", "a");
+        List<WidgetCore.Act> q = new ArrayList<>(Collections.singletonList(m));
+        List<WidgetCore.Bar> bars = Collections.singletonList(WidgetCore.bar(m, "1", false, NOW));
+        long end = NOW + WidgetCore.UNDO_MS;
+        // полоска уже скрыта, но «Отменить», нажатое в последний миг, не опоздает к приложению
+        assertFalse(WidgetCore.visible(bars.get(0), q, OWN, end));
+        assertEquals(Collections.singleton("m1"), WidgetCore.held(bars, q, OWN, end));
+        assertEquals(WidgetCore.HOLD_GRACE_MS, WidgetCore.wait(bars, q, OWN, end));
+        assertTrue(WidgetCore.held(bars, q, OWN, end + WidgetCore.HOLD_GRACE_MS).isEmpty());
+    }
+
+    @Test
     public void undoRemovesOnlyThatAction() {
         List<WidgetCore.Act> q = new ArrayList<>(Arrays.asList(complete("c1", "x"), tx("t1", 500, "2026-12-02"), act("habit", "h1")));
         List<WidgetCore.Act> rest = WidgetCore.undo(q, "t1", OWN);
@@ -148,16 +201,17 @@ public class WidgetUndoTest {
         List<WidgetCore.Bar> bars = Collections.singletonList(WidgetCore.bar(m, "1", false, NOW));
         Set<String> held = WidgetCore.held(bars, q, OWN, NOW);
         assertEquals(Collections.singleton("m1"), held);
-        // в фоне — только то, что раньше: порядок не меняется
-        assertEquals(1, WidgetCore.ready(q, held, false));
+        // в фоне — то, что раньше, и независимая привычка; порядок записей задач не меняется
+        assertArrayEquals(new boolean[] { true, false, true }, WidgetCore.take(q, held, false));
         // приложение открыли — всё сразу
-        assertEquals(3, WidgetCore.ready(q, held, true));
-        assertEquals(WidgetCore.UNDO_MS - 1000, WidgetCore.wait(bars, q.subList(1, 3), OWN, NOW + 1000));
+        assertArrayEquals(new boolean[] { true, true, true }, WidgetCore.take(q, held, true));
+        assertEquals(WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS - 1000, WidgetCore.wait(bars, q.subList(1, 3), OWN, NOW + 1000));
         // окно истекло: держать нечего, всё отдаётся
-        Set<String> later = WidgetCore.held(bars, q, OWN, NOW + WidgetCore.UNDO_MS);
+        long end = NOW + WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS;
+        Set<String> later = WidgetCore.held(bars, q, OWN, end);
         assertTrue(later.isEmpty());
-        assertEquals(3, WidgetCore.ready(q, later, false));
-        assertEquals(0, WidgetCore.wait(bars, q, OWN, NOW + WidgetCore.UNDO_MS));
+        assertArrayEquals(new boolean[] { true, true, true }, WidgetCore.take(q, later, false));
+        assertEquals(0, WidgetCore.wait(bars, q, OWN, end));
         // данные уже другого человека — его полоску не показывают и действия не держат
         assertTrue(WidgetCore.held(bars, q, "other", NOW).isEmpty());
         assertEquals(0, WidgetCore.wait(bars, q, "other", NOW));
@@ -167,8 +221,24 @@ public class WidgetUndoTest {
     public void nothingHeldWithoutBars() {
         List<WidgetCore.Act> q = Arrays.asList(complete("c1", "x"), tx("t1", 1, "2026-12-02"));
         Set<String> held = WidgetCore.held(new ArrayList<>(), q, OWN, NOW);
-        assertEquals(2, WidgetCore.ready(q, held, false));
-        assertEquals(0, WidgetCore.ready(new ArrayList<>(), held, false));
+        assertArrayEquals(new boolean[] { true, true }, WidgetCore.take(q, held, false));
+        assertEquals(0, WidgetCore.take(new ArrayList<>(), held, false).length);
+    }
+
+    @Test
+    public void independentActionsPassHeldRecordsDependentOnesWait() {
+        WidgetCore.Act t = tx("t1", 500, "2026-12-02"), add = addTask("n1", "Позвонить", "2026-12-02");
+        WidgetCore.Act pause = act("focus", "f1"), share = act("share", "s1"), done = complete("c1", "w-n1"), mv = move("m1", "2026-12-02", "a");
+        WidgetCore.Act open = act("open_task", "o1"), habit = act("habit", "h1"), t2 = tx("t2", 1, "2026-12-02");
+        List<WidgetCore.Act> q = Arrays.asList(add, t, pause, done, share, mv, open, habit, t2);
+        List<WidgetCore.Bar> bars = Arrays.asList(WidgetCore.bar(add, "Позвонить", false, NOW), WidgetCore.bar(t, "500 ₸", false, NOW));
+        Set<String> held = WidgetCore.held(bars, q, OWN, NOW);
+        // пауза фокуса с уведомления, «Поделиться» и привычка не ждут отменяемых записей; отметка, перенос,
+        // открытие задачи и следующая трата ждут — по порядку
+        assertArrayEquals(new boolean[] { false, false, true, false, true, false, false, true, false }, WidgetCore.take(q, held, false));
+        // держит только трата: задача из виджета уже не отменяется — она отдаётся, записи после траты ждут
+        Set<String> onlyTx = WidgetCore.held(Collections.singletonList(bars.get(1)), q, OWN, NOW);
+        assertArrayEquals(new boolean[] { true, false, true, false, true, false, false, true, false }, WidgetCore.take(q, onlyTx, false));
     }
 
     @Test
@@ -176,12 +246,12 @@ public class WidgetUndoTest {
         WidgetCore.Act m = move("m1", "2026-12-02", "a"), t = tx("t1", 1, "2026-12-02");
         List<WidgetCore.Act> q = Arrays.asList(m, t);
         List<WidgetCore.Bar> bars = Arrays.asList(WidgetCore.bar(m, "1", false, NOW), WidgetCore.bar(t, "1 ₸", false, NOW + 30_000));
-        assertEquals(0, WidgetCore.ready(q, WidgetCore.held(bars, q, OWN, NOW + 40_000), false));
-        assertEquals(WidgetCore.UNDO_MS - 40_000, WidgetCore.wait(bars, q, OWN, NOW + 40_000));
+        assertArrayEquals(new boolean[] { false, false }, WidgetCore.take(q, WidgetCore.held(bars, q, OWN, NOW + 40_000), false));
+        assertEquals(WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS - 40_000, WidgetCore.wait(bars, q, OWN, NOW + 40_000));
         // первая закрылась — держит вторая
-        long t2 = NOW + WidgetCore.UNDO_MS + 1;
-        assertEquals(1, WidgetCore.ready(q, WidgetCore.held(bars, q, OWN, t2), false));
-        assertEquals(29_999, WidgetCore.wait(bars, q.subList(1, 2), OWN, t2));
+        long t2 = NOW + WidgetCore.UNDO_MS + WidgetCore.HOLD_GRACE_MS;
+        assertArrayEquals(new boolean[] { true, false }, WidgetCore.take(q, WidgetCore.held(bars, q, OWN, t2), false));
+        assertEquals(30_000, WidgetCore.wait(bars, q.subList(1, 2), OWN, t2));
     }
 
     @Test

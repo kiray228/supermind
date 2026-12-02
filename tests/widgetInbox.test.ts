@@ -637,4 +637,22 @@ describe('Android: полоска «Отменить» держит действ
     assert.match(java, /getBoolean\("all", false\)\) \|\| onScreen\(\)/);
     assert.match(java, /r\.put\("wait", d\.wait\)/);
   });
+
+  test('мимо отменяемой записи проходят только действия, не связанные с задачами и тратами', async () => {
+    const { readFileSync } = await import('node:fs');
+    const core = readFileSync(new URL('../android/app/src/main/java/app/twomind/mindmap/WidgetCore.java', import.meta.url), 'utf8');
+    const m = /INDEPENDENT = new HashSet<>\(java\.util\.Arrays\.asList\(([^)]*)\)\)/.exec(core);
+    assert.ok(m, 'список INDEPENDENT в WidgetCore');
+    const free = new Set([...m[1].matchAll(/"(\w+)"/g)].map((x) => x[1]));
+    // записи задач и трат держат порядок; open_task может открыть задачу, добавленную в виджете
+    for (const t of ['add_task', 'add_tx', 'add_note', 'complete', 'move_overdue', 'open_task']) assert.ok(!free.has(t), t);
+    // фокус с уведомления (пауза/стоп помодоро) не ждёт до двух минут
+    assert.ok(free.has('focus'));
+    // все переходы и кнопки, которые приложение выполняет сразу (runAction), кроме open_task, — независимые
+    const src = readFileSync(new URL('../src/native/widget.ts', import.meta.url), 'utf8');
+    const run = src.slice(src.indexOf('async function runAction'), src.indexOf('/** траты, которые ждут подходящего счёта */'));
+    const cases = [...run.matchAll(/case '(\w+)':/g)].map((x) => x[1]);
+    assert.ok(cases.length > 5);
+    for (const c of cases) if (c !== 'open_task') assert.ok(free.has(c), c);
+  });
 });

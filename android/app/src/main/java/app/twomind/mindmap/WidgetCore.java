@@ -208,11 +208,33 @@ final class WidgetCore {
     }
 
     /**
-     * Показывать ли полоску: не истекла, данные того же человека и действие ещё в очереди.
+     * Полоска ещё в своём окне: не истекла и не «из будущего» (часы перевели назад — дольше UNDO_MS она не живёт)
+     */
+    static boolean open(Bar b, long now) {
+        return b != null && b.until > now && b.until - now <= UNDO_MS;
+    }
+
+    /**
+     * Показывать ли полоску: в своём окне, данные того же человека и действие ещё в очереди.
      * Приложение его забрало (а значит, уже применило) — отменять в виджете больше нечего
      */
     static boolean visible(Bar b, List<Act> queue, String own, long now) {
-        return b != null && b.until > now && own != null && !own.isEmpty() && own.equals(b.own) && indexOf(queue, b.uid) >= 0;
+        return open(b, now) && mine(b, queue, own);
+    }
+
+    /**
+     * После закрытия полоски действие ещё HOLD_GRACE_MS остаётся в очереди: нажатие «Отменить» в последний миг
+     * (будильник ещё не перерисовал виджет) не опоздает к приложению
+     */
+    static final long HOLD_GRACE_MS = 2_000;
+
+    /** Держать ли действие полоски в очереди для приложения в фоне */
+    static boolean holds(Bar b, List<Act> queue, String own, long now) {
+        return b != null && now < b.until + HOLD_GRACE_MS && b.until - now <= UNDO_MS && mine(b, queue, own);
+    }
+
+    private static boolean mine(Bar b, List<Act> queue, String own) {
+        return own != null && !own.isEmpty() && own.equals(b.own) && indexOf(queue, b.uid) >= 0;
     }
 
     /**
@@ -242,29 +264,67 @@ final class WidgetCore {
         return out;
     }
 
-    /** uid действий, у которых в виджете ещё открыта полоска «Отменить» */
+    /** uid действий, которые держит полоска «Отменить» */
     static Set<String> held(List<Bar> bars, List<Act> queue, String own, long now) {
         Set<String> out = new HashSet<>();
-        for (Bar b : bars) if (visible(b, queue, own, now)) out.add(b.uid);
+        for (Bar b : bars) if (holds(b, queue, own, now)) out.add(b.uid);
         return out;
     }
 
     /**
-     * Сколько действий из начала очереди отдать приложению. Приложение на экране (all) — все; в фоне — до первого,
-     * которое ещё можно отменить в виджете: порядок действий не меняется, а отменённое приложение не увидит
+     * Действия, которые не зависят от задач и трат: фокус с уведомления, привычки, «Поделиться», переходы. Им не нужно
+     * ждать отменяемую запись — иначе, например, пауза помодоро ждала бы до двух минут
      */
-    static int ready(List<Act> queue, Set<String> held, boolean all) {
-        if (all) return queue.size();
-        for (int i = 0; i < queue.size(); i++) if (held.contains(queue.get(i).uid)) return i;
-        return queue.size();
+    static final Set<String> INDEPENDENT = new HashSet<>(java.util.Arrays.asList("focus", "habit", "share", "quick_add", "open_view",
+        "open_map", "open_goal", "open_note", "search", "new_note", "voice", "add_expense", "new_map"));
+
+    /**
+     * Какие действия очереди отдать приложению (true — отдать). Приложение на экране (all) — все; в фоне — всё до первого,
+     * которое ещё можно отменить в виджете, а после него — только независимые (INDEPENDENT). Записи задач и трат
+     * после отменяемого ждут вместе с ним: их порядок не меняется, а отменённое приложение не увидит
+     */
+    static boolean[] take(List<Act> queue, Set<String> held, boolean all) {
+        boolean[] out = new boolean[queue.size()];
+        boolean blocked = false;
+        for (int i = 0; i < queue.size(); i++) {
+            Act a = queue.get(i);
+            if (!all && held.contains(a.uid)) blocked = true;
+            out[i] = all || !blocked || (INDEPENDENT.contains(a.type) && !held.contains(a.uid));
+        }
+        return out;
     }
 
-    /** Через сколько мс закроется ближайшая полоска (тогда приложение заберёт остальное); 0 — открытых нет */
+    /** Что забрать из очереди: give — по действиям; bars — uid полосок, которые уходят; wait — см. wait() */
+    static final class Take {
+        boolean[] give;
+        final Set<String> bars = new HashSet<>();
+        long wait;
+    }
+
+    /**
+     * Забрать очередь: take() плюс полоски забранных действий — они уходят, даже если окно уже истекло, а будильник,
+     * который их перерисует, опаздывает (иначе «Отменить» на ней выглядело бы успешным, а действие осталось бы применено)
+     */
+    static Take take(List<Act> queue, List<Bar> bars, String own, long now, boolean all) {
+        Take t = new Take();
+        t.give = take(queue, held(bars, queue, own, now), all);
+        Set<String> taken = new HashSet<>();
+        List<Act> left = new ArrayList<>();
+        for (int i = 0; i < queue.size(); i++) {
+            if (t.give[i]) taken.add(queue.get(i).uid);
+            else left.add(queue.get(i));
+        }
+        for (Bar b : bars) if (!b.uid.isEmpty() && taken.contains(b.uid)) t.bars.add(b.uid);
+        t.wait = wait(bars, left, own, now);
+        return t;
+    }
+
+    /** Через сколько мс отпустит ближайшая из держащих полосок (тогда приложение заберёт остальное); 0 — не держит ни одна */
     static long wait(List<Bar> bars, List<Act> queue, String own, long now) {
         long out = 0;
         for (Bar b : bars) {
-            if (!visible(b, queue, own, now)) continue;
-            long left = b.until - now;
+            if (!holds(b, queue, own, now)) continue;
+            long left = b.until + HOLD_GRACE_MS - now;
             if (out == 0 || left < out) out = left;
         }
         return out;
