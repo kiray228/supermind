@@ -282,12 +282,12 @@ final class WidgetUITests: XCTestCase {
             pause(1.5)
         }
         // строка результата поиска (Cell), а не уже добавленный виджет «SuperMind» за листом галереи
-        let found = q(sb, "label == 'SuperMind'").filter { visible($0) }
-        log("«SuperMind» в дереве: " + found.map { "\($0.elementType) \($0.frame)" }.joined(separator: "; "))
+        let hits = q(sb, "label == 'SuperMind'").filter { visible($0) }
+        log("«SuperMind» в дереве: " + hits.map { "\($0.elementType) \($0.frame)" }.joined(separator: "; "))
         let icon = XCUIElement.ElementType.icon.rawValue
         let search = XCUIElement.ElementType.searchField.rawValue
-        guard let row = found.first(where: { $0.elementType == XCUIElement.ElementType.cell.rawValue })
-            ?? found.first(where: { $0.elementType != icon && $0.elementType != search && $0.frame.width > 300 && $0.frame.height < 120 && $0.frame.minY > 150 }) else {
+        guard let row = hits.first(where: { $0.elementType == XCUIElement.ElementType.cell.rawValue })
+            ?? hits.first(where: { $0.elementType != icon && $0.elementType != search && $0.frame.width > 300 && $0.frame.height < 120 && $0.frame.minY > 150 }) else {
             shot("gallery-no-app")
             return false
         }
