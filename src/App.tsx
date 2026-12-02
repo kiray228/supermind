@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { holdToast, isPhoneTab, phoneTab, useApp, type PhoneTab, type View } from './store/appStore';
+import { isPhoneTab, phoneTab, useApp, type PhoneTab, type View } from './store/appStore';
 import { TAB_INFO } from './store/phoneNav';
 import { tabIcon } from './ui/tabIcons';
 import { listDocs, loadSettings, saveDoc } from './store/db';
@@ -29,6 +29,9 @@ import { CaretLeft, type Icon } from '@phosphor-icons/react';
 import './ui/appearance.css';
 import './app.css';
 import './ui/devices.css';
+import './ui/kit/press.css';
+import { installTapFeedback } from './ui/kit/tapFeedback';
+import { Toast } from './ui/Toast';
 import { mark, whenIdle } from './perf';
 import { initLock } from './ui/lock';
 import { LockScreen } from './ui/LockScreen';
@@ -123,12 +126,11 @@ export default function App() {
   const glass = useApp((s) => s.settings.glass);
   const backdrop = useApp((s) => s.settings.backdrop);
   useEffect(() => applyAppearance({ accent, glass, backdrop }), [accent, glass, backdrop]);
-  const toastMsg = useApp((s) => s.toast);
-  const toastAction = useApp((s) => s.toastAction);
   const [deferred, setDeferred] = useState(deferredStarted);
   const wide = useSyncExternalStore(subscribeWide, isWide);
   const taskOpen = useTasks((s) => !!s.openTaskId);
-  const quickAdd = useTasks((s) => !!s.quickAdd);
+  // нужен только до отложенного запуска (потом окно быстрого ввода и так в DOM): иначе каждое его открытие перерисовывало бы весь экран
+  const quickAdd = useTasks((s) => !deferred && !!s.quickAdd);
   const backTab = useApp((s) => s.backTab);
   const tabs = useApp((s) => s.tabs);
   const tab = backTab ?? phoneTab(view, tabs);
@@ -143,6 +145,7 @@ export default function App() {
     mark('app-mounted');
     installFocusManager();
     initLargeTitles();
+    installTapFeedback();
     loadSettings()
       .then((s) => useApp.setState({ settings: s }))
       // общие настройки с других устройств (тема, цвет, модель ИИ…)
@@ -195,17 +198,23 @@ export default function App() {
       import('./views/Tasks');
       import('./views/Calendar');
       import('./views/Habits');
+      // быстрый ввод и окно задачи с месяцем и лентой времени: первое раскрытие не ждёт загрузки модулей
+      import('./tasks/ui/QuickAdd');
+      import('./tasks/ui/TaskDetail');
     }, 2500);
     // новая версия: окно «Доступно обновление» (сайт, APK, Google Play, App Store)
     initAppUpdates();
-    // Escape закрывает верхнее окно или меню
+    // Escape — верхнему окну или меню: шаг назад внутри него, а если некуда — закрыть. Слушаем всплытие, а не захват:
+    // то, что внутри окна, успевает забрать Escape себе (preventDefault) — набор цифр, подсказки в поле.
+    // На document — раньше слушателей window: разделам под окном (выбор задач, карта) этот Escape уже не достаётся
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && closeTopOverlay()) {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (closeTopOverlay()) {
         e.preventDefault();
         e.stopPropagation();
       }
     };
-    window.addEventListener('keydown', onEsc, true);
+    document.addEventListener('keydown', onEsc);
     const save = () => {
       void flushSave();
       void flushTasks();
@@ -216,7 +225,7 @@ export default function App() {
     document.addEventListener('visibilitychange', save);
     return () => {
       clearTimeout(preload);
-      window.removeEventListener('keydown', onEsc, true);
+      document.removeEventListener('keydown', onEsc);
       window.removeEventListener('pagehide', save);
       document.removeEventListener('visibilitychange', save);
     };
@@ -365,28 +374,9 @@ export default function App() {
           <ProgressWatcher />
         </Suspense>
       )}
-      {/* объявление для экранного диктора — область всегда на месте, меняется только текст */}
-      <div className="sr-only" role="status" aria-live="polite">
-        {toastMsg ?? ''}
-      </div>
       {/* «Доступно обновление»: всплывает при заходе; в редакторе, фокусе, при входе и т. п. ждёт */}
       <UpdatePrompt />
-      {toastMsg && (
-        <div className={`toast${toastAction ? ' has-action' : ''}`} onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocus={() => holdToast(true)} onBlur={() => holdToast(false)}>
-          <span aria-hidden="true">{toastMsg}</span>
-          {toastAction && (
-            <button
-              className="toast-btn"
-              onClick={() => {
-                toastAction.run();
-                useApp.setState({ toast: null, toastAction: null });
-              }}
-            >
-              {toastAction.label}
-            </button>
-          )}
-        </div>
-      )}
+      <Toast />
     </div>
   );
 }

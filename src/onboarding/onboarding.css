@@ -152,7 +152,7 @@
   color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); transition: background .15s, transform .08s;
 }
-.ob-cta:hover { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+@media (hover: hover) { .ob-cta:hover { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); } }
 .ob-cta:active { transform: scale(.98); }
 .ob-ok { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 14px; font-weight: 650; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 
@@ -204,17 +204,8 @@
 @keyframes ob-dash { to { background-position: 20px 0; } }
 
 /* ===================== Что нового ===================== */
-.wn-sheet {
-  position: relative; display: flex; flex-direction: column;
-  width: min(480px, 100%); max-height: min(84vh, 760px); padding: 22px 20px 18px;
-  background: var(--surface); color: var(--text); border: var(--hairline) solid var(--separator); border-radius: 24px;
-  box-shadow: var(--shadow-lg); animation: pop .2s ease;
-}
-@media (max-width: 640px) {
-  .wn-sheet { width: 100%; border-radius: 22px 22px 0 0; border-bottom: none; padding-bottom: calc(18px + var(--safe-bottom)); animation: sheet .24s ease; }
-}
-.wn-close { position: absolute; top: 12px; right: 12px; color: var(--text-2); }
-.wn-head { display: flex; align-items: center; gap: 14px; padding-right: 36px; }
+/* окна «Что нового» и «С возвращением!» — Sheet, класс .wn-sheet */
+.wn-head { display: flex; align-items: center; gap: 14px; padding: 8px 0 6px; }
 .wn-head h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
 .wn-sub { margin: 2px 0 0; color: var(--text-2); font-size: 13.5px; }
 .wn-badge {
@@ -222,8 +213,7 @@
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.wn-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 16px -6px 14px; padding: 0 6px; overscroll-behavior: contain; }
-.wn-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.wn-items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
 .wn-items li { display: flex; gap: 12px; align-items: flex-start; }
 .wn-items li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wn-items b { font-size: 14.5px; font-weight: 650; }
@@ -235,22 +225,21 @@
 .wn-items-sm { gap: 10px; padding: 10px 0 2px; }
 .wn-items-sm .wn-ico { width: 28px; height: 28px; border-radius: 8px; }
 .wn-items-sm b { font-size: 13.5px; }
-.wn-items-sm small { font-size: 12.5px; }
+.wn-items-sm small { font-size: 13px; }
 .wn-older { margin-top: 14px; padding-top: 12px; border-top: var(--hairline) solid var(--separator); }
-.wn-older summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 8px; list-style: none; }
+.wn-older summary { min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 8px; list-style: none; }
 .wn-older summary::-webkit-details-marker { display: none; }
 .wn-older summary::after { content: '›'; margin-left: auto; font-size: 18px; transition: transform .15s; }
 .wn-older[open] summary::after { transform: rotate(90deg); }
 .wn-ver {
-  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   background: var(--surface-2); color: var(--text); border: var(--hairline) solid var(--separator);
 }
-.wn-ok { height: 44px; flex-shrink: 0; }
 
 :root[data-motion='lite'] :is(.ob-glow, .ob-hero-ring, .ob-hero-logo, .ob-cloud-main) { animation: none; }
 :root[data-motion='lite'] .ob-hero-ring { filter: none; opacity: .25; }
 @media (prefers-reduced-motion: reduce) {
-  .ob-root, .ob-root *, .wn-sheet { animation: none !important; transition: none !important; }
+  .ob-root, .ob-root * { animation: none !important; transition: none !important; }
 }
 
 /* ===================== Первые шаги ===================== */
@@ -283,7 +272,6 @@
 
 /* ===================== С возвращением ===================== */
 .wb-wave { font-size: 24px; line-height: 1; }
-.wb-items { margin: 18px 0 16px; }
+.wb-items { margin: 10px 0 4px; }
 .wb-actions { display: grid; gap: 8px; }
-.wb-btn { height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.wb-later { height: 40px; color: var(--text-2); }
+.wb-btn { height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; white-space: normal; line-height: 1.2; }

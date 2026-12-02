@@ -7,8 +7,10 @@ import type { ID } from '../types';
 import type { TaskItem } from './model';
 import { toast } from '../store/appStore';
 import { t, tn } from '../i18n/index';
-import { updateMapTask } from '../utils/mapTasks';
-import { getTask, mutateTasks, restoreSnapshot, snapshotOf, toggleDone, updateTask } from './store';
+import { todayYmd, updateMapTask } from '../utils/mapTasks';
+import { planBulkWhen, type BulkSkipped, type BulkWhen } from './bulkWhen';
+import { undoMove } from './reschedule';
+import { getTask, mutateTasks, restoreSnapshot, snapshotOf, tasksData, toggleDone, updateTask } from './store';
 
 interface BulkState {
   /** выбранные задачи; null — режим выбора выключен */
@@ -74,8 +76,48 @@ export function bulkComplete(ids: ID[]): number {
   return list.length;
 }
 
-/** Одно и то же изменение для всех выбранных (дата, список, приоритет…) */
+/**
+ * Дата, время, повтор, напоминания выбранных задач: меняется только то, что есть в change.
+ * skipped — что и почему осталось как есть (покажите человеку). Отменяется целиком одной кнопкой,
+ * кроме задач, которые с тех пор изменили.
+ */
+export function bulkWhen(ids: ID[], change: BulkWhen, msg: string): { changed: number; skipped: BulkSkipped } {
+  const cur = tasksData();
+  if (!cur) return { changed: 0, skipped: { repeating: 0, noDate: 0, noTime: 0 } };
+  const { tasks, undo, skipped } = planBulkWhen(cur.tasks, ids, change, {
+    today: todayYmd(),
+    timed: cur.prefs.timedReminders,
+    allDay: cur.prefs.allDayReminders,
+  });
+  if (!undo.length) {
+    if (skipped.repeating) toast(t('У повторяющихся переносится только этот повтор, остальные — по расписанию. «Без даты» для них недоступно: от даты считаются повторы.'));
+    return { changed: 0, skipped };
+  }
+  mutateTasks((d) => void (d.tasks = tasks));
+  let used = false;
+  toast(`${msg}: ${tasksWord(undo.length)}`, {
+    label: t('Отменить'),
+    run: () => {
+      if (used) return;
+      used = true;
+      let kept = 0;
+      mutateTasks((d) => {
+        const now = Date.now();
+        const r = undoMove(d.tasks, undo, now);
+        kept = r.kept;
+        d.tasks = r.tasks;
+        d.gone = { ...(d.gone ?? {}), ...Object.fromEntries(r.gone.map((id) => [id, now])) };
+      });
+      // чуть позже: после нажатия «Отменить» текущее уведомление закрывается
+      if (kept) setTimeout(() => toast(t('Оставлены как есть, вы их уже изменили: {n}', { n: kept })), 50);
+    },
+  });
+  return { changed: undo.length, skipped };
+}
+
+/** Одно и то же изменение для всех выбранных (список, приоритет…); только дата — по правилам bulkWhen */
 export function bulkUpdate(ids: ID[], patch: Partial<TaskItem> | ((t: TaskItem) => Partial<TaskItem> | null), msg: string): number {
+  if (typeof patch !== 'function' && 'date' in patch && Object.keys(patch).length === 1) return bulkWhen(ids, { date: patch.date ?? null }, msg).changed;
   const list = alive(ids).filter((t) => !t.deleted);
   if (!list.length) return 0;
   undoable(

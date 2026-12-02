@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { LOCALE, t, tn } from '../../i18n/index';
-import { BookOpenText, Clock, Compass, Copy, Loader2, Scissors, Unlink, X } from 'lucide-react';
-import { confirmDialog, onBack } from '../../ui/dialogs';
+import { BookOpenText, Clock, Compass, Copy, Loader2, Scissors, Unlink } from 'lucide-react';
+import { confirmDialog } from '../../ui/dialogs';
 import { toast } from '../../store/appStore';
 import { type BrainReview, collectReview, markReviewSeen, splitNote } from '../brainReview';
 import { openDigest } from '../digest';
@@ -31,7 +32,6 @@ export function BrainReviewSheet({ onClose, onDuplicates }: { onClose: () => voi
   const [busy, setBusy] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
 
-  useEffect(() => onBack(() => (onClose(), true)));
   useEffect(() => {
     markReviewSeen();
     let alive = true;
@@ -67,15 +67,13 @@ export function BrainReviewSheet({ onClose, onDuplicates }: { onClose: () => voi
   const empty = r && !r.orphans.length && !r.forgotten.length && !r.dups && !r.long.length;
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal nt-dups nt-rv" role="dialog" aria-label={t('Обзор мозга')}>
-        <div className="nt-ask-head">
-          <Compass size={19} className="nt-ask-logo" />
-          <h2 className="grow">{t('Обзор мозга')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Обзор мозга')}
+      onClose={onClose}
+      className="nt-dups nt-rv"
+      width={680}
+      lead={<Compass size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         {!r ? (
           <div className="nt-ask-status nt-rv-loading">
             <Loader2 size={15} className="spin" /> {t('Просматриваю записи…')}
@@ -158,7 +156,6 @@ export function BrainReviewSheet({ onClose, onDuplicates }: { onClose: () => voi
             )}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

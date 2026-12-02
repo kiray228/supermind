@@ -1,0 +1,23 @@
+/* Кружок выполнения задачи и галочка — общие для строки задачи, «Сегодня» и структуры карты (TaskCheck.tsx) */
+.tk-check {
+  --pc: var(--text-3);
+  flex-shrink: 0; width: 22px; height: 22px; margin-top: -1px; border-radius: 50%; border: 1.5px solid var(--pc);
+  background: transparent; color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  transition: background .2s, transform var(--dur-2) var(--ease-spring), box-shadow .2s;
+  position: relative;
+}
+.tk-check[style] { border-width: 2px; }
+.tk-check::after { content: ''; position: absolute; inset: -11px; }
+.tk-check:active { transform: scale(.85); }
+.tk-check.on { background: var(--pc); border-color: var(--pc); }
+.tk-check.on:not([style]) { --pc: var(--accent); }
+.tk-check.wont { background: repeating-linear-gradient(45deg, var(--fill), var(--fill) 3px, transparent 3px, transparent 6px); }
+.tk-check.static { --pc: var(--ok); background: var(--ok); border-color: var(--ok); cursor: default; }
+/* галочка рисуется по линии (и в строке «Сегодня») */
+.tkd-tick { display: block; flex-shrink: 0; }
+.tkd-tick.draw { animation: tkd-pop var(--dur-2) var(--ease-spring); }
+.tkd-tick.draw path { animation: tkd-draw 180ms var(--ease-out); }
+@keyframes tkd-pop { from { transform: scale(.7); } }
+@keyframes tkd-draw { from { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+:root[data-motion='lite'] :is(.tkd-tick.draw, .tkd-tick.draw path) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tkd-tick.draw, .tkd-tick.draw path { animation: none; } }

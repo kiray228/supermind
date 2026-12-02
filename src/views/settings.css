@@ -1,0 +1,4 @@
+/* Настройки: тема — сегменты набора во всю ширину, «показать ключ» — цель 44 */
+.ls-cell > .kt-seg { display: grid; width: 100%; }
+.set-theme-opt { display: inline-flex; align-items: center; gap: 6px; }
+.ls-field .icon-btn.set-eye { width: 44px; height: 44px; }

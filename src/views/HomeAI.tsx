@@ -1,17 +1,23 @@
 /** Окно «Создать карту с ИИ» — отдельным модулем: SDK Claude и список структур не нужны при запуске */
 import { t } from '../i18n/index';
 import { useState } from 'react';
-import { Sparkles, X, Square } from 'lucide-react';
+import { Sparkles, Square } from 'lucide-react';
 import type { StructureType } from '../types';
 import { createAndOpen } from '../actions';
 import { docFromMarkdown } from '../templates';
 import { PROMPTS, streamText, AIError } from '../ai/claude';
 import { STRUCTURES } from '../editor/Inspector';
+import { StructureIcon } from '../editor/StructureIcon';
 import { ReportAI } from '../ui/ReportAI';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Segmented } from '../ui/kit/Segmented';
+import { Choice } from '../ui/kit/Choice';
+
+type Depth = 'brief' | 'normal' | 'deep';
 
 export default function AICreate({ onClose }: { onClose(): void }) {
   const [idea, setIdea] = useState('');
-  const [depth, setDepth] = useState<'brief' | 'normal' | 'deep'>('normal');
+  const [depth, setDepth] = useState<Depth>('normal');
   const [structure, setStructure] = useState<StructureType>('map');
   const [out, setOut] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,41 +44,77 @@ export default function AICreate({ onClose }: { onClose(): void }) {
     }
   };
 
+  // закрыли во время ответа — ответ больше не нужен
+  const close = () => {
+    ac?.abort();
+    onClose();
+  };
+
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal" style={{ width: 'min(560px,100%)' }}>
-        <div className="row">
-          <div className="ai-badge-lg"><Sparkles size={18} /></div>
-          <h2 className="grow">{t('Создать карту с ИИ')}</h2>
-          <button className="icon-btn" onClick={() => { ac?.abort(); onClose(); }} aria-label={t('Закрыть')}><X /></button>
-        </div>
-        {(
-          <>
-            <p className="muted small" style={{ margin: '8px 0 0' }}>{t('Опишите идею одной фразой или вставьте целый текст — статью, конспект, заметки.')}</p>
-            <textarea className="textarea" rows={4} style={{ marginTop: 12 }} autoFocus placeholder={t('Например: «Как подготовиться к марафону за 6 месяцев»')} value={idea} onChange={(e) => setIdea(e.target.value)} disabled={busy} />
-            <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
-              <div className="segmented">
-                {(['brief', 'normal', 'deep'] as const).map((d) => (
-                  <button key={d} className={depth === d ? 'active' : ''} onClick={() => setDepth(d)}>{d === 'brief' ? t('Кратко') : d === 'normal' ? t('Стандарт') : t('Подробно')}</button>
-                ))}
-              </div>
-              <select className="select" style={{ width: 'auto', flex: 1 }} value={structure} onChange={(e) => setStructure(e.target.value as StructureType)}>
-                {STRUCTURES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </div>
-            {(busy || out) && <pre className="ai-preview">{out || t('Думаю…')}</pre>}
-            {!busy && out && <ReportAI text={out} where="Создать карту с ИИ" />}
-            {err && <div className="ai-err">{err}</div>}
-            <div className="modal-actions">
-              {busy ? (
-                <button className="btn" onClick={() => ac?.abort()}><Square size={14} /> {t('Остановить')}</button>
-              ) : (
-                <button className="btn btn-primary" disabled={!idea.trim()} onClick={run}><Sparkles size={16} /> {t('Сгенерировать')}</button>
-              )}
-            </div>
-          </>
-        )}
+    <Sheet
+      title={t('Создать карту с ИИ')}
+      onClose={close}
+      width={560}
+      className="hai"
+      dirty={!!idea.trim()}
+      lead={
+        <span className="ai-badge-lg" aria-hidden="true">
+          <Sparkles size={18} />
+        </span>
+      }
+      primary={
+        busy
+          ? {
+              label: (
+                <>
+                  <Square size={14} aria-hidden="true" /> {t('Остановить')}
+                </>
+              ),
+              onClick: () => ac?.abort(),
+            }
+          : {
+              label: (
+                <>
+                  <Sparkles size={16} aria-hidden="true" /> {t('Сгенерировать')}
+                </>
+              ),
+              onClick: () => void run(),
+              disabled: !idea.trim(),
+            }
+      }
+    >
+      <p className="hai-hint">{t('Опишите идею одной фразой или вставьте целый текст — статью, конспект, заметки.')}</p>
+      <textarea
+        className="textarea hai-idea"
+        rows={4}
+        autoFocus
+        aria-label={t('Идея карты')}
+        placeholder={t('Например: «Как подготовиться к марафону за 6 месяцев»')}
+        value={idea}
+        onChange={(e) => setIdea(e.target.value)}
+        disabled={busy}
+      />
+      <div className="hai-opts">
+        <Segmented<Depth>
+          label={t('Подробность')}
+          value={depth}
+          onChange={setDepth}
+          options={[
+            { value: 'brief', label: t('Кратко') },
+            { value: 'normal', label: t('Стандарт') },
+            { value: 'deep', label: t('Подробно') },
+          ]}
+        />
+        <Choice<StructureType>
+          label={t('Структура')}
+          value={structure}
+          onChange={setStructure}
+          options={STRUCTURES.map((s) => ({ value: s.id, label: s.name, icon: <StructureIcon id={s.id} size={32} /> }))}
+        />
       </div>
-    </div>
+      {(busy || out) && <pre className="ai-preview">{out || t('Думаю…')}</pre>}
+      {!busy && out && <ReportAI text={out} where="Создать карту с ИИ" />}
+      {err && <div className="ai-err">{err}</div>}
+    </Sheet>
   );
 }

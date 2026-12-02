@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { ArrowsLeftRight, CaretLeft, CaretRight, X } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CaretLeft, CaretRight, CopySimple, PencilSimple, Trash } from '@phosphor-icons/react';
 import { addDaysYmd, fromYmd, todayYmd } from '../../utils/mapTasks';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
-import { useSheetMotion } from '../../ui/sheetMotion';
+import { Sheet as Window, type SheetAction, type SheetProps as SheetProps0 } from '../../ui/sheet/Sheet';
 import { SwipeBg } from '../../ui/SwipeBg';
-import '../../ui/dialogs.css';
-import { deleteTransaction } from '../store';
+import { Menu, MenuItem } from '../../ui/menu/Menu';
+import { Choice } from '../../ui/kit/Choice';
+import { Field } from '../../ui/kit/Field';
+import { Switch } from '../../ui/kit/Switch';
 import { openTxSheet } from './state';
+import { removeTx } from './txUndo';
 import { isEn, t } from '../../i18n/index';
 import {
   budgetLevel,
@@ -23,24 +25,43 @@ import {
   type Transaction,
 } from '../model';
 
-/** Окно (на телефоне — шторка снизу). Закрывается по затемнению, Escape и кнопке «Назад» Android; motion — плавно и смахиванием вниз; held — есть несохранённый ввод, смахнуть нельзя */
-export function Sheet(props: { title: ReactNode; onClose: () => void; children: ReactNode; className?: string; actions?: ReactNode; head?: ReactNode; motion?: boolean; held?: boolean }) {
-  const { title, onClose, children, className, actions, head, motion, held } = props;
-  const backdrop = useSheetMotion<HTMLDivElement>(onClose, !motion, held);
+interface SheetProps {
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  /** главная и вторая кнопки внизу — видны всегда, над клавиатурой */
+  primary?: SheetAction;
+  secondary?: SheetAction;
+  /** свои кнопки в шапке, перед крестиком */
+  head?: ReactNode;
+  /** есть несохранённый ввод: случайно не закрыть — сначала вопрос; onSave — «Сохранить» в нём (сохраняет и закрывает) */
+  held?: boolean;
+  onSave?: () => void;
+  size?: SheetProps0['size'];
+  width?: number;
+  initialFocus?: SheetProps0['initialFocus'];
+}
+
+/** Окно «Финансов»: общий лист, содержимое столбиком, кнопки закреплены внизу */
+export function Sheet({ title, onClose, children, className, primary, secondary, head, held, onSave, size, width, initialFocus }: SheetProps) {
   return (
-    <div ref={backdrop} className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={'modal fn-modal ' + (className ?? '')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row fn-modal-head" data-sheet-head>
-          <h2 className="grow ellipsis">{title}</h2>
-          {head}
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        {children}
-        {actions && <div className="modal-actions fn-actions">{actions}</div>}
-      </div>
-    </div>
+    <Window
+      title={title}
+      label={title ? undefined : t('Финансы')}
+      className={`fn-modal ${className ?? ''}`}
+      trail={head}
+      primary={primary}
+      secondary={secondary}
+      dirty={held}
+      onSave={onSave}
+      onClose={onClose}
+      size={size}
+      width={width}
+      initialFocus={initialFocus}
+    >
+      <div className="fn-modal-body">{children}</div>
+    </Window>
   );
 }
 
@@ -75,42 +96,21 @@ export function dayTitle(ymd: string): string {
   return isEn ? `${wd}, ${dateLong(ymd)}` : `${dateLong(ymd)}, ${wd}`;
 }
 
-/** Лист действий снизу (долгое нажатие / правая кнопка на строке). Выводится в body — вне сдвигаемой строки */
-export function ActionSheet({ title, items, onClose }: { title?: ReactNode; items: { label: string; run: () => void; danger?: boolean }[]; onClose: () => void }) {
-  return createPortal(
-    <div className="modal-backdrop dlg-as-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()} onClick={(e) => e.stopPropagation()}>
-      <div className="dlg-as" role="menu" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="dlg-as-group">
-          {title && (
-            <div className="dlg-as-head">
-              <div className="dlg-as-title ellipsis">{title}</div>
-            </div>
-          )}
-          {items.map((it) => (
-            <button
-              key={it.label}
-              role="menuitem"
-              className={'dlg-as-btn' + (it.danger ? ' danger' : '')}
-              onClick={() => {
-                onClose();
-                it.run();
-              }}
-            >
-              {it.label}
-            </button>
-          ))}
-        </div>
-        <button className="dlg-as-btn dlg-as-cancel" onClick={onClose}>
-          {t('Отмена')}
-        </button>
-      </div>
-    </div>,
-    document.body,
+/** Действия со строкой (долгое нажатие / правая кнопка): меню у пальца, на телефоне при множестве пунктов — лист */
+export function ActionSheet({ title, items, onClose }: { title?: ReactNode; items: { label: string; run: () => void; danger?: boolean; icon?: ReactNode }[]; onClose: () => void }) {
+  return (
+    <Menu title={title} label={t('Действия')} onClose={onClose}>
+      {items.map((it) => (
+        <MenuItem key={it.label} icon={it.icon} danger={it.danger} onClick={it.run}>
+          {it.label}
+        </MenuItem>
+      ))}
+    </Menu>
   );
 }
 
 /** Новая операция по образцу существующей — на сегодня */
-function duplicateTx(tx: Transaction) {
+export function duplicateTx(tx: Transaction) {
   const { type, amount, accountId, toAccountId, toAmount, categoryId, note, tags } = tx;
   openTxSheet({ preset: { type, amount, accountId, toAccountId, toAmount, categoryId, note, tags, date: todayYmd() } });
 }
@@ -122,11 +122,11 @@ export function TxRow(props: TxRowProps) {
   const { tx } = props;
   const [menu, setMenu] = useState(false);
   const press = useLongPress(() => setMenu(true));
-  const swipe = useSwipeActions({ onDelete: () => deleteTransaction(tx.id) });
+  const swipe = useSwipeActions({ onDelete: () => removeTx(tx) });
   if (!props.onClick) return <TxRowBody {...props} />;
   return (
     <>
-      <div ref={swipe.wrap} className={'fn-tx-sw ' + swipe.wrapClass}>
+      <div ref={swipe.wrap} className={'fn-tx-sw ' + swipe.wrapClass} data-flip={tx.id}>
         <SwipeBg dx={swipe.dx} armed={swipe.armed} onDelete={swipe.confirmDelete} />
         <TxRowBody {...props} className="sw-row" style={swipe.style} handlers={mergeHandlers(press, swipe.bind)} />
       </div>
@@ -135,9 +135,9 @@ export function TxRow(props: TxRowProps) {
           title={tx.note || (tx.categoryId ? props.cats.get(tx.categoryId)?.name : '') || (tx.type === 'transfer' ? t('Перевод') : t('Операция'))}
           onClose={() => setMenu(false)}
           items={[
-            { label: t('Изменить'), run: () => openTxSheet({ tx }) },
-            { label: t('Дублировать'), run: () => duplicateTx(tx) },
-            { label: t('Удалить'), danger: true, run: () => deleteTransaction(tx.id) },
+            { label: t('Изменить'), icon: <PencilSimple />, run: () => openTxSheet({ tx }) },
+            { label: t('Дублировать'), icon: <CopySimple />, run: () => duplicateTx(tx) },
+            { label: t('Удалить'), icon: <Trash />, danger: true, run: () => removeTx(tx) },
           ]}
         />
       )}
@@ -190,18 +190,11 @@ function TxRowBody(props: TxRowProps & { className?: string; style?: CSSProperti
   );
 }
 
-export function CurrencySelect({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
+/** Валюта: строка «Валюта · ₸ KZT», касание — лист со списком и поиском (вместо системного выбора) */
+export function CurrencySelect({ value, onChange, label = t('Валюта') }: { value: string; onChange: (v: string) => void; label?: string }) {
   const known = CURRENCIES.some((c) => c.code === value);
-  return (
-    <select className={'select ' + (className ?? '')} value={value} onChange={(e) => onChange(e.target.value)}>
-      {!known && <option value={value}>{value}</option>}
-      {CURRENCIES.map((c) => (
-        <option key={c.code} value={c.code}>
-          {c.symbol} {c.code} — {c.name}
-        </option>
-      ))}
-    </select>
-  );
+  const options = [...(known ? [] : [{ value, label: value }]), ...CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${c.code}`, hint: c.name }))];
+  return <Choice label={label} title={label} value={value} options={options} onChange={onChange} />;
 }
 
 export function EmojiPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -230,7 +223,7 @@ export function ColorDots({ value, onChange }: { value: string; onChange: (v: st
 }
 
 /** Поле суммы: десятичная клавиатура на телефоне; разряды пробелами по мере ввода (10 000) */
-export function AmountInput(props: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; className?: string; onEnter?: () => void; onBlur?: () => void }) {
+export function AmountInput(props: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; className?: string; onEnter?: () => void; onBlur?: () => void; 'aria-label'?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   /** куда поставить курсор после форматирования: сколько цифр слева от него */
   const caret = useRef<number | null>(null);
@@ -240,27 +233,68 @@ export function AmountInput(props: { value: string; onChange: (v: string) => voi
     caret.current = null;
     if (!el || want === null || document.activeElement !== el) return;
     let pos = 0;
-    for (let seen = 0; pos < el.value.length && seen < want; pos++) if (/[\d.,+\-]/.test(el.value[pos])) seen++;
+    for (let seen = 0; pos < el.value.length && seen < want; pos++) if (/[\d.,+-]/.test(el.value[pos])) seen++;
     el.setSelectionRange(pos, pos);
   }, [props.value]);
   return (
     <input
       ref={ref}
       className={'input fn-amount-input ' + (props.className ?? '')}
+      aria-label={props['aria-label']}
       inputMode="decimal"
       enterKeyHint="done"
       placeholder={props.placeholder ?? '0'}
       value={props.value}
       autoFocus={props.autoFocus}
       onChange={(e) => {
-        const raw = e.target.value.replace(/[^\d.,+\-\s]/g, '');
+        const raw = e.target.value.replace(/[^\d.,+\s-]/g, '');
         const at = e.target.selectionStart ?? raw.length;
-        caret.current = (e.target.value.slice(0, at).match(/[\d.,+\-]/g) ?? []).length;
+        caret.current = (e.target.value.slice(0, at).match(/[\d.,+-]/g) ?? []).length;
         props.onChange(groupDigits(raw));
       }}
       onKeyDown={(e) => e.key === 'Enter' && props.onEnter?.()}
       onBlur={props.onBlur}
     />
+  );
+}
+
+/** Сумма в форме: поле набора (52, --well) с подписью; десятичная клавиатура, разряды пробелами, выражения «1200+350» */
+export function MoneyField({ label, value, onChange, onEnter, autoFocus, placeholder, hint }: { label: string; value: string; onChange: (v: string) => void; onEnter?: () => void; autoFocus?: boolean; placeholder?: string; hint?: string }) {
+  return (
+    <Field
+      label={label}
+      value={value}
+      hint={hint}
+      onChange={(v) => onChange(groupDigits(v.replace(/[^\d.,+\s-]/g, '')))}
+      inputMode="decimal"
+      enterKeyHint="done"
+      placeholder={placeholder ?? '0'}
+      autoFocus={autoFocus}
+      onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
+    />
+  );
+}
+
+/** Строка с переключателем в форме окна: подпись слева, переключатель справа, касание по строке тоже переключает */
+export function SwitchLine({ title, sub, checked, onChange }: { title: string; sub?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    // переключатель первым: набор разворачивает такую строку (подпись слева, переключатель справа)
+    <label className="fn-swl">
+      <Switch checked={checked} onChange={onChange} label={title} />
+      <span className="fn-swl-t">
+        {title}
+        {sub && <small>{sub}</small>}
+      </span>
+    </label>
+  );
+}
+
+/** Строка-кнопка опасного действия внизу формы окна («Удалить счёт») */
+export function DangerLine({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className="fn-danger-line" onClick={onClick}>
+      {children}
+    </button>
   );
 }
 

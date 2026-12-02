@@ -235,9 +235,10 @@ async function runAction(a: PendingAction) {
       openTask(a.id);
       break;
     case 'quick_add': {
-      // из виджета «Сегодня» — сразу на сегодня или выбранный там день; окно — после того как приложение показалось
-      const date = isYmd(a.date) && a.date > todayYmd() ? a.date : todayYmd();
-      setTimeout(() => openQuickAdd({ date }), 150);
+      // из виджета: выбранный там будущий день ставится сразу, сегодня — подсказка (как «+» на экране «Сегодня»);
+      // окно — после того как приложение показалось
+      const day = isYmd(a.date) && a.date > todayYmd() ? a.date : null;
+      setTimeout(() => openQuickAdd(day ? { date: day } : { hintDate: todayYmd() }), 150);
       break;
     }
     case 'open_view':

@@ -130,8 +130,7 @@ function SettingsSection({ data }: { data: FinanceData }) {
   return (
     <div className="fn-stack">
       <div className="card fn-panel">
-        <label className="label fn-m0">{t('Основная валюта')}</label>
-        <CurrencySelect value={main} onChange={changeMain} />
+        <CurrencySelect label={t('Основная валюта')} value={main} onChange={changeMain} />
         <p className="tiny faint fn-m0">{t('В ней считаются бюджеты, аналитика и общий итог. Валюта каждого счёта задаётся в его настройках.')}</p>
       </div>
       <ListSection
@@ -202,7 +201,7 @@ function RateRow({ code, main, value }: { code: string; main: string; value?: nu
   return (
     <div className="row fn-rate">
       <span className="fn-rate-label">1 {curSymbol(code)} =</span>
-      <AmountInput value={v} onChange={setV} onEnter={commit} onBlur={commit} placeholder={t('курс')} />
+      <AmountInput value={v} onChange={setV} onEnter={commit} onBlur={commit} placeholder={t('курс')} aria-label={t('Курс {code}', { code })} />
       <span className="fn-rate-label">{curSymbol(main)}</span>
     </div>
   );

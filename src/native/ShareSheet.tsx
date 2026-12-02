@@ -4,6 +4,8 @@ import { firstUrl } from '../notes/articleCore';
 import type { ArticleStage } from '../notes/article';
 import { cleanupSharedImages, loadSharedImages, shareAppend, shareToDaily, shareToMap, shareToNote, shareToTask, suggestNotes, type SharedText } from './share';
 import { t } from '../i18n/index';
+import { Sheet } from '../ui/sheet/Sheet';
+import './shareSheet.css';
 
 /** Окно «Сохранить в SuperMind»: задача / заметка / в заметку дня / дописать в заметку / карта «Входящие» */
 export default function ShareSheet({ shared, onClose }: { shared: SharedText; onClose: () => void }) {
@@ -28,12 +30,6 @@ export default function ShareSheet({ shared, onClose }: { shared: SharedText; on
     setStage(null);
     if (ok) onClose();
   };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   // картинки — прочитать и сжать; копии на диске больше не нужны
   useEffect(() => {
@@ -75,98 +71,85 @@ export default function ShareSheet({ shared, onClose }: { shared: SharedText; on
       onClose();
     }
   };
-  const btn = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: 'auto', padding: '12px 6px', whiteSpace: 'normal', lineHeight: 1.2 } as const;
   const off = busy || loading || (!hasText && !hasPics);
+  const close = () => {
+    ac.current?.abort();
+    onClose();
+  };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={{ width: 'min(480px,100%)' }}>
-        <h2>{t('Сохранить в SuperMind')}</h2>
-        {shared.title && <p className="muted" style={{ margin: '6px 0 0' }}>{shared.title}</p>}
-        {images.length > 0 && (
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 12 }}>
-            {loading ? (
-              <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Loader2 size={15} className="spin" /> {t('Фото: {n}', { n: images.length })}
-              </span>
-            ) : hasPics ? (
-              pics!.map((p, i) => <img key={i} src={p} alt="" style={{ height: 72, borderRadius: 10, flexShrink: 0 }} />)
-            ) : (
-              <span className="muted">{t('Фото не удалось открыть')}</span>
-            )}
-          </div>
-        )}
-        <textarea className="textarea" style={{ marginTop: 12 }} rows={hasPics ? 2 : 4} value={text} placeholder={images.length ? t('Подпись (необязательно)') : ''} onChange={(e) => setText(e.target.value)} />
-        {url && (
-          <button className="btn btn-primary" style={{ width: '100%', marginTop: 14, gap: 8 }} disabled={busy || !!stage} onClick={() => void article()}>
-            {stage ? <Loader2 size={18} className="spin" /> : <Newspaper size={18} />}
-            {stage === 'fetch' ? t('Читаю статью…') : stage === 'summary' ? t('ИИ выделяет главное…') : stage === 'save' ? t('Сохраняю…') : t('Статья: главное от ИИ')}
-          </button>
-        )}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button className={url ? 'btn' : 'btn btn-primary'} style={btn} disabled={off || !!stage} onClick={run(shareToNote)}>
-            <StickyNote size={20} />
-            {t('Заметка')}
-          </button>
-          <button className="btn" style={btn} disabled={off || !!stage} onClick={run(shareToDaily)}>
-            <NotebookPen size={20} />
-            {t('В заметку дня')}
-          </button>
-          {images.length > 0 && (
-            <button
-              className="btn"
-              style={btn}
-              disabled={busy || loading || !hasPics || !!stage}
-              onClick={() => {
-                const p = pics ?? [];
-                onClose();
-                void import('../notes/photoText').then((m) => m.openPhotoText({ images: p }));
-              }}
-            >
-              <ScanText size={20} />
-              {t('Распознать текст')}
-            </button>
-          )}
-          {!images.length && (
-            <>
-              <button className="btn" style={btn} disabled={off || !!stage} onClick={run((s) => shareToTask(s))}>
-                <CheckSquare size={20} />
-                {t('Задача')}
-              </button>
-              <button className="btn" style={btn} disabled={off || !!stage} onClick={run((s) => shareToMap(s))}>
-                <Network size={20} />
-                {t('В карту')}
-              </button>
-            </>
+    <Sheet title={t('Сохранить в SuperMind')} onClose={close} width={480} className="ssh" rootClassName="ssh-root">
+      {shared.title && <p className="ssh-sub">{shared.title}</p>}
+      {images.length > 0 && (
+        <div className="ssh-pics">
+          {loading ? (
+            <span className="ssh-muted">
+              <Loader2 size={15} className="spin" aria-hidden="true" /> {t('Фото: {n}', { n: images.length })}
+            </span>
+          ) : hasPics ? (
+            pics!.map((p, i) => <img key={i} src={p} alt="" />)
+          ) : (
+            <span className="ssh-muted">{t('Фото не удалось открыть')}</span>
           )}
         </div>
-        {suggest.length > 0 && (
-          <>
-            <div className="muted small" style={{ marginTop: 14 }}>
-              {t('Дописать в заметку')}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {suggest.map((n) => (
-                <button key={n.id} className="btn btn-sm" disabled={off || !!stage} onClick={run((s, p) => shareAppend(n.id, s, p))} style={{ maxWidth: '100%' }}>
-                  <PenLine size={14} />
-                  <span className="ellipsis">{n.title}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <div className="modal-actions" style={{ marginTop: 10 }}>
+      )}
+      <textarea className="textarea ssh-text" rows={hasPics ? 2 : 4} value={text} placeholder={images.length ? t('Подпись (необязательно)') : ''} onChange={(e) => setText(e.target.value)} />
+      {url && (
+        <button type="button" className="btn btn-primary ssh-article" disabled={busy || !!stage} onClick={() => void article()}>
+          {stage ? <Loader2 size={18} className="spin" aria-hidden="true" /> : <Newspaper size={18} aria-hidden="true" />}
+          {stage === 'fetch' ? t('Читаю статью…') : stage === 'summary' ? t('ИИ выделяет главное…') : stage === 'save' ? t('Сохраняю…') : t('Статья: главное от ИИ')}
+        </button>
+      )}
+      <div className="ssh-acts">
+        <button type="button" className={url ? 'btn ssh-act' : 'btn btn-primary ssh-act'} disabled={off || !!stage} onClick={run(shareToNote)}>
+          <StickyNote size={20} aria-hidden="true" />
+          {t('Заметка')}
+        </button>
+        <button type="button" className="btn ssh-act" disabled={off || !!stage} onClick={run(shareToDaily)}>
+          <NotebookPen size={20} aria-hidden="true" />
+          {t('В заметку дня')}
+        </button>
+        {images.length > 0 && (
           <button
-            className="btn btn-ghost"
+            type="button"
+            className="btn ssh-act"
+            disabled={busy || loading || !hasPics || !!stage}
             onClick={() => {
-              ac.current?.abort();
+              const p = pics ?? [];
               onClose();
+              void import('../notes/photoText').then((m) => m.openPhotoText({ images: p }));
             }}
           >
-            {t('Отмена')}
+            <ScanText size={20} aria-hidden="true" />
+            {t('Распознать текст')}
           </button>
-        </div>
+        )}
+        {!images.length && (
+          <>
+            <button type="button" className="btn ssh-act" disabled={off || !!stage} onClick={run((s) => shareToTask(s))}>
+              <CheckSquare size={20} aria-hidden="true" />
+              {t('Задача')}
+            </button>
+            <button type="button" className="btn ssh-act" disabled={off || !!stage} onClick={run((s) => shareToMap(s))}>
+              <Network size={20} aria-hidden="true" />
+              {t('В карту')}
+            </button>
+          </>
+        )}
       </div>
-    </div>
+      {suggest.length > 0 && (
+        <>
+          <div className="ssh-label">{t('Дописать в заметку')}</div>
+          <div className="ssh-notes">
+            {suggest.map((n) => (
+              <button key={n.id} type="button" className="btn ssh-note" disabled={off || !!stage} onClick={run((s, p) => shareAppend(n.id, s, p))}>
+                <PenLine size={14} aria-hidden="true" />
+                <span className="ellipsis">{n.title}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }

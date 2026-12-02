@@ -1,47 +1,30 @@
-/* ================= «Сделать с ИИ» ================= */
-.modal.aid-sheet { width: min(520px, 100%); display: flex; flex-direction: column; gap: 12px; position: relative; overflow-y: auto; }
-.aid-sheet > * { flex-shrink: 0; }
-.aid-close {
-  position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; border: 0;
-  background: var(--fill-3); color: var(--text-2); display: grid; place-items: center; cursor: pointer;
-}
-.aid-head { display: flex; align-items: center; gap: 12px; padding-right: 36px; }
+/* ================= «Сделать с ИИ» (окно Sheet) ================= */
+.aid-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.aid-head > .aid-orb { flex: none; }
 .aid-head-x { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.aid-head-x small { font-size: 12px; color: var(--text-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-.aid-head-x b { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.aid-when { font-size: 13px; color: var(--text-2); }
+.aid-head-x small { font: 600 13px/17px var(--kt-font); color: var(--ink-2); }
+.aid-head-x b {
+  font: 700 18px/23px var(--kt-font); letter-spacing: -0.02em; color: var(--ink); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.aid-when { font: 450 13px/17px var(--kt-font); color: var(--ink-2); }
+.aid-in { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
 .aid-wish {
-  width: 100%; resize: vertical; min-height: 54px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border, var(--fill-3));
-  background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px;
+  width: 100%; box-sizing: border-box; min-height: 76px; padding: 14px; border: 0; border-radius: 14px; outline: none; resize: none;
+  background: var(--well); color: var(--ink); font: 400 16px/22px var(--kt-font);
 }
-.aid-main {
-  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; border-radius: 16px; cursor: pointer; text-align: left; color: #fff;
-  background: linear-gradient(135deg, var(--orb-a, #3a4fe6), var(--orb-b, #a24bff)); box-shadow: 0 8px 22px color-mix(in srgb, var(--orb-a, #3a4fe6) 35%, transparent);
-}
-.aid-main:active { transform: scale(.98); }
-.aid-main span { display: flex; flex-direction: column; gap: 2px; }
-.aid-main b { font-size: 16px; }
-.aid-main small { font-size: 12.5px; opacity: .85; }
+.aid-wish::placeholder { color: var(--ink-2); }
+.aid-wish:focus { box-shadow: inset 0 0 0 2px var(--ink); }
+.aid-note { display: flex; align-items: center; gap: 6px; margin: 0; font: 450 13px/18px var(--kt-font); color: var(--ink-2); }
+.aid-note > svg { flex: none; width: 14px; height: 14px; color: var(--mark); }
 .aid-link {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none;
-  color: var(--accent); font: inherit; font-size: 14px; cursor: pointer;
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; margin-left: -12px;
+  border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 15px/20px var(--kt-font); cursor: pointer;
 }
-.aid-out { max-height: 46vh; overflow-y: auto; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 14.5px; }
-.aid-wait { margin: 0; color: var(--text-2); }
-.aid-error { color: var(--ios-red, #ff3b30); font-size: 14px; }
-.aid-done { display: flex; flex-direction: column; gap: 8px; }
-.aid-saved { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ok, #34c759); }
-.aid-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.aid-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 0;
-  background: var(--fill-3); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer;
-}
-.aid-btn.primary { background: var(--accent); color: #fff; }
-
-/* в карточке задачи: кнопка и ссылка на результат */
-.td-ai { display: flex; gap: 8px; flex-wrap: wrap; }
-.td-ai-btn {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 6px; border-radius: 999px; border: 0; cursor: pointer;
-  font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface-2);
-}
-.td-ai-btn.ghost { padding-left: 12px; color: var(--accent); }
+.aid-link > svg { width: 18px; height: 18px; color: var(--ink-2); }
+.aid-out { padding: 12px 14px; border-radius: 14px; background: var(--well); color: var(--ink); font-size: 15px; line-height: 1.5; }
+.aid-wait { margin: 0; color: var(--ink-2); }
+.aid-error { color: var(--danger-ink); font: 500 14px/20px var(--kt-font); }
+.aid-done { display: flex; flex-direction: column; gap: 4px; }
+.aid-saved { margin: 0; display: flex; align-items: center; gap: 6px; font: 500 13px/18px var(--kt-font); color: var(--ink-2); }
+.aid-saved > svg { color: var(--ok, #2fae57); }

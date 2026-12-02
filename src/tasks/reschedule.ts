@@ -14,10 +14,12 @@ import { advanceRepeatSteps, isActive, occurrences, pruneSkip, type TaskItem } f
 const PLAIN = ['date', 'time', 'duration', 'repeat', 'repeatDone'] as const;
 /** …и когда повтор вынесен в отдельную задачу: подзадачи серии начинаются заново */
 const SPLIT = [...PLAIN, 'checklist'] as const;
-type Key = (typeof SPLIT)[number];
+/** …и когда дату убирают: напоминания и будильник без неё не звонят */
+const NO_DATE = [...PLAIN, 'reminders', 'alarm'] as const;
+type Key = (typeof SPLIT)[number] | (typeof NO_DATE)[number];
 type Part = Partial<Pick<TaskItem, Key>>;
 
-interface MoveStep {
+export interface MoveStep {
   id: ID;
   before: Part;
   after: Part;
@@ -31,11 +33,19 @@ const pick = (x: TaskItem, keys: readonly Key[]): Part => structuredClone(Object
 
 /** Убрать пустые поля, чтобы задача осталась точно такой же, как без них */
 function clean(x: TaskItem) {
-  for (const k of SPLIT) if (x[k] === undefined) delete x[k];
+  for (const k of [...SPLIT, ...NO_DATE]) if (x[k] === undefined) delete x[k];
+}
+
+/** Запись для отмены правки «когда»: чем задача была и чем стала; copy — повтор, вынесенный отдельной задачей */
+export function stepOf(x: TaskItem, next: TaskItem, copy?: TaskItem): MoveStep {
+  const keys: readonly Key[] = copy ? [...NO_DATE, 'checklist'] : NO_DATE;
+  clean(next);
+  if (copy) clean(copy);
+  return { id: x.id, before: pick(x, keys), after: pick(next, keys), ...(copy ? { copy: structuredClone(copy) } : {}) };
 }
 
 /** Равны ли значения; отметки времени (их ставит запись) и пустые поля не считаются */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
   const x = a as Record<string, unknown>;
@@ -46,7 +56,7 @@ function same(a: unknown, b: unknown): boolean {
 /** Дату убрать нельзя: от неё считаются повторы */
 export const needsDate = (x: Pick<TaskItem, 'repeat'>) => !!x.repeat;
 
-function moveOne(x: TaskItem, to: string | null, today: string, now: number, newId: () => ID): { next: TaskItem; step: MoveStep } | null {
+export function moveOne(x: TaskItem, to: string | null, today: string, now: number, newId: () => ID): { next: TaskItem; step: MoveStep } | null {
   if (!isActive(x) || !x.date || x.date === to) return null;
   const next: TaskItem = { ...x, updatedAt: now };
   const done = (keys: readonly Key[], copy?: TaskItem) => {
@@ -56,11 +66,9 @@ function moveOne(x: TaskItem, to: string | null, today: string, now: number, new
 
   if (to === null) {
     if (needsDate(x)) return null;
-    // без даты нет ни времени, ни длительности (как в updateTask)
-    delete next.date;
-    delete next.time;
-    delete next.duration;
-    return done(PLAIN);
+    // вместе с датой уходит всё, что от неё зависит (как в updateTask)
+    Object.assign(next, { date: undefined, time: undefined, duration: undefined, alarm: undefined, reminders: [] });
+    return done(NO_DATE);
   }
   if (!x.repeat) {
     next.date = to;

@@ -40,7 +40,7 @@
 }
 .sr-count { font-weight: 700; color: var(--text-3); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; letter-spacing: 0; }
 .sr-sec-act { margin-left: auto; border: none; background: none; color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 2px 4px; }
-.sr-sec-act:hover { color: var(--accent); }
+@media (hover: hover) { .sr-sec-act:hover { color: var(--accent); } }
 
 .sr-row {
   display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 10px; border-radius: 11px; cursor: pointer;
@@ -76,7 +76,7 @@
   width: 28px; height: 28px; border: none; background: none; color: var(--text-3); border-radius: 8px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
 }
-.sr-x:hover { background: var(--surface-2); color: var(--text); }
+@media (hover: hover) { .sr-x:hover { background: var(--surface-2); color: var(--text); } }
 
 .sr-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 16px; color: var(--text-3); text-align: center; font-size: 15px; }
 .sr-empty-hint { font-size: 13px; }

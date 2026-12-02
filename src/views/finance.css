@@ -8,6 +8,8 @@
 .fn-wrap-page { max-width: 920px; margin: 0 auto; }
 .fn-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .fn-tabs button { padding: 0 14px; }
+/* зона касания вкладок 44 по высоте при видимых 30–32 */
+.fn-tabs button::before { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; }
 .fn-page-title { margin: 2px 4px 14px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 
 /* общие мелочи */
@@ -26,16 +28,12 @@
   display: inline-flex; align-items: center; gap: 3px; padding: 0; border: none; background: none;
   color: var(--accent); font-weight: 400; font-size: 15px; letter-spacing: -0.01em; text-align: left;
 }
-.fn-link:hover { text-decoration: underline; }
+@media (hover: hover) { .fn-link:hover { text-decoration: underline; } }
 .fn-link-plain { padding: 0; border: none; background: none; text-align: left; color: var(--text); }
 .fn-rate-warn { display: block; align-self: flex-start; text-align: left; margin: -4px 0 0; color: var(--warn, #d97706); }
-.fn-kind-seg { display: flex; width: 100%; margin-bottom: 4px; }
-.fn-kind-seg button { flex: 1; }
 .fn-cur-totals.fn-inline { display: inline-flex; }
-.fn-link-plain:hover { color: var(--accent); }
+@media (hover: hover) { .fn-link-plain:hover { color: var(--accent); } }
 .fn-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-.fn-check { margin: 14px 0 4px; cursor: pointer; font-size: 14px; }
-.fn-check input { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .fn-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 .fn-dot-inc { background: var(--ok); }
 .fn-dot-exp { background: var(--accent); }
@@ -143,11 +141,6 @@
 }
 /* «Фильтры (n)» — счёт, категория и период в отдельном окне */
 .fn-filter-chip { height: 32px; padding: 0 12px; gap: 5px; font-size: 14px; font-weight: 500; cursor: pointer; }
-.fn-filter-sheet { width: min(460px, 100%); }
-.fn-filter-sheet .select { width: 100%; }
-.fn-filter-sheet .fn-filter-dates { margin-top: 10px; }
-.fn-filter-dates { display: flex; align-items: center; gap: 8px; }
-.fn-filter-dates .input { flex: 1; min-width: 0; }
 .fn-ops-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-weight: 500; padding: 0 4px 0 0; }
 .fn-day { display: flex; flex-direction: column; gap: 7px; }
 .fn-day-head { display: flex; align-items: baseline; gap: 10px; padding: 0 16px; font-size: 13px; font-weight: 400; color: var(--text-2); text-transform: uppercase; letter-spacing: -0.003em; }
@@ -155,52 +148,9 @@
 .fn-more-btn { align-self: center; }
 
 /* ---------- Окно операции ---------- */
-.fn-modal { display: flex; flex-direction: column; }
-/* с клавиатурой окно ниже — содержимое прокручивается, а не сжимается */
-.fn-modal > * { flex-shrink: 0; }
-.fn-modal-head { margin-bottom: 8px; }
-.fn-modal-head h2 { margin: 0; }
-.fn-actions { align-items: center; }
-.fn-tx-sheet { width: min(560px, 100%); }
-.fn-type-seg { display: flex; width: 100%; }
-.fn-type-seg button { flex: 1 1 0; height: 34px; }
-.fn-type-seg button.active.fn-type-expense { color: var(--danger); }
-.fn-type-seg button.active.fn-type-income { color: var(--ok); }
-.fn-type-seg button.active.fn-type-transfer { color: var(--accent); }
-.fn-amount-box {
-  --amt: var(--danger); display: flex; align-items: center; gap: 8px; margin: 12px 0 10px; padding: 0 16px;
-  border-radius: var(--radius-group); border: none; background: var(--fill-4); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .15s;
-}
-.fn-amount-box.is-income { --amt: var(--ok); }
-.fn-amount-box.is-transfer { --amt: var(--accent); }
-.fn-amount-box:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--amt) 55%, transparent); }
+.fn-modal-body { display: flex; flex-direction: column; }
+.fn-modal-body > * { flex-shrink: 0; }
 .fn-amount-input { font-variant-numeric: tabular-nums; }
-.fn-amount-big.input {
-  height: 64px; border: none; background: transparent; box-shadow: none !important; padding: 0;
-  font-size: 34px; font-weight: 750; letter-spacing: -.02em; color: var(--amt);
-}
-.fn-amount-cur { font-size: 26px; font-weight: 700; color: var(--text-3); }
-
-.fn-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 236px; overflow-y: auto; padding: 2px; margin: 0 -2px; }
-.fn-cat-cell {
-  --c: var(--accent); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; min-width: 0;
-  border-radius: 12px; border: 1.5px solid transparent; background: transparent; color: var(--text-2);
-}
-@media (hover: hover) { .fn-cat-cell:hover { background: var(--fill-4); } }
-.fn-cat-cell.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: var(--text); }
-.fn-cat-cell-ic {
-  width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 18px;
-  background: color-mix(in srgb, var(--c) 18%, transparent);
-}
-.fn-cat-cell-name {
-  font-size: 11.5px; font-weight: 600; line-height: 1.15; text-align: center; width: 100%;
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;
-}
-.fn-acc-chips, .fn-date-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.fn-chip { height: 34px; padding: 0 12px; font-size: 13.5px; cursor: pointer; }
-.fn-date-chip { position: relative; overflow: hidden; }
-.fn-date-chip input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-.fn-time.input { width: 112px; height: 34px; }
 
 /* ---------- Бюджет ---------- */
 .fn-stepper { display: flex; align-items: center; justify-content: center; gap: 4px; }
@@ -208,7 +158,7 @@
   min-width: 130px; height: 34px; padding: 0 12px; border: none; border-radius: 10px; background: transparent;
   font-weight: 700; font-size: 15px; color: var(--text);
 }
-.fn-stepper-label:not(:disabled):hover { background: var(--fill-4); }
+@media (hover: hover) { .fn-stepper-label:not(:disabled):hover { background: var(--fill-4); } }
 .fn-stepper-label:disabled { cursor: default; }
 .fn-panel-head .fn-stepper-label { min-width: 0; font-size: 13.5px; }
 .fn-panel-head .fn-stepper .icon-btn { width: 30px; height: 30px; }
@@ -284,7 +234,7 @@
 .fn-ai-card-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .fn-ai-card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
 .fn-ai-card-sub { font-size: 13px; color: var(--text-2); line-height: 1.35; }
-.fn-ai-sheet { width: min(680px, 100%); }
+.fn-ai-sheet { --sh-w: 680px; }
 .fn-ai-text { font-size: 14.5px; line-height: 1.5; }
 .fn-ai-text h4 { margin: 12px 0 4px; font-size: 15px; }
 .fn-ai-text p { margin: 0 0 4px; }
@@ -299,7 +249,7 @@
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 14px; border: none; background: none;
   text-align: left; color: var(--text);
 }
-.fn-menu-row:hover { background: var(--surface-2); }
+@media (hover: hover) { .fn-menu-row:hover { background: var(--surface-2); } }
 .fn-menu-row + .fn-menu-row { border-top: var(--hairline) solid var(--separator); }
 .fn-menu-ic {
   width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -324,30 +274,30 @@
 
 .fn-emoji-pick { display: flex; flex-direction: column; gap: 6px; }
 .fn-emoji-input.input { width: 72px; text-align: center; font-size: 20px; }
-.fn-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; max-height: 128px; overflow-y: auto; }
-.fn-emoji { height: 38px; border: 1.5px solid transparent; border-radius: 10px; background: var(--fill-4); font-size: 19px; line-height: 1; }
-.fn-emoji.active { border-color: var(--accent); background: var(--accent-soft); }
-.fn-colors { display: flex; flex-wrap: wrap; gap: 8px; }
-.fn-color { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 2px var(--surface); }
-.fn-color.active { border-color: var(--text); }
-.fn-cat-preview { gap: 10px; }
+/* значки — три ряда, листаются вбок (не своя вертикальная прокрутка внутри окна) */
+.fn-emoji-grid {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 44px); grid-auto-columns: 44px; gap: 6px;
+  margin: 0 calc(-1 * var(--sh-pad, 20px)); padding: 0 var(--sh-pad, 20px); scroll-padding: 0 var(--sh-pad, 20px);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y;
+}
+.fn-emoji-grid::-webkit-scrollbar { display: none; }
+.fn-emoji { height: 44px; border: 1.5px solid transparent; border-radius: 12px; background: var(--well); font-size: 20px; line-height: 1; }
+.fn-emoji.active { border-color: var(--mark); background: var(--tint); }
+.fn-colors { display: flex; flex-wrap: wrap; gap: 0; margin: 0 -8px; }
+/* кружок 28, зона касания 44: прозрачная рамка 8, цвет — только внутри */
+.fn-color { width: 44px; height: 44px; padding: 0; border: 8px solid transparent; border-radius: 50%; background-clip: content-box !important; box-shadow: inset 0 0 0 2px var(--sh-bg, var(--surface)); outline: 2px solid transparent; outline-offset: -8px; }
+.fn-color.active { outline-color: var(--ink); }
+.fn-color:focus-visible { outline-color: var(--mark); }
+.fn-cat-preview { display: flex; align-items: flex-end; gap: 12px; }
+.fn-cat-preview > .kt-field { flex: 1; min-width: 0; }
 
 .fn-rate { gap: 8px; }
 .fn-rate .input { flex: 1; min-width: 0; }
 .fn-rate-label { font-weight: 600; white-space: nowrap; }
 /* разделение покупки по категориям */
-.fn-split-add { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 8px 0 2px; }
-.fn-split { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 14px; background: var(--surface-2); }
-.fn-split-h { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.fn-split-row { gap: 6px; }
-.fn-split-row .select { flex: 1.3; min-width: 0; }
-.fn-split-row .input { flex: 1; min-width: 0; }
-.fn-split-foot { gap: 10px; align-items: center; }
-.fn-split-foot .grow { text-align: right; }
-.fn-split-info { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
 .fn-rate-auto { min-width: 0; font-variant-numeric: tabular-nums; font-size: 16px; padding: 8px 0; }
 
-.fn-import { width: min(640px, 100%); }
+.fn-import { --sh-w: 640px; }
 .fn-import-start { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .fn-import-stats { gap: 14px; flex-wrap: wrap; margin-top: 10px; font-weight: 600; }
 .fn-import-preview { display: flex; flex-direction: column; gap: 0; margin-top: 6px; }
@@ -401,31 +351,11 @@
 .fn-debt-empty .itile { margin-bottom: 6px; }
 .fn-debt-empty-actions { gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 
-/* окна долга — серый фон и белые сгруппированные блоки, как в iOS */
-.fn-debt-sheet { --fn-cell: #ffffff; width: min(500px, 100%); background: var(--ios-bg) !important; }
-:root[data-theme='dark'] .fn-debt-sheet { --fn-cell: #2c2c2e; background: #1c1c1e !important; }
+/* окна долга: плитки действий и списки — на --well, как поля набора */
+.fn-debt-sheet { --fn-cell: var(--well); }
 .fn-debt-sheet .ls-group { background: var(--fn-cell); }
-.fn-debt-seg { margin: 4px 0 2px; }
-.fn-form { margin-top: 16px; }
-.fn-form .ls-field { position: relative; }
-.fn-form .ls-field + .ls-field::before, .fn-form > * + *::before { left: 16px; }
-.fn-form-label { flex-shrink: 0; width: 98px; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
-.fn-form .ls-input { font-size: 16px; }
-.fn-form .fn-form-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
-.fn-form-cur { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 999px; background: var(--fill-3); color: var(--text-2); font-weight: 600; }
-.fn-form-cur-select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; cursor: pointer; }
-.fn-form-date { color: var(--text); }
-.fn-form-date.is-empty { color: var(--text-3); }
-.fn-form-clear { width: 28px !important; height: 28px !important; background: var(--fill) !important; color: var(--text-2); }
-.fn-acc-pick { min-height: 46px; }
-.fn-pay-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 12px; }
-.fn-pay-form-actions::before { display: none; }
-@media (max-width: 760px) {
-  .fn-form-label, .fn-form .ls-input { font-size: 17px; }
-}
 
 /* карточка долга */
-.fn-debt-card .fn-modal-head { margin-bottom: 0; }
 .fn-dcard-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; margin-top: -18px; padding-bottom: 6px; }
 .fn-dcard-hero .fn-avatar { margin-bottom: 8px; }
 .fn-dcard-name { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -443,7 +373,6 @@
 .fn-dact:active { transform: scale(.95); }
 .fn-dact-ic { display: inline-flex; height: 26px; align-items: center; }
 .fn-dact-ic.is-ok { color: var(--ok); }
-.fn-pay-form { margin: 16px 0 24px; }
 .fn-dcard-foot { margin: -10px 0 0; text-align: center; font-size: 13px; color: var(--text-2); }
 
 /* ---------- Кнопка «+» ---------- */
@@ -459,7 +388,6 @@
 @media (max-width: 760px) {
   .fn-page input, .fn-page select, .fn-page textarea,
   .fn-modal input, .fn-modal select, .fn-modal textarea { font-size: 16px; }
-  .fn-modal .fn-amount-big.input { font-size: 32px; }
   .fn-modal .fn-emoji-input.input { font-size: 20px; }
   .fn-tabs button { padding: 0 4px; }
   .fn-body { padding-bottom: calc(170px + var(--safe-bottom)); }
@@ -490,12 +418,10 @@
   .fn-budget-stats > div:nth-child(3) { box-shadow: none; }
   .fn-pay-row { grid-template-columns: 1fr 1fr; }
   .fn-pay-row .btn { grid-column: 1 / -1; }
-  .fn-cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fn-heat { gap: 3px; }
   .fn-heat-v { font-size: 9px; }
   .fn-stat-val { font-size: 20px; }
 }
-.fn-form .input.ls-input { height: 44px; padding: 0; background: none; border-radius: 0; box-shadow: none !important; }
 
 /* шапка на телефоне при прокрутке: сегменты и две круглые кнопки в одну строку */
 @media (max-width: 760px) {
@@ -506,7 +432,6 @@
   .page.is-scrolled .fn-header > .segmented > button { flex: 1 1 auto; min-width: 0; padding: 0 7px; font-size: 13px; }
 }
 .fn-dcard-meta.fn-neg, .fn-drow-sub.fn-neg { color: var(--danger); }
-.fn-form-person::-webkit-calendar-picker-indicator { display: none !important; }
 
 /* светлая тема: зелёный текст сумм темнее — читается на белом (как «доступный» зелёный iOS) */
 :root:not([data-theme='dark']) :is(.fn-pos, .fn-money.is-pos, .fn-tx-amt.is-income, .fn-kpi.is-income .fn-kpi-label svg, .fn-stat.is-income .fn-stat-ic) { color: #248a3d; }
@@ -569,13 +494,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .fn-ring-seg, .fn-ring-row, .fn-ring-more svg { transition: none; } }
 
-/* валюта суммы в окне операции: нажать — выбрать другую (спишется со счёта по курсу) */
-.fn-cur-pick { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border-radius: 12px; cursor: pointer; }
-.fn-cur-pick::after { content: '▾'; font-size: 13px; opacity: .6; }
-.fn-cur-pick.is-foreign { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.fn-cur-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.fn-conv { margin: -4px 4px 10px; font-size: 13px; color: var(--text-2); line-height: 1.4; }
-.fn-conv b { color: var(--text); font-variant-numeric: tabular-nums; }
 /* карточка счёта цветная — строка «≈ в основной валюте» тоже белая, иначе на синем её не видно */
 .fn-acc-card-main { font-size: 11.5px; color: rgba(255, 255, 255, .72); font-weight: 500; }
 
@@ -588,6 +506,169 @@
   .fn-header > .segmented > button { flex: 1 1 0; min-width: 0; }
 }
 
-/* подсказка категории по заметке (TxSheet) */
-.fn-sug { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 6px 12px; min-height: 40px; border-radius: var(--radius-card, 12px); background: var(--fill-3, rgba(120,120,128,.12)); color: var(--text-2); font-size: 13px; }
-.fn-sug-undo { min-height: 40px; padding: 0 4px; font-size: 14px; }
+
+/* ================= Трата — инструмент (TxSheet, design-final §7) =================
+   Табло (сумма 58, «За что», шкала бюджета) в теле окна; док и поле — в закреплённом низу.
+   Поле занимает место клавиатуры, поэтому лист к клавиатуре не поднимается: --kb у слоя — 0 */
+.fn-txi-root { --kb: 0px; }
+.fn-txi .sh-bar { gap: 6px; }
+.fn-txi .sh-own .kt-seg { width: 100%; }
+.fn-txi-more { width: 44px; height: 44px; flex: none; }
+.fn-txi .sh-body { padding-bottom: 4px; }
+.fn-txi .sh-foot { padding: 0; }
+.fn-txi-foot { display: flex; flex-direction: column; }
+.fn-txi-dock { padding: 0 10px 10px; }
+.fn-txi-dk-cur { font: 700 20px/22px var(--kt-font); }
+.fn-txi-dk-emo, .fn-txi-emo { font-size: 19px; line-height: 22px; }
+.fn-txi-emo { font-size: 18px; }
+
+.fn-txi-board { display: flex; flex-direction: column; color: var(--ink); font-family: var(--kt-font); }
+.fn-txi-row { --fn-sum: 58px; display: flex; align-items: baseline; gap: 10px; min-width: 0; overflow: hidden; }
+.fn-txi-sum {
+  display: inline-flex; flex: none; align-items: center; min-height: 66px; padding: 0; margin: 0; border: 0; background: none; color: var(--ink);
+  font: 720 var(--fn-sum)/66px var(--kt-font); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: text;
+}
+.fn-txi-sum.is-zero { color: var(--ink-3); }
+.fn-txi-num { white-space: nowrap; }
+.fn-txi-caret {
+  display: inline-block; width: 4px; height: calc(var(--fn-sum) * 0.83); margin-left: 5px; border-radius: 2px; background: var(--mark);
+  animation: fn-txi-blink 1.1s steps(1, end) infinite;
+}
+@keyframes fn-txi-blink { 50% { opacity: 0; } }
+.fn-txi-cur {
+  flex: none; min-height: 44px; padding: 0 6px; margin: 0 0 0 -6px; border: 0; border-radius: 12px; background: none; color: var(--ink-2);
+  font: 600 calc(var(--fn-sum) * 0.55)/1 var(--kt-font); letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fn-txi-cur.is-pick { cursor: pointer; }
+.fn-txi-cur.is-foreign { background: var(--tint); color: var(--ink); }
+.fn-txi-cur:disabled { opacity: 1; }
+.fn-txi-to {
+  display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; color: var(--ink-2);
+  font: 600 16px/1.2 var(--kt-font); text-align: left; cursor: text;
+}
+.fn-txi-to-v { font: 700 28px/40px var(--kt-font); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.fn-txi-to-v .fn-txi-caret { height: 28px; vertical-align: -4px; }
+.fn-txi-to:not(.is-on) .fn-txi-to-v { color: var(--ink-2); }
+.fn-txi-eq { margin: -6px 0 2px; font: 600 20px/26px var(--kt-font); color: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.fn-txi-conv { margin: 0 0 4px; font-size: 14px; line-height: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fn-txi-conv.is-bad { color: var(--danger-ink); }
+.fn-txi-note {
+  width: 100%; height: 44px; margin: 0 0 2px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink);
+  font: 400 16px/22px var(--kt-font); box-sizing: border-box; transition: height var(--dur-2, .2s) var(--ease-out, ease), opacity var(--dur-2, .2s) linear;
+}
+.fn-txi-note::placeholder { color: var(--ink-2); }
+.fn-txi-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.fn-txi-tag {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--kt-r-chip); background: var(--well);
+  color: var(--ink); font: 560 14px/1 var(--kt-font); cursor: pointer; position: relative;
+}
+/* зона касания 44 при видимой высоте 36 */
+.fn-txi-tag::after { content: ''; position: absolute; inset: -4px 0; }
+.fn-txi-sug {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; padding: 0 0 0 12px; border-radius: var(--kt-r-chip);
+  background: var(--tint); color: var(--ink); font-size: 14px; line-height: 18px;
+}
+.fn-txi-sug > svg { color: var(--mark); flex: none; }
+.fn-txi-sug-t { flex: 1; min-width: 0; }
+.fn-txi-sug-x { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+.fn-txi-info { padding: 2px 0 12px; }
+.fn-txi-cap { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 8px; min-height: 20px; font-size: 14px; line-height: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fn-txi-cap b { color: var(--ink); font-weight: 640; }
+/* справа — главное («останется … из …»): берёт сколько нужно, название слева сжимается первым (оно есть и в доке) */
+.fn-txi-cap-l { flex: 1 1 0; min-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-txi-cap-r { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.fn-txi-cap-r.is-over, .fn-txi-cap-r.is-over b { color: var(--warn-ink); }
+/* шкала из рисок: потрачено — метка, эта трата — предупреждение, остальное — пусто; риски вырезает маска */
+.fn-txi-scale {
+  position: relative; height: 14px; overflow: hidden;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 2.5px, transparent 2.5px 7px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 2.5px, transparent 2.5px 7px);
+}
+.fn-txi-scale.is-off { visibility: hidden; }
+.fn-txi-scale > i { position: absolute; top: 0; bottom: 0; left: 0; }
+.fn-txi-sc-a { right: 0; background: var(--well-2); }
+.fn-txi-sc-b { width: calc(var(--p1, 0) * 100%); background: var(--mark); }
+.fn-txi-scale > .fn-txi-sc-c { left: calc(var(--p1, 0) * 100%); width: calc(var(--p2, 0) * 100%); background: var(--warn-mark); transition: width var(--dur-2, .2s) var(--ease-out, ease); }
+
+/* поле: калькулятор и «Записать» */
+.fn-txi-pad { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding-top: 2px; }
+.fn-txi-pad > .kt-kp { flex: 1 1 auto; height: auto; min-height: 0; }
+.fn-txi-pad > .kt-btn { flex: none; }
+.fn-txi-date .kt-dg { --kt-dg-bleed: 16px; }
+.kt-fa-pg > .kt-tiles { padding: 2px 0 8px; }
+
+/* окна поменьше (design-final §7: 360×640): строка «За что» скрыта до касания — написанное видно на кнопке дока */
+@media (max-height: 700px) and (max-width: 640px) {
+  .fn-txi-note:not(:focus) { height: 0; margin: 0; opacity: 0; }
+  /* лишняя строка (подсказка категории, время и метки, «Зачислено») — шкала уступает ей место, подпись с суммами остаётся */
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-scale { display: none; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-cap { margin-bottom: 0; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-sum { min-height: 52px; line-height: 52px; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) :is(.fn-txi-sug, .fn-txi-meta) { margin-bottom: 2px; }
+  /* итог выражения и так на кнопке «Записать 16 850 ₸» — на низком экране строку не тратим */
+  .fn-txi-eq { display: none; }
+  .fn-txi-row { --fn-sum: 50px; }
+  .fn-txi-sum { min-height: 58px; line-height: 58px; }
+  .fn-txi-info { padding-bottom: 8px; }
+  /* пишут «За что» (клавиатура съела высоту): шкала бюджета не нужна и выглядывала бы из-под дока половиной строки */
+  .fn-txi-board:has(.fn-txi-note:focus) .fn-txi-info { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fn-txi-caret { animation: none; }
+  .fn-txi-note, .fn-txi-sc-c { transition: none; }
+}
+:root[data-motion='lite'] .fn-txi-sc-c { transition: none; }
+
+/* окна «Финансов»: общий текст-пояснение, кнопки-ссылки высотой 44, крестик 44 */
+.fn-muted-p { margin: 4px 0 8px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.fn-link-44 { min-height: 44px; align-self: flex-start; }
+.fn-icon-44 { width: 44px; height: 44px; flex: none; }
+.fn-split-list { display: flex; flex-direction: column; gap: 12px; }
+.fn-split-part { display: flex; flex-direction: column; gap: 8px; }
+.fn-split-part + .fn-split-part { padding-top: 12px; border-top: 1px solid var(--line, var(--well-2)); }
+.fn-split-amt { display: flex; align-items: center; gap: 6px; }
+.fn-split-amt .input { flex: 1; min-width: 0; height: 52px; padding: 0 16px; border: 0; border-radius: var(--kt-r-field); background: var(--well); box-shadow: none; font: 500 17px/1 var(--kt-font); font-variant-numeric: tabular-nums; }
+.fn-split-rest { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fn-split-rest.is-bad { color: var(--danger-ink); }
+
+/* ================= Окна «Финансов» на наборе (wave3) =================
+   Поля набора идут столбцом с шагом 14; строки-переключатели и «Удалить…» — высотой 52 */
+.fn-form-stack { display: flex; flex-direction: column; gap: 14px; }
+.fn-form-stack > .fn-grid2 { gap: 14px 12px; }
+.fn-form-stack .fn-muted-p { margin: -6px 0 0; }
+.fn-swl {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 4px 4px 14px; border-radius: var(--kt-r-field); background: var(--well);
+  color: var(--ink); font: 500 16px/20px var(--kt-font); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.fn-swl-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fn-swl-t small { font-size: 13px; line-height: 17px; color: var(--ink-2); font-weight: 400; }
+.fn-danger-line {
+  display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 16px; border: 0; border-radius: var(--kt-r-field);
+  background: none; color: var(--danger-ink); font: 600 16px/20px var(--kt-font); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { .fn-danger-line:hover { background: color-mix(in srgb, var(--danger-fill) 8%, transparent); } }
+.fn-danger-line:active { background: color-mix(in srgb, var(--danger-fill) 12%, transparent); }
+.fn-ask-emo { font-size: 20px; line-height: 1; }
+.fn-step-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 4px 4px 14px; border-radius: var(--kt-r-field); background: var(--well); font: 500 16px/20px var(--kt-font); color: var(--ink); }
+.fn-person { display: flex; flex-direction: column; gap: 6px; }
+.fn-pick { display: flex; flex-direction: column; gap: 6px; }
+.fn-emoji-input.input { height: 48px; border-radius: var(--kt-r-field); background: var(--well); box-shadow: none; }
+.fn-import-start { align-items: center; text-align: center; padding: 8px 0; }
+.fn-import-ic { color: var(--mark); }
+.fn-import-file { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.fn-import-file .fn-link-44 { flex: none; }
+.fn-filter-dates { align-items: start; }
+@media (max-width: 420px) { .fn-form-stack > .fn-grid2 { gap: 14px; } }
+.fn-kseg { width: 100%; }
+/* карточка долга: шапка окна без заголовка — аватар сразу под ней, без заезда под край прокрутки */
+.fn-debt-card .fn-dcard-hero { margin-top: 0; }
+.fn-debt-card .fn-dact { min-height: 64px; }
+/* аналитика «Свой»: поля даты стоят на странице, а не в окне — белая плашка, как у карточек */
+.fn-period .kt-df { border-radius: var(--kt-r-field); background: var(--surface, var(--panel)); }
+.fn-period .kt-df .kt-rowv { background: none; }
+/* узкий телефон: «Перевод» в сегментах рядом с «⋯» и «×» помещается целиком (360: по 73 на сегмент) */
+@media (max-width: 400px) {
+  .fn-txi .sh-own .kt-seg > .kt-seg-item, .fn-txi .sh-own .kt-seg-lens > .kt-seg-text { padding: 0 4px; }
+}
+/* «₸» после суммы — кнопка выбора валюты: зона касания не уже 44 */
+.fn-txi-cur { min-width: 44px; }

@@ -1,75 +1,97 @@
 /** Фокус в окнах и листах для клавиатуры и экранного диктора */
+import { topWindow, topWindowLayer, watchLayers, watchOldLayers, type Layer } from './overlay/stack';
+import { focusQuiet } from './overlay/modality';
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const coarse = () => window.matchMedia?.('(pointer: coarse)').matches;
 let focusManaged = false;
+
 /**
- * Окна и листы для клавиатуры и экранного диктора: фокус переходит в открывшееся окно, Tab не уходит
- * на страницу под ним, после закрытия фокус возвращается туда, где был. Окно без роли получает role="dialog".
- * На сенсорных экранах в поле сами не встаём (иначе выскакивала бы клавиатура) — только по клавише Tab.
+ * Tab не уходит из верхнего окна, а после закрытия фокус сразу (не дожидаясь ухода окна с экрана) возвращается туда,
+ * где был. Что открыто — знает реестр (overlay/stack): уходящие окна в нём уже не числятся.
+ * Новые окна сами ставят фокус внутрь и называют себя. Старые — здесь: окно без роли получает role="dialog",
+ * а на сенсорных экранах в поле сами не встаём (иначе выскакивала бы клавиатура).
  */
 export function installFocusManager() {
   if (focusManaged || typeof document === 'undefined') return;
   focusManaged = true;
-  const coarse = () => window.matchMedia?.('(pointer: coarse)').matches;
-  const back = new WeakMap<Element, HTMLElement>();
-  const topOverlay = () => {
-    const all = document.querySelectorAll<HTMLElement>('.modal-backdrop');
-    return all[all.length - 1] ?? null;
+  /** окно → где был фокус до него */
+  const back = new WeakMap<Element, Element>();
+
+  const opened = ({ el, opener }: Layer) => {
+    const from = opener ?? document.activeElement;
+    if (from && from !== document.body && !el.contains(from)) back.set(el, from);
+    if (!el.hasAttribute('data-layer')) prepareOld(el);
   };
-  const prepare = (ov: HTMLElement) => {
-    const active = document.activeElement as HTMLElement | null;
-    if (active && active !== document.body && !ov.contains(active)) back.set(ov, active);
-    const box = ov.querySelector<HTMLElement>('.modal, .dlg-as, [role=dialog], [role=alertdialog]') ?? ov;
-    if (!box.getAttribute('role')) box.setAttribute('role', 'dialog');
-    if (!box.hasAttribute('aria-modal')) box.setAttribute('aria-modal', 'true');
-    // окно само ставит фокус (autofocus, свой эффект) — не мешаем
-    setTimeout(() => {
-      if (!ov.isConnected || ov.contains(document.activeElement) || coarse()) return;
-      const first = box.querySelector<HTMLElement>('[autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE);
-      if (first) first.focus({ preventScroll: true });
-      else {
-        box.tabIndex = -1;
-        box.focus({ preventScroll: true });
-      }
-    }, 60);
+  const closed = ({ el, order }: Layer) => {
+    const target = comeBack(el);
+    const top = topWindowLayer();
+    if (!top) return focusQuiet(target);
+    const inside = target && top.el.contains(target);
+    // окно сразу сменилось другим — вернуть фокус предстоит уже ему, а в себя новое встаёт само
+    if (target && !inside && !back.has(top.el)) back.set(top.el, target);
+    if (top.order >= order || top.el.contains(document.activeElement)) return;
+    // закрылось окно поверх окна — фокус в нижнее, но клавиатуру сами не поднимаем
+    const to = inside && !(coarse() && target.matches('input, textarea, select')) ? target : top.el.querySelector<HTMLElement>('.sh-panel');
+    focusQuiet(to);
   };
-  const restore = (ov: Element) => {
-    const el = back.get(ov);
-    if (!el?.isConnected) return;
-    const top = topOverlay();
-    if (!top) el.focus({ preventScroll: true });
-    else if (!top.contains(el)) {
-      // окно сразу сменилось другим — вернуть фокус предстоит уже ему
-      if (!back.has(top)) back.set(top, el);
-    } else if (!top.contains(document.activeElement) && !(coarse() && el.matches('input, textarea, select'))) {
-      // закрылось окно поверх окна — фокус обратно в то, что под ним
-      el.focus({ preventScroll: true });
+  /** Окно могли открыть из другого, которое тоже уже закрыто (одно сменилось другим): тогда — туда, откуда открыли то */
+  const comeBack = (layer: Element): HTMLElement | undefined => {
+    let el = back.get(layer);
+    for (let i = 0; el && i < 8; i++) {
+      const from: Element | null = el.closest('.modal-backdrop');
+      if (el.isConnected && !from?.classList.contains('is-leaving')) return el instanceof HTMLElement ? el : undefined;
+      el = from ? back.get(from) : undefined;
     }
+    return undefined;
   };
-  new MutationObserver((list) => {
-    for (const m of list) {
-      for (const n of m.addedNodes) if (n instanceof HTMLElement) for (const ov of n.matches('.modal-backdrop') ? [n] : [...n.querySelectorAll<HTMLElement>('.modal-backdrop')]) prepare(ov);
-      for (const n of m.removedNodes) if (n instanceof HTMLElement) for (const ov of n.matches('.modal-backdrop') ? [n] : [...n.querySelectorAll('.modal-backdrop')]) restore(ov);
-    }
-  }).observe(document.body, { childList: true, subtree: true });
+
+  watchLayers((event, layer) => {
+    if (layer.kind !== 'window') return;
+    if (event === 'open') opened(layer);
+    // после коммита React: во время него он вернул бы фокус по-своему
+    else queueMicrotask(() => closed(layer));
+  });
+  watchOldLayers();
+
   document.addEventListener(
     'keydown',
     (e) => {
       if (e.key !== 'Tab') return;
-      const ov = topOverlay();
+      const ov = topWindow();
       if (!ov) return;
       const items = [...ov.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
-      const inside = ov.contains(document.activeElement);
-      if (!inside || (e.shiftKey && document.activeElement === first)) {
+      const now = document.activeElement;
+      // фокус на самом окне (его туда ставит вход) — первый Tab идёт к первой кнопке, Shift+Tab — к последней
+      const inside = items.some((x) => x === now) || (ov.contains(now) && !now?.matches('.sh-panel'));
+      if (!inside || (e.shiftKey && now === first)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && now === last) {
         e.preventDefault();
         first.focus();
       }
     },
     true,
   );
+}
+
+/** Временно, для старых окон: роль и первый фокус */
+function prepareOld(ov: HTMLElement) {
+  const box = ov.querySelector<HTMLElement>('.modal, [role=dialog], [role=alertdialog]') ?? ov;
+  if (!box.getAttribute('role')) box.setAttribute('role', 'dialog');
+  if (!box.hasAttribute('aria-modal')) box.setAttribute('aria-modal', 'true');
+  // окно само ставит фокус (autofocus, свой эффект) — не мешаем
+  setTimeout(() => {
+    if (!ov.isConnected || ov.contains(document.activeElement) || coarse()) return;
+    const first = box.querySelector<HTMLElement>('[autofocus]') ?? box.querySelector<HTMLElement>(FOCUSABLE);
+    if (first) focusQuiet(first);
+    else {
+      box.tabIndex = -1;
+      focusQuiet(box);
+    }
+  }, 60);
 }

@@ -3,6 +3,8 @@ import { isPhoneTab, phoneTab, useApp } from './store/appStore';
 import { useDoc, flushSave } from './store/docStore';
 import { leaveEditor } from './actions';
 import { runBack } from './ui/dialogs';
+import { isTextField, keyboardArea, viewport } from './ui/keyboard';
+import { installPressGuard } from './ui/overlay/press';
 
 export const isNative = () => Capacitor.isNativePlatform();
 /** Приложение для Android (APK, Google Play): виджеты, будильники, календарь телефона — свои плагины на Java */
@@ -85,24 +87,54 @@ export async function nativeSaveBlob(blob: Blob, filename: string) {
   await Share.share({ title: filename, files: [written.uri] });
 }
 
-/** Видимая область экрана без клавиатуры → CSS-переменные --vvh/--vvt (окна поднимаются над клавиатурой) */
+/** iOS иногда присылает событие раньше новых размеров, а после скрытия клавиатуры не присылает вовсе — перепроверяем, мс */
+const KB_RECHECK_MS = 400;
+
+/**
+ * Видимая область экрана без клавиатуры → CSS-переменные: --vvh/--vvt — её высота и сдвиг,
+ * --kb — сколько клавиатура закрывает снизу поверх страницы. data-kb на <html> — клавиатура открыта (любым способом).
+ */
 function trackVisualViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
   const root = document.documentElement;
-  const apply = () => {
-    root.style.setProperty('--vvh', `${vv.height}px`);
-    root.style.setProperty('--vvt', `${vv.offsetTop}px`);
-    // iOS прокручивает страницу к полю ввода — возвращаем, окна позиционируются сами
-    if (vv.height >= window.innerHeight - 1 && window.scrollY) window.scrollTo(0, 0);
+  let width = 0;
+  const shown: Record<string, string> = {};
+  const set = (name: string, px: number) => {
+    const v = `${px}px`;
+    if (shown[name] === v) return;
+    shown[name] = v;
+    root.style.setProperty(name, v);
   };
-  vv.addEventListener('resize', apply);
+  const apply = () => {
+    // другая ширина — экран повернули: прежняя полная высота не годится
+    viewport.full = innerWidth === width ? Math.max(viewport.full, innerHeight) : innerHeight;
+    width = innerWidth;
+    const typing = isTextField(document.activeElement);
+    const a = keyboardArea({ inner: innerHeight, full: viewport.full, height: vv.height, top: vv.offsetTop, scale: vv.scale, typing });
+    viewport.kb = a.kb;
+    set('--vvh', a.vvh);
+    set('--vvt', a.vvt);
+    set('--kb', a.kb);
+    if (root.hasAttribute('data-kb') !== a.open) root.toggleAttribute('data-kb', a.open);
+    // iOS прокручивает страницу к полю ввода — возвращаем, окна позиционируются сами
+    if (!a.open && window.scrollY) window.scrollTo(0, 0);
+  };
+  const soon = () => {
+    apply();
+    requestAnimationFrame(apply);
+  };
+  vv.addEventListener('resize', soon);
   vv.addEventListener('scroll', apply);
+  window.addEventListener('resize', soon);
+  document.addEventListener('focusout', () => setTimeout(apply, KB_RECHECK_MS));
   apply();
 }
 
 export function setupPlatform() {
   trackVisualViewport();
+  // нажатие, закрывшее окно или меню, больше ничего не нажимает
+  installPressGuard();
   // iOS Safari игнорирует запрет масштабирования страницы — блокируем жесты вручную,
   // чтобы щипок всегда масштабировал карту, а не весь интерфейс
   const stop = (e: Event) => e.preventDefault();

@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { balances, COLORS, fmtMoney, parseMoneyInput, r2, sortedAccounts, sortedCategories, type Account, type Category, type CatKind, type FinanceData, fmtInputNum } from '../model';
 import { deleteAccount, deleteCategory, moveAccount, moveCategory, saveAccount, saveCategory } from '../store';
-import { AmountInput, CatIcon, ColorDots, CurrencySelect, EmojiPicker, Money, Sheet } from './common';
+import { CatIcon, ColorDots, CurrencySelect, DangerLine, EmojiPicker, Money, MoneyField, Sheet, SwitchLine } from './common';
+import { Field } from '../../ui/kit/Field';
+import { Segmented } from '../../ui/kit/Segmented';
 import { showOps } from './state';
 import { ensureGoals, useGoals } from '../../goals/store';
 import { savingsByAccount } from '../../goals/savings';
@@ -67,6 +69,11 @@ function AccountSheet({ data, acc, balance, onClose }: { data: FinanceData; acc:
   const [bal, setBal] = useState(fmtInputNum(acc ? balance : 0));
   const [archived, setArchived] = useState(!!acc?.archived);
   const count = acc ? data.transactions.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id).length : 0;
+  const form = JSON.stringify([name, emoji, color, currency, bal, archived]);
+  const [first] = useState(form);
+  const dirty = form !== first;
+  const goals = useGoals((s) => s.data);
+  const goalFor = (id: string) => savingsByAccount(goals, data).get(id)?.title;
 
   const save = () => {
     if (!name.trim()) return toast(t('Введите название счёта'));
@@ -79,13 +86,30 @@ function AccountSheet({ data, acc, balance, onClose }: { data: FinanceData; acc:
 
   const remove = async () => {
     if (!acc) return;
-    const ok = await confirmDialog(
-      t('Удалить счёт «{name}»?', { name: acc.name }),
-      count
-        ? t('Вместе с ним удалятся {n} {ops}. Чтобы сохранить историю, лучше переместите счёт в архив.', { n: count, ops: tn(count, 'операция', 'операции', 'операций') })
-        : undefined,
-      { okText: t('Удалить'), danger: true },
-    );
+    const piggyGoal = goalFor(acc.id);
+    // как deleteAccount: переводы с живыми счетами остаются у них доходом/расходом, остальное по счёту удаляется вместе с регулярными платежами
+    const others = new Set(data.accounts.filter((a) => a.id !== acc.id).map((a) => a.id));
+    const mine = data.transactions.filter((x) => x.accountId === acc.id || x.toAccountId === acc.id);
+    const moved = mine.filter((x) => x.type === 'transfer' && x.accountId !== x.toAccountId && others.has(x.accountId === acc.id ? (x.toAccountId ?? '') : x.accountId)).length;
+    const lost = mine.length - moved;
+    const subs = data.subscriptions.filter((s) => s.accountId === acc.id).length;
+    const ok = await confirmDialog(t('Удалить счёт «{name}»?', { name: acc.name }), count ? t('Чтобы сохранить историю, лучше переместите счёт в архив.') : undefined, {
+      okText: t('Удалить'),
+      cancelText: t('Оставить'),
+      danger: true,
+      tree: {
+        root: { icon: <span className="fn-ask-emo">{acc.emoji}</span>, title: acc.name, sub: fmtMoney(balance, acc.currency) },
+        lose: [
+          lost ? t('{n} {ops} по счёту', { n: lost, ops: tn(lost, 'операция', 'операции', 'операций') }) : t('Счёт и его остаток'),
+          ...(subs ? [t('Регулярные платежи по счёту: {n}', { n: subs })] : []),
+        ],
+        keep: [
+          ...(moved ? [t('Переводы с другими счетами: {n} — останутся у них доходом или расходом', { n: moved })] : []),
+          t('Категории и бюджеты'),
+          ...(piggyGoal ? [t('Цель «{title}» — без копилки', { title: piggyGoal })] : []),
+        ],
+      },
+    });
     if (!ok) return;
     deleteAccount(acc.id);
     onClose();
@@ -95,59 +119,40 @@ function AccountSheet({ data, acc, balance, onClose }: { data: FinanceData; acc:
     <Sheet
       title={acc ? t('Счёт') : t('Новый счёт')}
       onClose={onClose}
-      actions={
-        <>
-          {acc && (
-            <button className="btn btn-ghost btn-danger" onClick={() => void remove()}>
-              {t('Удалить')}
-            </button>
-          )}
-          <span className="grow" />
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </>
-      }
+      held={dirty}
+      onSave={save}
+      primary={{ label: acc ? t('Сохранить') : t('Добавить'), onClick: save, disabled: !name.trim() }}
     >
-      <label className="label">{t('Название')}</label>
-      <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Например: Kaspi Gold')} autoFocus={!acc} />
-      <div className="fn-grid2">
-        <div>
-          <label className="label">{t('Валюта')}</label>
+      <div className="fn-form-stack">
+        <Field label={t('Название')} value={name} onChange={setName} placeholder={t('Например: Kaspi Gold')} autoFocus={!acc} />
+        <div className="fn-grid2">
           <CurrencySelect value={currency} onChange={setCurrency} />
+          <MoneyField label={t('Текущий остаток')} value={bal} onChange={setBal} onEnter={save} />
         </div>
-        <div>
-          <label className="label">{t('Текущий остаток')}</label>
-          <AmountInput value={bal} onChange={setBal} onEnter={save} />
+        {acc && count > 0 && <p className="fn-muted-p">{t('Операций по счёту: {count}. Изменение остатка поправит начальный баланс ({initial}).', { count, initial: fmtMoney(acc.initial, acc.currency) })}</p>}
+        <div className="kt-field">
+          <span className="kt-field-label">{t('Значок')}</span>
+          <EmojiPicker value={emoji} onChange={setEmoji} />
         </div>
+        <div className="kt-field">
+          <span className="kt-field-label">{t('Цвет')}</span>
+          <ColorDots value={color} onChange={setColor} />
+        </div>
+        {acc && <SwitchLine title={t('В архиве')} sub={t('Не учитывается в общем балансе')} checked={archived} onChange={setArchived} />}
+        {acc && count > 0 && (
+          <button
+            type="button"
+            className="fn-link fn-link-44"
+            onClick={() => {
+              onClose();
+              showOps({ accountId: acc.id });
+            }}
+          >
+            {t('Показать операции по счёту')}
+          </button>
+        )}
+        {acc && <DangerLine onClick={() => void remove()}>{t('Удалить счёт')}</DangerLine>}
       </div>
-      {acc && count > 0 && <p className="tiny faint">{t('Операций по счёту: {count}. Изменение остатка поправит начальный баланс ({initial}).', { count, initial: fmtMoney(acc.initial, acc.currency) })}</p>}
-      <label className="label">{t('Значок')}</label>
-      <EmojiPicker value={emoji} onChange={setEmoji} />
-      <label className="label">{t('Цвет')}</label>
-      <ColorDots value={color} onChange={setColor} />
-      {acc && (
-        <>
-          <label className="row fn-check">
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-            <span>{t('В архиве (не учитывается в общем балансе)')}</span>
-          </label>
-          {count > 0 && (
-            <button
-              className="fn-link small"
-              onClick={() => {
-                onClose();
-                showOps({ accountId: acc.id });
-              }}
-            >
-              {t('Показать операции по счёту')}
-            </button>
-          )}
-        </>
-      )}
     </Sheet>
   );
 }
@@ -165,14 +170,15 @@ export function CategoriesSection({ data }: { data: FinanceData }) {
   }, [data.transactions]);
   return (
     <div className="fn-stack">
-      <div className="segmented fn-seg-wide">
-        <button className={kind === 'expense' ? 'active' : ''} onClick={() => setKind('expense')}>
-          {t('Расходы')}
-        </button>
-        <button className={kind === 'income' ? 'active' : ''} onClick={() => setKind('income')}>
-          {t('Доходы')}
-        </button>
-      </div>
+      <Segmented
+        label={t('Категории')}
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'expense', label: t('Расходы') },
+          { value: 'income', label: t('Доходы') },
+        ]}
+      />
       <div className="card fn-list">
         {list.map((c, i) => (
           <div key={c.id} className="fn-item">
@@ -204,7 +210,10 @@ export function CategoriesSection({ data }: { data: FinanceData }) {
 function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Category | null; used: number; onClose: () => void }) {
   const [name, setName] = useState(cat?.name ?? '');
   const [emoji, setEmoji] = useState(cat?.emoji ?? '📦');
-  const [color, setColor] = useState(cat?.color ?? COLORS[Math.floor(Math.random() * COLORS.length)]);
+  const [color, setColor] = useState(() => cat?.color ?? COLORS[Math.floor(Math.random() * COLORS.length)]);
+  const form = JSON.stringify([name, emoji, color]);
+  const [first] = useState(form);
+  const dirty = form !== first;
 
   const save = () => {
     if (!name.trim()) return toast(t('Введите название'));
@@ -213,11 +222,16 @@ function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Categ
   };
   const remove = async () => {
     if (!cat) return;
-    const ok = await confirmDialog(
-      t('Удалить категорию «{name}»?', { name: cat.name }),
-      used ? t('{n} {ops} останутся без категории.', { n: used, ops: tn(used, 'операция', 'операции', 'операций') }) : undefined,
-      { okText: t('Удалить'), danger: true },
-    );
+    const ok = await confirmDialog(t('Удалить категорию «{name}»?', { name: cat.name }), undefined, {
+      okText: t('Удалить'),
+      cancelText: t('Оставить'),
+      danger: true,
+      tree: {
+        root: { icon: <span className="fn-ask-emo">{cat.emoji}</span>, title: cat.name },
+        lose: [t('Категория и её лимит в бюджете')],
+        keep: used ? [t('{n} {ops} — без категории', { n: used, ops: tn(used, 'операция', 'операции', 'операций') })] : [],
+      },
+    });
     if (!ok) return;
     deleteCategory(cat.id);
     onClose();
@@ -227,31 +241,25 @@ function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Categ
     <Sheet
       title={cat ? t('Категория') : kind === 'income' ? t('Новая категория дохода') : t('Новая категория расхода')}
       onClose={onClose}
-      actions={
-        <>
-          {cat && (
-            <button className="btn btn-ghost btn-danger" onClick={() => void remove()}>
-              {t('Удалить')}
-            </button>
-          )}
-          <span className="grow" />
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </>
-      }
+      held={dirty}
+      onSave={save}
+      primary={{ label: cat ? t('Сохранить') : t('Добавить'), onClick: save, disabled: !name.trim() }}
     >
-      <div className="row fn-cat-preview" style={{ '--c': color } as CSSProperties}>
-        <CatIcon emoji={emoji || '📦'} color={color} size={44} />
-        <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Название')} autoFocus={!cat} onKeyDown={(e) => e.key === 'Enter' && save()} />
+      <div className="fn-form-stack">
+        <div className="fn-cat-preview">
+          <CatIcon emoji={emoji || '📦'} color={color} size={52} />
+          <Field label={t('Название')} value={name} onChange={setName} placeholder={t('Название')} autoFocus={!cat} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        </div>
+        <div className="kt-field">
+          <span className="kt-field-label">{t('Значок')}</span>
+          <EmojiPicker value={emoji} onChange={setEmoji} />
+        </div>
+        <div className="kt-field">
+          <span className="kt-field-label">{t('Цвет')}</span>
+          <ColorDots value={color} onChange={setColor} />
+        </div>
+        {cat && <DangerLine onClick={() => void remove()}>{t('Удалить категорию')}</DangerLine>}
       </div>
-      <label className="label">{t('Значок')}</label>
-      <EmojiPicker value={emoji} onChange={setEmoji} />
-      <label className="label">{t('Цвет')}</label>
-      <ColorDots value={color} onChange={setColor} />
     </Sheet>
   );
 }

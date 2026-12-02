@@ -19,8 +19,8 @@ export function AreasModal({ data, onClose }: { data: GoalsData; onClose: () => 
   };
 
   return (
-    <Sheet onClose={onClose} title={t('Сферы жизни')} className="gl-areas">
-      <div className="small muted">{t('Сферы помогают видеть баланс: к каждой можно привязать цели и оценивать её в колесе баланса.')}</div>
+    <Sheet onClose={onClose} title={t('Сферы жизни')} className="gl-areas" size="tall" width={560} primary={{ label: t('Готово'), onClick: onClose }}>
+      <div className="gl-areas-hint">{t('Сферы помогают видеть баланс: к каждой можно привязать цели и оценивать её в колесе баланса.')}</div>
       <div className="gl-areas-list">
         {areas.map((a, i) => (
           <div key={a.id} className="gl-area-row">
@@ -36,7 +36,9 @@ export function AreasModal({ data, onClose }: { data: GoalsData; onClose: () => 
                 }}
               />
               <InlineText className="grow gl-area-name" value={a.name} onCommit={(t) => updateArea(a.id, { name: t })} />
-              <button className="gl-color-btn" style={{ background: a.color }} onClick={() => setColorFor(colorFor === a.id ? null : a.id)} aria-label={t('Цвет')} />
+              <button className="gl-color-btn" onClick={() => setColorFor(colorFor === a.id ? null : a.id)} aria-label={t('Цвет')} aria-expanded={colorFor === a.id}>
+                <i style={{ background: a.color }} />
+              </button>
               <button className="icon-btn gl-mini-btn" disabled={i === 0} onClick={() => moveArea(a.id, -1)} aria-label={t('Выше')}>
                 <ArrowUp size={15} />
               </button>
@@ -53,13 +55,15 @@ export function AreasModal({ data, onClose }: { data: GoalsData; onClose: () => 
                   <button
                     key={c}
                     className={'gl-swatch' + (a.color === c ? ' active' : '')}
-                    style={{ background: c }}
+                    aria-pressed={a.color === c}
                     onClick={() => {
                       updateArea(a.id, { color: c });
                       setColorFor(null);
                     }}
                     aria-label={c}
-                  />
+                  >
+                    <i style={{ background: c }} />
+                  </button>
                 ))}
               </div>
             )}
@@ -67,11 +71,6 @@ export function AreasModal({ data, onClose }: { data: GoalsData; onClose: () => 
         ))}
       </div>
       <AddInput placeholder={t('Новая сфера')} onAdd={(t) => addArea(t)} />
-      <div className="modal-actions">
-        <button className="btn btn-primary" onClick={onClose}>
-          {t('Готово')}
-        </button>
-      </div>
     </Sheet>
   );
 }

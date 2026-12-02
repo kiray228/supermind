@@ -1,21 +1,7 @@
-/* ================= Заморозка серии: лист действий и «Пауза…» (src/habits/freeze.tsx) ================= */
-
-.fz-backdrop { z-index: 106; }
-/* компьютер — лист по центру снизу, не шире 420 */
-@media (min-width: 641px) {
-  .fz-backdrop { align-items: center; padding: 16px !important; }
-  .fz-sheet { max-width: 420px; }
-}
-.fz-sheet { max-height: calc(100% - 16px); overflow: auto; }
-.fz-sheet .dlg-as-btn { height: auto; min-height: 56px; padding: 8px 16px; font-size: 18px; line-height: 1.25; }
-.fz-sheet .fz-strong { font-weight: 600; }
-.fz-row {
-  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 16px;
-  border-top: var(--hairline) solid var(--separator); font-size: 17px; color: var(--text); text-align: left;
-}
-/* ≥16px — iOS не увеличивает страницу при вводе */
-.fz-date { width: auto; min-width: 150px; height: 40px; font-size: 16px; }
-.fz-switch-row { cursor: pointer; }
+/* ================= Заморозка серии: лист действий и «Пауза…» (src/habits/freeze.tsx, общий Sheet) ================= */
+.fz-msg { margin: -2px 0 8px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.fz-back { width: 44px; height: 44px; margin-left: -10px; }
+.fz-until { margin-top: 10px; }
 
 /* ---------- Замороженные дни: тепловая карта, неделя в строке, кольца ---------- */
 .hb-cell.frozen, .hb-legend i.frozen {

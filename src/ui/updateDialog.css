@@ -1,13 +1,13 @@
-/* ================= Окно «Доступно обновление» ================= */
-.upd-modal { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; width: min(380px, 100%); padding: 26px 22px 20px; }
+/* ================= Окно «Доступно обновление» (Sheet, класс .upd-modal) ================= */
+.upd-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 14px; text-align: center; }
 .upd-app { width: 72px; height: 72px; border-radius: 17px; margin-bottom: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); animation: updPop .5s var(--ease-pop); }
-.upd-modal h2 { margin: 0; font-size: 21px; }
-.upd-ver { font-size: 14px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-.upd-modal p { margin: 6px 0 0; font-size: 15px; line-height: 1.4; color: var(--text-2); max-width: 30ch; overflow-wrap: anywhere; }
-.upd-modal p.upd-error { color: var(--danger, #ff3b30); font-size: 14px; max-width: 34ch; }
-.upd-actions { display: flex; flex-direction: column; gap: 8px; align-self: stretch; margin-top: 18px; }
-.upd-actions .btn { width: 100%; height: 48px; font-size: 16px; }
-.upd-actions .btn:disabled { opacity: .6; }
+.upd-head h2 { margin: 0; font-size: 21px; }
+.upd-ver { font-size: 14px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.upd-modal .sh-body { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.upd-modal p { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: var(--text-2); max-width: 30ch; overflow-wrap: anywhere; }
+.upd-modal p.upd-error { color: var(--danger-ink, var(--danger)); font-size: 14px; max-width: 34ch; }
+/* на телефоне кнопки друг под другом: главная сверху */
+.upd-modal .sh-actions { flex-direction: column-reverse; align-items: stretch; }
+.upd-modal .sh-actions > .btn { flex: none; width: 100%; height: 50px; }
 @keyframes updPop { from { opacity: 0; transform: scale(.7) translateY(6px); } }
-@media (max-width: 640px) { .upd-modal { width: 100%; padding-bottom: calc(18px + var(--safe-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .upd-app { animation: none; } }

@@ -1,68 +1,10 @@
-/** Смахивание листа вниз (когда закрыть, когда вернуть) и ответы диалогов */
+/** Очередь диалогов и вопрос о несохранённом. Само окно — в sheet.test.ts */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import './tsResolve.ts';
 
-const { dragIntent, releaseSpeed, sheetRelease, closeDistance, GRAB_H } = await import('../src/ui/sheetMotionCore.ts');
-const { useDialogs, pushDialog, settleDialog } = await import('../src/ui/dialogQueue.ts');
-
-describe('лист: начало жеста', () => {
-  test('дрожание пальца — ещё не жест', () => {
-    assert.equal(dragIntent(0, 0), 'wait');
-    assert.equal(dragIntent(5, 7), 'wait');
-  });
-  test('вниз — тянем лист', () => {
-    assert.equal(dragIntent(0, 8), 'drag');
-    assert.equal(dragIntent(10, 30), 'drag');
-  });
-  test('вверх, вбок и по диагонали — не наш жест', () => {
-    assert.equal(dragIntent(0, -12), 'skip');
-    assert.equal(dragIntent(20, 3), 'skip');
-    assert.equal(dragIntent(20, 20), 'skip');
-  });
-  test('полоса ручки — не меньше 40 px', () => assert.ok(GRAB_H >= 40));
-});
-
-describe('лист: скорость отпускания', () => {
-  test('быстро вниз и быстро вверх', () => {
-    const down = [0, 16, 32, 48].map((t) => ({ t, y: t * 1.5 }));
-    assert.ok(releaseSpeed(down, 50) > 1);
-    const up = [0, 16, 32, 48].map((t) => ({ t, y: -t }));
-    assert.ok(releaseSpeed(up, 50) < -0.5);
-  });
-  test('задержал палец перед отпусканием — рывка нет', () => {
-    const pts = [0, 16, 32, 48].map((t) => ({ t, y: t * 2 }));
-    assert.equal(releaseSpeed(pts, 400), 0);
-    assert.equal(releaseSpeed([...pts, { t: 390, y: 97 }], 400), 0);
-  });
-  test('мало точек или одинаковое время — не бесконечность', () => {
-    assert.equal(releaseSpeed([], 10), 0);
-    assert.equal(releaseSpeed([{ t: 5, y: 5 }], 10), 0);
-    assert.equal(releaseSpeed([{ t: 10, y: 0 }, { t: 10, y: 8 }], 10), 0.5);
-  });
-});
-
-describe('лист: закрыть или вернуть', () => {
-  test('не дотянул — возвращается, дотянул — закрывается', () => {
-    assert.equal(closeDistance(600), 180);
-    assert.equal(sheetRelease({ offset: 179, speed: 0, height: 600 }), 'back');
-    assert.equal(sheetRelease({ offset: 180, speed: 0, height: 600 }), 'close');
-  });
-  test('порог: у маленького листа не меньше 72 px, у большого не больше 220 px', () => {
-    assert.equal(closeDistance(120), 72);
-    assert.equal(closeDistance(1000), 220);
-  });
-  test('короткий рывок вниз закрывает, случайное касание — нет', () => {
-    assert.equal(sheetRelease({ offset: 30, speed: 0.9, height: 600 }), 'close');
-    assert.equal(sheetRelease({ offset: 10, speed: 2, height: 600 }), 'back');
-    assert.equal(sheetRelease({ offset: 30, speed: 0.2, height: 600 }), 'back');
-  });
-  test('повёл обратно вверх — передумал, даже если утянул далеко', () => {
-    assert.equal(sheetRelease({ offset: 400, speed: -0.6, height: 600 }), 'back');
-    assert.equal(sheetRelease({ offset: 0, speed: 3, height: 600 }), 'back');
-  });
-});
+const { askChoice, useDialogs, pushDialog, settleDialog } = await import('../src/ui/dialogQueue.ts');
 
 describe('диалоги: ответ ровно один раз', () => {
   const first = () => useDialogs.getState().queue[0];
@@ -91,27 +33,56 @@ describe('диалоги: ответ ровно один раз', () => {
     settleDialog(first(), null);
     assert.equal(await next, null);
   });
+
+  test('вопрос с выбором: сразу поверх очереди, ответ — id кнопки, закрыли — null', async () => {
+    const options = [{ id: 'save', label: 'Сохранить' }, { id: 'drop', label: 'Не сохранять' }] as const;
+    const name = pushDialog({ kind: 'prompt', title: 'Название' });
+    const choice = askChoice('Сохранить изменения?', undefined, [...options]);
+    const req = useDialogs.getState().queue[1];
+    assert.equal(req.over, true);
+    settleDialog(req, 'drop');
+    assert.equal(await choice, 'drop');
+    assert.equal(first().title, 'Название', 'диалог под вопросом на месте');
+    const again = askChoice('Сохранить изменения?', undefined, [...options]);
+    settleDialog(useDialogs.getState().queue[1], null);
+    assert.equal(await again, null);
+    settleDialog(first(), null);
+    assert.equal(await name, null);
+  });
 });
 
-describe('снимок закрытого окна', () => {
+describe('вопрос о закрытом окне уходит вместе с окном', () => {
+  test('signal: окно убрали программно — вопрос «Сохранить изменения?» снят с ответом null', async () => {
+    const stop = new AbortController();
+    const choice = askChoice('Сохранить изменения?', undefined, [{ id: 'save', label: 'Сохранить' }], { signal: stop.signal });
+    assert.equal(useDialogs.getState().queue.length, 1);
+    stop.abort();
+    assert.equal(await choice, null);
+    assert.equal(useDialogs.getState().queue.length, 0);
+  });
+
+  test('уже отменённый signal — вопрос даже не встаёт в очередь', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    assert.equal(await askChoice('Сохранить изменения?', undefined, [{ id: 'save', label: 'Сохранить' }], { signal: stop.signal }), null);
+    assert.equal(useDialogs.getState().queue.length, 0);
+  });
+
+  test('окно отменяет вопрос и при уходе, и при размонтировании', () => {
+    const src = readFileSync(new URL('../src/ui/sheet/panel.ts', import.meta.url), 'utf8');
+    assert.equal(src.match(/asking\?\.abort\(\)/g)?.length, 2);
+  });
+});
+
+describe('несохранённый ввод случайным смахиванием не теряется', () => {
   const read = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
 
-  test('не считается открытым окном и не ловит нажатия', () => {
-    const src = read('ui/sheetMotion.ts');
-    assert.match(src, /classList\.remove\('modal-backdrop'\)/);
-    assert.match(src, /setTimeout\(remove/, 'есть запасной таймер');
-    assert.match(read('ui/sheetMotion.css'), /\.shm-ghost, \.shm-ghost \*[^{]*\{\s*pointer-events: none !important/);
-  });
-
-  test('движение подключено только к частым окнам, общий лист финансов — по желанию', () => {
-    assert.match(read('finance/ui/common.tsx'), /useSheetMotion<HTMLDivElement>\(onClose, !motion, held\)/);
-    for (const f of ['ui/dialogs.tsx', 'tasks/ui/TaskDetail.tsx']) assert.match(read(f), /useSheetMotion<HTMLDivElement>/);
-    assert.match(read('tasks/ui/QuickAdd.tsx'), /playExit\(box\.current, 'drop'\)/);
-  });
-
-  test('несохранённый ввод случайным смахиванием не теряется: операция и окно ввода текста', () => {
-    assert.match(read('ui/sheetMotion.ts'), /verdict === 'back' \|\| held\(\)/);
-    assert.match(read('finance/ui/TxSheet.tsx'), /held=\{form !== firstForm\}/);
-    assert.match(read('ui/dialogs.tsx'), /useSheetMotion<HTMLDivElement>\(cancel, false, req\.kind !== 'confirm' && value !== /);
+  test('окно операции и ввод текста спрашивают, а не закрываются', () => {
+    const tx = read('finance/ui/TxSheet.tsx');
+    assert.match(tx, /const dirty = form !== firstForm;/);
+    assert.match(tx, /dirty=\{dirty\}/);
+    assert.match(read('finance/ui/common.tsx'), /dirty=\{held\}/);
+    assert.match(read('ui/dialogs.tsx'), /dirty=/);
+    assert.match(read('ui/sheet/panel.ts'), /else if \(dirty\) \{/);
   });
 });

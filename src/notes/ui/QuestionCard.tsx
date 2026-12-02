@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n/index';
 import { Flag, Loader2, MessageCircleQuestion, RefreshCw, X } from 'lucide-react';
 import { reportAI } from '../../ui/ReportAI';
+import { Switch } from '../../ui/kit/Switch';
 import { toast } from '../../store/appStore';
 import { todayYmd } from '../../utils/mapTasks';
 import { answerQuestion, dismissQuestion, ensureQuestion, nextQuestion, useQuestion } from '../question';
@@ -58,7 +59,7 @@ export function QuestionCard() {
       <textarea className="nt-syn-input nt-q-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Пара слов — что думаешь сейчас')} aria-label={t('Ответ')} />
       <div className="nt-q-actions">
         <label className="nt-q-check">
-          <input type="checkbox" checked={toNote} onChange={(e) => setToNote(e.target.checked)} /> {t('дописать в заметку')}
+          <Switch checked={toNote} onChange={setToNote} /> {t('дописать в заметку')}
         </label>
         <button className="nt-ai-btn" disabled={!text.trim() || saving} onClick={() => void send()}>
           {t('Ответить')}

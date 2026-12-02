@@ -5,6 +5,8 @@ import { useDoc } from '../store/docStore';
 import { MARKER_MAP } from '../markers';
 import { findInSheet, visibleOrder } from '../utils/tree';
 import { t } from '../i18n/index';
+import { TaskCheck } from '../tasks/ui/TaskCheck';
+import type { Priority } from '../tasks/model';
 
 // внутри Row переменная t — тема, поэтому подписи заранее
 const L_EXPAND = t('Развернуть ветку');
@@ -113,10 +115,9 @@ function Row({ t, depth }: { t: Topic; depth: number }) {
         </button>
         <span className="ol-bullet" />
         {t.task && (
-          <input
-            type="checkbox"
-            checked={done}
-            onChange={() => st.updateTopic(t.id, { task: { ...t.task!, status: done ? 'todo' : 'done', progress: done ? t.task!.progress : 100 } })}
+          <TaskCheck
+            task={{ done, priority: (t.task.priority ?? 0) as Priority }}
+            onToggle={() => st.updateTopic(t.id, { task: { ...t.task!, status: done ? 'todo' : 'done', progress: done ? t.task!.progress : 100 } })}
           />
         )}
         {(t.markers ?? []).map((m) => (

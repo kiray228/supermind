@@ -2,10 +2,11 @@ import { LOCALE, t } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Brain, Check, ChevronDown, Compass, Copy, CopyCheck, Download, Equal, GraduationCap, Newspaper, NotebookPen, FolderInput, FolderPlus, LayoutGrid, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, Waypoints, X } from 'lucide-react';
 import type { ID } from '../types';
-import { confirmDialog } from '../ui/dialogs';
+import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
 import { isBodyEmpty, type NoteMeta, type NotesSort } from '../notes/model';
 import {
+  addFolder,
   createNote,
   duplicateNote,
   emptyNotesTrash,
@@ -41,6 +42,7 @@ import { collectReview, markReviewSeen, reviewCount, reviewDue } from '../notes/
 import { openAsk, useAsk } from '../notes/brainAsk';
 import { useLinks } from '../notes/related';
 import { FolderDialog, NoteCard } from '../notes/ui/ListParts';
+import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
 import './notes.css';
 import { IconTile } from '../ui/icons';
@@ -237,6 +239,13 @@ export default function Notes() {
     setDrawer(false);
     setQuery(null);
   };
+  /** Новая папка из листа «Папки»: имя вопросом, без второго листа поверх (цвет — по порядку, значок — потом в «Изменить») */
+  const askNewFolder = async () => {
+    const name = (await askText(t('Новая папка'), { placeholder: t('Например, Идеи'), okText: t('Создать') }))?.trim();
+    if (!name) return;
+    const f = addFolder(name);
+    if (f) setSel({ k: 'folder', id: f.id });
+  };
   const setSort = (s: NotesSort) => (setSortState(s), writeLS('sm-notes-sort', s));
   const setMode = (m: 'list' | 'graph') => {
     // тот же режим — ничего не сбрасывать (выделение на графе уже могло появиться)
@@ -382,7 +391,7 @@ export default function Notes() {
       {navItem('pinned', { k: 'pinned' }, <Pin size={18} />, t('Закреплённые'), counts.pinned, '#f59e0b')}
       <div className="nt-nav-sec">
         <span>{t('Папки')}</span>
-        <button className="icon-btn" onClick={() => setFolderDlg({})} aria-label={t('Новая папка')}>
+        <button className="icon-btn" onClick={() => (drawer ? void askNewFolder() : setFolderDlg({}))} aria-label={t('Новая папка')}>
           <Plus />
         </button>
       </div>
@@ -533,9 +542,9 @@ export default function Notes() {
       )}
 
       {drawer && (
-        <div className="modal-backdrop nt-drawer-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
-          <div className="nt-drawer">{nav}</div>
-        </div>
+        <Sheet title={t('Папки')} onClose={() => setDrawer(false)} width={420} className="nt-drawer">
+          {nav}
+        </Sheet>
       )}
 
       {askOpen && <BrainAsk />}

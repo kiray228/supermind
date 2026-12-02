@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LOCALE, t, tn } from '../i18n/index';
-import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Lightbulb, Network, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lightbulb, Network } from 'lucide-react';
 import { toast } from '../store/appStore';
 import { ensureTasks, addTask, useTasks } from '../tasks/store';
 import { ensureFinance, useFinance } from '../finance/store';
@@ -13,6 +12,8 @@ import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { mondayOf } from '../habits/model';
 import { computeWeek, dayShort, journalText, lines, minutesLabel, moodForScore, reviewMarkdown, WD_SHORT, type ReviewAnswers, type WeeklyStats } from './weekly';
 import { appendJournal, markSaved, readDraft, savedWeek, writeDraft } from './state';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Field } from '../ui/kit/Field';
 import './weekly.css';
 
 const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
@@ -20,9 +21,12 @@ const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
 /** «+3», «−2», '' */
 const delta = (cur: number, prev: number) => (cur === prev || prev === 0 ? '' : cur > prev ? `+${fmt(cur - prev)}` : `−${fmt(prev - cur)}`);
 
-/** Итоги недели — лист на весь экран */
+/** Итоги недели — лист на весь экран; ответы пишутся в черновик сразу, «Сохранить» — внизу всегда под рукой */
 export function WeeklyReview({ monday: start, onClose }: { monday: string; onClose: () => void }) {
   const [monday, setMonday] = useState(start);
+  const [a, setA] = useState<ReviewAnswers>(() => readDraft(start));
+  const [saved, setSaved] = useState(() => !!savedWeek(start)?.text);
+  const [busy, setBusy] = useState(false);
   const tasks = useTasks((s) => s.data);
   const finance = useFinance((s) => s.data);
   const planner = useProgressExtra((s) => s.planner);
@@ -33,52 +37,105 @@ export function WeeklyReview({ monday: start, onClose }: { monday: string; onClo
     void ensureFinance().catch(() => undefined);
     void refreshProgressSources().catch(() => undefined);
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const dayXp = progress?.dayTotal ?? null;
   const s = useMemo(() => computeWeek({ tasks, planner, finance, dayXp }, monday), [tasks, planner, finance, dayXp, monday]);
   const thisMonday = mondayOf(todayYmd());
   const ready = planner !== null && tasks !== null;
+  const empty = !a.good.trim() && !a.bad.trim() && !a.next.trim();
+  const textMoney = (v: number) => fmtMoney(v, s.currency);
 
-  return createPortal(
-    <div className="modal-backdrop wr-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wr-sheet" role="dialog" aria-label={t('Итоги недели')}>
-        <div className="wr-bar">
-          <span />
-          <div className="wr-bar-title">{t('Итоги недели')}</div>
-          <button className="icon-btn wr-close" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
+  const go = (m: string) => {
+    setMonday(m);
+    setA(readDraft(m));
+    setSaved(!!savedWeek(m)?.text);
+  };
+  const change = (k: keyof ReviewAnswers, v: string) => {
+    const next = { ...a, [k]: v };
+    setA(next);
+    setSaved(false);
+    writeDraft(monday, next);
+  };
+
+  const save = async () => {
+    if (busy) return;
+    if (empty) return toast(t('Напишите хотя бы пару строк'));
+    setBusy(true);
+    try {
+      const prev = savedWeek(s.monday);
+      const text = journalText(s, a, textMoney);
+      await appendJournal(s.sunday, text, prev?.text);
+      // задачи на следующий понедельник — только новые строки (повторное сохранение не дублирует)
+      let created = 0;
+      const done = new Set(prev?.tasks ?? []);
+      const plans = lines(a.next);
+      if (plans.some((l) => !done.has(l))) {
+        await ensureTasks();
+        const nextMon = addDaysYmd(s.monday, 7);
+        for (const l of plans) {
+          if (done.has(l)) continue;
+          if (addTask({ title: l, date: nextMon })) {
+            done.add(l);
+            created++;
+          }
+        }
+      }
+      markSaved(s.monday, { text, tasks: [...done] });
+      setSaved(true);
+      toast(created ? t('Итоги в дневнике · {n} {tasks} на понедельник', { n: created, tasks: tn(created, 'задача', 'задачи', 'задач') }) : t('Итоги сохранены в дневник воскресенья'));
+    } catch {
+      toast(t('Не удалось сохранить итоги'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveMap = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const doc = docFromMarkdown(reviewMarkdown(s, a, textMoney), t('Неделя {label}', { label: s.label }), 'map');
+      onClose();
+      await createAndOpen(doc);
+    } catch {
+      toast(t('Не удалось создать карту'));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      title={t('Итоги недели')}
+      size="full"
+      width={600}
+      className="wr-sheet"
+      onClose={onClose}
+      locked={busy}
+      secondary={ready ? { label: <><Network size={18} aria-hidden="true" /> {t('Сохранить как карту')}</>, onClick: () => void saveMap(), disabled: busy } : undefined}
+      primary={ready ? { label: saved ? t('Сохранено ✓') : t('Сохранить'), onClick: () => void save(), busy, disabled: empty } : undefined}
+    >
+      <div className="wr-switch">
+        <button type="button" className="icon-btn" onClick={() => go(addDaysYmd(monday, -7))} aria-label={t('Предыдущая неделя')}>
+          <ChevronLeft />
+        </button>
+        <div className="wr-switch-mid">
+          <b>{s.label}</b>
+          <span>{monday === thisMonday ? t('Эта неделя') : monday === addDaysYmd(thisMonday, -7) ? t('Прошлая неделя') : t('Неделя с {day}', { day: dayShort(monday) })}</span>
         </div>
-
-        <div className="wr-switch">
-          <button className="icon-btn" onClick={() => setMonday(addDaysYmd(monday, -7))} aria-label={t('Предыдущая неделя')}>
-            <ChevronLeft />
-          </button>
-          <div className="wr-switch-mid">
-            <b>{s.label}</b>
-            <span>{monday === thisMonday ? t('Эта неделя') : monday === addDaysYmd(thisMonday, -7) ? t('Прошлая неделя') : t('Неделя с {day}', { day: dayShort(monday) })}</span>
-          </div>
-          <button className="icon-btn" onClick={() => setMonday(addDaysYmd(monday, 7))} disabled={monday >= thisMonday} aria-label={t('Следующая неделя')}>
-            <ChevronRight />
-          </button>
-        </div>
-
-        {!ready ? (
-          <div className="empty">{t('Считаем итоги…')}</div>
-        ) : (
-          <>
-            <Stats s={s} />
-            <ReviewForm key={monday} s={s} onClose={onClose} />
-          </>
-        )}
+        <button type="button" className="icon-btn" onClick={() => go(addDaysYmd(monday, 7))} disabled={monday >= thisMonday} aria-label={t('Следующая неделя')}>
+          <ChevronRight />
+        </button>
       </div>
-    </div>,
-    document.body,
+
+      {!ready ? (
+        <div className="empty">{t('Считаем итоги…')}</div>
+      ) : (
+        <>
+          <Stats s={s} />
+          <ReviewForm s={s} a={a} onChange={change} />
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -203,88 +260,19 @@ const PROMPTS: { k: keyof ReviewAnswers; title: string; ph: string }[] = [
   { k: 'next', title: t('Главное на следующую неделю'), ph: t('По одному пункту в строке — станут задачами на понедельник') },
 ];
 
-function ReviewForm({ s, onClose }: { s: WeeklyStats; onClose: () => void }) {
-  const [a, setA] = useState<ReviewAnswers>(() => readDraft(s.monday));
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(() => !!savedWeek(s.monday)?.text);
-  const empty = !a.good.trim() && !a.bad.trim() && !a.next.trim();
+function ReviewForm({ s, a, onChange }: { s: WeeklyStats; a: ReviewAnswers; onChange: (k: keyof ReviewAnswers, v: string) => void }) {
   const plans = lines(a.next);
-  const textMoney = (v: number) => fmtMoney(v, s.currency);
-
-  const change = (k: keyof ReviewAnswers, v: string) => {
-    const next = { ...a, [k]: v };
-    setA(next);
-    setSaved(false);
-    writeDraft(s.monday, next);
-  };
-
-  const save = async () => {
-    if (busy) return;
-    if (empty) return toast(t('Напишите хотя бы пару строк'));
-    setBusy(true);
-    try {
-      const prev = savedWeek(s.monday);
-      const text = journalText(s, a, textMoney);
-      await appendJournal(s.sunday, text, prev?.text);
-      // задачи на следующий понедельник — только новые строки (повторное сохранение не дублирует)
-      let created = 0;
-      const done = new Set(prev?.tasks ?? []);
-      if (plans.some((l) => !done.has(l))) {
-        await ensureTasks();
-        const nextMon = addDaysYmd(s.monday, 7);
-        for (const l of plans) {
-          if (done.has(l)) continue;
-          if (addTask({ title: l, date: nextMon })) {
-            done.add(l);
-            created++;
-          }
-        }
-      }
-      markSaved(s.monday, { text, tasks: [...done] });
-      setSaved(true);
-      toast(created ? t('Итоги в дневнике · {n} {tasks} на понедельник', { n: created, tasks: tn(created, 'задача', 'задачи', 'задач') }) : t('Итоги сохранены в дневник воскресенья'));
-    } catch {
-      toast(t('Не удалось сохранить итоги'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveMap = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const doc = docFromMarkdown(reviewMarkdown(s, a, textMoney), t('Неделя {label}', { label: s.label }), 'map');
-      onClose();
-      await createAndOpen(doc);
-    } catch {
-      toast(t('Не удалось создать карту'));
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="wr-form">
       <div className="wr-form-title">{t('Подведите итоги — 2 минуты')}</div>
       {PROMPTS.map((p) => (
-        <label key={p.k} className="wr-q">
-          <span className="wr-q-t">{p.title}</span>
-          <textarea className="textarea wr-q-ta" rows={3} value={a[p.k]} placeholder={p.ph} onChange={(e) => change(p.k, e.target.value)} />
-        </label>
+        <Field key={p.k} label={p.title} multiline value={a[p.k]} placeholder={p.ph} onChange={(v) => onChange(p.k, v)} />
       ))}
       {plans.length > 0 && (
         <div className="wr-hint">
           {t('{n} {created} на понедельник, {day}', { n: plans.length, created: tn(plans.length, 'задача будет создана', 'задачи будут созданы', 'задач будут созданы'), day: dayShort(addDaysYmd(s.monday, 7)) })}
         </div>
       )}
-      <div className="wr-actions">
-        <button className="btn btn-primary btn-block" onClick={() => void save()} disabled={busy || empty}>
-          {saved ? t('Сохранено ✓') : t('Сохранить')}
-        </button>
-        <button className="btn btn-tinted btn-block" onClick={() => void saveMap()} disabled={busy}>
-          <Network size={17} /> {t('Сохранить как карту')}
-        </button>
-      </div>
       <div className="wr-foot">{t('Итоги допишутся в дневник воскресенья, {day}.', { day: dayShort(s.sunday) })}</div>
     </div>
   );

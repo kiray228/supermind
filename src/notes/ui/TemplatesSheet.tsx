@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
-import { CalendarDays, LayoutTemplate, Loader2, Pencil, Plus, Sparkles, X } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
+import { CalendarDays, LayoutTemplate, Loader2, Pencil, Plus, Sparkles } from 'lucide-react';
 import { toast } from '../../store/appStore';
 import { normTitle } from '../links';
 import { isBodyEmpty } from '../model';
@@ -25,7 +25,6 @@ function TemplatesSheet() {
   const missing = TEMPLATE_PRESETS.filter((p) => !have.has(normTitle(templateName(p.title))));
   const daily = normTitle(DAILY_TEMPLATE);
 
-  useEffect(() => onBack(() => (closeTemplates(), true)), []);
 
   const pick = async (id: string) => {
     setBusy(id);
@@ -64,15 +63,13 @@ function TemplatesSheet() {
   };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && closeTemplates()}>
-      <div className="modal nt-dups nt-tpl" role="dialog" aria-label={t('Шаблоны')}>
-        <div className="nt-ask-head">
-          <LayoutTemplate size={19} className="nt-ask-logo" />
-          <h2 className="grow">{insert ? t('Вставить шаблон') : t('Новая заметка по шаблону')}</h2>
-          <button className="icon-btn" onClick={closeTemplates} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={insert ? t('Вставить шаблон') : t('Новая заметка по шаблону')}
+      onClose={closeTemplates}
+      className="nt-dups nt-tpl"
+      width={680}
+      lead={<LayoutTemplate size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         {list.length === 0 ? (
           <p className="nt-dups-empty">
             {t('Шаблонов пока нет. Шаблон — обычная заметка в папке «Шаблоны»: напишите её один раз, и новые заметки будут начинаться с неё. Начните с готовых — их можно поменять под себя.')}
@@ -125,7 +122,6 @@ function TemplatesSheet() {
           ))}{' '}
           {t('— подставятся сами. Шаблон «{name}» оформляет заметку дня.', { name: DAILY_TEMPLATE })}
         </p>
-      </div>
-    </div>
+    </Sheet>
   );
 }

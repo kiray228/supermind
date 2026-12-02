@@ -1,0 +1,29 @@
+/* ================= Единый отклик на нажатие =================
+   Кнопки и метки чуть сжимаются, строки темнеют. Сжатие — свойством scale, а не transform: оно не спорит
+   со сдвигами (строка под пальцем, центрирование) и складывается с ними.
+   Нажали — сразу (60 мс), отпустили — мягко. Только для старой разметки до переезда на набор:
+   детали src/ui/kit откликаются через usePress (движок движения), kt-press им не ставить. */
+:is(
+  .kt-press, .btn, .icon-btn, button.chip, .toast-btn,
+  .td-link, .td-chip, .td-nav, .cv-chip, .tk-emoji-btn, .kb-swatch, .tk-group-act
+) {
+  transition:
+    scale var(--t-pop) var(--sp), transform var(--t-pop) var(--sp), background-color .15s, border-color .15s,
+    color .15s, opacity .15s, box-shadow .2s;
+}
+:is(
+  .kt-press, .btn, button.chip, .toast-btn, .td-link, .td-chip, .cv-chip, .tk-group-act
+):active:not(:disabled) { scale: .96; transition-duration: 60ms; }
+/* маленькие круглые — заметнее */
+:is(.icon-btn, .td-nav, .tk-emoji-btn, .kb-swatch):active:not(:disabled) { scale: .9; transition-duration: 60ms; }
+
+/* строки и ячейки — только фон. Небольшая задержка: при прокрутке строки не мигают */
+:is(.kt-press-row, .tk-nav-item, .tk-toggle, .cv-cell):active:not(:disabled) { background-color: var(--fill-3); }
+:is(.kt-press-row, .tk-row, .td-row, .cv-row, .fn-tx, .gl-card, .ls-tap):active { transition: background-color 60ms linear 60ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .kt-press, .btn, .icon-btn, button.chip, .toast-btn,
+    .td-link, .td-chip, .td-nav, .cv-chip, .tk-emoji-btn, .kb-swatch, .tk-group-act
+  ):active:not(:disabled) { scale: none; opacity: .7; }
+}

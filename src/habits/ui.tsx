@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, Minus, Pause, Pencil, Plus, Snowflake, Trash2, Trophy, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, Minus, Pause, Plus, Snowflake, Trash2, Trophy } from 'lucide-react';
+import { Sheet } from '../ui/sheet/Sheet';
+import { Button } from '../ui/kit/Button';
+import { Chip, ChipRow } from '../ui/kit/Chip';
+import { Field } from '../ui/kit/Field';
+import { Segmented } from '../ui/kit/Segmented';
+import { Stepper } from '../ui/kit/Stepper';
+import { TimeField } from '../ui/kit/time/TimeField';
+import { DeleteAsk, FormLabel } from './sheetParts';
 import type { Habit, HabitFreq, HabitPart, PlannerData } from '../types';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -22,6 +30,7 @@ import {
   HABIT_COLORS,
   HABIT_EMOJIS,
   heatmap,
+  historyDays,
   partOf,
   PARTS,
   pausedOn,
@@ -245,6 +254,7 @@ export function HabitDetail({
   const cols = heatmap(days, h, today, 12);
   const remind = reminderTimeOf(h);
   const goal = targetOf(h);
+  const hc = { '--hc': h.color } as CSSProperties;
   const info = [freqLabel(h), timeRangeLabel(h) || (h.duration ? durationLabel(h.duration) : ''), goal > 1 ? t('цель ×{n}', { n: goal }) + (h.unit ? ` (${h.unit})` : '') : '']
     .filter(Boolean)
     .join(' · ');
@@ -253,25 +263,36 @@ export function HabitDetail({
     const m = fromYmd(col[0].ymd).getMonth();
     return i === 0 || fromYmd(cols[i - 1][0].ymd).getMonth() !== m ? monthShort(fromYmd(col[0].ymd)) : '';
   });
-  return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal hb-modal" style={{ '--hc': h.color } as CSSProperties} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="hb-detail-head">
-          <span className="hb-big-icon">{h.icon ?? '🔥'}</span>
-          <div className="grow">
-            <h2 className="hb-title">{h.name}</h2>
-            <div className="small muted">{info}</div>
-            <div className="tiny faint hb-remind">
-              {remind ? <Bell size={12} /> : <BellOff size={12} />}
-              {remind ? t('Напоминание в {time}', { time: remind }) : t('Без напоминания')}
-              {h.archived && <span className="hb-tag">{t('В архиве')}</span>}
-            </div>
-          </div>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
+  const head = (
+    <div className="hb-detail-head" style={hc}>
+      <span className="hb-big-icon">{h.icon ?? '🔥'}</span>
+      <div className="grow">
+        <h2 className="hb-title">{h.name}</h2>
+        <div className="hb-info">{info}</div>
+        <div className="hb-remind">
+          {remind ? <Bell size={13} /> : <BellOff size={13} />}
+          {remind ? t('Напоминание в {time}', { time: remind }) : t('Без напоминания')}
+          {h.archived && <span className="hb-tag">{t('В архиве')}</span>}
         </div>
-
+      </div>
+    </div>
+  );
+  return (
+    <Sheet
+      head={head}
+      label={h.name}
+      width={500}
+      className="hb-sheet hb-detail"
+      onClose={onClose}
+      trail={
+        <button type="button" className="icon-btn hb-del" onClick={onDelete} aria-label={t('Удалить привычку')} title={t('Удалить')}>
+          <Trash2 size={20} />
+        </button>
+      }
+      secondary={{ label: h.archived ? t('Вернуть') : t('В архив'), onClick: () => onArchive(!h.archived) }}
+      primary={{ label: t('Изменить'), onClick: onEdit }}
+    >
+      <div style={hc}>
         {freeze && !h.archived && (fzToday || pauseAhead) && (
           <div className="hb-freeze">
             <span className="hb-freeze-ic" aria-hidden>
@@ -284,15 +305,9 @@ export function HabitDetail({
                   ? t('На паузе {until}', { until: pauseUntilLabel(h, today) ?? '' })
                   : t('Пауза с {day}', { day: isEn ? dayTitle(h.pauses!.find((p) => p.to >= today)!.from) : dayTitle(h.pauses!.find((p) => p.to >= today)!.from).toLowerCase() })}
             </span>
-            {fzToday === 'skip' ? (
-              <button className="btn btn-sm" onClick={() => freeze.onSkip(false)}>
-                {t('Отменить')}
-              </button>
-            ) : (
-              <button className="btn btn-sm" onClick={freeze.onResume}>
-                {t('Возобновить')}
-              </button>
-            )}
+            <Button size="m" kind="secondary" onClick={fzToday === 'skip' ? () => freeze.onSkip(false) : freeze.onResume}>
+              {fzToday === 'skip' ? t('Отменить') : t('Возобновить')}
+            </Button>
           </div>
         )}
 
@@ -321,7 +336,7 @@ export function HabitDetail({
 
         <div className="hb-sec-title">
           <span>{t('12 недель')}</span>
-          <span className="tiny faint">{t('нажмите на день, чтобы изменить отметку')}</span>
+          <span className="hb-sec-sub">{t('нажмите на день, чтобы изменить отметку')}</span>
         </div>
         <div className="hb-heat" style={{ gridTemplateColumns: `22px repeat(${cols.length}, minmax(0, 1fr))` }}>
           <span />
@@ -334,7 +349,7 @@ export function HabitDetail({
             <HeatRow key={r} r={r} cols={cols} onToggle={onToggleDay} />
           ))}
         </div>
-        <div className="hb-legend tiny faint">
+        <div className="hb-legend">
           <span>{t('меньше')}</span>
           {[0, 0.34, 0.67, 1].map((v) => (
             <i key={v} style={{ '--lv': v } as CSSProperties} className={v === 0 ? 'zero' : ''} />
@@ -352,31 +367,17 @@ export function HabitDetail({
         {freeze && !h.archived && (
           <div className="hb-actions hb-freeze-actions">
             {!fzToday && !doneOn(days, h, today) && (
-              <button className="btn" onClick={() => freeze.onSkip(true)} title={t('Пропуск по уважительной причине — серия не прервётся')}>
-                <Snowflake size={15} /> {t('Пропустить сегодня')}
-              </button>
+              <Button kind="secondary" icon={<Snowflake size={17} />} onClick={() => freeze.onSkip(true)} label={t('Пропуск по уважительной причине — серия не прервётся')}>
+                {t('Пропустить сегодня')}
+              </Button>
             )}
-            <button className="btn" onClick={freeze.onPause} title={t('Больничный, отпуск: не по плану, без напоминаний, серия не прерывается')}>
-              <Pause size={15} /> {pausedOn(h, today) ? t('Продлить паузу…') : t('Пауза…')}
-            </button>
+            <Button kind="secondary" icon={<Pause size={17} />} onClick={freeze.onPause} label={t('Больничный, отпуск: не по плану, без напоминаний, серия не прерывается')}>
+              {pausedOn(h, today) ? t('Продлить паузу…') : t('Пауза…')}
+            </Button>
           </div>
         )}
-
-        <div className="hb-actions">
-          <button className="btn" onClick={onEdit}>
-            <Pencil size={15} /> {t('Изменить')}
-          </button>
-          <button className="btn" onClick={() => onArchive(!h.archived)}>
-            {h.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
-            {h.archived ? t('Вернуть') : t('В архив')}
-          </button>
-          <div className="grow" />
-          <button className="icon-btn hb-del" onClick={onDelete} aria-label={t('Удалить привычку')} title={t('Удалить')}>
-            <Trash2 />
-          </button>
-        </div>
       </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -405,6 +406,50 @@ function HeatRow({ r, cols, onToggle }: { r: number; cols: ReturnType<typeof hea
   );
 }
 
+// ---------- Удаление привычки ----------
+
+/**
+ * Вопрос об удалении привычки с историей: дерево — что пропадёт, и кнопка «В архив», которая историю сохраняет.
+ * Без истории спрашивать не нужно — хватит тоста «Вернуть».
+ */
+export function HabitDeleteAsk({ h, days, today, onYes, onArchive, onClose }: { h: Habit; days: Days; today: string; onYes: () => void; onArchive?: () => void; onClose: () => void }) {
+  const n = historyDays(days, h);
+  const done = totalDone(days, h);
+  const streak = currentStreak(days, h, today);
+  const lose = [
+    t('История за {n} {days}: отметки и пропуски', { n, days: tn(n, 'день', 'дня', 'дней') }),
+    ...(streak.n > 0 ? [t('Серия {streak}', { streak: streakText(streak) })] : []),
+    ...(h.remind || h.time ? [t('Напоминания этой привычки')] : []),
+  ];
+  return (
+    <DeleteAsk
+      title={t('Удалить привычку?')}
+      root={{ icon: <span className="hb-ask-ic">{h.icon ?? '🔥'}</span>, title: h.name, sub: [freqLabel(h), t('выполнено {n} раз', { n: done })].filter(Boolean).join(' · ') }}
+      lose={lose}
+      note={
+        onArchive && (
+          <>
+            {t('Чтобы сохранить историю, отправьте привычку в архив.')}
+            <br />
+            <button
+              type="button"
+              className="hgf-link"
+              onClick={() => {
+                onClose();
+                onArchive();
+              }}
+            >
+              {t('В архив')}
+            </button>
+          </>
+        )
+      }
+      onYes={onYes}
+      onClose={onClose}
+    />
+  );
+}
+
 // ---------- Редактор привычки ----------
 
 const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90];
@@ -430,9 +475,8 @@ export function HabitEditor({
   onDelete?: () => void;
 }) {
   const isNew = !habit;
-  const [d, setD] = useState<Habit>(
-    () => habit ?? { id: uid(), name: '', color: HABIT_COLORS[colorIndex % HABIT_COLORS.length], icon: '🔥', createdAt: Date.now() },
-  );
+  const [first] = useState<Habit>(() => habit ?? { id: uid(), name: '', color: HABIT_COLORS[colorIndex % HABIT_COLORS.length], icon: '🔥', createdAt: Date.now() });
+  const [d, setD] = useState<Habit>(first);
   const [partTouched, setPartTouched] = useState(!!habit?.part);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const up = (patch: Partial<Habit>) => setD((x) => ({ ...x, ...patch }));
@@ -445,6 +489,8 @@ export function HabitEditor({
   const remindMode = d.remindOff ? 'off' : multi ? 'each' : d.remind ? 'custom' : d.time ? 'time' : 'off';
   // несколько раз в день без ручного выбора — часть дня меняется сама, ни один вариант не выделен
   const part = partTouched ? (d.part ?? 'any') : multi ? null : partOf({ time: d.time });
+  // новая без названия — терять нечего
+  const dirty = d !== first && (!isNew || !!d.name.trim());
 
   const setTime = (time: string) => {
     const patch: Partial<Habit> = { time: time || undefined };
@@ -459,8 +505,8 @@ export function HabitEditor({
   const setMulti = (on: boolean) => {
     if (on) {
       // утро и вечер — самый частый случай («таблетки утром и вечером»)
-      const first = d.time || '08:00';
-      up({ times: [first, first < '20:00' ? '20:00' : '22:00'], remind: undefined, remindOff: d.remindOff ?? false, unit: undefined });
+      const start = d.time || '08:00';
+      up({ times: [start, start < '20:00' ? '20:00' : '22:00'], remind: undefined, remindOff: d.remindOff ?? false, unit: undefined });
     } else up({ times: undefined, target: undefined, time: times[0] || d.time });
   };
   const setSlot = (i: number, v: string) => up({ times: times.map((x, k) => (k === i ? v : x)) });
@@ -470,6 +516,12 @@ export function HabitEditor({
     const next = `${String(Math.min(23, (hh || 0) + 4)).padStart(2, '0')}:${String(mm || 0).padStart(2, '0')}`;
     up({ times: [...times, next] });
   };
+  const setRemind = (m: 'off' | 'time' | 'custom' | 'each') => {
+    if (m === 'off') up({ remindOff: true, remind: undefined });
+    else if (m === 'each') up({ remindOff: false });
+    else if (m === 'time') up({ remindOff: false, remind: undefined });
+    else up({ remindOff: false, remind: d.remind || (d.time ?? '09:00') });
+  };
   const canSave = d.name.trim().length > 0 && !(freq === 'weekdays' && !d.days?.length);
   const save = () => {
     if (!canSave) return;
@@ -478,29 +530,34 @@ export function HabitEditor({
     const out: Habit = multi ? { ...d, times: filled, target: Math.max(1, filled.length), time: filled[0] } : d;
     onSave(cleanHabit({ ...out, part: partTouched ? d.part : undefined }));
   };
+  const freqText = (patch: Partial<Habit>) => freqLabel({ ...d, ...patch });
 
   return (
-    <div className="modal-backdrop hb-top" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal hb-modal hb-editor" style={{ '--hc': d.color } as CSSProperties} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{isNew ? t('Новая привычка') : t('Привычка')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-
+    <Sheet
+      title={isNew ? t('Новая привычка') : t('Привычка')}
+      size="tall"
+      width={520}
+      className="hb-sheet hb-editor"
+      onClose={onClose}
+      dirty={dirty}
+      onSave={save}
+      secondary={onDelete && { label: t('Удалить'), danger: true, onClick: onDelete }}
+      primary={{ label: isNew ? t('Добавить') : t('Сохранить'), onClick: save, disabled: !canSave }}
+    >
+      <div style={{ '--hc': d.color } as CSSProperties}>
         <div className="hb-name-row">
-          <button className={`hb-emoji-btn${emojiOpen ? ' open' : ''}`} onClick={() => setEmojiOpen((v) => !v)} aria-label={t('Выбрать иконку')} title={t('Иконка')}>
+          <button type="button" className={`hb-emoji-btn${emojiOpen ? ' open' : ''}`} onClick={() => setEmojiOpen((v) => !v)} aria-label={t('Выбрать иконку')} aria-expanded={emojiOpen} title={t('Иконка')}>
             {d.icon || '🔥'}
           </button>
-          <input
-            className="input"
-            placeholder={t('Название, напр. «Зарядка»')}
+          <Field
             value={d.name}
+            placeholder={t('Название, напр. «Зарядка»')}
             autoFocus={isNew}
             maxLength={80}
-            onChange={(e) => up({ name: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && save()}
+            aria-label={t('Название')}
+            enterKeyHint="done"
+            onChange={(v) => up({ name: v })}
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && save()}
           />
         </div>
         {emojiOpen && (
@@ -508,7 +565,9 @@ export function HabitEditor({
             {HABIT_EMOJIS.map((e) => (
               <button
                 key={e}
+                type="button"
                 className={e === d.icon ? 'active' : ''}
+                aria-pressed={e === d.icon}
                 onClick={() => {
                   up({ icon: e });
                   setEmojiOpen(false);
@@ -529,18 +588,20 @@ export function HabitEditor({
             />
           </div>
         )}
-        <div className="pl-colors hb-colors">
+        <div className="hb-colors" role="radiogroup" aria-label={t('Цвет')}>
           {HABIT_COLORS.map((c) => (
-            <button key={c} className={`kb-swatch${c === d.color ? ' active' : ''}`} style={{ background: c }} onClick={() => up({ color: c })} aria-label={c} />
+            <button key={c} type="button" role="radio" aria-checked={c === d.color} className={`hb-color${c === d.color ? ' on' : ''}`} onClick={() => up({ color: c })} aria-label={c}>
+              <i style={{ background: c }} />
+            </button>
           ))}
         </div>
 
-        <label className="label">{t('Как часто')}</label>
-        <div className="segmented hb-seg">
+        <FormLabel>{t('Как часто')}</FormLabel>
+        <div className="hgf-chips" role="group" aria-label={t('Как часто')}>
           {FREQS.map((o) => (
-            <button
+            <Chip
               key={o.id}
-              className={freq === o.id ? 'active' : ''}
+              selected={freq === o.id}
               onClick={() =>
                 up({
                   freq: o.id === 'daily' ? undefined : o.id,
@@ -551,13 +612,13 @@ export function HabitEditor({
               }
             >
               {o.label}
-            </button>
+            </Chip>
           ))}
         </div>
         {freq === 'weekdays' && (
-          <div className="hb-days">
+          <div className="hb-days" role="group" aria-label={t('Дни недели')}>
             {WEEK_ORDER.map((wd) => (
-              <button key={wd} className={`hb-day${d.days?.includes(wd) ? ' active' : ''}${wd === 0 || wd === 6 ? ' we' : ''}`} onClick={() => toggleDay(wd)}>
+              <button key={wd} type="button" aria-pressed={!!d.days?.includes(wd)} className={`hb-day${d.days?.includes(wd) ? ' active' : ''}${wd === 0 || wd === 6 ? ' we' : ''}`} onClick={() => toggleDay(wd)}>
                 {WD_SHORT_BY_DAY[wd]}
               </button>
             ))}
@@ -565,143 +626,135 @@ export function HabitEditor({
         )}
         {freq === 'every' && (
           <div className="hb-stepper-row">
-            <Stepper value={everyDaysOf(d)} min={2} max={30} onChange={(v) => up({ everyDays: v })} />
-            <span className="muted small">
+            <Stepper label={t('Раз в N дней')} value={everyDaysOf(d)} min={2} max={30} onChange={(v) => up({ everyDays: v })} />
+            <span className="hb-step-note">
               {d.everyFrom && d.everyFrom !== todayYmd()
-                ? t('{freq} — отсчёт с {date}', { freq: freqLabel({ ...d, freq: 'every', everyDays: everyDaysOf(d) }), date: isEn ? fmtDate(fromYmd(d.everyFrom), { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
-                : t('{freq} — отсчёт с сегодня', { freq: freqLabel({ ...d, freq: 'every', everyDays: everyDaysOf(d) }) })}
+                ? t('{freq} — отсчёт с {date}', { freq: freqText({ freq: 'every', everyDays: everyDaysOf(d) }), date: isEn ? fmtDate(fromYmd(d.everyFrom), { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
+                : t('{freq} — отсчёт с сегодня', { freq: freqText({ freq: 'every', everyDays: everyDaysOf(d) }) })}
             </span>
           </div>
         )}
         {freq === 'weekly' && (
           <div className="hb-stepper-row">
-            <Stepper value={perWeekOf(d)} min={1} max={6} onChange={(v) => up({ perWeek: v })} />
-            <span className="muted small">{t('{freq} — в любые дни', { freq: freqLabel({ ...d, freq: 'weekly', perWeek: perWeekOf(d) }).replace(/^\d+ /, '') })}</span>
+            <Stepper label={t('N в неделю')} value={perWeekOf(d)} min={1} max={6} onChange={(v) => up({ perWeek: v })} />
+            <span className="hb-step-note">{t('{freq} — в любые дни', { freq: freqText({ freq: 'weekly', perWeek: perWeekOf(d) }).replace(/^\d+ /, '') })}</span>
           </div>
         )}
 
-        {!multi && <label className="label">{t('Цель на день')}</label>}
         {!multi && (
-        <div className="hb-stepper-row">
-          <Stepper value={goal} min={1} max={50} onChange={(v) => up({ target: v })} />
-          {goal > 1 ? (
-            <input className="input hb-unit" placeholder={t('ед., напр. «стакан»')} value={d.unit ?? ''} maxLength={20} onChange={(e) => up({ unit: e.target.value })} />
-          ) : (
-            <span className="muted small">{t('простая отметка «сделано»')}</span>
-          )}
-        </div>
+          <>
+            <FormLabel>{t('Цель на день')}</FormLabel>
+            <div className="hb-stepper-row">
+              <Stepper label={t('Цель на день')} value={goal} min={1} max={50} onChange={(v) => up({ target: v })} />
+              {goal > 1 ? (
+                <div className="hb-unit">
+                  <Field value={d.unit ?? ''} placeholder={t('ед., напр. «стакан»')} aria-label={t('Единица')} maxLength={20} onChange={(v) => up({ unit: v })} />
+                </div>
+              ) : (
+                <span className="hb-step-note">{t('простая отметка «сделано»')}</span>
+              )}
+            </div>
+            {goal > 1 && <div className="hgf-hint">{t('Каждое нажатие на кружок — +1. Привычка выполнена, когда счётчик дойдёт до {n}.', { n: goal })}</div>}
+          </>
         )}
-        {!multi && goal > 1 && <div className="tiny faint hb-hint">{t('Каждое нажатие на кружок — +1. Привычка выполнена, когда счётчик дойдёт до {n}.', { n: goal })}</div>}
 
-        <label className="label">{t('Время и длительность')}</label>
-        <div className="segmented hb-seg">
-          <button className={!multi ? 'active' : ''} onClick={() => multi && setMulti(false)}>
-            {t('Один раз в день')}
-          </button>
-          <button className={multi ? 'active' : ''} onClick={() => !multi && setMulti(true)}>
-            {t('Несколько раз')}
-          </button>
-        </div>
+        <FormLabel>{t('Время и длительность')}</FormLabel>
+        <Segmented
+          label={t('Время и длительность')}
+          value={multi ? 'multi' : 'one'}
+          onChange={(v) => setMulti(v === 'multi')}
+          options={[
+            { value: 'one', label: t('Один раз в день') },
+            { value: 'multi', label: t('Несколько раз') },
+          ]}
+        />
         {multi ? (
           <>
             <div className="hb-times">
               {times.map((tm, i) => (
-                <span key={i} className="hb-time">
-                  <input type="time" className="pl-time" aria-label={t('Время {n}', { n: i + 1 })} value={tm} onChange={(e) => setSlot(i, e.target.value)} />
-                  {times.length > 1 && (
-                    <button className="hb-clear" onClick={() => up({ times: times.filter((_, k) => k !== i) })} aria-label={t('Убрать время')}>
-                      <X size={14} />
-                    </button>
-                  )}
-                </span>
+                <TimeField
+                  key={i}
+                  label={t('Время {n}', { n: i + 1 })}
+                  value={tm || undefined}
+                  optional={times.length > 1}
+                  onChange={(v) => (v ? setSlot(i, v) : up({ times: times.filter((_, k) => k !== i) }))}
+                />
               ))}
-              {times.length < 8 && (
-                <button className="chip hb-add-time" onClick={addSlot}>
-                  <Plus size={14} /> {t('Ещё время')}
-                </button>
-              )}
             </div>
-            <div className="tiny faint hb-hint">
+            {times.length < 8 && (
+              <div className="hb-add-time">
+                <Button kind="quiet" icon={<Plus size={17} />} onClick={addSlot}>
+                  {t('Ещё время')}
+                </Button>
+              </div>
+            )}
+            <div className="hgf-hint">
               {times.filter(Boolean).length > 1
                 ? t('{n} {times} в день — каждый приём отмечается отдельно, напоминание на каждое время.', { n: filledCount, times: tn(filledCount, 'раз', 'раза', 'раз') })
                 : t('Добавьте второе время — например, утром и вечером.')}
             </div>
           </>
         ) : (
-        <div className="hb-time-row">
-          <span className="hb-time">
-            <input type="time" className="pl-time" aria-label={t('Время')} value={d.time ?? ''} onChange={(e) => setTime(e.target.value)} />
-            {d.time && (
-              <button className="hb-clear" onClick={() => setTime('')} aria-label={t('Без времени')}>
-                <X size={14} />
-              </button>
-            )}
-          </span>
-          {!d.time && <span className="tiny faint">{t('не обязательно')}</span>}
-        </div>
+          <div className="hb-times">
+            <TimeField label={t('Время')} value={d.time} optional onChange={(v) => setTime(v ?? '')} />
+          </div>
         )}
-        <div className="hb-chips">
+        <div className="hgf-chips hb-durs" role="group" aria-label={t('Длительность')}>
           {DURATIONS.map((m) => (
-            <button key={m} className={`chip${d.duration === m ? ' active' : ''}`} onClick={() => up({ duration: d.duration === m ? undefined : m })}>
+            <Chip key={m} selected={d.duration === m} onClick={() => up({ duration: d.duration === m ? undefined : m })}>
               {durationLabel(m)}
-            </button>
+            </Chip>
           ))}
         </div>
 
-        <label className="label">{t('Часть дня')}</label>
-        <div className="hb-chips">
+        <FormLabel>{t('Часть дня')}</FormLabel>
+        <div className="hgf-chips" role="group" aria-label={t('Часть дня')}>
           {PARTS.map((p) => (
-            <button
+            <Chip
               key={p.id}
-              className={`chip${part === p.id ? ' active' : ''}`}
+              selected={part === p.id}
+              icon={<span aria-hidden>{p.icon}</span>}
               onClick={() => {
                 setPartTouched(true);
                 up({ part: p.id as HabitPart });
               }}
             >
-              {p.icon} {p.label}
-            </button>
+              {p.label}
+            </Chip>
           ))}
         </div>
-        {!partTouched && multi && times.length > 1 && <div className="tiny faint hb-hint">{t('Привычка будет в той части дня, когда пора следующий раз: утром — в «Утро», после отметки — в «Вечер».')}</div>}
-        {!partTouched && !multi && d.time && <div className="tiny faint hb-hint">{t('Определяется по времени — можно выбрать вручную.')}</div>}
+        {!partTouched && multi && times.length > 1 && <div className="hgf-hint">{t('Привычка будет в той части дня, когда пора следующий раз: утром — в «Утро», после отметки — в «Вечер».')}</div>}
+        {!partTouched && !multi && d.time && <div className="hgf-hint">{t('Определяется по времени — можно выбрать вручную.')}</div>}
 
-        <label className="label">{t('Напоминание')}</label>
+        <FormLabel>{t('Напоминание')}</FormLabel>
         {multi ? (
-          <div className="segmented hb-seg">
-            <button className={remindMode === 'off' ? 'active' : ''} onClick={() => up({ remindOff: true })}>
-              {t('Нет')}
-            </button>
-            <button className={remindMode === 'each' ? 'active' : ''} onClick={() => up({ remindOff: false })}>
-              {t('В каждое время')}
-            </button>
-          </div>
+          <Segmented
+            label={t('Напоминание')}
+            value={remindMode === 'off' ? 'off' : 'each'}
+            onChange={setRemind}
+            options={[
+              { value: 'off', label: t('Нет') },
+              { value: 'each', label: t('В каждое время') },
+            ]}
+          />
         ) : (
-        <div className="segmented hb-seg">
-          <button className={remindMode === 'off' ? 'active' : ''} onClick={() => up({ remindOff: true, remind: undefined })}>
-            {t('Нет')}
-          </button>
-          <button
-            className={remindMode === 'time' ? 'active' : ''}
-            disabled={!d.time}
-            title={d.time ? undefined : t('Сначала укажите время привычки')}
-            onClick={() => up({ remindOff: false, remind: undefined })}
-          >
-            {d.time ? t('В {time}', { time: d.time }) : t('Во время')}
-          </button>
-          <button className={remindMode === 'custom' ? 'active' : ''} onClick={() => up({ remindOff: false, remind: d.remind || (d.time ?? '09:00') })}>
-            {t('Своё время')}
-          </button>
-        </div>
+          <Segmented
+            label={t('Напоминание')}
+            value={remindMode as 'off' | 'time' | 'custom'}
+            onChange={setRemind}
+            options={[
+              { value: 'off', label: t('Нет') },
+              { value: 'time', label: d.time ? t('В {time}', { time: d.time }) : t('Во время'), disabled: !d.time, title: d.time ? undefined : t('Сначала укажите время привычки') },
+              { value: 'custom', label: t('Своё время') },
+            ]}
+          />
         )}
         {remindMode === 'custom' && (
-          <div className="hb-time-row">
-            <span className="hb-time">
-              <input type="time" className="pl-time" aria-label={t('Время напоминания')} value={d.remind ?? ''} onChange={(e) => up({ remind: e.target.value || undefined })} />
-            </span>
+          <div className="hb-times">
+            <TimeField label={t('Напомнить в')} value={d.remind} onChange={(v) => up({ remind: v })} />
           </div>
         )}
-        <div className="tiny faint hb-hint">
+        <div className="hgf-hint">
           {remindMode === 'off'
             ? t('Напоминаний не будет.')
             : remindMode === 'each'
@@ -714,37 +767,8 @@ export function HabitEditor({
                     ? t('Напомним в {time} в дни по графику, если привычка ещё не отмечена.', { time: d.remind || d.time || '' })
                     : t('Напомним в {time}, пока цель недели не выполнена, если привычка ещё не отмечена.', { time: d.remind || d.time || '' })}
         </div>
-
-        <div className="modal-actions hb-editor-actions">
-          {onDelete && (
-            <button className="btn btn-ghost btn-danger" onClick={onDelete}>
-              <Trash2 size={15} /> {t('Удалить')}
-            </button>
-          )}
-          <div className="grow" />
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={!canSave}>
-            {isNew ? t('Добавить') : t('Сохранить')}
-          </button>
-        </div>
       </div>
-    </div>
-  );
-}
-
-function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
-  return (
-    <span className="hb-stepper">
-      <button onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={t('Меньше')}>
-        <Minus size={16} />
-      </button>
-      <b>{value}</b>
-      <button onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={t('Больше')}>
-        <Plus size={16} />
-      </button>
-    </span>
+    </Sheet>
   );
 }
 
@@ -779,122 +803,121 @@ export function HabitsManager({
   const presets = HABIT_LIBRARY.filter((p) => cat === 'all' || p.cat === cat);
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal hb-modal hb-manager" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <div className="row">
-          <h2 className="grow">{t('Привычки')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X />
-          </button>
-        </div>
-        <div className="segmented hb-seg hb-tabs">
-          <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
-            {t('Мои')}{active.length ? ` · ${active.length}` : ''}
-          </button>
-          <button className={tab === 'library' ? 'active' : ''} onClick={() => setTab('library')}>
-            {t('Библиотека привычек')}
-          </button>
-        </div>
+    <Sheet
+      title={t('Привычки')}
+      size="tall"
+      width={520}
+      className="hb-sheet hb-manager"
+      onClose={onClose}
+      primary={tab === 'mine' ? { label: t('Новая привычка'), onClick: onCreate } : undefined}
+    >
+      <div className="hb-tabs">
+        <Segmented
+          label={t('Привычки')}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'mine', label: `${t('Мои')}${active.length ? ` · ${active.length}` : ''}` },
+            { value: 'library', label: t('Библиотека'), title: t('Библиотека привычек') },
+          ]}
+        />
+      </div>
 
-        {tab === 'mine' ? (
-          <>
-            {active.length === 0 ? (
-              <div className="hb-empty">
-                <div className="hb-empty-ic">🌱</div>
-                <div>{t('Пока нет привычек')}</div>
-                <div className="small faint">{t('Создайте свою или выберите готовую в библиотеке')}</div>
-                <button className="btn btn-sm" onClick={() => setTab('library')}>
-                  {t('Открыть библиотеку')}
-                </button>
-              </div>
-            ) : (
-              <div className="hb-list">
-                {active.map((h, i) => (
-                  <div key={h.id} className="hb-item-row">
-                    <button className="hb-item grow" style={{ '--hc': h.color } as CSSProperties} onClick={() => onEdit(h)}>
-                      <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
-                      <span className="grow hb-item-body">
-                        <span className="hb-item-name ellipsis">{h.name}</span>
-                        <span className="hb-item-meta ellipsis">
-                          {[freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
-                        </span>
-                      </span>
-                      {reminderTimeOf(h) && <Bell size={14} className="faint" />}
-                      <ChevronRight size={18} className="faint" />
-                    </button>
-                    {onReorder && active.length > 1 && (
-                      <span className="hb-order">
-                        <button className="icon-btn" disabled={i === 0} onClick={() => onReorder(moveHabitOrder(habits, h.id, -1))} aria-label={t('«{name}» выше', { name: h.name })}>
-                          <ChevronUp size={16} />
-                        </button>
-                        <button className="icon-btn" disabled={i === active.length - 1} onClick={() => onReorder(moveHabitOrder(habits, h.id, 1))} aria-label={t('«{name}» ниже', { name: h.name })}>
-                          <ChevronDown size={16} />
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            <button className="btn btn-primary btn-block hb-new" onClick={onCreate}>
-              <Plus size={16} /> {t('Новая привычка')}
-            </button>
-            {archived.length > 0 && (
-              <div className="hb-arch">
-                <button className="pl-habit-offbtn" onClick={() => setArchOpen((v) => !v)} aria-expanded={archOpen}>
-                  {archOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                  <Archive size={15} />
-                  <span className="grow">{t('Архив')}</span>
-                  <span className="pl-habit-gcount">{archived.length}</span>
-                </button>
-                {archOpen &&
-                  archived.map((h) => (
-                    <div key={h.id} className="hb-item hb-item-arch">
-                      <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
-                      <button className="grow hb-item-body hb-plain" onClick={() => onEdit(h)}>
-                        <span className="hb-item-name ellipsis">{h.name}</span>
-                        <span className="hb-item-meta">{t('история сохранена')}</span>
-                      </button>
-                      <button className="btn btn-sm" onClick={() => onRestore(h)}>
-                        <ArchiveRestore size={14} /> {t('Вернуть')}
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="hb-cats">
-              <button className={`chip${cat === 'all' ? ' active' : ''}`} onClick={() => setCat('all')}>
-                {t('Все')}
-              </button>
-              {HABIT_CATEGORIES.map((c) => (
-                <button key={c.id} className={`chip${cat === c.id ? ' active' : ''}`} onClick={() => setCat(c.id)}>
-                  {c.icon} {c.label}
-                </button>
-              ))}
+      {tab === 'mine' ? (
+        <>
+          {active.length === 0 ? (
+            <div className="hb-empty">
+              <div className="hb-empty-ic">🌱</div>
+              <div>{t('Пока нет привычек')}</div>
+              <div className="hb-empty-sub">{t('Создайте свою или выберите готовую в библиотеке')}</div>
+              <Button kind="secondary" onClick={() => setTab('library')}>
+                {t('Открыть библиотеку')}
+              </Button>
             </div>
-            <div className="hb-lib">
-              {(cat === 'all' ? HABIT_CATEGORIES : HABIT_CATEGORIES.filter((c) => c.id === cat)).map((c) => (
-                <div key={c.id} className="hb-lib-group">
-                  {cat === 'all' && (
-                    <div className="hb-lib-cat">
-                      {c.icon} {c.label}
-                    </div>
+          ) : (
+            <div className="hb-list">
+              {active.map((h, i) => (
+                <div key={h.id} className="hb-item-row">
+                  <button type="button" className="hb-item grow" style={{ '--hc': h.color } as CSSProperties} onClick={() => onEdit(h)}>
+                    <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
+                    <span className="grow hb-item-body">
+                      <span className="hb-item-name ellipsis">{h.name}</span>
+                      <span className="hb-item-meta ellipsis">
+                        {[freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    {reminderTimeOf(h) && <Bell size={14} className="faint" />}
+                    <ChevronRight size={18} className="faint" />
+                  </button>
+                  {onReorder && active.length > 1 && (
+                    <span className="hb-order">
+                      <button type="button" className="icon-btn" disabled={i === 0} onClick={() => onReorder(moveHabitOrder(habits, h.id, -1))} aria-label={t('«{name}» выше', { name: h.name })}>
+                        <ChevronUp size={18} />
+                      </button>
+                      <button type="button" className="icon-btn" disabled={i === active.length - 1} onClick={() => onReorder(moveHabitOrder(habits, h.id, 1))} aria-label={t('«{name}» ниже', { name: h.name })}>
+                        <ChevronDown size={18} />
+                      </button>
+                    </span>
                   )}
-                  {presets
-                    .filter((p) => p.cat === c.id)
-                    .map((p) => (
-                      <PresetRow key={p.name} p={p} added={names.has(p.name.toLowerCase())} onAdd={() => onAddPreset(habitFromPreset(p))} />
-                    ))}
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </div>
-    </div>
+          )}
+          {archived.length > 0 && (
+            <div className="hb-arch">
+              <button type="button" className="pl-habit-offbtn" onClick={() => setArchOpen((v) => !v)} aria-expanded={archOpen}>
+                {archOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <Archive size={15} />
+                <span className="grow">{t('Архив')}</span>
+                <span className="pl-habit-gcount">{archived.length}</span>
+              </button>
+              {archOpen &&
+                archived.map((h) => (
+                  <div key={h.id} className="hb-item hb-item-arch">
+                    <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
+                    <button type="button" className="grow hb-item-body hb-plain" onClick={() => onEdit(h)}>
+                      <span className="hb-item-name ellipsis">{h.name}</span>
+                      <span className="hb-item-meta">{t('история сохранена')}</span>
+                    </button>
+                    <Button kind="secondary" size="m" icon={<ArchiveRestore size={16} />} onClick={() => onRestore(h)}>
+                      {t('Вернуть')}
+                    </Button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <ChipRow label={t('Категории')}>
+            <Chip selected={cat === 'all'} onClick={() => setCat('all')}>
+              {t('Все')}
+            </Chip>
+            {HABIT_CATEGORIES.map((c) => (
+              <Chip key={c.id} selected={cat === c.id} icon={<span aria-hidden>{c.icon}</span>} onClick={() => setCat(c.id)}>
+                {c.label}
+              </Chip>
+            ))}
+          </ChipRow>
+          <div className="hb-lib">
+            {(cat === 'all' ? HABIT_CATEGORIES : HABIT_CATEGORIES.filter((c) => c.id === cat)).map((c) => (
+              <div key={c.id} className="hb-lib-group">
+                {cat === 'all' && (
+                  <div className="hb-lib-cat">
+                    {c.icon} {c.label}
+                  </div>
+                )}
+                {presets
+                  .filter((p) => p.cat === c.id)
+                  .map((p) => (
+                    <PresetRow key={p.name} p={p} added={names.has(p.name.toLowerCase())} onAdd={() => onAddPreset(habitFromPreset(p))} />
+                  ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -909,7 +932,7 @@ function PresetRow({ p, added, onAdd }: { p: HabitPreset; added: boolean; onAdd:
         <span className="hb-item-meta">{p.why}</span>
         <span className="hb-item-meta faint ellipsis">{meta}</span>
       </span>
-      <button className={`hb-add${added ? ' done' : ''}`} onClick={onAdd} disabled={added} aria-label={added ? t('Уже добавлена') : t('Добавить «{name}»', { name: p.name })}>
+      <button type="button" className={`hb-add${added ? ' done' : ''}`} onClick={onAdd} disabled={added} aria-label={added ? t('Уже добавлена') : t('Добавить «{name}»', { name: p.name })}>
         {added ? <Check size={18} strokeWidth={3} /> : <Plus size={18} />}
       </button>
     </div>

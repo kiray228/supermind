@@ -1,51 +1,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
-import { Bell, Check, CornerDownRight, ListChecks, Network, Pin, Repeat, Timer, AlignLeft, Undo2 } from 'lucide-react';
-import { PRIORITY_META, addDaysYmd, todayYmd } from '../../utils/mapTasks';
+import { Bell, CalendarDays, CalendarOff, Check, CheckSquare, Circle, CircleCheck, CornerDownRight, ListChecks, Network, Pin, PinOff, Repeat, SkipForward, Sun, Sunrise, Timer, AlignLeft, Trash2, Undo2 } from 'lucide-react';
+import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
 import { dayLabelInline, isOverdue, whenLabel, type TaskItem, type TaskList } from '../model';
 import { toast } from '../../store/appStore';
 import { moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
 import { mergeHandlers, useLongPressDrag, useSwipeActions } from '../../ui/gestures';
-import { startTouchDrag } from './touchDrag';
+import { liftRow, startTouchDrag } from './touchDrag';
 import { startSelect, toggleSelect, useBulk } from '../bulk';
 import { SwipeBg } from '../../ui/SwipeBg';
-import { DatePicker } from './DatePicker';
+import { WhenSheet } from './when/WhenSheet';
 import { t } from '../../i18n/index';
-import '../../ui/dialogs.css';
+import { Menu, MenuItem, MenuRow, MenuSep } from '../../ui/menu/Menu';
 import { hapticSuccess, hapticTick } from '../../ui/haptics';
 import { doneQueue, registerRow } from './doneMotion';
 import { hideSwipeHint, SwipeHint } from './SwipeHint';
+import { TaskCheck, Tick } from './TaskCheck';
 import './tasks.css';
 
+export { TaskCheck, Tick };
+
 const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
-
-/** Галочка выполненной задачи; draw — только что отметили, рисуется по линии */
-export function Tick({ draw }: { draw?: boolean }) {
-  return (
-    <svg className={`tkd-tick${draw ? ' draw' : ''}`} width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path pathLength={1} d="M5 12.6 10 17.5 19.5 7" />
-    </svg>
-  );
-}
-
-/** Кружок-чекбокс в цвете приоритета; completing — отметка ставится сейчас */
-export function TaskCheck({ task, completing, onToggle }: { task: Pick<TaskItem, 'done' | 'priority' | 'wontDo'>; completing?: boolean; onToggle: () => void }) {
-  const on = task.done || completing;
-  const color = task.priority ? PRIORITY_META[task.priority].color : undefined;
-  return (
-    <button
-      className={`tk-check${on ? ' on' : ''}${task.wontDo ? ' wont' : ''}`}
-      style={color ? ({ '--pc': color } as CSSProperties) : undefined}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      aria-label={on ? t('Отметить невыполненной') : t('Выполнить')}
-    >
-      {on && <Tick draw={completing} />}
-    </button>
-  );
-}
 
 /**
  * Жесты и меню задачи (строки списков, ежедневника и календаря): свайп вправо — выполнить (в корзине — вернуть),
@@ -103,13 +77,18 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
     hideSwipeHint();
     done();
   };
+  const swipeRemove = () => {
+    // подсказка исчезает вместе со строкой, одним движением списка
+    hideSwipeHint(true);
+    remove();
+  };
   // сенсорный экран: вправо — выполнить (в корзине — восстановить), влево — удалить; долгое нажатие — меню
   // долгое нажатие: отпустили — меню; повели — перетаскивание (если строку можно перетаскивать)
-  const swipe = useSwipeActions({ onDelete: remove, onRight: trashed ? () => restoreTask(task.id) : future ? undefined : swipeDone });
+  const swipe = useSwipeActions({ onDelete: swipeRemove, onRight: trashed ? () => restoreTask(task.id) : future ? undefined : swipeDone });
   const { wrap } = swipe;
   useEffect(() => registerRow(task.id, wrap), [task.id, wrap]);
   // строку сдвинули влево до «Удалить» — про свайп уже знают
-  const swiped = !!swipe.dx && !swipe.dragging && !trashed;
+  const swiped = swipe.dx < 0 && !swipe.dragging && !trashed;
   useEffect(() => {
     if (swiped) hideSwipeHint();
   }, [swiped]);
@@ -121,12 +100,11 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
           if (dragRow.current) startTouchDrag(task.id, dragRow.current, x, y);
         }
       : undefined,
+    (x, y) => (dragRow?.current ? liftRow(dragRow.current, x, y) : () => undefined),
   );
   const handlers = mergeHandlers(press, swipe.bind);
-  const act = (fn: () => void) => () => {
-    setMenu(false);
-    fn();
-  };
+  /** Сегодня / Завтра из меню: у будущего повтора переносится только он */
+  const moveTo = (date: string) => (repeating && future ? moveOccurrence(task.id, occ!, date) : updateTask(task.id, { date }));
 
   const bg = (
     <SwipeBg
@@ -140,83 +118,80 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
   );
   const overlays = (
     <>
-      {menu &&
-        createPortal(
-          // события листа не должны доходить до строки и списка (React пробрасывает их через портал)
-          <div
-            className="modal-backdrop dlg-as-backdrop"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              if (e.target === e.currentTarget) setMenu(false);
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => e.stopPropagation()}
-          >
-            <div className="dlg-as" role="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
-              <div className="dlg-as-group">
-                <div className="dlg-as-head">
-                  <div className="dlg-as-title">{task.title || t('Без названия')}</div>
-                </div>
-                {trashed ? (
-                  <>
-                    <button className="dlg-as-btn" onClick={act(() => restoreTask(task.id))}>
-                      {t('Восстановить')}
-                    </button>
-                    <button className="dlg-as-btn danger" onClick={act(remove)}>
-                      {t('Удалить навсегда')}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button className="dlg-as-btn" onClick={act(done)}>
-                      {task.done ? t('Отметить невыполненной') : t('Выполнить')}
-                    </button>
-                    {!task.done && occ !== tomorrow && (
-                      <button className="dlg-as-btn" onClick={act(() => (repeating && future ? moveOccurrence(task.id, occ!, tomorrow) : updateTask(task.id, { date: tomorrow })))}>
-                        {repeating && future ? t('Перенести этот повтор на завтра') : t('Перенести на завтра')}
-                      </button>
-                    )}
-                    <button className="dlg-as-btn" onClick={act(() => setPicking(true))}>
-                      {t('Выбрать дату')}
-                    </button>
-                    <button className="dlg-as-btn" onClick={act(() => updateTask(task.id, { pinned: !task.pinned }))}>
-                      {task.pinned ? t('Открепить') : t('Закрепить')}
-                    </button>
-                    {selectable && (
-                      <button className="dlg-as-btn" onClick={act(() => startSelect(task.id))}>
-                        {t('Выбрать несколько')}
-                      </button>
-                    )}
-                    {repeating ? (
-                      <>
-                        <button className="dlg-as-btn" onClick={act(remove)}>
-                          {t('Пропустить этот повтор')}
-                        </button>
-                        <button className="dlg-as-btn danger" onClick={act(removeAll)}>
-                          {t('Удалить все повторы')}
-                        </button>
-                      </>
-                    ) : (
-                      <button className="dlg-as-btn danger" onClick={act(remove)}>
-                        {t('Удалить')}
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-              <button className="dlg-as-btn dlg-as-cancel" autoFocus onClick={() => setMenu(false)}>
-                {t('Отмена')}
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {menu && (
+        <Menu title={task.title || t('Без названия')} label={t('Действия')} onClose={() => setMenu(false)}>
+          {trashed ? (
+            <>
+              <MenuItem icon={<Undo2 />} onClick={() => restoreTask(task.id)}>
+                {t('Восстановить')}
+              </MenuItem>
+              <MenuItem icon={<Trash2 />} danger onClick={remove}>
+                {t('Удалить навсегда')}
+              </MenuItem>
+            </>
+          ) : (
+            <>
+              {!task.done && (
+                <MenuRow label={t('Дата')}>
+                  <MenuItem icon={<Sun />} checked={occ === today} onClick={() => moveTo(today)}>
+                    {t('Сегодня')}
+                  </MenuItem>
+                  <MenuItem icon={<Sunrise />} checked={occ === tomorrow} onClick={() => moveTo(tomorrow)}>
+                    {t('Завтра')}
+                  </MenuItem>
+                  {!repeating && (
+                    <MenuItem icon={<CalendarOff />} checked={!task.date} onClick={() => updateTask(task.id, { date: undefined })}>
+                      {t('Без даты')}
+                    </MenuItem>
+                  )}
+                  <MenuItem icon={<CalendarDays />} onClick={() => setPicking(true)}>
+                    {t('Дата…')}
+                  </MenuItem>
+                </MenuRow>
+              )}
+              <MenuItem icon={task.done ? <Circle /> : <CircleCheck />} onClick={done}>
+                {task.done ? t('Отметить невыполненной') : t('Выполнить')}
+              </MenuItem>
+              {task.done && (
+                <MenuItem icon={<CalendarDays />} onClick={() => setPicking(true)}>
+                  {t('Выбрать дату')}
+                </MenuItem>
+              )}
+              <MenuItem icon={task.pinned ? <PinOff /> : <Pin />} onClick={() => updateTask(task.id, { pinned: !task.pinned })}>
+                {task.pinned ? t('Открепить') : t('Закрепить')}
+              </MenuItem>
+              {selectable && (
+                <MenuItem icon={<CheckSquare />} onClick={() => startSelect(task.id)}>
+                  {t('Выбрать несколько')}
+                </MenuItem>
+              )}
+              <MenuSep />
+              {repeating ? (
+                <>
+                  <MenuItem icon={<SkipForward />} onClick={remove}>
+                    {t('Пропустить этот повтор')}
+                  </MenuItem>
+                  <MenuItem icon={<Trash2 />} danger onClick={removeAll}>
+                    {t('Удалить все повторы')}
+                  </MenuItem>
+                </>
+              ) : (
+                <MenuItem icon={<Trash2 />} danger onClick={remove}>
+                  {t('Удалить')}
+                </MenuItem>
+              )}
+            </>
+          )}
+        </Menu>
+      )}
       {picking && (
-        <DatePicker
+        <WhenSheet
           value={repeating && future ? { ...task, date: occ, repeat: undefined } : task}
+          dated={repeating && future}
+          exclude={task.id}
           onClose={() => setPicking(false)}
-          onDone={(v) => {
-            setPicking(false);
+          onDone={(v, changed) => {
+            if (!changed.length) return;
             // будущий повтор — переносится только он (отдельной задачей), серия остаётся
             if (repeating && future) {
               if (!v.date) return;
@@ -287,7 +262,7 @@ export function TaskRow({
 
   return (
     <>
-      <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}`}>
+      <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>
         {bg}
         <div
           ref={rowRef}

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
-import { BookOpenText, GraduationCap, Loader2, RotateCcw, Save, Square, X } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
+import { BookOpenText, GraduationCap, Loader2, RotateCcw, Save, Square } from 'lucide-react';
 import { toast } from '../../store/appStore';
 import { closeDigest, digestCards, runDigest, saveDigest, stopDigest, useDigest } from '../digest';
 import { openCardsReview } from '../cards';
@@ -23,10 +23,6 @@ export function TopicDigest() {
   const [saving, setSaving] = useState(false);
   const [carding, setCarding] = useState(false);
 
-  useEffect(() => {
-    if (!st.open) return;
-    return onBack(() => (closeDigest(), true));
-  }, [st.open]);
 
   if (!st.open) return null;
   const busy = st.state === 'collect' || st.state === 'write';
@@ -64,16 +60,38 @@ export function TopicDigest() {
     }
   };
 
-  return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && closeDigest()}>
-      <div className="modal nt-ask nt-digest" role="dialog" aria-label={t('Конспект темы «{topic}»', { topic: st.topic })}>
-        <div className="nt-ask-head">
-          <BookOpenText size={19} className="nt-ask-logo" />
-          <h2 className="grow ellipsis">{t('Конспект: {topic}', { topic: st.topic })}</h2>
-          <button className="icon-btn" onClick={closeDigest} aria-label={t('Закрыть')}>
-            <X size={20} />
+  const FOOT = (
+    <div className="nt-digest-actions">
+      {busy ? (
+        <button className="nt-ai-btn" onClick={stopDigest}>
+          <Square size={14} /> {t('Остановить')}
+        </button>
+      ) : (
+        <>
+          <button className="nt-ai-btn nt-digest-save" disabled={st.state !== 'done' || saving} onClick={() => void save()}>
+            {saving ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {t('Сохранить заметкой')}
           </button>
-        </div>
+          <button className="nt-ai-btn" disabled={st.state !== 'done' || carding || saving} onClick={() => void cards()} title={t('ИИ сделает карточки для повторения по конспекту')}>
+            {carding ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />} {t('Карточки')}
+          </button>
+          <button className="nt-ai-undo" onClick={() => void runDigest()}>
+            <RotateCcw size={14} /> {t('Заново')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <Sheet
+      title={t('Конспект: {topic}', { topic: st.topic })}
+      onClose={closeDigest}
+      className="nt-ask nt-digest"
+      width={680}
+      size="tall"
+      lead={<BookOpenText size={19} className="nt-ask-logo" aria-hidden="true" />}
+      foot={FOOT}
+    >
         <div className="nt-ask-body">
           {st.sources.length > 0 && (
             <div className="nt-ask-sources">
@@ -111,26 +129,6 @@ export function TopicDigest() {
           {st.state === 'done' && st.text && <ReportAI text={st.text} where={`Конспект темы «${st.topic}»`} />}
           {st.state === 'error' && <div className="nt-ask-error">{st.error}</div>}
         </div>
-        <div className="nt-digest-actions">
-          {busy ? (
-            <button className="nt-ai-btn" onClick={stopDigest}>
-              <Square size={14} /> {t('Остановить')}
-            </button>
-          ) : (
-            <>
-              <button className="nt-ai-btn nt-digest-save" disabled={st.state !== 'done' || saving} onClick={() => void save()}>
-                {saving ? <Loader2 size={15} className="spin" /> : <Save size={15} />} {t('Сохранить заметкой')}
-              </button>
-              <button className="nt-ai-btn" disabled={st.state !== 'done' || carding || saving} onClick={() => void cards()} title={t('ИИ сделает карточки для повторения по конспекту')}>
-                {carding ? <Loader2 size={15} className="spin" /> : <GraduationCap size={15} />} {t('Карточки')}
-              </button>
-              <button className="nt-ai-undo" onClick={() => void runDigest()}>
-                <RotateCcw size={14} /> {t('Заново')}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

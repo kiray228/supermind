@@ -197,7 +197,7 @@ export function BriefingCard({ hasKey, onCollapse }: { hasKey: boolean; onCollap
             {b.top.length === 0 ? (
               <div className="as-empty-row">
                 <span className="faint small">{t('На сегодня задач нет — самое время выбрать главное.')}</span>
-                <button className="btn btn-sm" onClick={() => openQuickAdd({ date: b.today })}>
+                <button className="btn btn-sm" onClick={() => openQuickAdd({ hintDate: b.today })}>
                   <Plus size={15} /> {t('Задача')}
                 </button>
               </div>

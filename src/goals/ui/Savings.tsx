@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { ArrowsLeftRight, Check, CheckCircle, Plus, Warning } from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle, Plus, Warning } from '@phosphor-icons/react';
 import { toast } from '../../store/appStore';
 import { todayYmd } from '../../utils/mapTasks';
 import { CURRENCIES, curSymbol, dateShort, fmtMoney, fmtNum, groupDigits, parseMoneyInput, r2, sortedAccounts, sortTx, toMain } from '../../finance/model';
@@ -22,6 +21,11 @@ import type { Goal, GoalSavings } from '../model';
 import { depositToSavings, setGoalStatus } from '../store';
 import { Sheet } from './parts';
 import { t } from '../../i18n/index';
+import { Chip } from '../../ui/kit/Chip';
+import { Choice } from '../../ui/kit/Choice';
+import { Field } from '../../ui/kit/Field';
+import { Tiles } from '../../ui/kit/Tiles';
+import { FormLabel, SwitchLine } from '../../habits/sheetParts';
 
 // ================= Карточка цели: блок копилки =================
 
@@ -100,22 +104,8 @@ export function SavingsBlock({ goal, onEdit }: { goal: Goal; onEdit: () => void 
           })}
         </div>
       )}
-      {deposit && (
-        <Portal>
-          <DepositSheet goal={goal} onClose={() => setDeposit(false)} />
-        </Portal>
-      )}
+      {deposit && <DepositSheet goal={goal} onClose={() => setDeposit(false)} />}
     </div>
-  );
-}
-
-/** Окно поверх всего: вне карточки и вне строки списка (клики не открывают цель) */
-function Portal({ children }: { children: ReactNode }) {
-  return createPortal(
-    <div className="gl-sv-portal" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {children}
-    </div>,
-    document.body,
   );
 }
 
@@ -154,22 +144,15 @@ export function SavingsCardRow({ goal }: { goal: Goal }) {
           <Plus size={13} weight="bold" /> {t('Пополнить')}
         </button>
       )}
-      {deposit && (
-        <Portal>
-          <DepositSheet goal={goal} onClose={() => setDeposit(false)} />
-        </Portal>
-      )}
+      {/* окно в портале и не пропускает нажатия к строке: цель под ним не откроется */}
+      {deposit && <DepositSheet goal={goal} onClose={() => setDeposit(false)} />}
     </span>
   );
 }
 
 /** Окно «Пополнить» поверх всего (меню строки цели в списке) */
 export function DepositPortal({ goal, onClose }: { goal: Goal; onClose: () => void }) {
-  return (
-    <Portal>
-      <DepositSheet goal={goal} onClose={onClose} />
-    </Portal>
-  );
+  return <DepositSheet goal={goal} onClose={onClose} />;
 }
 
 // ================= Пополнение =================
@@ -206,78 +189,74 @@ function DepositSheet({ goal, onClose }: { goal: Goal; onClose: () => void }) {
     if (depositToSavings(goal.id, from.id, v, tv)) onClose();
   };
 
+  const accTile = (a: (typeof sources)[number]) => ({ id: a.id, label: a.name, count: fmtMoney(accountBalance(fin, a.id), a.currency), color: a.color, icon: <span aria-hidden>{a.emoji}</span> });
+
   return (
-    <Sheet onClose={onClose} title={t('Пополнить копилку')} className="gl-sv-sheet">
+    <Sheet
+      onClose={onClose}
+      title={t('Пополнить копилку')}
+      className="gl-sv-sheet"
+      width={480}
+      dirty={!!amount.trim()}
+      onSave={save}
+      primary={{ label: v > 0 && from ? t('Перевести {amount}', { amount: fmtMoney(v, from.currency) }) : t('Пополнить'), onClick: save, disabled: !sources.length || !(v > 0) }}
+    >
       <div className="gl-sv-to">
         <span className="gl-sv-to-emoji">{target.emoji}</span>
         <div className="grow">
           <div className="ellipsis">
             <b>{target.name}</b>
           </div>
-          <div className="tiny muted">
+          <div className="gl-sv-to-sub">
             {goal.emoji} {goal.title} · {savingsLine(s)}
           </div>
         </div>
       </div>
 
-      <label className="label">{t('Сумма, {cur}', { cur: curSymbol(from?.currency ?? target.currency) })}</label>
       <div className="gl-sv-amount">
-        <input
-          className="input"
+        <Field
+          label={t('Сумма, {cur}', { cur: curSymbol(from?.currency ?? target.currency) })}
           inputMode="decimal"
           enterKeyHint="done"
           placeholder={t('4 500 или 4,5к')}
           value={amount}
           autoFocus
-          onChange={(e) => setAmount(groupDigits(e.target.value))}
+          onChange={(x) => setAmount(groupDigits(x))}
           onKeyDown={(e) => e.key === 'Enter' && save()}
         />
-        <button type="button" className="btn gl-sv-000" onClick={() => setAmount((a) => (a.trim() ? a.trim() + '000' : a))} aria-label={t('Добавить три нуля')}>
+        <button type="button" className="gl-sv-000" onClick={() => setAmount((a) => (a.trim() ? a.trim() + '000' : a))} aria-label={t('Добавить три нуля')}>
           000
         </button>
       </div>
       {quick.length > 0 && !cross && (
-        <div className="gl-chips gl-sv-chips">
+        <div className="hgf-chips gl-sv-chips">
           {quick.map((x) => (
-            <button key={x} type="button" className="chip" onClick={() => setAmount(fmtNum(x))}>
+            <Chip key={x} onClick={() => setAmount(fmtNum(x))}>
               {fmtMoney(x, target.currency)}
               {x === s.left ? t(' · всё') : t(' · по плану')}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
 
-      <label className="label">{t('Откуда')}</label>
+      <FormLabel>{t('Откуда')}</FormLabel>
       {sources.length === 0 ? (
-        <div className="small muted">{t('Нет других счетов — добавьте счёт в разделе «Финансы».')}</div>
+        <div className="hgf-hint">{t('Нет других счетов — добавьте счёт в разделе «Финансы».')}</div>
       ) : (
-        <div className="gl-sv-list">
-          {sources.map((a) => (
-            <button key={a.id} type="button" className={'gl-sv-row' + (a.id === fromId ? ' active' : '')} onClick={() => setFromId(a.id)}>
-              <span className="gl-sv-row-emoji">{a.emoji}</span>
-              <span className="grow ellipsis">{a.name}</span>
-              <span className="tiny muted">{fmtMoney(accountBalance(fin, a.id), a.currency)}</span>
-              {a.id === fromId && <Check size={16} weight="bold" className="gl-sv-check" />}
-            </button>
-          ))}
-        </div>
+        <Tiles label={t('Откуда')} value={fromId} onChange={setFromId} items={sources.map(accTile)} />
       )}
 
       {cross && (
-        <>
-          <label className="label">{t('Зачислено в копилку, {cur}', { cur: curSymbol(target.currency) })}</label>
-          <input className="input" inputMode="decimal" placeholder={est ? fmtNum(est) : '0'} value={toAmount} onChange={(e) => setToAmount(groupDigits(e.target.value))} />
-        </>
+        <div className="gl-sv-cross">
+          <Field
+            label={t('Зачислено в копилку, {cur}', { cur: curSymbol(target.currency) })}
+            inputMode="decimal"
+            placeholder={est ? fmtNum(est) : '0'}
+            value={toAmount}
+            onChange={(x) => setToAmount(groupDigits(x))}
+          />
+        </div>
       )}
-
-      <div className="modal-actions">
-        <button className="btn btn-ghost" onClick={onClose}>
-          {t('Отмена')}
-        </button>
-        <button className="btn btn-primary" onClick={save} disabled={!sources.length}>
-          <ArrowsLeftRight size={16} /> {v > 0 && from ? t('Перевести {amount}', { amount: fmtMoney(v, from.currency) }) : t('Пополнить')}
-        </button>
-      </div>
     </Sheet>
   );
 }
@@ -306,55 +285,44 @@ export function SavingsFields({ draft, onChange, prev, deadline, title }: { draf
   const pace = acc ? savingsPace30(fin, acc.id, cur) : 0;
   const hint = preview ? savingsHint(preview, deadline || undefined, pace) : null;
 
+  const NEW = NEW_SAVINGS_ACCOUNT;
   return (
     <div className="gl-sv-fields">
-      <label className="label">{t('Счёт-копилка')}</label>
-      <div className="gl-sv-list">
-        {accounts.map((a) => (
-          <button key={a.id} type="button" className={'gl-sv-row' + (a.id === draft.accountId ? ' active' : '')} onClick={() => set({ accountId: a.id })}>
-            <span className="gl-sv-row-emoji">{a.emoji}</span>
-            <span className="grow ellipsis">{a.name}</span>
-            <span className="tiny muted">{fmtMoney(accountBalance(fin, a.id), a.currency)}</span>
-            {a.id === draft.accountId && <Check size={16} weight="bold" className="gl-sv-check" />}
-          </button>
-        ))}
-        <button type="button" className={'gl-sv-row' + (isNew ? ' active' : '')} onClick={() => set({ accountId: NEW_SAVINGS_ACCOUNT })}>
-          <span className="gl-sv-row-emoji">🐷</span>
-          <span className="grow ellipsis">{t('Создать новый счёт-копилку')}</span>
-          {isNew && <Check size={16} weight="bold" className="gl-sv-check" />}
-        </button>
-      </div>
+      <FormLabel>{t('Счёт-копилка')}</FormLabel>
+      <Tiles
+        label={t('Счёт-копилка')}
+        value={draft.accountId}
+        onChange={(id) => set({ accountId: id })}
+        items={[
+          ...accounts.map((a) => ({ id: a.id, label: a.name, count: fmtMoney(accountBalance(fin, a.id), a.currency), color: a.color, icon: <span aria-hidden>{a.emoji}</span> })),
+          { id: NEW, label: t('Создать новый счёт-копилку'), icon: <span aria-hidden>🐷</span> },
+        ]}
+      />
       {isNew && (
-        <div className="gl-grid2">
-          <div>
-            <label className="label">{t('Название счёта')}</label>
-            <input className="input" value={draft.newName} placeholder={defaultSavingsName(title)} maxLength={60} onChange={(e) => set({ newName: e.target.value })} />
-          </div>
-          <div>
-            <label className="label">{t('Валюта')}</label>
-            <select className="select" value={draft.newCurrency || fin.prefs.mainCurrency} onChange={(e) => set({ newCurrency: e.target.value })}>
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.symbol} {c.code}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="hgf-cells gl-sv-new">
+          <Field label={t('Название счёта')} value={draft.newName} placeholder={defaultSavingsName(title)} maxLength={60} onChange={(v) => set({ newName: v })} />
+          <Choice
+            label={t('Валюта')}
+            title={t('Валюта')}
+            value={draft.newCurrency || fin.prefs.mainCurrency}
+            onChange={(v) => set({ newCurrency: v })}
+            options={CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} ${c.code}` }))}
+          />
         </div>
       )}
-      <label className="label">{t('Сколько накопить, {cur}', { cur: curSymbol(cur) })}</label>
-      <input className="input" inputMode="decimal" placeholder={t('Например, 200 000 или 200к')} value={draft.amount} onChange={(e) => set({ amount: groupDigits(e.target.value) })} />
+      <div className="gl-sv-goal">
+        <Field label={t('Сколько накопить, {cur}', { cur: curSymbol(cur) })} inputMode="decimal" placeholder={t('Например, 200 000 или 200к')} value={draft.amount} onChange={(v) => set({ amount: groupDigits(v) })} />
+      </div>
       {acc && bal > 0 && (
-        <label className="row gl-sv-check-row">
-          <input type="checkbox" checked={draft.countExisting} onChange={(e) => set({ countExisting: e.target.checked })} />
-          <span>
-            {t('Засчитать то, что уже лежит на счёте ({amount})', { amount: fmtMoney(bal, acc.currency) })}
-            {!draft.countExisting && <span className="tiny muted">{t(' — прогресс начнётся с нуля, считаются только новые пополнения')}</span>}
-          </span>
-        </label>
+        <SwitchLine
+          label={t('Засчитать то, что уже лежит на счёте ({amount})', { amount: fmtMoney(bal, acc.currency) })}
+          sub={!draft.countExisting ? t(' — прогресс начнётся с нуля, считаются только новые пополнения').replace(/^ — /, '') : undefined}
+          checked={draft.countExisting}
+          onChange={(v) => set({ countExisting: v })}
+        />
       )}
       {hint && hint.kind !== 'idle' && <SavingsHintBox hint={hint} />}
-      <div className="tiny faint">{t('Откладывайте переводом на этот счёт в «Финансах» или кнопкой «Пополнить» — прогресс посчитается сам.')}</div>
+      <div className="hgf-hint">{t('Откладывайте переводом на этот счёт в «Финансах» или кнопкой «Пополнить» — прогресс посчитается сам.')}</div>
     </div>
   );
 }

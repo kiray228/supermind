@@ -5,7 +5,8 @@ import { toast } from '../../store/appStore';
 import { categoryMap, curSymbol, dateShort, fmtMoney, sortedAccounts, type FinanceData } from '../model';
 import { buildImport, detectDelimiter, dropPreamble, guessColumns, looksLikeHeader, parseCsv, type ColumnMap } from '../csv';
 import { addTransactions, removeTransactions } from '../store';
-import { Sheet } from './common';
+import { Sheet, SwitchLine } from './common';
+import { Choice } from '../../ui/kit/Choice';
 import { t, tn } from '../../i18n/index';
 
 interface Loaded {
@@ -66,22 +67,20 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
         ? t('Импортировано операций: {n}, пропущено дубликатов: {dup}', { n: ids.length, dup: preview.duplicates })
         : t('Импортировано операций: {n}', { n: ids.length }),
       {
-      label: t('Отменить'),
+      label: t('Вернуть'),
       run: () => removeTransactions(ids),
       },
     );
     onClose();
   };
 
-  const colSelect = (key: keyof ColumnMap, optional = false) => (
-    <select className="select" value={map[key]} onChange={(e) => setMap({ ...map, [key]: Number(e.target.value) })}>
-      {optional && <option value={-1}>{t('— нет —')}</option>}
-      {Array.from({ length: width }, (_, i) => (
-        <option key={i} value={i}>
-          {colName(i)}
-        </option>
-      ))}
-    </select>
+  const colSelect = (key: keyof ColumnMap, label: string, optional = false) => (
+    <Choice
+      label={label}
+      value={String(map[key])}
+      onChange={(v) => setMap({ ...map, [key]: Number(v) })}
+      options={[...(optional ? [{ value: '-1', label: t('— нет —') }] : []), ...Array.from({ length: width }, (_, i) => ({ value: String(i), label: colName(i) }))]}
+    />
   );
 
   return (
@@ -89,72 +88,40 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
       title={t('Импорт из CSV')}
       onClose={onClose}
       className="fn-import"
-      actions={
-        <>
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" disabled={!preview?.items.length} onClick={run}>
-            {t('Импортировать')}{preview?.items.length ? ` (${preview.items.length})` : ''}
-          </button>
-        </>
+      width={640}
+      size={file ? 'tall' : undefined}
+      primary={
+        file
+          ? { label: t('Импортировать') + (preview?.items.length ? ` (${preview.items.length})` : ''), onClick: run, disabled: !preview?.items.length }
+          : { label: t('Выбрать файл'), onClick: () => void choose() }
       }
     >
       {!file ? (
         <div className="fn-import-start">
+          <FileArrowUp size={40} className="fn-import-ic" aria-hidden="true" />
           <p className="small muted">
             {t('Выгрузите выписку из банка в формате CSV и выберите файл. Нужны столбцы с датой и суммой (отрицательная сумма — расход). Категории подберутся автоматически по описанию.')}
           </p>
-          <button className="btn btn-primary" onClick={() => void choose()}>
-            <FileArrowUp size={16} /> {t('Выбрать файл')}
-          </button>
         </div>
       ) : (
-        <>
-          <div className="row small">
+        <div className="fn-form-stack">
+          <div className="fn-import-file">
             <span className="grow ellipsis muted">
               {file.name} · {file.rows.length} {tn(file.rows.length, 'строка', 'строки', 'строк')} · {t('разделитель «{d}»', { d: file.delim === '\t' ? 'Tab' : file.delim })}
             </span>
-            <button className="btn btn-sm btn-ghost" onClick={() => void choose()}>
+            <button type="button" className="fn-link fn-link-44" onClick={() => void choose()}>
               {t('Другой файл')}
             </button>
           </div>
-          <label className="row fn-check">
-            <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
-            <span>{t('Первая строка — заголовки')}</span>
-          </label>
+          <SwitchLine title={t('Первая строка — заголовки')} checked={hasHeader} onChange={setHasHeader} />
           <div className="fn-grid2">
-            <div>
-              <label className="label">{t('Дата')}</label>
-              {colSelect('date')}
-            </div>
-            <div>
-              <label className="label">{t('Сумма')}</label>
-              {colSelect('amount')}
-            </div>
-            <div>
-              <label className="label">{t('Описание')}</label>
-              {colSelect('description', true)}
-            </div>
-            <div>
-              <label className="label">{t('Категория (необязательно)')}</label>
-              {colSelect('category', true)}
-            </div>
-            <div>
-              <label className="label">{t('На счёт')}</label>
-              <select className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.emoji} {a.name} ({curSymbol(a.currency)})
-                  </option>
-                ))}
-              </select>
-            </div>
+            {colSelect('date', t('Дата'))}
+            {colSelect('amount', t('Сумма'))}
+            {colSelect('description', t('Описание'), true)}
+            {colSelect('category', t('Категория (необязательно)'), true)}
           </div>
-          <label className="row fn-check">
-            <input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} />
-            <span>{t('Расходы в файле — положительные числа (поменять знак)')}</span>
-          </label>
+          <Choice label={t('На счёт')} value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}`, hint: curSymbol(a.currency) }))} />
+          <SwitchLine title={t('Расходы в файле — положительные числа (поменять знак)')} checked={invert} onChange={setInvert} />
 
           {preview && (
             <>
@@ -182,7 +149,7 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
               </div>
             </>
           )}
-        </>
+        </div>
       )}
     </Sheet>
   );

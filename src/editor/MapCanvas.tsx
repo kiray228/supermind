@@ -12,6 +12,8 @@ import { primeKeyboard } from '../ui/keyboard';
 import { haptic, isTouchUI, keyboardInset, useKeyboardInset, visibleViewport } from './touch';
 import { t } from '../i18n/index';
 import { hapticSelect } from '../ui/haptics';
+import { motionLevel } from '../ui/motion/motion';
+import { clampZoom, looksLikeMouse, PAD_HOLD_MS, wheelPixels, wheelZoomFactor } from './wheel';
 
 const viewTransform = (v: View) => `translate(${v.x},${v.y}) scale(${v.k})`;
 
@@ -261,15 +263,60 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     [lay],
   );
 
-  const zoomAt = (f: number, cx?: number, cy?: number, animate = false) => {
-    const el = wrapRef.current!;
+  /** вид с масштабом k, при котором точка экрана (px, py) остаётся на месте */
+  const zoomAround = (k: number, px: number, py: number): View => {
     const v = viewRef.current;
-    const k = Math.max(0.08, Math.min(4, v.k * f));
-    const px = cx ?? el.clientWidth / 2;
-    const py = cy ?? el.clientHeight / 2;
     const wx = (px - v.x) / v.k;
     const wy = (py - v.y) / v.k;
-    animateTo({ k, x: px - wx * k, y: py - wy * k }, animate);
+    return { k, x: px - wx * k, y: py - wy * k };
+  };
+  const zoomAt = (f: number, cx?: number, cy?: number, animate = false) => {
+    const el = wrapRef.current!;
+    const k = clampZoom(viewRef.current.k * f);
+    animateTo(zoomAround(k, cx ?? el.clientWidth / 2, cy ?? el.clientHeight / 2), animate);
+  };
+
+  /**
+   * Колесо мыши: плавный масштаб вокруг курсора. Щелчки копятся в цели, вид догоняет её
+   * за ~0,2 с; если карту тем временем сдвинули иначе (палец, «Вписать»), догонялка сдаётся.
+   */
+  const wheelZoom = useRef({ k: 1, px: 0, py: 0, raf: 0, last: 0, view: null as View | null });
+  const stopWheelZoom = () => {
+    const w = wheelZoom.current;
+    if (w.raf) cancelAnimationFrame(w.raf);
+    w.raf = 0;
+    w.view = null;
+  };
+  const wheelZoomBy = (f: number, px: number, py: number) => {
+    const w = wheelZoom.current;
+    const v = viewRef.current;
+    const running = !!w.raf && w.view === v;
+    w.k = clampZoom((running ? w.k : v.k) * f);
+    w.px = px;
+    w.py = py;
+    interacted.current = true;
+    flashZoom();
+    if (running) return;
+    stopWheelZoom();
+    stopAnimation();
+    stopInertia();
+    if (motionLevel() === 'reduced') return applyView(zoomAround(w.k, px, py));
+    w.view = v;
+    w.last = 0;
+    const step = (now: number) => {
+      const cur = viewRef.current;
+      if (cur !== w.view) return stopWheelZoom();
+      const dt = w.last ? Math.min(64, now - w.last) : 16;
+      w.last = now;
+      const gap = Math.log(w.k / cur.k);
+      const done = Math.abs(gap) < 0.002;
+      const nv = zoomAround(done ? w.k : cur.k * Math.exp(gap * (1 - Math.exp(-dt / 70))), w.px, w.py);
+      applyView(nv);
+      if (done) return stopWheelZoom();
+      w.view = nv;
+      w.raf = requestAnimationFrame(step);
+    };
+    w.raf = requestAnimationFrame(step);
   };
 
   useImperativeHandle(ref, () => ({
@@ -431,18 +478,36 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection]);
 
-  // колесо: прокрутка = панорама, ctrl/pinch = зум
+  // колесо мыши (и Ctrl+колесо) — масштаб вокруг курсора, Shift+колесо — вбок;
+  // тачпад: два пальца двигают карту, щипок масштабирует
   useEffect(() => {
     const el = wrapRef.current!;
+    const wz = wheelZoom.current;
+    /** когда последний раз видели признаки тачпада: его разгон не должен стать масштабом */
+    let padAt = -Infinity;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       interacted.current = true;
       const r = el.getBoundingClientRect();
+      const px = e.clientX - r.left;
+      const py = e.clientY - r.top;
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? el.clientHeight : 1;
+      const v = viewRef.current;
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        stopWheelZoom();
+        applyView({ ...v, x: v.x - (e.deltaX || e.deltaY) * unit });
+        return;
+      }
+      const now = performance.now();
+      const mouseLike = looksLikeMouse(e);
+      if (!mouseLike) padAt = now;
+      if (mouseLike && now - padAt > PAD_HOLD_MS) return wheelZoomBy(wheelZoomFactor(wheelPixels(e)), px, py);
+      stopWheelZoom();
       if (e.ctrlKey || e.metaKey) {
-        zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+        zoomAt(Math.exp(-e.deltaY * unit * 0.01), px, py);
+        flashZoom();
       } else {
-        const v = viewRef.current;
-        applyView({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY });
+        applyView({ ...v, x: v.x - e.deltaX * unit, y: v.y - e.deltaY * unit });
       }
     };
     // Safari: щипок не должен масштабировать страницу — только карту
@@ -457,6 +522,8 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     el.addEventListener('gestureend', onGesture);
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
+      if (wz.raf) cancelAnimationFrame(wz.raf);
+      wz.raf = 0;
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('gesturestart', onGesture);
       el.removeEventListener('gesturechange', onGesture);

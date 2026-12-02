@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArrowRight, CaretRight } from '@phosphor-icons/react';
 import { deadlineInfo, goalProgress, nextStep, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
-import { deleteGoal, openGoal, setGoalStatus } from '../store';
+import { openGoal, setGoalStatus } from '../store';
+import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { savingsInfo } from '../savings';
 import { areaColor, ProgressBar, ProgressRing } from './parts';
 import { DepositPortal, SavingsCardRow } from './Savings';
@@ -13,15 +14,17 @@ import { SwipeBg } from '../../ui/SwipeBg';
 import { t } from '../../i18n/index';
 
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
- *  Свайп влево — удалить (с «Отменить»), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
+ *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
 export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; area?: LifeArea; look: TaskLookup; today: string; hidePeriod?: boolean }) {
   const savings = goal.mode === 'savings';
   // копилка считается по остатку счёта — перерисовываемся при изменении финансов
   const fin = useFinance((s) => (savings ? s.data : null));
   const [menu, setMenu] = useState(false);
   const [deposit, setDeposit] = useState(false);
+  const [ask, setAsk] = useState(false);
   const press = useLongPress(() => setMenu(true));
-  const swipe = useSwipeActions({ onDelete: () => deleteGoal(goal.id) });
+  // строка вернётся на место сама, если в вопросе ответили «Оставить»
+  const swipe = useSwipeActions({ onDelete: () => setAsk(true) });
   const pct = goalProgress(goal, look);
   const dl = deadlineInfo(goal, today);
   const next = savings ? null : nextStep(goal, look);
@@ -36,7 +39,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
     ...(st === 'active' ? [{ label: t('Отложить'), run: () => setGoalStatus(goal.id, 'paused') }] : []),
     ...(st === 'paused' || st === 'archived' ? [{ label: st === 'paused' ? t('Возобновить') : t('Вернуть из архива'), run: () => setGoalStatus(goal.id, 'active') }] : []),
     ...(st !== 'archived' ? [{ label: t('В архив'), run: () => setGoalStatus(goal.id, 'archived') }] : []),
-    { label: t('Удалить'), danger: true, run: () => deleteGoal(goal.id) },
+    { label: t('Удалить'), danger: true, run: () => setAsk(true) },
   ];
   return (
     <>
@@ -98,6 +101,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
       </div>
       {menu && <ActionSheet title={`${goal.emoji || '🎯'} ${goal.title || t('Без названия')}`} items={items} onClose={() => setMenu(false)} />}
       {deposit && <DepositPortal goal={goal} onClose={() => setDeposit(false)} />}
+      {ask && <GoalDeleteAsk goal={goal} onClose={() => setAsk(false)} />}
     </>
   );
 }

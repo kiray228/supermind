@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import { PencilSimple, Plus, Target } from '@phosphor-icons/react';
 import { toast } from '../../store/appStore';
 import { t } from '../../i18n/index';
@@ -21,7 +21,8 @@ import {
   fmtInputNum
 } from '../model';
 import { setBudget } from '../store';
-import { AmountInput, CatIcon, Money, Progress, Sheet, Stepper, useToday } from './common';
+import { CatIcon, DangerLine, Money, MoneyField, Progress, Sheet, Stepper, useToday } from './common';
+import { Tiles } from '../../ui/kit/Tiles';
 import { showOps } from './state';
 import { RateWarning } from './RateWarning';
 
@@ -167,6 +168,7 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
   // в режиме выбора категории без выбранной категории — не общий бюджет (иначе «Убрать» удалит его)
   const existing = isTotal ? data.budgets.find((b) => !b.categoryId) : catId ? data.budgets.find((b) => b.categoryId === catId) : undefined;
   const [val, setVal] = useState(existing ? fmtInputNum(existing.limit) : '');
+  const [start] = useState(val);
   const main = data.prefs.mainCurrency;
   const free = sortedCategories(data, 'expense').filter((c) => c.id === catId || !data.budgets.some((b) => b.categoryId === c.id));
   const cat = data.categories.find((c) => c.id === catId);
@@ -179,50 +181,51 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
     onClose();
   };
 
+  const drop = () => {
+    const prev = existing?.limit;
+    setBudget(isTotal ? undefined : catId, 0);
+    onClose();
+    if (prev) toast(isTotal ? t('Бюджет на месяц убран') : t('Лимит убран'), { label: t('Вернуть'), run: () => setBudget(isTotal ? undefined : catId, prev) });
+  };
+
   return (
     <Sheet
       title={isTotal ? t('Бюджет на месяц') : cat && !edit.pick ? t('Лимит: {name}', { name: cat.name }) : t('Лимит категории')}
       onClose={onClose}
-      actions={
-        <>
-          {existing && (
-            <button
-              className="btn btn-ghost btn-danger"
-              onClick={() => {
-                setBudget(isTotal ? undefined : catId, 0);
-                onClose();
-              }}
-            >
-              {t('Убрать')}
-            </button>
-          )}
-          <span className="grow" />
-          <button className="btn" onClick={onClose}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </>
-      }
+      width={480}
+      size={edit.pick ? 'tall' : undefined}
+      held={val !== start || (!!edit.pick && !!catId)}
+      onSave={save}
+      primary={{ label: t('Сохранить'), onClick: save }}
     >
-      {edit.pick && (
-        <>
-          <label className="label">{t('Категория')}</label>
-          <div className="fn-cat-grid">
-            {free.map((c) => (
-              <button key={c.id} type="button" className={'fn-cat-cell' + (catId === c.id ? ' active' : '')} style={{ '--c': c.color } as CSSProperties} onClick={() => setCatId(c.id)}>
-                <span className="fn-cat-cell-ic">{c.emoji}</span>
-                <span className="fn-cat-cell-name">{c.name}</span>
-              </button>
-            ))}
+      <div className="fn-form-stack">
+        {edit.pick && (
+          <div className="fn-pick">
+            <span className="kt-field-label">{t('Категория')}</span>
+            <Tiles
+              label={t('Категория')}
+              items={free.map((c) => ({ id: c.id, label: c.name, color: c.color, icon: <span className="fn-txi-emo">{c.emoji}</span> }))}
+              value={catId || undefined}
+              onChange={setCatId}
+            />
           </div>
-        </>
-      )}
-      <label className="label">{t('Лимит в месяц, {cur}', { cur: curSymbol(main) })}</label>
-      <AmountInput value={val} onChange={setVal} autoFocus={!edit.pick} onEnter={save} />
-      {!isTotal && catId && <p className="tiny faint">{t('Потрачено в выбранном месяце: {amount}', { amount: fmtMoney(spentByCat.get(catId) ?? 0, main) })}</p>}
-      {isTotal && <p className="tiny faint">{t('Лимит действует на каждый месяц. Суммы в других валютах пересчитываются по курсам из настроек.')}</p>}
+        )}
+        <MoneyField
+          label={t('Лимит в месяц, {cur}', { cur: curSymbol(main) })}
+          value={val}
+          onChange={setVal}
+          autoFocus={!edit.pick}
+          onEnter={save}
+          hint={
+            !isTotal && catId
+              ? t('Потрачено в выбранном месяце: {amount}', { amount: fmtMoney(spentByCat.get(catId) ?? 0, main) })
+              : isTotal
+                ? t('Лимит действует на каждый месяц. Суммы в других валютах пересчитываются по курсам из настроек.')
+                : undefined
+          }
+        />
+        {existing && <DangerLine onClick={drop}>{isTotal ? t('Убрать бюджет') : t('Убрать лимит')}</DangerLine>}
+      </div>
     </Sheet>
   );
 }

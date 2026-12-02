@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import './tsResolve.ts';
 
-const { nativePlan, vibratePlan, gapPassed, kindForMs, HAPTIC_GAP_MS } = await import('../src/ui/hapticsCore.ts');
+const { nativePlan, vibratePlan, gapPassed, hapticGap, kindForMs, HAPTIC_GAP_MS } = await import('../src/ui/hapticsCore.ts');
 
 describe('haptics', () => {
   test('плагин: касание и выбор — удар, выполнено и ошибка — уведомление', () => {
@@ -11,6 +11,16 @@ describe('haptics', () => {
     assert.deepEqual(nativePlan('select'), { type: 'impact', style: 'Medium' });
     assert.deepEqual(nativePlan('success'), { type: 'notification', style: 'Success' });
     assert.deepEqual(nativePlan('warn'), { type: 'notification', style: 'Error' });
+  });
+
+  test('щелчок выбора и барабан — свой тихий отклик, барабан реже', () => {
+    assert.deepEqual(nativePlan('selection'), { type: 'selection' });
+    assert.deepEqual(nativePlan('wheel'), { type: 'selection' });
+    const ms = (k: 'wheel' | 'selection' | 'tick') => vibratePlan(k) as number;
+    assert.ok(ms('wheel') < ms('selection') && ms('selection') < ms('tick'));
+    assert.ok(hapticGap('wheel') > hapticGap('selection'));
+    assert.equal(gapPassed(1000, 1050, hapticGap('wheel')), false);
+    assert.equal(gapPassed(1000, 1050, hapticGap('selection')), true);
   });
 
   test('запасной vibrate: короткие значения, рисунки для success и warn', () => {

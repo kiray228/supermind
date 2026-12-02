@@ -21,6 +21,8 @@ import './calendar.css';
 import { IconTile } from '../ui/icons';
 import { ensureNotes, useNotes } from '../notes/store';
 import { hapticSelect } from '../ui/haptics';
+import { Menu, MenuItem } from '../ui/menu/Menu';
+import { Segmented } from '../ui/kit/Segmented';
 
 // ---------- Константы ----------
 
@@ -387,7 +389,8 @@ export default function Calendar() {
   /** цели (только чтение): данные и функция выборки сроков из модуля целей */
   const [goalsSrc, setGoalsSrc] = useState<{ data: GoalsData | null; due: GoalsDueFn } | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [menu, setMenu] = useState<DOMRect | null>(null);
+  const [menu, setMenu] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
   const narrow = useNarrow();
   /** идёт перетаскивание — свайп и нажатия игнорируются */
   const busy = useRef(false);
@@ -517,17 +520,11 @@ export default function Calendar() {
           {t('Сегодня')}
         </button>
         <div className="grow cv-spacer" />
-        <div className="segmented cv-views">
-          {VIEWS.map((v) => (
-            <button key={v.id} className={view === v.id ? 'active' : ''} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <Segmented className="cv-views" label={t('Вид')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} />
         <button className="icon-btn phone-only cv-list-btn" onClick={() => useApp.getState().go('tasks')} aria-label={t('Список задач')} title={t('Список задач')}>
           <ListTodo />
         </button>
-        <button className="icon-btn cv-more-btn" onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())} aria-label={t('Ещё')}>
+        <button ref={moreBtn} className="icon-btn cv-more-btn" onClick={() => setMenu(true)} aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu}>
           <MoreHorizontal />
         </button>
       </div>
@@ -544,32 +541,19 @@ export default function Calendar() {
         )}
       </div>
 
-      <button className="cv-fab" onClick={() => openQuickAdd({ date: cursor })} aria-label={t('Новая задача')}>
+      <button className="cv-fab" onClick={() => openQuickAdd({ hintDate: cursor })} aria-label={t('Новая задача')}>
         <Plus size={26} />
       </button>
 
       {menu && (
-        <>
-          <div className="cv-menu-back" onClick={() => setMenu(null)} />
-          <div className="menu" style={{ top: menu.bottom + 6, right: Math.max(8, window.innerWidth - menu.right) }}>
-            <button
-              onClick={() => {
-                setMenu(null);
-                if (data) void exportTasksIcs(data.tasks);
-              }}
-            >
-              <Download size={16} /> {t('Экспорт .ics')}
-            </button>
-            <button
-              onClick={() => {
-                setMenu(null);
-                void openDaily(cursor);
-              }}
-            >
-              <NotebookPen size={16} /> {t('Заметка дня: {day}', { day: dayLabel(cursor, today).toLowerCase() })}
-            </button>
-          </div>
-        </>
+        <Menu anchor={moreBtn} align="end" label={t('Ещё')} onClose={() => setMenu(false)}>
+          <MenuItem icon={<Download />} onClick={() => data && void exportTasksIcs(data.tasks)}>
+            {t('Экспорт .ics')}
+          </MenuItem>
+          <MenuItem icon={<NotebookPen />} onClick={() => void openDaily(cursor)}>
+            {t('Заметка дня: {day}', { day: dayLabel(cursor, today).toLowerCase() })}
+          </MenuItem>
+        </Menu>
       )}
     </div>
   );

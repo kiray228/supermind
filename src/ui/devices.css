@@ -30,7 +30,6 @@
 @media (max-width: 640px) {
   :root .modal-backdrop { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 }
-:root .menu.menu-sheet { padding-left: calc(10px + var(--safe-left)); padding-right: calc(10px + var(--safe-right)); }
 @media (max-width: 760px) {
   :root .ed-panel { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 }

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
-import { ArrowUp, Brain, Loader2, Square, Trash2, X } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
+import { ArrowUp, Brain, Loader2, Square, Trash2 } from 'lucide-react';
 import { CitedText } from './CitedText';
 import { type AskEntry, ask, clearAsk, closeAsk, stopAsk, useAsk } from '../brainAsk';
 import { openItem } from '../brain';
@@ -72,12 +72,10 @@ export function BrainAsk() {
   const input = useRef<HTMLTextAreaElement>(null);
   const busy = entries.some((e) => e.state === 'search' || e.state === 'answer');
 
-  useEffect(() => onBack(() => (closeAsk(), true)));
-  useEffect(() => input.current?.focus(), []);
-  // новый ответ — прокрутить вниз
+  // новый ответ — прокрутить окно вниз
   const last = entries[entries.length - 1];
   useLayoutEffect(() => {
-    const el = scroll.current;
+    const el = scroll.current?.closest('.sh-body');
     if (el) el.scrollTop = el.scrollHeight;
   }, [entries.length, last?.a, last?.state, last?.sources.length]);
   useLayoutEffect(() => {
@@ -103,22 +101,59 @@ export function BrainAsk() {
     void ask(text);
   };
 
-  return (
-    <div className="modal-backdrop nt-ask-backdrop" onPointerDown={(e) => e.target === e.currentTarget && closeAsk()}>
-      <div className="modal nt-ask" role="dialog" aria-label={t('Спросить у мозга')}>
-        <div className="nt-ask-head">
-          <Brain size={20} className="nt-ask-logo" />
-          <h2 className="grow">{t('Спросить у мозга')}</h2>
-          {entries.length > 0 && !busy && (
-            <button className="icon-btn" onClick={clearAsk} aria-label={t('Начать заново')} title={t('Начать заново')}>
-              <Trash2 size={18} />
-            </button>
-          )}
-          <button className="icon-btn" onClick={closeAsk} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+  const FORM = (
+    <form
+      className="nt-ask-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <textarea
+        ref={input}
+        className="nt-ask-input"
+        value={q}
+        rows={1}
+        placeholder={entries.length ? t('Уточните или спросите ещё…') : t('Например: сколько я решил откладывать в подушку?')}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            send();
+          }
+        }}
+      />
+      {busy ? (
+        <button type="button" className="nt-ask-send is-stop" onClick={stopAsk} aria-label={t('Остановить')}>
+          <Square size={14} fill="currentColor" />
+        </button>
+      ) : (
+        <button type="submit" className="nt-ask-send" disabled={!q.trim()} aria-label={t('Спросить')}>
+          <ArrowUp size={18} />
+        </button>
+      )}
+    </form>
+  );
 
+  return (
+    <Sheet
+      title={t('Спросить у мозга')}
+      onClose={closeAsk}
+      className="nt-ask"
+      size="tall"
+      width={680}
+      initialFocus={input}
+      lead={<Brain size={20} className="nt-ask-logo" aria-hidden="true" />}
+      trail={
+        entries.length > 0 &&
+        !busy && (
+          <button type="button" className="icon-btn nt-head-btn" onClick={clearAsk} aria-label={t('Начать заново')} title={t('Начать заново')}>
+            <Trash2 size={18} />
+          </button>
+        )
+      }
+      foot={FORM}
+    >
         <div className="nt-ask-body" ref={scroll}>
           {entries.length === 0 ? (
             <div className="nt-ask-intro">
@@ -136,38 +171,6 @@ export function BrainAsk() {
           )}
         </div>
 
-        <form
-          className="nt-ask-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <textarea
-            ref={input}
-            className="nt-ask-input"
-            value={q}
-            rows={1}
-            placeholder={entries.length ? t('Уточните или спросите ещё…') : t('Например: сколько я решил откладывать в подушку?')}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          {busy ? (
-            <button type="button" className="nt-ask-send is-stop" onClick={stopAsk} aria-label={t('Остановить')}>
-              <Square size={14} fill="currentColor" />
-            </button>
-          ) : (
-            <button type="submit" className="nt-ask-send" disabled={!q.trim()} aria-label={t('Спросить')}>
-              <ArrowUp size={18} />
-            </button>
-          )}
-        </form>
-      </div>
-    </div>
+    </Sheet>
   );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
+import { Switch } from '../../ui/kit/Switch';
 import { t, tn } from '../../i18n/index';
-import { Bell, BookOpenText, Brain, ClipboardCopy, CloudOff, Compass, Copy, Equal, Gauge, GraduationCap, LayoutTemplate, Link2, Loader2, MessageCircleQuestion, Mic, Newspaper, NotebookPen, Share2, SquareArrowOutUpRight, Upload, Waypoints, X } from 'lucide-react';
-import { onBack } from '../../ui/dialogs';
+import { Bell, BookOpenText, Brain, ClipboardCopy, CloudOff, Compass, Copy, Equal, Gauge, GraduationCap, LayoutTemplate, Link2, Loader2, MessageCircleQuestion, Mic, Newspaper, NotebookPen, Share2, SquareArrowOutUpRight, Upload, Waypoints } from 'lucide-react';
 import { useNotes } from '../store';
 import { todaysCards } from '../cards';
 import { markHubSeen } from '../hub';
@@ -30,7 +31,6 @@ interface Feature {
 export function BrainHub({ onClose, act }: { onClose: () => void; act: HubActions }) {
   const notes = useNotes((s) => s.data?.notes);
   const cards = useNotes((s) => s.data?.cards);
-  useEffect(() => onBack(() => (onClose(), true)));
   useEffect(() => markHubSeen(), []);
 
   const stats = useMemo(() => {
@@ -85,15 +85,13 @@ export function BrainHub({ onClose, act }: { onClose: () => void; act: HubAction
   ];
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal nt-dups nt-hub" role="dialog" aria-label={t('Второй мозг')}>
-        <div className="nt-ask-head">
-          <Brain size={19} className="nt-ask-logo" />
-          <h2 className="grow">{t('Второй мозг')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Второй мозг')}
+      onClose={onClose}
+      className="nt-dups nt-hub"
+      width={680}
+      lead={<Brain size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         <div className="nt-dups-list nt-hub-body">
           <div className="nt-hub-stats">
             <span>
@@ -137,8 +135,7 @@ export function BrainHub({ onClose, act }: { onClose: () => void; act: HubAction
           ))}
           <Health notes={stats.notes} />
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -222,10 +219,12 @@ function MorningPrefs() {
         <Bell size={14} /> {t('Утром, после «Плана на день»')}
       </div>
       <label className="nt-hub-check">
-        <input type="checkbox" checked={p.question} onChange={() => flip('question')} /> {t('Вопрос дня — ответить прямо в уведомлении')}
+        <span className="grow">{t('Вопрос дня — ответить прямо в уведомлении')}</span>
+        <Switch checked={p.question} onChange={() => flip('question')} />
       </label>
       <label className="nt-hub-check">
-        <input type="checkbox" checked={p.cards} onChange={() => flip('cards')} /> {t('Карточка для повторения')}
+        <span className="grow">{t('Карточка для повторения')}</span>
+        <Switch checked={p.cards} onChange={() => flip('cards')} />
       </label>
     </div>
   );

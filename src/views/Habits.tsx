@@ -34,7 +34,6 @@ import { loadPlanner, savePlanner } from '../store/db';
 import { toast } from '../store/appStore';
 import { askNotifyIfNeeded, syncSoon } from '../tasks/sync';
 import { celebrate } from '../ui/celebrate';
-import { confirmDialog } from '../ui/dialogs';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import {
   activeHabits,
@@ -63,14 +62,16 @@ import {
   withCount,
   withDone,
   withoutHabit,
+  historyDays,
 } from '../habits/model';
 import type { Streak } from '../habits/model';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
-import { HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
+import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers, freezeStatus, hasPauseAhead } from '../habits/freezeActions';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../ui/gestures';
 import { SwipeBg } from '../ui/SwipeBg';
+import { ListMotion } from '../ui/motion/ListMotion';
 import { hapticSelect, hapticSuccess } from '../ui/haptics';
 import './habits-page.css';
 
@@ -282,6 +283,7 @@ export default function Habits() {
   /** выбранный день; null — всегда «сегодня» */
   const [picked, setPicked] = useState<string | null>(null);
   const date = picked ?? today;
+  const list = useRef<HTMLElement>(null);
   /** показанная неделя; null — та, где выбранный день */
   const [weekPin, setWeekPin] = useState<string | null>(null);
   const weekStart = weekPin ?? mondayOf(date);
@@ -299,6 +301,8 @@ export default function Habits() {
   const [burst, setBurst] = useState<string | null>(null);
   /** лист заморозки: меню привычки или сразу «Пауза…» */
   const [sheet, setSheet] = useState<{ id: string; stage: 'menu' | 'pause' } | null>(null);
+  /** вопрос об удалении привычки с историей */
+  const [askDel, setAskDel] = useState<Habit | null>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(burstTimer.current), []);
 
@@ -408,22 +412,13 @@ export default function Habits() {
     toast(archived ? t('Привычка в архиве — история сохранена') : t('Привычка снова активна'));
     if (archived) setDetailId(null);
   };
-  const deleteHabit = async (h: Habit) => {
-    const ok = await confirmDialog(t('Удалить привычку «{name}»?', { name: h.name }), t('История отметок этой привычки тоже будет удалена. Чтобы сохранить историю, отправьте привычку в архив.'), {
-      okText: t('Удалить'),
-      danger: true,
-    });
-    if (!ok) return;
+  /** Удалить: привычку с историей — после вопроса с деревом последствий, без истории — сразу (тост «Вернуть») */
+  const deleteHabit = (h: Habit) => {
     const p = ref.current;
     if (!p) return;
-    const nextDays: Record<string, PlannerDay> = {};
-    for (const [k, d] of Object.entries(p.days)) nextDays[k] = withoutHabit(d, h.id);
-    // отметка об удалении остаётся в списке — чтобы привычка не вернулась при синхронизации с другого устройства
-    const tomb: Habit = { id: h.id, name: h.name, color: h.color, deleted: true, archived: true, updatedAt: Date.now() };
-    commit({ habits: p.habits.map((x) => (x.id === h.id ? tomb : x)), days: nextDays });
-    setDetailId(null);
+    if (historyDays(p.days, h)) return setAskDel(h);
     setEditing(null);
-    syncSoon(300);
+    removeHabit(h);
   };
 
   /** Удалить сразу (свайп, меню) — с возможностью вернуть в течение нескольких секунд */
@@ -491,7 +486,7 @@ export default function Habits() {
       onMinus={() => tap(h, -1)}
       onOpen={() => setDetailId(h.id)}
       onMenu={() => setSheet({ id: h.id, stage: 'menu' })}
-      onDelete={() => removeHabit(h)}
+      onDelete={() => deleteHabit(h)}
     />
   );
 
@@ -602,7 +597,8 @@ export default function Habits() {
               </section>
 
               <div className="hp-layout">
-                <main className="hp-main">
+                <main className="hp-main" ref={list}>
+                  <ListMotion root={list} scope={date} />
                   {future && <div className="hp-note">{t('Это будущий день — здесь видно, что запланировано. Отмечать можно в сам день.')}</div>}
                   {due.length === 0 && frozen.length === 0 && (
                     <div className="hp-free">
@@ -619,7 +615,7 @@ export default function Habits() {
                     const PartIcon = PART_ICONS[g.id];
                     const done = g.list.filter((h) => doneOn(days, h, date)).length;
                     return (
-                      <section key={g.id} className={`hp-group part-${g.id}`}>
+                      <section key={g.id} className={`hp-group part-${g.id}`} data-lm="">
                         <div className="hp-group-head">
                           <span className="hp-part-ic">
                             <PartIcon size={22} weight="duotone" />
@@ -630,12 +626,14 @@ export default function Habits() {
                             {done}/{g.list.length}
                           </span>
                         </div>
-                        <div className="hp-list">{g.list.map((h) => card(h))}</div>
+                        <div className="hp-list" data-lm="">
+                          {g.list.map((h) => card(h))}
+                        </div>
                       </section>
                     );
                   })}
                   {frozen.length > 0 && (
-                    <section className="hp-group hp-frozen">
+                    <section className="hp-group hp-frozen" data-lm="">
                       <div className="hp-group-head">
                         <span className="hp-part-ic">
                           <Snowflake size={22} weight="duotone" />
@@ -643,7 +641,9 @@ export default function Habits() {
                         <h2>{t('Пауза и пропуски')}</h2>
                         <span className="hp-count">{frozen.length}</span>
                       </div>
-                      <div className="hp-list">{frozen.map((h) => card(h, true))}</div>
+                      <div className="hp-list" data-lm="">
+                        {frozen.map((h) => card(h, true))}
+                      </div>
                     </section>
                   )}
                   {off.length > 0 && (
@@ -700,7 +700,7 @@ export default function Habits() {
           onClose={() => setDetailId(null)}
           onEdit={() => setEditing(detail)}
           onArchive={(a) => archiveHabit(detail, a)}
-          onDelete={() => void deleteHabit(detail)}
+          onDelete={() => deleteHabit(detail)}
           onToggleDay={(ymd) => toggleHabitDay(detail, ymd)}
           freeze={{
             onSkip: (on) => freeze.skip(detail, today, on),
@@ -719,7 +719,7 @@ export default function Habits() {
           initial={sheet.stage}
           handlers={freeze}
           onOpen={detail ? undefined : () => setDetailId(sheetHabit.id)}
-          onDelete={detail ? undefined : () => removeHabit(sheetHabit)}
+          onDelete={detail ? undefined : () => deleteHabit(sheetHabit)}
           onDone={() => {
             const ymd = detail ? today : date;
             updateDay(ymd, (d) => withDone(d, sheetHabit, true));
@@ -738,8 +738,24 @@ export default function Habits() {
             setEditing(null);
             if (editing === 'new') toast(t('Привычка «{name}» добавлена', { name: h.name }));
           }}
-          onDelete={editing === 'new' ? undefined : () => void deleteHabit(editing)}
+          onDelete={editing === 'new' ? undefined : () => deleteHabit(editing)}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {askDel && (
+        <HabitDeleteAsk
+          h={askDel}
+          days={data.days}
+          today={today}
+          onYes={() => {
+            setEditing(null);
+            removeHabit(askDel);
+          }}
+          onArchive={() => {
+            setEditing(null);
+            archiveHabit(askDel, true);
+          }}
+          onClose={() => setAskDel(null)}
         />
       )}
     </div>
@@ -966,7 +982,7 @@ function HabitCard({
   const time = slots.length ? (h.duration ? durationLabel(h.duration) : '') : timeRangeLabel(h) || (h.duration ? durationLabel(h.duration) : '');
   const freq = f === 'weekly' ? t('{done} из {goal} за неделю', { done: weekCount(days, h, date), goal: weekGoal(days, h, date) }) : f === 'weekdays' ? freqLabel(h) : '';
   return (
-    <div ref={swipe.wrap} className={`hp-swipe ${swipe.wrapClass}`}>
+    <div ref={swipe.wrap} className={`hp-swipe ${swipe.wrapClass}`} data-flip={h.id}>
       <SwipeBg dx={swipe.dx} armed={swipe.armed} onDelete={swipe.confirmDelete} rightLabel={counter && !slots.length ? '+1' : t('Отметить')} deleteLabel={t('Удалить')} />
     <div
       className={`hp-card sw-row${on ? ' on' : ''}${off ? ' off' : ''}${fz ? ` frozen ${fz}` : ''}${burst ? ' burst' : ''}`}

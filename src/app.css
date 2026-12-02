@@ -85,11 +85,17 @@
   .app:has(> .phone-back) .page-header:not(.cv-header) { padding-top: calc(8px + var(--safe-top)) !important; }
   .app:has(> .phone-back) .page-header:not(.cv-header)::before { content: ''; flex: 0 0 0; height: 44px; }
   /* главные вкладки (без «назад»): заголовок в одной строке с кнопками — без пустой строки под «чёлкой»/Dynamic Island */
-  .app:not(:has(> .phone-back)) .page-header:not(.cv-header) { padding-top: calc(6px + var(--safe-top)) !important; min-height: calc(50px + var(--safe-top)); align-items: center; }
+  .app:not(:has(> .phone-back)) .page-header:not(.cv-header) { padding-top: calc(6px + var(--safe-top)) !important; align-items: center; }
   .app:not(:has(> .phone-back)) .page-header:not(.cv-header) > :is(h1, .tk-title-btn, .nt-title-btn) {
     order: -1; flex: 1 1 0; min-width: 45%; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .app:not(:has(> .phone-back)) .page.is-scrolled .page-header:not(.cv-header) { padding-top: calc(4px + var(--safe-top)) !important; }
+  /* под полосой: только сегменты (заголовок — в самой полосе); с «назад» — ещё и заголовок */
+  .page:has(> .page-header > .segmented) { --nb-zone: 48px; }
+  .app:has(> .phone-back) .page { --nb-zone: 48px; }
+  .app:has(> .phone-back) .page:has(> .page-header > .segmented) { --nb-zone: 96px; }
+  /* здесь прокручивается не вся страница: шапка остаётся в потоке целиком (у привычек она и так поверх) */
+  .app .page:is(.kb-page, .cv-page, .hp-page, .nt-page:has(.nt-list[hidden], .has-editor)) { --nb-zone: 0px; }
+  .app .page:is(.kb-page, .nt-page:has(.nt-list[hidden], .has-editor)) { --nb-h: auto; }
 }
 
 /* значок с числом задач на сегодня */
@@ -110,9 +116,13 @@
 @media (max-width: 760px) {
   /* ряд кнопок сверху, под ним — большой заголовок (34 pt) */
   .page-header:not(.cv-header) {
-    flex-wrap: wrap; justify-content: flex-end; column-gap: 8px; row-gap: 2px;
-    min-height: calc(52px + var(--safe-top)); padding: calc(8px + var(--safe-top)) 16px 4px;
+    flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; column-gap: 8px; row-gap: 2px;
+    /* высота не меняется при прокрутке: в потоке только верхняя полоса, заголовок и сегменты свисают под неё
+       на место --nb-zone в начале списка и едут вместе с ним (src/ui/navbar.ts; значения в px — их читает код) */
+    height: var(--nb-h, calc(56.5px + var(--safe-top))); min-height: 0; padding: calc(8px + var(--safe-top)) 16px 4px;
   }
+  .page-body:not(.kb-body, .hp-body) { padding-top: calc(6px + var(--nb-zone, 0px)); }
+  .as-scroll { padding-top: var(--nb-zone, 0px); }
   .page-header:not(.cv-header) > div.grow, .page-header:not(.cv-header) > span.grow { display: none; }
   .page-header .ph-tile { display: none; }
   .page-header:not(.cv-header) > :is(h1, .tk-title-btn, .nt-title-btn) {
@@ -120,16 +130,12 @@
   }
   .page-header:not(.cv-header) > h1 { display: block; line-height: 44px; }
   .page-header:not(.cv-header) :is(.tk-title-btn, .nt-title-btn) h1 { line-height: 1.15; }
-  /* заголовок без кнопок: оставляем место панели навигации, как в iOS */
-  .page-header:not(.cv-header):not(:has(> :not(h1):not(.grow):not(.ph-tile):not(.tk-title-btn):not(.nt-title-btn):not(.segmented))) { padding-top: calc(44px + var(--safe-top)); }
   .page-header:not(.cv-header) > .segmented { order: 20; flex: 1 0 100%; display: flex; margin: 6px 0 4px; }
   .page-header:not(.cv-header) > .segmented > button { flex: 1 1 0; padding: 0 6px; }
 
   /* прокручено: компактный заголовок 17 pt по центру стеклянной полосы */
-  .page.is-scrolled .page-header:not(.cv-header) { min-height: calc(52px + var(--safe-top)); padding-top: calc(4px + var(--safe-top)); padding-bottom: 4px; }
-  .page.is-scrolled .page-header:not(.cv-header):not(:has(> :not(h1):not(.grow):not(.ph-tile):not(.tk-title-btn):not(.nt-title-btn):not(.segmented))) { padding-top: calc(4px + var(--safe-top)); }
   .page.is-scrolled .page-header:not(.cv-header) > :is(h1, .tk-title-btn, .nt-title-btn) {
-    position: absolute; top: calc(4px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+    position: absolute; top: calc(7px + var(--safe-top)); left: 50%; transform: translateX(-50%);
     width: max-content; max-width: var(--nb-max, 56%); min-height: 44px; margin: 0; justify-content: center;
     animation: nb-in .28s var(--ease-out);
   }
@@ -138,9 +144,10 @@
   .page.is-scrolled .page-header:not(.cv-header) :is(.tk-title-btn, .nt-title-btn) h1 { line-height: 1.2; }
   /* сегменты в шапке становятся «заголовком» панели */
   .page.is-scrolled .page-header:not(.cv-header):has(> .segmented) > :is(h1, .tk-title-btn, .nt-title-btn) { display: none; }
-  .page.is-scrolled .page-header:not(.cv-header) > .segmented { order: 0; flex: 1 1 auto; margin: 6px 0; }
+  .page.is-scrolled .page-header:not(.cv-header) > .segmented { order: 0; flex: 1 1 auto; margin: 4px 0; animation: nb-seg var(--t-pop) var(--sp); }
 }
 @keyframes nb-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+@keyframes nb-seg { from { opacity: 0; transform: translateY(6px); } }
 
 /* ================= Плитка с иконкой (src/ui/icons.tsx) — как значки «Настроек» iOS ================= */
 .itile {
@@ -160,13 +167,6 @@
 .itile-sm { border-radius: 8px; }
 .itile-lg { border-radius: 14px; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35), 0 6px 16px color-mix(in srgb, var(--t1) 30%, transparent); }
 :root[data-theme='dark'] .itile-lg { box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3), 0 6px 16px rgba(0, 0, 0, 0.4); }
-
-/* уведомление с кнопкой «Отменить» */
-.toast { width: max-content; max-width: calc(100vw - 32px); }
-.toast.has-action { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 18px; }
-.toast.has-action > span { flex: 1; min-width: 0; }
-.toast-btn { border: none; background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; height: 34px; padding: 0 15px; border-radius: 999px; white-space: nowrap; }
-@media (max-width: 760px) { .toast { bottom: calc(84px + var(--safe-bottom)); } }
 
 /* ================= Настройки ================= */
 .settings { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; }
@@ -219,4 +219,4 @@
   display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 6px; margin-left: -6px; border: none; border-radius: 8px;
   background: none; font-size: 12px; color: var(--text-3); cursor: pointer;
 }
-.ai-report:hover { background: var(--surface-2); color: var(--text-2); }
+@media (hover: hover) { .ai-report:hover { background: var(--surface-2); color: var(--text-2); } }

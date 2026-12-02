@@ -3,7 +3,7 @@
  * по времени, без времени, просроченные (для сегодняшнего). Касание дня выбирает его здесь же.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode, TouchEvent as RTouchEvent } from 'react';
+import type { CSSProperties, ReactNode, RefObject, TouchEvent as RTouchEvent } from 'react';
 import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus } from '@phosphor-icons/react';
 import { useApp } from '../../store/appStore';
 import { openQuickAdd, openTask, useTasks } from '../../tasks/store';
@@ -13,6 +13,7 @@ import type { TaskItem } from '../../tasks/model';
 import { fromYmd } from '../../utils/mapTasks';
 import { MONTHS_GEN, MONTHS_SHORT } from '../../finance/model';
 import { haptic } from '../../editor/touch';
+import { ListMotion } from '../../ui/motion/ListMotion';
 import { t } from '../../i18n/index';
 import { activate, openCalendarAt } from '../Calendar';
 import type { Item } from '../Calendar';
@@ -84,6 +85,8 @@ function lateLine(task: TaskItem): Line {
 }
 
 interface Props {
+  /** весь столбец блоков: они едут вместе с планом */
+  around: RefObject<HTMLElement | null>;
   today: string;
   tasks: TaskItem[];
   /** новичку: что показать вместо «На сегодня задач нет» */
@@ -92,7 +95,7 @@ interface Props {
   onEmpty?: (empty: boolean) => void;
 }
 
-export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
+export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) {
   const go = useApp((s) => s.go);
   const loaded = useTasks((s) => !!s.data);
   const [pick, setPick] = useState<string | null>(null);
@@ -192,7 +195,7 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
     if (isToday && loaded) onEmpty?.(empty);
   }, [isToday, loaded, empty, onEmpty]);
   return (
-    <section className="td-card td-cal">
+    <section className="td-card td-cal" data-lm="box">
       <div className="td-cal-bar">
         <button className="td-nav" onClick={() => shift(-1)} aria-label={month ? t('Предыдущий месяц') : t('Предыдущая неделя')}>
           <CaretLeft size={18} weight="bold" />
@@ -239,7 +242,7 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
       </div>
 
       {late.length > 0 && (
-        <div className="td-group">
+        <div className="td-group" data-lm="">
           <div className="td-late-h">
             <span className="td-sub">
               {t('Просрочено')} · {late.length}
@@ -257,9 +260,9 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
         </div>
       )}
       {timed.length > 0 && (
-        <div className="td-group">
+        <div className="td-group" data-lm="">
           {timed.map((l, i) => (
-            <div key={l.key} className="td-seq">
+            <div key={l.key} className="td-seq" data-lm="">
               {i === nowAt && <NowLine min={nowMin!} />}
               {row(l)}
             </div>
@@ -268,7 +271,7 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
         </div>
       )}
       {untimed.length > 0 && (
-        <div className="td-group">
+        <div className="td-group" data-lm="">
           {(timed.length > 0 || late.length > 0) && <div className="td-sub">{t('Без времени')}</div>}
           {untimed.map(row)}
         </div>
@@ -280,7 +283,7 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
         {showStarter ? (
           <span />
         ) : (
-          <button className="td-link" onClick={() => openQuickAdd({ date: sel })}>
+          <button className="td-link" onClick={() => openQuickAdd(isToday ? { hintDate: sel } : { date: sel })}>
             <Plus size={14} weight="bold" /> {t('Задача')}
           </button>
         )}
@@ -289,6 +292,7 @@ export function CalendarCard({ today, tasks, starter, onEmpty }: Props) {
         </button>
       </div>
       {sorting && <OverdueSheet tasks={late} onClose={() => setSorting(false)} />}
+      <ListMotion root={around} turn={`${sel} ${month}`} />
     </section>
   );
 }
@@ -313,7 +317,7 @@ function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
   const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date);
   return (
     <>
-      <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`}>
+      <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>
         {bg}
         <RowBody l={l} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={done} />
         {overlays}

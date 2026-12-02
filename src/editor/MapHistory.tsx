@@ -1,11 +1,12 @@
 /** «История версий» карты: снимки с этого устройства, просмотр структуры и восстановление. */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, ClockCounterClockwise, X } from '@phosphor-icons/react';
+import { CaretLeft, ClockCounterClockwise } from '@phosphor-icons/react';
 import { useDoc } from '../store/docStore';
 import { saveDoc } from '../store/db';
 import { toast, useApp } from '../store/appStore';
 import { diffVersion, listVersions, sameContent, snapshot, type MapVersion } from '../store/mapHistory';
 import { confirmDialog } from '../ui/dialogs';
+import { Sheet } from '../ui/sheet/Sheet';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
 import { isEn, LOCALE, t, tn } from '../i18n/index';
@@ -103,15 +104,24 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
   };
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal mh${sel ? ' mh-has-sel' : ''}`} role="dialog" aria-label={t('История версий')}>
-        <div className="mh-head">
-          {sel && <button className="icon-btn mh-back" onClick={() => setSelAt(null)} aria-label={t('К списку')}><CaretLeft /></button>}
-          <ClockCounterClockwise className="mh-head-icon" size={22} />
-          <h2>{t('История версий')}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={t('Закрыть')}><X /></button>
-        </div>
-
+    <Sheet
+      title={t('История версий')}
+      onClose={onClose}
+      size="tall"
+      width={780}
+      className={`mh${sel ? ' mh-has-sel' : ''}`}
+      lead={
+        sel ? (
+          <button type="button" className="icon-btn mh-back" onClick={() => setSelAt(null)} aria-label={t('К списку')}>
+            <CaretLeft />
+          </button>
+        ) : (
+          <ClockCounterClockwise className="mh-head-icon" size={22} aria-hidden="true" />
+        )
+      }
+      secondary={sel && !password ? { label: t('Сохранить копией'), onClick: () => void saveCopy(sel), disabled: busy } : undefined}
+      primary={sel && !password ? { label: t('Восстановить'), onClick: () => void restore(sel), busy } : undefined}
+    >
         {password ? (
           <p className="mh-empty">{t('Для карт с паролем история не ведётся: снимки хранились бы без шифрования.')}</p>
         ) : (
@@ -157,10 +167,6 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
                     </div>
                   </div>
                   <Outline version={sel.doc} current={doc} />
-                  <div className="mh-actions">
-                    <button className="btn" disabled={busy} onClick={() => void saveCopy(sel)}>{t('Сохранить копией')}</button>
-                    <button className="btn btn-primary" disabled={busy} onClick={() => void restore(sel)}>{t('Восстановить')}</button>
-                  </div>
                 </>
               ) : (
                 <p className="mh-empty mh-pick">{t('Выберите версию, чтобы посмотреть, какой была карта.')}</p>
@@ -168,8 +174,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

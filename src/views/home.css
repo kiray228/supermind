@@ -5,7 +5,7 @@
   flex-shrink: 0; width: 150px; display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; scroll-snap-align: start;
   background: var(--surface); border: var(--hairline) solid var(--separator); border-radius: var(--radius); transition: transform .12s, box-shadow .15s, border-color .15s;
 }
-.tpl-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+@media (hover: hover) { .tpl-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); } }
 .tpl-thumb { height: 76px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--text-2); margin-bottom: 4px; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
 .tpl-grid .tpl-card { width: auto; }
@@ -16,7 +16,7 @@
 
 .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
 .doc-card { background: var(--surface); border: var(--hairline) solid var(--separator); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: transform .12s, box-shadow .15s; }
-.doc-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+@media (hover: hover) { .doc-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); } }
 .doc-thumb { position: relative; height: 118px; background: color-mix(in srgb, var(--acc) 9%, var(--surface)); display: flex; align-items: center; justify-content: center; }
 .doc-thumb-svg { width: 74%; height: 80%; }
 .doc-lock, .doc-star { position: absolute; top: 8px; width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--surface); box-shadow: var(--shadow); }
@@ -25,7 +25,7 @@
 .doc-info { display: flex; align-items: center; gap: 4px; padding: 10px 6px 10px 12px; }
 
 .ai-grad { background: linear-gradient(135deg, var(--accent), #6366f1); color: #fff; border: none; }
-.ai-grad:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), #6366f1); }
+@media (hover: hover) { .ai-grad:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), #6366f1); } }
 .ai-badge-lg { width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, var(--accent), #6366f1); }
 .ai-preview { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; background: var(--surface-2); padding: 12px; border-radius: 12px; max-height: 240px; overflow: auto; margin: 12px 0 0; }
 .ai-err { margin-top: 10px; color: var(--danger); font-weight: 550; }
@@ -43,7 +43,7 @@
 .home-h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.024em; }
 .home-section > .row:first-child .itile { display: none; }
 .tpl-card { border: none; background: var(--surface); border-radius: var(--radius-card); padding: 8px 8px 12px; gap: 6px; }
-.tpl-card:hover { transform: none; box-shadow: none; }
+@media (hover: hover) { .tpl-card:hover { transform: none; box-shadow: none; } }
 .tpl-card:active { transform: scale(.97); }
 .tpl-card .bold { font-weight: 600; font-size: 14px; letter-spacing: -0.015em; padding: 0 4px; }
 .tpl-card .tiny { padding: 0 4px; }
@@ -52,7 +52,7 @@
 .home-search input { font-size: 16px; color: var(--text); }
 .home-search input::placeholder { color: var(--text-2); }
 .doc-card { border: none; border-radius: var(--radius-card); background: var(--surface); }
-.doc-card:hover { transform: none; box-shadow: none; }
+@media (hover: hover) { .doc-card:hover { transform: none; box-shadow: none; } }
 .doc-card:active { transform: scale(.97); transition: transform .15s; }
 .doc-thumb { background: color-mix(in srgb, var(--acc) 7%, var(--surface)); }
 :root[data-theme='dark'] .doc-thumb { background: color-mix(in srgb, var(--acc) 9%, #2c2c2e); }
@@ -145,3 +145,14 @@
   .home-phone-chips .home-chip.is-on { background: var(--text); color: var(--bg); }
   .home-phone-chips .home-chip.is-on svg { color: var(--bg); }
 }
+
+/* окна «Шаблоны» и «Создать карту с ИИ» (Sheet) */
+.tpl-sheet .tpl-grid { margin-top: 4px; }
+.tpl-sheet .tpl-card { background: var(--well, var(--surface-2)); }
+.tpl-sheet .tpl-thumb { background: var(--panel, var(--surface)); }
+.tpl-desc { padding: 0 4px; font-size: 13px; color: var(--text-2); }
+@media (max-width: 640px) { .tpl-sheet .tpl-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+.hai .ai-badge-lg { flex: none; }
+.hai-hint { margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.hai-idea { display: block; width: 100%; }
+.hai-opts { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }

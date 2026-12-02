@@ -64,8 +64,20 @@
   --dur-4: 520ms;   /* кольца и полосы прогресса */
   --ease-out: cubic-bezier(.2, .8, .2, 1);      /* обычное движение и появление */
   --ease-in: cubic-bezier(.4, 0, 1, 1);         /* уход с экрана (короче входа) */
-  --ease-pop: cubic-bezier(.2, .9, .25, 1.1);   /* появление окна, меню, уведомления: чуть дальше и назад */
-  --ease-spring: cubic-bezier(.3, 1.5, .5, 1);  /* нажатия, галочки, переключатели */
+  /* пружины из src/ui/motion (MOTION) для простых переходов по нажатию; всё, что ведёт палец, — только через track().
+     Перелёт — лишь у --sp-snappy (бегунки) и --sp-joy (радость): нажатие и открытие скорости не имеют */
+  --sp: cubic-bezier(.23, .17, .15, .99);
+  --sp-snappy: cubic-bezier(.23, .14, .22, 1.14);
+  --sp-joy: cubic-bezier(.27, .2, .19, 1.3);
+  --t-press: 165ms;
+  --t-pop: 275ms;
+  --t-snappy: 350ms;
+  --t-move: 385ms;
+  --t-sheet: 440ms;
+  --t-joy: 450ms;
+  /* старые имена — те же пружины без перелёта */
+  --ease-pop: var(--sp);
+  --ease-spring: var(--sp);
 
   /* шкала текста iOS: Large Title 34 / Title2 22 / Headline 17 / Body 17 / Footnote 13 */
   --fs-title: 30px;
@@ -136,7 +148,7 @@ body { background: var(--bg); overflow: hidden; overscroll-behavior: none; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+@media (hover: hover) { a:hover { text-decoration: underline; } }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 h1, h2, h3, .display { font-family: var(--font-display); }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
@@ -148,12 +160,10 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   height: var(--h-btn); padding: 0 16px; border-radius: 999px;
   border: none; background: var(--fill-3); color: var(--text);
   font-weight: 590; font-size: 15px; letter-spacing: -0.012em; white-space: nowrap;
-  transition: background .15s, opacity .15s, transform var(--dur-2) var(--ease-spring);
 }
 .btn svg { flex-shrink: 0; }
 @media (hover: hover) { .btn:hover { background: var(--fill-2); } }
-.btn:active { transform: scale(.96); opacity: .8; }
-.btn:disabled { opacity: .4; cursor: default; transform: none; }
+.btn:disabled { opacity: .4; cursor: default; }
 .btn-primary { background: var(--accent); color: #fff; }
 @media (hover: hover) { .btn-primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); } }
 .btn-tinted { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
@@ -168,12 +178,11 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: var(--h-icon-btn); height: var(--h-icon-btn); border-radius: 50%; border: none; background: transparent; color: var(--text);
-  flex-shrink: 0; transition: background .15s, transform var(--dur-2) var(--ease-spring), opacity .15s;
+  flex-shrink: 0;
 }
 @media (hover: hover) { .icon-btn:hover { background: var(--fill-3); } }
-.icon-btn:active { transform: scale(.9); }
 .icon-btn.active { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
-.icon-btn:disabled { opacity: .3; cursor: default; transform: none; }
+.icon-btn:disabled { opacity: .3; cursor: default; }
 .icon-btn svg { width: 21px; height: 21px; }
 
 /* ---------- Поля: серая заливка без рамки, как в iOS ---------- */
@@ -223,64 +232,46 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   border: none; background: transparent; height: 30px; padding: 0 14px; border-radius: 999px; min-width: 0;
   font-weight: 500; font-size: 13.5px; letter-spacing: -0.01em; color: var(--text); white-space: nowrap;
-  transition: background .2s, box-shadow .2s, color .2s;
+  transition: background-color .15s, color .15s;
 }
 .segmented button.active { font-weight: 600; }
+.segmented button:active { opacity: .7; }
 
-/* ---------- Окна (на телефоне — листы iOS снизу) ---------- */
+/* ---------- Старые окна (на телефоне — листы снизу). Новые — src/ui/sheet: эти правила на них не действуют ---------- */
+/* затемнение — на весь экран, а его прозрачные рамки занимают место над сдвигом экрана и клавиатуры: окно стоит в видимой части.
+   Появляется только цвет затемнения: само окно всегда непрозрачное */
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .32);
-  display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s ease;
+  border: 0 solid transparent; border-width: var(--vvt, 0px) 0 var(--kb, 0px);
+  display: flex; align-items: center; justify-content: center; padding: 16px; animation: dim var(--t-pop) linear;
 }
 :root[data-theme='dark'] .modal-backdrop { background: rgba(0, 0, 0, .5); }
 .modal {
-  position: relative; width: min(520px, 100%); max-height: min(86vh, 900px); overflow: auto; background: var(--surface);
-  border-radius: 26px; box-shadow: var(--shadow-lg); padding: 22px; animation: pop var(--dur-3) var(--ease-pop);
+  position: relative; width: min(520px, 100%); max-height: min(calc(var(--vvh, 100vh) - 24px), 900px); overflow: auto; background: var(--surface);
+  border-radius: 26px; box-shadow: var(--shadow-lg); padding: 22px; animation: pop var(--t-pop) var(--sp);
 }
 .modal h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 @media (max-width: 640px) {
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal {
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; width: 100%; padding: 26px 20px calc(20px + var(--safe-bottom));
-    animation: sheet var(--dur-3) var(--ease-out);
-  }
-  /* «ручка» листа */
-  .modal:not(.qa-modal):not(.sr-modal)::before {
-    content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px;
-    background: var(--fill); pointer-events: none;
+    max-height: calc(var(--vvh, 100vh) - var(--safe-top) - 10px);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; width: 100%;
+    /* над клавиатурой полоски «домой» нет — запас под неё не нужен */
+    padding: 26px 20px calc(20px + max(0px, var(--safe-bottom) - var(--kb, 0px)));
+    animation: sheet var(--t-sheet) var(--sp);
   }
   .modal-actions { gap: 10px; }
   .modal-actions > .btn { flex: 1; height: 50px; font-size: 17px; font-weight: 600; }
-}
-
-/* ---------- Меню (контекстное меню iOS) ---------- */
-.menu {
-  position: fixed; z-index: 120; min-width: 230px; padding: 6px; background: var(--surface);
-  border: none; border-radius: 16px; box-shadow: var(--shadow-lg); animation: pop var(--dur-2) var(--ease-pop);
-}
-.menu button {
-  display: flex; align-items: center; gap: 11px; width: 100%; height: 38px; padding: 0 12px; border: none; background: none;
-  border-radius: 10px; text-align: left; font-size: 15px; color: var(--text);
-}
-@media (hover: hover) { .menu button:hover { background: var(--fill-3); } }
-.menu button:active { background: var(--fill-2); }
-.menu button .kbd { margin-left: auto; color: var(--text-3); font-size: 12.5px; }
-.menu .sep { height: var(--hairline); background: var(--separator); margin: 5px 10px; }
-
-.toast {
-  position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); z-index: 200;
-  color: #fff; padding: 12px 20px; border-radius: 999px; box-shadow: var(--shadow-lg); font-size: 15px; font-weight: 500;
-  animation: toastIn var(--dur-3) var(--ease-pop); max-width: calc(100vw - 32px);
 }
 
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 48px 16px; color: var(--text-2); text-align: center; font-size: 15px; }
 .empty .bold { color: var(--text); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 
 @keyframes fade { from { opacity: 0; } }
+@keyframes dim { from { background-color: transparent; } }
 @keyframes pop { from { opacity: 0; transform: scale(.94); } }
 @keyframes sheet { from { transform: translateY(100%); } }
-@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px) scale(.94); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
 
@@ -291,11 +282,10 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   position: relative; z-index: 20; display: flex; align-items: center; gap: 10px;
   min-height: calc(68px + var(--safe-top)); padding: calc(14px + var(--safe-top)) 24px 10px;
   border-bottom: var(--hairline) solid transparent; background: transparent;
-  transition: min-height .28s var(--ease-out), padding .28s var(--ease-out), background-color .25s, border-color .25s;
+  transition: background-color .25s, border-color .25s;
 }
 .page-header h1 {
   margin: 0; font-size: var(--fs-title); font-weight: var(--fw-title); letter-spacing: var(--ls-title); line-height: 1.15; min-width: 0;
-  transition: font-size .28s var(--ease-out), letter-spacing .28s;
 }
 .page-header > h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 24px 28px; -webkit-overflow-scrolling: touch; }
@@ -313,10 +303,6 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 /* На сенсорных экранах — размеры касания iOS (44pt) */
 @media (pointer: coarse) {
   :root { --h-btn: 44px; --h-btn-sm: 34px; --h-input: 44px; --h-icon-btn: 44px; }
-  .menu .kbd { display: none; }
-  .menu { border-radius: 18px; }
-  .menu button { height: 46px; font-size: 17px; gap: 12px; }
-  .menu button svg { width: 20px; height: 20px; }
   .segmented button { height: 32px; font-size: 14px; }
   /* 16px — iPhone не увеличивает страницу при вводе */
   .input, .textarea, .select { font-size: 17px; }
@@ -325,31 +311,22 @@ h1, h2, h3, .display { font-family: var(--font-display); }
   .btn-sm { font-size: 15px; }
 }
 
-/* окна занимают только видимую часть экрана: на iPhone не прячутся под клавиатурой */
-.modal-backdrop { inset: auto 0 auto 0; top: var(--vvt, 0px); height: var(--vvh, 100%); }
-.modal { max-height: min(calc(var(--vvh, 100vh) - 24px), 900px); }
-@media (max-width: 640px) {
-  .modal { max-height: calc(var(--vvh, 100vh) - var(--safe-top) - 10px); }
-}
-
-/* ---------- Переключатель iOS (UISwitch) ----------
-   .switch — явный; флажки внутри <label> (настройки) тоже выглядят переключателями,
-   а подпись встаёт слева, переключатель — справа, как в iOS. */
-.switch, label > input[type='checkbox'] {
+/* ---------- Старый переключатель: флажок внутри <label> (строгий режим фокуса) ----------
+   Новый — src/ui/kit/Switch. Подпись слева, переключатель справа. */
+label > input[type='checkbox'] {
   -webkit-appearance: none; appearance: none; position: relative; flex-shrink: 0;
   width: 51px; height: 31px; margin: 0; border-radius: 999px; border: none; background: var(--fill); cursor: pointer;
-  transition: background .25s ease;
+  transition: background-color .25s ease;
 }
-.switch::before, label > input[type='checkbox']::before {
+label > input[type='checkbox']::before {
   content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 999px; background: #fff;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  transition: transform .32s var(--ease-spring), width .2s ease;
+  transition: transform var(--t-snappy) var(--sp-snappy), scale var(--t-pop) var(--sp);
 }
-.switch:active::before, label > input[type='checkbox']:active::before { width: 33px; }
-.switch:checked, label > input[type='checkbox']:checked { background: var(--ios-green); }
-.switch:checked::before, label > input[type='checkbox']:checked::before { transform: translateX(20px); }
-.switch:checked:active::before, label > input[type='checkbox']:checked:active::before { transform: translateX(14px); }
-.switch:disabled, label > input[type='checkbox']:disabled { opacity: .45; cursor: default; }
+label > input[type='checkbox']:active::before { scale: 1.06; transition-duration: var(--t-snappy), 60ms; }
+label > input[type='checkbox']:checked { background: var(--ios-green); }
+label > input[type='checkbox']:checked::before { transform: translateX(20px); }
+label > input[type='checkbox']:disabled { opacity: .45; cursor: default; }
 label:not(.ls-row):has(> input[type='checkbox']) {
   display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 44px; cursor: pointer; text-align: left;

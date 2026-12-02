@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Sheet } from '../../ui/sheet/Sheet';
 import { t } from '../../i18n/index';
-import { GraduationCap, Loader2, PartyPopper, Plus, Sparkles, Trash2, Undo2, X } from 'lucide-react';
+import { GraduationCap, Loader2, PartyPopper, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { onBack } from '../../ui/dialogs';
 import { toast } from '../../store/appStore';
 import { todayYmd } from '../../utils/mapTasks';
@@ -85,20 +86,22 @@ function CardsReview() {
   }, [card, cards]);
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && closeCards()}>
-      <div className="modal nt-dups nt-cards" role="dialog" aria-label={t('Повторение карточек')}>
-        <div className="nt-ask-head">
-          <GraduationCap size={19} className="nt-ask-logo" />
-          <h2 className="grow">{t('Повторение')}</h2>
+    <Sheet
+      title={t('Повторение')}
+      onClose={closeCards}
+      className="nt-dups nt-cards"
+      width={680}
+      lead={<GraduationCap size={19} className="nt-ask-logo" aria-hidden="true" />}
+      trail={
+        <>
           {card && (
-            <span className="nt-cards-count">
-              {t('{n} из {total}', { n: done + 1, total: Math.max(total, done + queue.length) })}
-            </span>
+          <span className="nt-cards-count">
+          {t('{n} из {total}', { n: done + 1, total: Math.max(total, done + queue.length) })}
+          </span>
           )}
-          <button className="icon-btn" onClick={closeCards} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+        </>
+      }
+    >
         {!card ? (
           <div className="nt-cards-done">
             <PartyPopper size={36} />
@@ -149,8 +152,7 @@ function CardsReview() {
             )}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -197,15 +199,13 @@ function NoteCards({ noteId }: { noteId: string }) {
   const when = (c: StudyCard) => (c.due <= today ? t('сегодня') : t('через {interval}', { interval: intervalLabel(Math.round((new Date(c.due).getTime() - new Date(today).getTime()) / 86400000)) }));
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && closeCards()}>
-      <div className="modal nt-dups nt-cards" role="dialog" aria-label={t('Карточки заметки')}>
-        <div className="nt-ask-head">
-          <GraduationCap size={19} className="nt-ask-logo" />
-          <h2 className="grow ellipsis">{t('Карточки: {title}', { title: meta?.title || t('Без названия') })}</h2>
-          <button className="icon-btn" onClick={closeCards} aria-label={t('Закрыть')}>
-            <X size={20} />
-          </button>
-        </div>
+    <Sheet
+      title={t('Карточки: {title}', { title: meta?.title || t('Без названия') })}
+      onClose={closeCards}
+      className="nt-dups nt-cards"
+      width={680}
+      lead={<GraduationCap size={19} className="nt-ask-logo" aria-hidden="true" />}
+    >
         <p className="nt-dups-hint">{t('Вопросы и ответы по заметке. Приложение покажет их снова, когда вы начнёте забывать: сначала через день, потом через неделю, месяц…')}</p>
         <div className="nt-syn-actions">
           <button className="nt-ai-btn" onClick={() => void make()}>
@@ -244,8 +244,7 @@ function NoteCards({ noteId }: { noteId: string }) {
             </button>
           </form>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

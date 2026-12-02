@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   CaretLeft, ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, ArrowElbowDownRight, Trash, BezierCurve, Selection,
   BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, CaretRight,
-  Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Check, Palette, ArrowsLeftRight,
+  Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Palette, ArrowsLeftRight,
   Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, ArrowUUpLeft, LinkBreak, AlignCenterHorizontal, type Icon,
 } from '@phosphor-icons/react';
 import { focusPath, focusSheet } from './focus';
@@ -17,6 +17,8 @@ import { Gantt } from './Gantt';
 import { StructureIcon } from './StructureIcon';
 import { askText, confirmDialog, hasOverlay, onBack } from '../ui/dialogs';
 import { primeKeyboard } from '../ui/keyboard';
+import { Menu as PopMenu, MenuItem as PopItem, MenuSep } from '../ui/menu/Menu';
+import { Sheet } from '../ui/sheet/Sheet';
 import { findInSheet, sheetRoots, shownLevel, treeDepth, walkSheet } from '../utils/tree';
 import { safeUrl } from '../utils/url';
 import { subtreeBounds } from '../layout/layout';
@@ -941,44 +943,20 @@ export default function Editor() {
   );
 }
 
+/** Меню темы и холста: растёт из точки нажатия; на телефоне при множестве пунктов — лист снизу */
 function ContextMenu({ menu, onClose }: { menu: Menu; onClose(): void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x: menu.x, y: menu.y });
-  useEffect(() => {
-    const el = ref.current!;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(menu.x, window.innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(menu.y, window.innerHeight - r.height - 8)),
-    });
-  }, [menu]);
-  // на телефоне меню выезжает снизу (всегда целиком в пределах экрана и под большим пальцем)
-  const sheet = window.matchMedia('(pointer: coarse) and (max-width: 760px)').matches;
   return (
-    <div className={`menu-layer${sheet ? ' menu-sheet-layer' : ''}`} onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose(); }}>
-      <div
-        ref={ref}
-        role="menu"
-        className={`menu${sheet ? ' menu-sheet' : ''}${menu.single ? ' single' : ''}`}
-        style={sheet ? undefined : { left: pos.x, top: pos.y, maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        {sheet && <div className="menu-sheet-grip" />}
-        {menu.title && <div className="menu-title">{menu.title}</div>}
-        {menu.items.map((it, i) =>
-          it === 'sep' ? (
-            <div key={i} className="sep" />
-          ) : (
-            <button key={i} role="menuitem" className={it.checked ? 'checked' : undefined} style={it.danger ? { color: 'var(--danger)' } : undefined} onClick={() => { onClose(); it.onClick(); }}>
-              {it.icon}
-              {it.label}
-              {it.kbd && <span className="kbd">{it.kbd}</span>}
-              {it.checked && <Check className="menu-check" weight="bold" />}
-            </button>
-          ),
-        )}
-      </div>
-    </div>
+    <PopMenu anchor={{ x: menu.x, y: menu.y }} title={menu.title} label={menu.title ?? t('Меню')} onClose={onClose}>
+      {menu.items.map((it, i) =>
+        it === 'sep' ? (
+          <MenuSep key={i} />
+        ) : (
+          <PopItem key={i} icon={it.icon} checked={it.checked || undefined} danger={it.danger} hint={it.kbd && <span className="kbd">{it.kbd}</span>} onClick={it.onClick}>
+            {it.label}
+          </PopItem>
+        ),
+      )}
+    </PopMenu>
   );
 }
 
@@ -1077,20 +1055,16 @@ const KEYS: [string, string][] = [
 
 function KeysHelp({ onClose }: { onClose(): void }) {
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <h2>{t('Горячие клавиши')}</h2>
-        <div className="col" style={{ gap: 6, marginTop: 12 }}>
-          {KEYS.map(([k, v]) => (
-            <div key={k} className="row small">
-              <span className="kbd-chip">{k}</span>
-              <span className="muted">{v}</span>
-            </div>
-          ))}
-        </div>
-        <div className="modal-actions"><button className="btn btn-primary" onClick={onClose}>{t('Понятно')}</button></div>
-      </div>
-    </div>
+    <Sheet title={t('Горячие клавиши')} onClose={onClose} width={560} className="ed-keys" primary={{ label: t('Понятно'), onClick: onClose }}>
+      <dl className="ed-keys-list">
+        {KEYS.map(([k, v]) => (
+          <div key={k} className="ed-keys-row">
+            <dt className="kbd-chip">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Sheet>
   );
 }
 

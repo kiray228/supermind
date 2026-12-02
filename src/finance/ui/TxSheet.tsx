@@ -1,18 +1,85 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Plus, Trash, X } from '@phosphor-icons/react';
+/**
+ * Трата (design-final §7): сегменты Расход · Доход · Перевод → сумма 58 с кареткой → «За что» → шкала бюджета →
+ * док Сумма · Категория · Счёт · Дата · За что → поле: калькулятор money с «Записать 4 850 ₸», плитки категорий и
+ * счетов, месяц. Окна друг над другом не открываются — меняется только поле, верх стоит.
+ * Окно — общий Sheet (жест, «назад», фокус, вопрос о несохранённом). Клавиатура телефона: поле под доком занимает её
+ * место, поэтому лист к ней не поднимается (--kb у слоя — 0): «За что» ↔ калькулятор не двигает верх.
+ * Компьютер: цифры и + − * / , с клавиатуры, Backspace, Enter — записать.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  ArrowsIn,
+  CalendarBlank,
+  Clock,
+  CopySimple,
+  CreditCard,
+  CurrencyCircleDollar,
+  DotsThree,
+  Hash,
+  Scissors,
+  Sparkle,
+  SquaresFour,
+  TextAlignLeft,
+  Trash,
+  X,
+} from '@phosphor-icons/react';
+import { uid } from '../../utils/tree';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
 import { toast, useApp } from '../../store/appStore';
-import { curSymbol, dateShort, fmtMoney, parseMoneyInput, r2, sortedAccounts, sortedCategories, type CatKind, type FinanceData, type TxType, fmtInputNum, convertAmount, CURRENCIES, rateText } from '../model';
-import { addTransaction, deleteTransaction, mergeSplit, refreshRates, splitParts, splitTransaction, updateTransaction } from '../store';
+import { isEn, t, tn } from '../../i18n/index';
+import { askText } from '../../ui/dialogs';
+import { isTextField, primeKeyboard } from '../../ui/keyboard';
+import { hapticSuccess, hapticWarn } from '../../ui/haptics';
+import { topLayer } from '../../ui/overlay/stack';
+import { Sheet } from '../../ui/sheet/Sheet';
+import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
+import { Button } from '../../ui/kit/Button';
+import { Segmented } from '../../ui/kit/Segmented';
+import { Tiles } from '../../ui/kit/Tiles';
+import { Dock, type DockItem } from '../../ui/kit/dock/Dock';
+import { FieldArea } from '../../ui/kit/dock/FieldArea';
+import { focusKeyboard, kbState, releaseKeyboard, subscribeKb } from '../../ui/kit/dock/kbMemory';
+import { DateGrid } from '../../ui/kit/date/DateGrid';
+import { dockDate } from '../../ui/kit/date/label';
+import { Keypad } from '../../ui/kit/time/Keypad';
+import { keyOf, moneyKey, moneyValue } from '../../ui/kit/time/keypadCore';
+import {
+  balances,
+  COLORS,
+  convertAmount,
+  CURRENCIES,
+  curSymbol,
+  fmtMoney,
+  fmtNum,
+  MONTHS,
+  r2,
+  rateText,
+  sortedAccounts,
+  sortedCategories,
+  toMainLoose,
+  type Account,
+  type CatKind,
+  type FinanceData,
+  type Transaction,
+  type TxType,
+} from '../model';
+import { addTransaction, deleteTransaction, mergeSplit, refreshRates, saveCategory, splitParts, splitTransaction, updateTransaction, type TxDraft } from '../store';
 import { autoRatesOn } from '../rates';
 import { historyIndex } from '../csv';
 import { suggestCategory } from '../suggest';
-import { isTouchUI } from '../../editor/touch';
-import { AmountInput, Sheet } from './common';
+import { duplicateTx, Sheet as FinSheet } from './common';
 import { closeTxSheet, openMore, useFinUi } from './state';
-import { t, tn } from '../../i18n/index';
+import { balanceAfter, exprOf, exprShown, gaugeOf, hasOp } from './txMath';
+import { editedToast, removeTx } from './txUndo';
+import { SplitSheet, TimeSheet, type SplitPart } from './TxExtras';
 
-const numStr = fmtInputNum;
+type Page = 'sum' | 'cat' | 'acc' | 'to' | 'date' | 'kb';
+/** Выбрали день — дать увидеть выбор и вернуться к сумме, мс */
+const BACK_MS = 240;
+/** Крупные цифры суммы: сколько уменьшать, пока строка не поместится, px */
+const SIZES = [58, 50, 42, 36, 30];
+
+const desk = () => matchMedia('(min-width: 700px)').matches;
 
 /** Быстрое добавление / правка операции */
 export function TxSheet({ data }: { data: FinanceData }) {
@@ -23,32 +90,88 @@ export function TxSheet({ data }: { data: FinanceData }) {
 
 function TxForm({ data }: { data: FinanceData }) {
   const sheet = useFinUi((s) => s.sheet)!;
-  const edit = sheet.tx;
-  const init = { ...(sheet.preset ?? {}), ...(edit ?? {}) };
+  const init = { ...(sheet.preset ?? {}), ...(sheet.tx ?? {}) };
   const accounts = sortedAccounts(data, true).filter((a) => !a.archived || a.id === init.accountId || a.id === init.toAccountId);
+  if (!accounts.length) return <NoAccounts />;
+  return <Money data={data} edit={sheet.tx} preset={sheet.preset} accounts={accounts} />;
+}
+
+function NoAccounts() {
+  return (
+    <FinSheet
+      title={t('Нет счетов')}
+      onClose={closeTxSheet}
+      primary={{
+        label: t('Добавить счёт'),
+        onClick: () => {
+          closeTxSheet();
+          // окно открывают и из «Сегодня» — счета живут в разделе «Финансы»
+          openMore('accounts');
+          if (useApp.getState().view !== 'finance') useApp.getState().go('finance');
+        },
+      }}
+    >
+      <p className="fn-muted-p">{t('Сначала добавьте счёт — наличные, карту или вклад.')}</p>
+    </FinSheet>
+  );
+}
+
+/** Шаблон перевода с выделенными частями: «останется {left} из {limit}» → [«останется », <b>…</b>, …] */
+function rich(template: string, parts: Record<string, ReactNode>): ReactNode[] {
+  return template.split(/(\{\w+\})/g).map((s, i) => {
+    const m = s.match(/^\{(\w+)\}$/);
+    return m && m[1] in parts ? <b key={i}>{parts[m[1]]}</b> : s;
+  });
+}
+
+const monthWord = (ymd: string) => {
+  const m = MONTHS[Number(ymd.slice(5, 7)) - 1] ?? '';
+  return isEn ? m : m.toLowerCase();
+};
+
+function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Transaction; preset?: Partial<TxDraft>; accounts: Account[] }) {
+  const init = { ...(preset ?? {}), ...(edit ?? {}) };
   const lastAcc = data.prefs.lastAccountId && accounts.some((a) => a.id === data.prefs.lastAccountId) ? data.prefs.lastAccountId : accounts[0]?.id;
+  const today = todayYmd();
 
   const [type, setType] = useState<TxType>(init.type ?? 'expense');
   // введено в другой валюте — правим как вводили
-  const [amount, setAmount] = useState(numStr(init.orig?.amount ?? init.amount));
-  const [toAmount, setToAmount] = useState(numStr(init.toAmount));
+  const [expr, setExpr] = useState(exprOf(init.orig?.amount ?? init.amount));
+  const [toExpr, setToExpr] = useState(exprOf(init.toAmount));
+  /** куда идут цифры: сумма или «зачислено» у перевода между валютами */
+  const [target, setTarget] = useState<'amount' | 'to'>('amount');
   const [accountId, setAccountId] = useState(init.accountId ?? lastAcc ?? '');
   const [toAccountId, setToAccountId] = useState(init.toAccountId ?? accounts.find((a) => a.id !== (init.accountId ?? lastAcc))?.id ?? '');
   const [catByKind, setCatByKind] = useState<Record<CatKind, string>>({
     expense: init.type !== 'income' ? (init.categoryId ?? '') : '',
     income: init.type === 'income' ? (init.categoryId ?? '') : '',
   });
-  const [date, setDate] = useState(init.date ?? todayYmd());
+  const [date, setDate] = useState(init.date ?? today);
   const [time, setTime] = useState(init.time ?? '');
   const [note, setNote] = useState(init.note ?? '');
-  const [tags, setTags] = useState((init.tags ?? []).join(', '));
-  /** разделение по категориям: части сверх основной категории (её сумма — остаток) */
-  const [parts, setParts] = useState<{ cat: string; amount: string }[]>([]);
+  const [tags, setTags] = useState<string[]>(init.tags ?? []);
+  /** части покупки сверх основной категории (её сумма — остаток) */
+  const [parts, setParts] = useState<SplitPart[]>([]);
+  const [pg, setPg] = useState<Page>('sum');
+  const [menu, setMenu] = useState(false);
+  const [curAt, setCurAt] = useState<HTMLElement | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
   const group = edit?.splitId ? splitParts(data, edit.splitId) : [];
+
+  const board = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const curRef = useRef<HTMLButtonElement>(null);
+  const backTimer = useRef(0);
+  useEffect(() => () => clearTimeout(backTimer.current), []);
 
   const kind: CatKind = type === 'income' ? 'income' : 'expense';
   const cats = useMemo(() => sortedCategories(data, kind), [data, kind]);
-  // подсказка категории по заметке из прошлых операций: только в новой операции, пока человек сам не выбрал
+  const cat = catByKind[kind];
+  const catObj = cats.find((c) => c.id === cat);
+
+  // подсказка категории по «За что» из прошлых операций: только в новой операции, пока человек сам не выбрал
   const [sug, setSug] = useState<Record<CatKind, string>>({ expense: '', income: '' });
   const touched = useRef<Record<CatKind, boolean>>({ expense: false, income: false });
   const histRef = useRef<{ tx: unknown; map: Map<string, string> } | null>(null);
@@ -67,245 +190,535 @@ function TxForm({ data }: { data: FinanceData }) {
     setSug((s) => ({ ...s, [kind]: id ?? '' }));
     setCatByKind((c) => ({ ...c, [kind]: id ?? '' }));
   }, [edit, type, kind, note, cats, data, catByKind, sug]);
+
   const acc = accounts.find((a) => a.id === accountId);
+  const toAcc = accounts.find((a) => a.id === toAccountId);
   /** валюта ввода суммы: по умолчанию — валюта счёта; другая — пересчёт по курсу в валюту счёта */
   const [cur, setCur] = useState(init.orig?.currency ?? acc?.currency ?? data.prefs.mainCurrency);
-  // введённое руками: пока оно не сохранено, окно не закрыть случайным смахиванием
-  const form = JSON.stringify([type, amount, toAmount, date, time, note, tags, parts]);
-  const [firstForm] = useState(form);
   const inCur = type === 'transfer' || !acc ? (acc?.currency ?? cur) : cur;
   const foreign = !!acc && inCur !== acc.currency;
-  const typed = parseMoneyInput(amount) || 0;
-  const conv = foreign ? convertAmount(typed, inCur, acc!.currency, data.prefs) : typed;
+  const value = moneyValue(expr);
+  const toValue = moneyValue(toExpr);
+  const conv = foreign ? convertAmount(value, inCur, acc!.currency, data.prefs) : value;
   const auto = autoRatesOn(data.prefs);
+  const crossCur = type === 'transfer' && !!acc && !!toAcc && acc.currency !== toAcc.currency;
   // выбрали валюту без курса — подгрузить курс (если курсы автоматические)
   useEffect(() => {
     if (foreign && auto && convertAmount(1, inCur, acc!.currency, data.prefs) === null) void refreshRates(true, undefined, [inCur]);
   }, [foreign, inCur, acc, auto, data.prefs]);
-  /** счёт сменили: валюта ввода шла за счётом — идёт и дальше */
   const pickAccount = (id: string) => {
     const next = accounts.find((a) => a.id === id);
+    // валюта ввода шла за счётом — идёт и дальше
     if (next && acc && cur === acc.currency) setCur(next.currency);
     setAccountId(id);
+    if (type === 'transfer' && id === toAccountId) setToAccountId(accounts.find((a) => a.id !== id)?.id ?? '');
   };
   /** валюты для выбора: счёта, основная, счетов, с курсами, затем остальные */
   const curOptions = useMemo(() => {
     const first = [acc?.currency, data.prefs.mainCurrency, ...accounts.map((a) => a.currency), ...Object.keys(data.prefs.rates)].filter((c): c is string => !!c);
     return [...new Set([...first, ...CURRENCIES.map((c) => c.code)])];
   }, [acc, accounts, data.prefs]);
-  const toAcc = accounts.find((a) => a.id === toAccountId);
-  const crossCur = type === 'transfer' && !!acc && !!toAcc && acc.currency !== toAcc.currency;
-  const today = todayYmd();
-  const yesterday = addDaysYmd(today, -1);
 
-  if (!accounts.length) {
-    return (
-      <Sheet title={t('Нет счетов')} onClose={closeTxSheet} motion>
-        <p className="muted">{t('Сначала добавьте счёт — наличные, карту или вклад.')}</p>
-        <div className="modal-actions">
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              closeTxSheet();
-              // окно открывают и из «Сегодня» — счета живут в разделе «Финансы»
-              openMore('accounts');
-              if (useApp.getState().view !== 'finance') useApp.getState().go('finance');
-            }}
-          >
-            {t('Добавить счёт')}
-          </button>
-        </div>
-      </Sheet>
-    );
-  }
+  // введённое руками: пока оно не сохранено, окно не закрыть случайно
+  const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur]);
+  const [firstForm] = useState(form);
+  const dirty = form !== firstForm;
 
-  const partSum = r2(parts.reduce((a, p) => a + (parseMoneyInput(p.amount) || 0), 0));
-  const rest = r2((parseMoneyInput(amount) || 0) - partSum);
+  const bal = useMemo(() => balances(data), [data]);
+  const sym = curSymbol(inCur);
+  const amountMain = foreign ? toMainLoose(value, inCur, data.prefs) : toMainLoose(conv ?? value, acc?.currency ?? inCur, data.prefs);
+  const gauge = type === 'expense' ? gaugeOf(data, { type, categoryId: cat || undefined, date, amountMain, editId: edit?.id }) : null;
+  const partSum = r2(parts.reduce((a, p) => a + (p.amount || 0), 0));
 
+  // ---------- запись ----------
   const save = () => {
-    const typedV = parseMoneyInput(amount);
-    if (!(typedV > 0)) return toast(t('Введите сумму'));
+    if (!(value > 0)) {
+      hapticWarn();
+      toSum('amount');
+      return toast(t('Введите сумму'));
+    }
     if (!acc) return toast(t('Выберите счёт'));
     if (foreign && conv === null)
       return toast(auto ? t('Нет курса {cur} — нужен интернет, чтобы его получить', { cur: curSymbol(inCur) }) : t('Нет курса {cur} — укажите курс в Финансы → Ещё → Курсы валют', { cur: curSymbol(inCur) }));
     // сумма в валюте счёта (введено в другой — по курсу); части покупки — тем же курсом
-    const k = foreign ? conv! / typedV : 1;
-    const v = r2(typedV * k);
-    const orig = foreign && type !== 'transfer' ? { amount: typedV, currency: inCur } : undefined;
-    const split = type === 'transfer' ? [] : parts.map((p) => ({ categoryId: p.cat || undefined, amount: r2((parseMoneyInput(p.amount) || 0) * k) })).filter((p) => p.amount > 0);
-    if (split.length && r2(typedV - partSum) <= 0) return toast(t('Части больше всей суммы — уменьшите их'));
-    const tagList = [...new Set(tags.split(/[,#]/).map((g) => g.trim()).filter(Boolean))];
-    const base = { type, amount: v, accountId, date, time: time || undefined, note: note.trim() || undefined, tags: tagList };
-    let patch;
+    const k = foreign ? conv! / value : 1;
+    const v = r2(value * k);
+    const orig = foreign && type !== 'transfer' ? { amount: value, currency: inCur } : undefined;
+    const split = type === 'transfer' ? [] : parts.map((p) => ({ categoryId: p.cat || undefined, amount: r2(p.amount * k) })).filter((p) => p.amount > 0);
+    if (split.length && r2(value - partSum) <= 0) return toast(t('Части больше всей суммы — уменьшите их'));
+    const base = { type, amount: v, accountId, date, time: time || undefined, note: note.trim() || undefined, tags };
+    let patch: Partial<Transaction>;
     if (type === 'transfer') {
-      if (!toAcc || toAccountId === accountId) return toast(t('Выберите другой счёт зачисления'));
-      const tv = crossCur ? parseMoneyInput(toAmount) : v;
-      if (!(tv > 0)) return toast(t('Введите сумму зачисления'));
+      if (!toAcc || toAccountId === accountId) {
+        setPg('to');
+        return toast(t('Выберите другой счёт зачисления'));
+      }
+      const tv = crossCur ? toValue : v;
+      if (!(tv > 0)) {
+        toSum('to');
+        return toast(t('Введите сумму зачисления'));
+      }
       patch = { ...base, toAccountId, toAmount: crossCur ? tv : undefined, categoryId: undefined, orig: undefined };
     } else {
-      patch = { ...base, categoryId: catByKind[kind] || undefined, toAccountId: undefined, toAmount: undefined, orig };
+      patch = { ...base, categoryId: cat || undefined, toAccountId: undefined, toAmount: undefined, orig };
     }
     let id = edit?.id;
+    const toastBefore = useApp.getState().toast;
     if (edit) updateTransaction(edit.id, patch);
-    else id = addTransaction({ ...patch, subscriptionId: sheet.preset?.subscriptionId })?.id;
-    if (id && split.length && splitTransaction(id, split)) toast(t('Покупка разделена на {n} {parts}', { n: split.length + 1, parts: tn(split.length + 1, 'часть', 'части', 'частей') }));
+    else id = addTransaction({ ...(patch as TxDraft), subscriptionId: preset?.subscriptionId })?.id;
+    const made = id && split.length ? splitTransaction(id, split) : null;
+    if (edit) {
+      if (dirty) editedToast(edit, made?.map((x) => x.id));
+    } else if (made) {
+      toast(t('Покупка разделена на {n} {parts}', { n: made.length + 1, parts: tn(made.length + 1, 'часть', 'части', 'частей') }));
+    } else if (id && useApp.getState().toast === toastBefore) {
+      // свой тост, только если запись не предупредила о бюджете
+      const added = id;
+      toast(t('Записано: {amount}', { amount: fmtMoney(v, acc.currency) }), { label: t('Вернуть'), run: () => deleteTransaction(added, false) });
+    }
+    hapticSuccess();
     closeTxSheet();
   };
 
-  // без подтверждения: после удаления есть «Отменить» во всплывашке
-  const remove = () => {
+  // ---------- поле и док ----------
+  const dockBtn = (id: string) => board.current?.closest('.sh-panel')?.querySelector<HTMLElement>(`.kt-dock-btn[data-id="${id}"]`) ?? null;
+  /** курсор был в «За что» — убрать клавиатуру (телефон) или просто выйти из поля (компьютер) */
+  const leaveNote = (id: string) => {
+    const el = noteRef.current;
+    if (!el || document.activeElement !== el) return;
+    const panel = board.current?.closest('.sh-panel') ?? null;
+    if (desk()) {
+      el.blur();
+      dockBtn(id)?.focus({ preventScroll: true });
+    } else releaseKeyboard(panel, dockBtn(id));
+  };
+  function toSum(to: 'amount' | 'to' = target) {
+    clearTimeout(backTimer.current);
+    leaveNote('sum');
+    setTarget(to);
+    setPg('sum');
+  }
+  const pick = (id: string) => {
+    clearTimeout(backTimer.current);
+    if (id === 'note') {
+      // повторное касание — назад к сумме; на компьютере поле не меняется: печатают на своей клавиатуре
+      if (pg === 'kb') return toSum();
+      focusKeyboard(noteRef.current);
+      if (!desk()) setPg('kb');
+      return;
+    }
+    if (id === pg && id !== 'sum') return toSum();
+    if (id === 'sum') return toSum('amount');
+    leaveNote(id);
+    setPg(id as Page);
+  };
+  const back = () => toSum();
+  // клавиатуру спрятали, а курсор остался в «За что» (Android «Назад», iPhone «скрыть»): поле под доком
+  // пустело бы — возвращаемся к сумме. Только если клавиатура в этот раз была на экране (внешняя клавиатура не выкидывает)
+  const kbSeen = useRef(false);
+  useEffect(() => {
+    kbSeen.current = false;
+    if (pg !== 'kb') return;
+    return subscribeKb(() => {
+      const s = kbState();
+      if (s.open) kbSeen.current = true;
+      else if (kbSeen.current && !s.expect) {
+        kbSeen.current = false;
+        noteRef.current?.blur();
+        setPg('sum');
+      }
+    });
+  }, [pg]);
+  const backSoon = () => {
+    clearTimeout(backTimer.current);
+    backTimer.current = window.setTimeout(() => toSum(), BACK_MS);
+  };
+
+  const changeType = (v: TxType) => {
+    setType(v);
+    // у перевода нет категорий, у расхода — «куда»
+    if (pg === 'cat' || pg === 'to') setPg('sum');
+    if (v !== 'transfer') setTarget('amount');
+    if (v === 'transfer' && toAccountId === accountId) setToAccountId(accounts.find((a) => a.id !== accountId)?.id ?? '');
+  };
+
+  const key = (k: string) => {
+    if (target === 'to' && crossCur) setToExpr((s) => moneyKey(s, k).expr);
+    else setExpr((s) => moneyKey(s, k).expr);
+  };
+
+  // компьютер: цифры и действия с клавиатуры, Enter — записать (пока окно сверху и курсор не в поле ввода)
+  const live = useRef({ key, save });
+  useLayoutEffect(() => {
+    live.current = { key, save };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const root = board.current?.closest('.sh-root');
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !root || topLayer()?.el !== root) return;
+      const a = document.activeElement;
+      if (isTextField(a)) return;
+      if (e.key === 'Enter') {
+        // Enter на кнопке дока, плитке, пункте — нажимает её; на клавише блока и в окне — записать
+        if (a instanceof HTMLElement && a.matches('button:not(.kt-kp-k), [role="radio"], a') && root.contains(a)) return;
+        e.preventDefault();
+        live.current.save();
+        return;
+      }
+      const k = keyOf(e.key);
+      if (!k || k === ':') return;
+      e.preventDefault();
+      live.current.key(k);
+    };
+    // Escape на странице поля (категория, счёт, дата) возвращает к сумме сам FieldArea — шагом назад окна (useBack)
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, []);
+
+  // ---------- табло: крупные цифры уменьшаются, пока строка не поместится ----------
+  const shown = exprShown(expr) || '0';
+  // итог выражения — своей строкой под ним: цифры выражения не мельчают из-за «= …»
+  const em = sym;
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    for (const s of SIZES) {
+      el.style.setProperty('--fn-sum', `${s}px`);
+      if (el.scrollWidth <= el.clientWidth + 1) break;
+    }
+  }, [shown, em]);
+
+  const caretOn = pg === 'sum';
+  const curPick = type !== 'transfer' && !!acc;
+  const openCur = (at: HTMLElement | null) => curPick && setCurAt(at);
+
+  // строка под суммой: шкала бюджета, иначе остаток на счёте
+  const info = (() => {
+    if (gauge) {
+      const name = gauge.categoryId ? (catObj?.name ?? '') : t('Бюджет');
+      const main = data.prefs.mainCurrency;
+      return {
+        left: (
+          <>
+            <b>{name}</b> · {monthWord(date)}
+          </>
+        ),
+        right:
+          gauge.left >= 0
+            ? rich(t('останется {left} из {limit}'), { left: fmtNum(gauge.left), limit: fmtMoney(gauge.limit, main) })
+            : rich(t('сверх плана {over} из {limit}'), { over: fmtNum(-gauge.left), limit: fmtMoney(gauge.limit, main) }),
+        over: gauge.left < 0,
+      };
+    }
+    if (!acc) return null;
+    const next = { type, amount: r2(conv ?? 0), accountId, toAccountId, toAmount: crossCur ? toValue : undefined };
+    const after = balanceAfter(bal.get(acc.id) ?? 0, acc.id, next, edit);
+    return {
+      left:
+        type === 'transfer' ? (
+          <>
+            <b>{acc.name}</b> → <b>{toAcc?.name ?? '—'}</b>
+          </>
+        ) : (
+          <b>{acc.name}</b>
+        ),
+      right: rich(type === 'income' ? t('станет {sum}') : t('останется {sum}'), { sum: fmtMoney(after, acc.currency) }),
+      over: after < 0,
+    };
+  })();
+
+  // ---------- док ----------
+  const dateValue = date === addDaysYmd(today, -1) ? t('Вчера') : dockDate(date, today);
+  const items: DockItem[] = [
+    {
+      id: 'sum',
+      icon: <span className="fn-txi-dk-cur">{sym}</span>,
+      label: t('Сумма@@dock'),
+      set: value > 0,
+      aria: `${t('Сумма')}: ${value > 0 ? fmtMoney(value, inCur) : t('не задана')}`,
+    },
+    type === 'transfer'
+      ? { id: 'acc', icon: <CreditCard />, label: t('Откуда@@transfer'), value: acc?.name, set: !!acc, aria: `${t('Со счёта')}: ${acc?.name ?? ''}` }
+      : {
+          id: 'cat',
+          icon: catObj ? <span className="fn-txi-dk-emo">{catObj.emoji}</span> : <SquaresFour />,
+          label: t('Категория@@dock'),
+          value: catObj?.name,
+          set: !!catObj,
+          aria: `${t('Категория')}: ${catObj?.name ?? t('Без категории')}`,
+        },
+    type === 'transfer'
+      ? { id: 'to', icon: <CreditCard weight="fill" />, label: t('Куда@@transfer'), value: toAcc?.name, set: !!toAcc, aria: `${t('На счёт')}: ${toAcc?.name ?? ''}` }
+      : { id: 'acc', icon: <CreditCard />, label: t('Счёт@@dock'), value: acc?.name, set: !!acc, aria: `${t('Счёт')}: ${acc?.name ?? ''}` },
+    { id: 'date', icon: <CalendarBlank />, label: t('Дата@@dock'), value: dateValue, set: true, aria: `${t('Дата')}: ${dateValue}` },
+    { id: 'note', icon: <TextAlignLeft />, label: t('За что@@dock'), value: note.trim() || undefined, set: !!note.trim(), aria: `${t('За что')}: ${note.trim() || t('нет')}` },
+  ];
+  const active = pg === 'kb' ? 'note' : pg;
+
+  // ---------- страницы поля ----------
+  const month = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of data.transactions) m.set(x.date, (m.get(x.date) ?? 0) + 1);
+    return m;
+  }, [data.transactions]);
+  const accTiles = (exclude?: string) =>
+    accounts
+      .filter((a) => a.id !== exclude)
+      // остаток не пишем: в плитке 2 колонки он съедал название («На… 91 тыс. ₸»); остаток выбранного счёта — на табло
+      .map((a) => ({ id: a.id, label: a.name, color: a.color, icon: <span className="fn-txi-emo">{a.emoji}</span> }));
+  const newCategory = async () => {
+    primeKeyboard();
+    const name = (await askText(type === 'income' ? t('Новая категория дохода') : t('Новая категория расхода'), { placeholder: t('Название') }))?.trim();
+    if (!name) return;
+    const id = uid();
+    saveCategory({ id, name, emoji: '📦', color: COLORS[Math.floor(Math.random() * COLORS.length)], kind });
+    touched.current[kind] = true;
+    setCatByKind((c) => ({ ...c, [kind]: id }));
+    toSum();
+  };
+
+  const sumText = fmtMoney(value, inCur);
+  const saveLabel = value > 0 ? (edit ? t('Сохранить {amount}', { amount: sumText }) : t('Записать {amount}', { amount: sumText })) : edit ? t('Сохранить') : t('Записать');
+  const pages: Record<string, ReactNode> = {
+    sum: (
+      <div className="fn-txi-pad">
+        <Keypad layout="money" onKey={key} />
+        <Button kind="primary" size="l" wide disabled={!(value > 0)} onClick={save}>
+          {saveLabel}
+        </Button>
+      </div>
+    ),
+    ...(type === 'transfer'
+      ? {
+          acc: <Tiles label={t('Со счёта')} items={accTiles()} value={accountId} onChange={(id) => (pickAccount(id), toSum())} />,
+          to: <Tiles label={t('На счёт')} items={accTiles(accountId)} value={toAccountId} onChange={(id) => (setToAccountId(id), toSum())} />,
+        }
+      : {
+          cat: (
+            <Tiles
+              label={t('Категория')}
+              items={[
+                // без «потрачено за месяц»: сумма в плитке съедала название; сколько осталось — на шкале табло
+                ...cats.map((c) => ({ id: c.id, label: c.name, color: c.color, icon: <span className="fn-txi-emo">{c.emoji}</span> })),
+                { id: '', label: t('Без категории'), icon: <span className="fn-txi-emo">{type === 'income' ? '💰' : '📦'}</span> },
+              ]}
+              value={cat}
+              onChange={(id) => {
+                touched.current[kind] = true;
+                setCatByKind((c) => ({ ...c, [kind]: id }));
+                toSum();
+              }}
+              onAdd={() => void newCategory()}
+              addLabel={t('Новая категория')}
+            />
+          ),
+          acc: <Tiles label={t('Счёт')} items={accTiles()} value={accountId} onChange={(id) => (pickAccount(id), toSum())} />,
+        }),
+    date: (
+      <div className="fn-txi-date">
+        <DateGrid
+          value={date}
+          today={today}
+          label={t('Дата')}
+          load={(d) => month.get(d) ?? 0}
+          onChange={(d) => {
+            // дата у операции обязательна: повторное касание выбранного дня ничего не снимает
+            if (d) setDate(d);
+            backSoon();
+          }}
+        />
+      </div>
+    ),
+  };
+
+  const label = edit ? t('Операция') : t('Новая операция');
+  const removeIt = () => {
     if (!edit) return;
-    deleteTransaction(edit.id);
+    removeTx(edit);
     closeTxSheet();
   };
-
-  const accChips = (value: string, set: (id: string) => void, exclude?: string) => (
-    <div className="fn-acc-chips">
-      {accounts
-        .filter((a) => a.id !== exclude)
-        .map((a) => (
-          <button type="button" key={a.id} className={'chip fn-chip' + (a.id === value ? ' active' : '')} onClick={() => set(a.id)}>
-            <span>{a.emoji}</span> {a.name}
-          </button>
-        ))}
-    </div>
-  );
+  const sug1 = !!sug[kind] && cat === sug[kind];
+  // подсказка появилась, пока пишут «За что»: на низком экране с клавиатурой она могла уйти под док — докрутить к ней
+  const sugRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sugRef.current;
+    const body = el?.closest('.sh-body');
+    if (!sug1 || !el || !body || document.activeElement !== noteRef.current) return;
+    // только прокрутка тела окна: scrollIntoView на iPhone с клавиатурой двигал бы и страницу
+    const d = el.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
+    if (d > 0) body.scrollTop += d + 4;
+  }, [sug1]);
 
   return (
     <Sheet
-      title={edit ? t('Операция') : t('Новая операция')}
-      onClose={closeTxSheet}
-      className="fn-tx-sheet"
-      motion
-      held={form !== firstForm}
+      label={label}
       head={
-        edit && (
-          <button className="icon-btn fn-danger" onClick={remove} aria-label={t('Удалить')} title={t('Удалить')}>
-            <Trash />
-          </button>
-        )
+        <Segmented
+          label={t('Тип операции')}
+          value={type}
+          onChange={changeType}
+          options={[
+            { value: 'expense', label: t('Расход') },
+            { value: 'income', label: t('Доход') },
+            { value: 'transfer', label: t('Перевод') },
+          ]}
+        />
       }
-      actions={
-        <>
-          <button className="btn" onClick={closeTxSheet}>
-            {t('Отмена')}
-          </button>
-          <button className="btn btn-primary" onClick={save}>
-            {t('Сохранить')}
-          </button>
-        </>
+      trail={
+        <button ref={moreRef} type="button" className="icon-btn fn-txi-more" aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(true)}>
+          <DotsThree size={24} weight="bold" />
+        </button>
+      }
+      className="fn-txi"
+      rootClassName="fn-txi-root"
+      width={432}
+      dirty={dirty}
+      onSave={save}
+      onClose={closeTxSheet}
+      foot={
+        <div className="fn-txi-foot">
+          <div className="fn-txi-dock">
+            <Dock label={t('Операция')} items={items} active={active} onPick={pick} />
+          </div>
+          <FieldArea page={pg} pages={pages} onBack={pg === 'sum' ? undefined : back} />
+        </div>
       }
     >
-      <div className="segmented fn-type-seg">
-        {(
-          [
-            ['expense', t('Расход')],
-            ['income', t('Доход')],
-            ['transfer', t('Перевод')],
-          ] as const
-        ).map(([k, l]) => (
-          <button key={k} className={(type === k ? 'active ' : '') + `fn-type-${k}`} onClick={() => setType(k)}>
-            {l}
+      <div ref={board} className={`fn-txi-board is-${type}`}>
+        <div ref={row} className="fn-txi-row">
+          <button
+            type="button"
+            className={'fn-txi-sum' + (value > 0 ? '' : ' is-zero')}
+            onClick={() => toSum('amount')}
+            aria-label={`${t('Сумма')}: ${value > 0 ? fmtMoney(value, inCur) : '0'}`}
+          >
+            <span className="fn-txi-num">{shown}</span>
+            {caretOn && target === 'amount' && <i className="fn-txi-caret" aria-hidden="true" />}
           </button>
-        ))}
-      </div>
-
-      <div className={`fn-amount-box is-${type}`}>
-        <AmountInput value={amount} onChange={setAmount} autoFocus={!edit} onEnter={save} className="fn-amount-big" />
-        {type === 'transfer' || !acc ? (
-          <span className="fn-amount-cur">{acc ? curSymbol(acc.currency) : ''}</span>
-        ) : (
-          // валюта суммы: можно ввести в другой — спишется со счёта по курсу
-          <label className={'fn-amount-cur fn-cur-pick' + (foreign ? ' is-foreign' : '')} title={t('Валюта суммы')}>
-            {curSymbol(inCur)}
-            <select value={inCur} onChange={(e) => setCur(e.target.value)} aria-label={t('Валюта суммы')}>
-              {curOptions.map((c) => (
-                <option key={c} value={c}>
-                  {curSymbol(c)} {c}
-                  {c === acc.currency ? t(' — валюта счёта') : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-      {foreign && (
-        <div className="fn-conv">
-          {conv === null ? (
-            <span className="fn-danger">
-              {auto
-                ? t('Нет курса {from} → {to} — получаю…', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
-                : t('Нет курса {from} → {to} — укажите его в Финансы → Ещё → Курсы валют', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })}
-            </span>
-          ) : (
-            <>
-              <b>
-                {type === 'income' ? '+' : '−'}
-                {fmtMoney(r2(conv), acc!.currency)}
-              </b>{' '}
-              {type === 'income' ? t('на счёт «{name}»', { name: acc!.name }) : t('со счёта «{name}»', { name: acc!.name })} · {rateText(inCur, acc!.currency, data.prefs)}
-            </>
-          )}
+          <button
+            ref={curRef}
+            type="button"
+            className={'fn-txi-cur' + (foreign ? ' is-foreign' : '') + (curPick ? ' is-pick' : '')}
+            onClick={() => openCur(curRef.current)}
+            disabled={!curPick}
+            aria-label={curPick ? `${t('Валюта суммы')}: ${inCur}` : undefined}
+            tabIndex={curPick ? 0 : -1}
+          >
+            {em}
+          </button>
         </div>
-      )}
-
-      <label className="label">{t('Комментарий')}</label>
-      <input
-        className="input"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder={t('Например: обед с коллегами')}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return;
-          // категория ниже этого поля: на телефоне, пока её нет, Enter только убирает клавиатуру
-          if (!edit && type !== 'transfer' && !catByKind[kind] && isTouchUI()) e.currentTarget.blur();
-          else save();
-        }}
-      />
-
-      {type !== 'transfer' ? (
-        <>
-          {sug[kind] && catByKind[kind] === sug[kind] && (
-            <div className="fn-sug" role="status">
-              <span className="grow">{t('По прошлым операциям: {cat}', { cat: cats.find((c) => c.id === sug[kind])?.name ?? '' })}</span>
-              <button
-                type="button"
-                className="fn-link fn-sug-undo"
-                onClick={() => {
-                  touched.current[kind] = true;
-                  setSug((s) => ({ ...s, [kind]: '' }));
-                  setCatByKind((c) => ({ ...c, [kind]: '' }));
-                }}
-              >
-                {t('Убрать')}
+        {hasOp(expr) && (
+          <p className="fn-txi-eq" aria-live="polite">
+            = {fmtMoney(value, inCur)}
+          </p>
+        )}
+        {crossCur && (
+          <button type="button" className={'fn-txi-to' + (target === 'to' ? ' is-on' : '')} onClick={() => toSum('to')}>
+            <span className="fn-txi-to-l">{t('Зачислено')}</span>
+            <span className="fn-txi-to-v">
+              {exprShown(toExpr) || '0'}
+              {caretOn && target === 'to' && <i className="fn-txi-caret" aria-hidden="true" />}
+            </span>
+            <span className="fn-txi-to-c">{hasOp(toExpr) ? `= ${fmtNum(toValue)} ` : ''}{curSymbol(toAcc!.currency)}</span>
+          </button>
+        )}
+        {foreign && (
+          <p className={'fn-txi-conv' + (conv === null ? ' is-bad' : '')}>
+            {conv === null
+              ? auto
+                ? t('Нет курса {from} → {to} — получаю…', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
+                : t('Нет курса {from} → {to} — укажите его в Финансы → Ещё → Курсы валют', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
+              : `${type === 'income' ? '+' : '−'}${fmtMoney(r2(conv), acc!.currency)} ${type === 'income' ? t('на счёт «{name}»', { name: acc!.name }) : t('со счёта «{name}»', { name: acc!.name })} · ${rateText(inCur, acc!.currency, data.prefs)}`}
+          </p>
+        )}
+        <input
+          ref={noteRef}
+          className="fn-txi-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder={t('За что? Например, обед с коллегами')}
+          aria-label={t('За что')}
+          enterKeyHint="done"
+          onFocus={() => !desk() && pg !== 'kb' && setPg('kb')}
+          // ушли из поля (касание по табло, меню): клавиатура уходит — под доком снова калькулятор
+          onBlur={() => !desk() && pg === 'kb' && setPg('sum')}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            // на телефоне Enter сначала возвращает к сумме, если её ещё нет
+            if (!(value > 0)) toSum('amount');
+            else save();
+          }}
+        />
+        {(time || tags.length > 0) && (
+          <div className="fn-txi-meta">
+            {time && (
+              <button type="button" className="fn-txi-tag" onClick={() => setTimeOpen(true)}>
+                <Clock size={15} weight="bold" /> {time}
               </button>
-            </div>
-          )}
-          <div className="fn-cat-grid">
-            {cats.map((c) => (
-              <button
-                type="button"
-                key={c.id}
-                className={'fn-cat-cell' + (catByKind[kind] === c.id ? ' active' : '')}
-                style={{ '--c': c.color } as CSSProperties}
-                onClick={() => {
-                  touched.current[kind] = true;
-                  setCatByKind({ ...catByKind, [kind]: catByKind[kind] === c.id ? '' : c.id });
-                }}
-              >
-                <span className="fn-cat-cell-ic">{c.emoji}</span>
-                <span className="fn-cat-cell-name">{c.name}</span>
+            )}
+            {tags.map((g) => (
+              <button key={g} type="button" className="fn-txi-tag" onClick={() => void editTags()}>
+                #{g}
               </button>
             ))}
           </div>
-          {group.length > 1 ? (
-            <div className="fn-split-info">
-              <span className="grow">
-                {t('Часть покупки: {n} {parts} на {amount}', { n: group.length, parts: tn(group.length, 'часть', 'части', 'частей'), amount: fmtMoney(r2(group.reduce((a, x) => a + x.amount, 0)), acc?.currency ?? '') })}
-              </span>
-              <button
-                type="button"
-                className="fn-link"
+        )}
+        {sug1 && (
+          <div ref={sugRef} className="fn-txi-sug" role="status">
+            <Sparkle size={15} weight="fill" aria-hidden="true" />
+            <span className="fn-txi-sug-t">{t('По прошлым операциям: {cat}', { cat: catObj?.name ?? '' })}</span>
+            <button
+              type="button"
+              className="fn-txi-sug-x"
+              aria-label={t('Убрать')}
+              onClick={() => {
+                touched.current[kind] = true;
+                setSug((s) => ({ ...s, [kind]: '' }));
+                setCatByKind((c) => ({ ...c, [kind]: '' }));
+              }}
+            >
+              <X size={16} weight="bold" />
+            </button>
+          </div>
+        )}
+        <div className="fn-txi-info">
+          {info && (
+            <p className="fn-txi-cap">
+              <span className="fn-txi-cap-l">{info.left}</span>
+              <span className={'fn-txi-cap-r' + (info.over ? ' is-over' : '')}>{info.right}</span>
+            </p>
+          )}
+          <div
+            className={'fn-txi-scale' + (gauge ? '' : ' is-off')}
+            style={gauge ? ({ '--p1': gauge.p1, '--p2': gauge.p2 } as CSSProperties) : undefined}
+            aria-hidden="true"
+          >
+            <i className="fn-txi-sc-a" />
+            <i className="fn-txi-sc-b" />
+            <i className="fn-txi-sc-c" />
+          </div>
+        </div>
+      </div>
+
+      {menu && (
+        <Menu anchor={moreRef} align="end" label={t('Ещё')} title={label} onClose={() => setMenu(false)}>
+          <MenuItem icon={<Clock />} hint={time || undefined} onClick={() => setTimeOpen(true)}>
+            {t('Время')}
+          </MenuItem>
+          <MenuItem icon={<Hash />} hint={tags.length ? tags.map((g) => '#' + g).join(' ') : undefined} onClick={() => void editTags()}>
+            {t('Теги')}
+          </MenuItem>
+          {curPick && (
+            <MenuItem icon={<CurrencyCircleDollar />} hint={inCur} onClick={() => openCur(moreRef.current)}>
+              {t('Валюта суммы')}
+            </MenuItem>
+          )}
+          {type !== 'transfer' &&
+            (group.length > 1 ? (
+              <MenuItem
+                icon={<ArrowsIn />}
                 onClick={() => {
                   const n = mergeSplit(edit!.id);
                   closeTxSheet();
@@ -313,87 +726,49 @@ function TxForm({ data }: { data: FinanceData }) {
                 }}
               >
                 {t('Собрать в одну')}
-              </button>
-            </div>
-          ) : parts.length === 0 ? (
-            <button type="button" className="fn-link fn-split-add" onClick={() => setParts([{ cat: '', amount: '' }])}>
-              <Plus size={14} /> {t('Разделить по категориям')}
-            </button>
-          ) : (
-            <div className="fn-split">
-              <div className="fn-split-h">{t('Ещё категории в этой покупке')}</div>
-              {parts.map((p, i) => (
-                <div key={i} className="row fn-split-row">
-                  <select className="select" value={p.cat} onChange={(e) => setParts(parts.map((x, j) => (j === i ? { ...x, cat: e.target.value } : x)))} aria-label={t('Категория части')}>
-                    <option value="">{t('Без категории')}</option>
-                    {cats.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.emoji} {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  <AmountInput value={p.amount} onChange={(v) => setParts(parts.map((x, j) => (j === i ? { ...x, amount: v } : x)))} placeholder={t('сумма')} />
-                  <button type="button" className="icon-btn" onClick={() => setParts(parts.filter((_, j) => j !== i))} aria-label={t('Убрать часть')}>
-                    <X size={16} />
-                  </button>
-                </div>
-              ))}
-              <div className="row fn-split-foot">
-                <button type="button" className="fn-link" onClick={() => setParts([...parts, { cat: '', amount: '' }])}>
-                  <Plus size={14} /> {t('Ещё часть')}
-                </button>
-                <span className={'grow tiny ' + (rest > 0 ? 'faint' : 'fn-danger')}>
-                  {(catByKind[kind] && cats.find((c) => c.id === catByKind[kind])?.name) || t('Без категории')}: {fmtMoney(Math.max(0, rest), inCur)}
-                </span>
-              </div>
-            </div>
-          )}
-          <label className="label">{t('Счёт')}</label>
-          {accChips(accountId, pickAccount)}
-        </>
-      ) : (
-        <>
-          <label className="label">{t('Со счёта')}</label>
-          {accChips(accountId, (id) => {
-            setAccountId(id);
-            if (id === toAccountId) setToAccountId(accounts.find((a) => a.id !== id)?.id ?? '');
-          })}
-          <label className="label">{t('На счёт')}</label>
-          {accChips(toAccountId, setToAccountId, accountId)}
-          {crossCur && (
+              </MenuItem>
+            ) : (
+              <MenuItem icon={<Scissors />} hint={parts.length ? String(parts.length + 1) : undefined} onClick={() => setSplitOpen(true)}>
+                {t('Разделить по категориям')}
+              </MenuItem>
+            ))}
+          {edit && (
             <>
-              <label className="label">{t('Зачислено, {cur}', { cur: curSymbol(toAcc!.currency) })}</label>
-              <AmountInput value={toAmount} onChange={setToAmount} onEnter={save} />
+              <MenuSep />
+              <MenuItem
+                icon={<CopySimple />}
+                onClick={() => {
+                  closeTxSheet();
+                  duplicateTx(edit);
+                }}
+              >
+                {t('Дублировать')}
+              </MenuItem>
+              <MenuItem icon={<Trash />} danger onClick={removeIt}>
+                {t('Удалить')}
+              </MenuItem>
             </>
           )}
-        </>
+        </Menu>
       )}
-
-      <label className="label">{t('Дата')}</label>
-      <div className="fn-date-row">
-        <button type="button" className={'chip fn-chip' + (date === today ? ' active' : '')} onClick={() => setDate(today)}>
-          {t('Сегодня')}
-        </button>
-        <button type="button" className={'chip fn-chip' + (date === yesterday ? ' active' : '')} onClick={() => setDate(yesterday)}>
-          {t('Вчера')}
-        </button>
-        <label className={'chip fn-chip fn-date-chip' + (date !== today && date !== yesterday ? ' active' : '')}>
-          {date !== today && date !== yesterday ? dateShort(date) : t('Дата…')}
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        </label>
-        <label className={'chip fn-chip fn-date-chip' + (time ? ' active' : '')}>
-          {time || t('Время')}
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t('Время')} />
-        </label>
-        {time && (
-          <button type="button" className="chip fn-chip" onClick={() => setTime('')} aria-label={t('Без времени')}>
-            ✕
-          </button>
-        )}
-      </div>
-
-      <label className="label">{t('Теги')}</label>
-      <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t('через запятую')} />
+      {curAt && (
+        <Menu anchor={curAt} align="end" label={t('Валюта суммы')} title={t('Валюта суммы')} onClose={() => setCurAt(null)}>
+          {curOptions.map((c) => (
+            <MenuItem key={c} checked={c === inCur} hint={c === acc?.currency ? t('валюта счёта') : undefined} onClick={() => setCur(c)}>
+              {curSymbol(c)} {c}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+      {timeOpen && <TimeSheet value={time} onChange={setTime} onClose={() => setTimeOpen(false)} />}
+      {splitOpen && <SplitSheet cats={cats} main={catObj?.name ?? t('Без категории')} total={value} cur={inCur} parts={parts} onChange={setParts} onClose={() => setSplitOpen(false)} />}
     </Sheet>
   );
+
+  async function editTags() {
+    primeKeyboard();
+    const s = await askText(t('Теги'), { value: tags.join(', '), placeholder: t('через запятую') });
+    if (s === null) return;
+    setTags([...new Set(s.split(/[,#]/).map((g) => g.trim()).filter(Boolean))]);
+  }
 }

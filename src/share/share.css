@@ -1,26 +1,27 @@
 /* «Поделиться картой» */
-.share-dlg { width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.share-dlg .sh-body { display: flex; flex-direction: column; gap: 12px; }
 .share-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
 .share-roles { display: flex; flex-direction: column; gap: 8px; }
 .share-role {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; text-align: left; cursor: pointer;
   border: 1.5px solid var(--border, var(--fill-3)); background: var(--surface-2, var(--fill-3)); color: var(--text); font: inherit;
 }
-.share-role.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
-.share-role.on > svg { color: var(--accent); }
+.share-role { min-height: 62px; border-radius: 16px; border-color: transparent; background: var(--well, var(--fill-3)); }
+.share-role.on { border-color: var(--mark, var(--accent)); background: var(--tint, color-mix(in srgb, var(--accent) 14%, transparent)); color: var(--ink, var(--text)); }
+.share-role.on > svg { color: var(--mark, var(--accent)); }
 .share-role-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .share-role-text b { font-size: 15px; }
 .share-role-text span { font-size: 13px; color: var(--text-2); }
 .share-link { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--surface-2, var(--fill-3)); }
-.share-link input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 14px; height: 36px; }
-.share-go { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; }
-.share-error { font-size: 14px; color: var(--ios-red, #ff3b30); }
+.share-link input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 14px; height: 44px; }
+.share-link .icon-btn { width: 44px; height: 44px; }
+.share-error { font-size: 14px; color: var(--danger-ink, var(--ios-red, #ff3b30)); }
 .share-active { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
 .share-h { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
 .share-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .share-item .grow { display: flex; flex-direction: column; min-width: 0; }
 .share-sub { font-size: 13px; color: var(--text-2); }
-.share-item .btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.share-item .btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-height: 44px; }
 
 /* плашка под верхней панелью редактора: чья карта и что можно */
 .shared-badge {

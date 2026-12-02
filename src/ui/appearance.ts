@@ -1,5 +1,6 @@
 /** Внешний вид: цвет акцента, фон и сила эффекта Liquid Glass */
 import { t } from '../i18n/index';
+import { applyKitTokens } from './kit/accent';
 
 export interface AccentOption {
   id: string;
@@ -40,4 +41,6 @@ export function applyAppearance(o: { accent?: string; glass?: GlassLevel; backdr
   root.dataset.accent = a.id;
   root.dataset.glass = o.glass ?? 'liquid';
   root.dataset.backdrop = o.backdrop ?? 'aurora';
+  // оттенки набора (метка, главная кнопка, фон значения); при смене темы пересчитываются сами
+  applyKitTokens();
 }

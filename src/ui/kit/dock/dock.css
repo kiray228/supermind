@@ -1,0 +1,260 @@
+/* ================= Инструмент ввода: панель, док, поле, квитанция (design-final §2, §5) =================
+   Цвета — роли из tokens.css: док --dock (тёмное только здесь, в линзе, тосте и квитанции), главная кнопка --go,
+   метка на доке --mark-dock. Движение — только transform/opacity через track (motion.ts). */
+
+/* ---------- панель ---------- */
+.kt-ins {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: var(--kt-r-panel) var(--kt-r-panel) 0 0;
+  box-shadow: var(--kt-shadow-panel);
+  font-family: var(--kt-font);
+  -webkit-tap-highlight-color: transparent;
+}
+/* юбка: панель доезжает пружиной — снизу не должно просвечивать */
+.kt-ins::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 420px;
+  background: inherit;
+  pointer-events: none;
+}
+.kt-ins-grip {
+  height: 22px;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 6px;
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: grab;
+}
+.kt-ins-grip > i { width: 2px; height: 5px; border-radius: 2px; background: var(--ink-3); }
+.kt-ins-grip > i:nth-child(2), .kt-ins-grip > i:nth-child(6) { height: 6px; }
+.kt-ins-grip > i:nth-child(3), .kt-ins-grip > i:nth-child(5) { height: 9px; }
+.kt-ins-grip > i:nth-child(4) { height: 13px; width: 3px; background: var(--mark); }
+.kt-ins-board { flex: none; min-width: 0; }
+.kt-ins-step { flex: none; height: 56px; min-width: 0; }
+.kt-ins-dock { flex: none; padding: 0 10px 10px; }
+
+/* ---------- док ---------- */
+.kt-dock {
+  --kt-dock-act: 69px;
+  position: relative;
+  height: 72px;
+  display: flex;
+  align-items: stretch;
+  padding: 0 9px 0 4px;
+  border-radius: var(--kt-r-dock);
+  background: var(--dock);
+  box-shadow: var(--dock-edge);
+  color: var(--dock-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kt-dock.has-text { --kt-dock-act: 150px; }
+/* без кнопки действия: кнопки на всю ширину */
+.kt-dock.no-act { --kt-dock-act: 0px; padding-right: 4px; }
+.kt-dock-rail {
+  position: absolute;
+  left: 0;
+  right: var(--kt-dock-act);
+  top: 0;
+  height: 22px;
+  overflow: hidden;
+  pointer-events: none;
+  border-top-left-radius: var(--kt-r-dock);
+  /* над крайними кнопками риски колокола гаснут у скругления и у кнопки действия, а не режутся осколками */
+  -webkit-mask-image: linear-gradient(90deg, transparent 3px, #000 15px, #000 calc(100% - 8px), transparent);
+  mask-image: linear-gradient(90deg, transparent 3px, #000 15px, #000 calc(100% - 8px), transparent);
+}
+/* окно «колокола»: риски нарисованы во всю высоту и стоят на месте, едет только окно с вырезом */
+.kt-dock-bell {
+  position: absolute;
+  left: -49px;
+  top: 0;
+  width: 98px;
+  height: 15px;
+  overflow: hidden;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.kt-dock-bell > i {
+  position: absolute;
+  left: 49px;
+  top: 0;
+  width: 1000px;
+  height: 15px;
+  background: repeating-linear-gradient(90deg, var(--dock-ink) 0 1.5px, transparent 1.5px 7px);
+}
+.kt-dock-ndl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transform: scaleY(0);
+}
+.kt-dock-ndl > b {
+  position: absolute;
+  left: -1.5px;
+  top: -3px;
+  width: 3px;
+  height: 19px;
+  border-radius: 2px;
+  background: var(--mark-dock);
+  transform-origin: 50% 0;
+}
+.kt-dock-ndl > b::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mark-dock);
+}
+
+.kt-dock-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 22px 0 0;
+  border: 0;
+  background: none;
+  font: 520 13px/16px var(--kt-font);
+  letter-spacing: -0.02em;
+  color: var(--dock-ink2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 14px;
+}
+.kt-dock-ic { display: grid; place-items: center; width: 22px; height: 22px; }
+.kt-dock-ic > svg { width: 22px; height: 22px; display: block; }
+.kt-dock-tx { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kt-dock-btn.is-set, .kt-dock-btn.is-on { color: var(--dock-ink); }
+.kt-dock-btn.is-set .kt-dock-tx { font-weight: 680; }
+.kt-dock-btn:focus-visible, .kt-dock-act:focus-visible { outline: 2px solid var(--mark-dock); outline-offset: -2px; }
+
+.kt-dock-act {
+  flex: none;
+  align-self: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 0 0 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-dock-act > span { grid-area: 1 / 1; display: grid; place-items: center; }
+.kt-dock-go { width: 54px; height: 54px; border-radius: 17px; background: var(--go); color: var(--on-go); }
+.kt-dock-go > svg { width: 26px; height: 26px; }
+.kt-dock-act.is-text {
+  width: auto;
+  min-width: 132px;
+  padding: 0 18px;
+  background: var(--go);
+  color: var(--on-go);
+  font: 650 16px/1 var(--kt-font);
+  white-space: nowrap;
+}
+.kt-dock-act:disabled { opacity: 0.4; cursor: default; }
+.kt-dock-act.is-voice .kt-dock-go, .kt-dock-act:not(.is-voice) .kt-dock-orb { pointer-events: none; }
+
+/* ---------- поле под доком ---------- */
+.kt-fa {
+  position: relative;
+  flex: none;
+  height: 0;
+  overflow: hidden;
+}
+.kt-fa-pg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--kt-fa-full, 318px);
+  box-sizing: border-box;
+  padding: 0 16px max(8px, calc(var(--safe-bottom, 0px) - 12px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  visibility: hidden;
+}
+.kt-fa-pg::-webkit-scrollbar { display: none; }
+.kt-fa-pg[data-vis] { visibility: visible; }
+.kt-fa.is-desk .kt-fa-pg { padding-bottom: 12px; }
+
+/* ---------- квитанция ---------- */
+.kt-rcp {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  height: 54px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: var(--toast);
+  color: var(--dock-ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 5px 0 14px;
+  font: 520 15px/20px var(--kt-font);
+  box-shadow: 0 12px 34px rgba(11, 13, 18, 0.28);
+}
+.kt-rcp-ic { flex: none; color: var(--mark-dock); }
+.kt-rcp-tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kt-rcp-btn {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--dock-ink);
+  font: 660 15px/1 var(--kt-font);
+  cursor: pointer;
+}
+
+/* ---------- компьютер: окно 432 по центру, поле раскрывается под доком ---------- */
+@media (min-width: 700px) {
+  .kt-ins { border-radius: var(--kt-r-panel); box-shadow: var(--kt-shadow-menu); }
+  .kt-ins::after { display: none; }
+  .kt-ins-grip { height: 14px; visibility: hidden; }
+  .kt-rcp { bottom: auto; top: calc(100% + 8px); }
+  @media (hover: hover) {
+    .kt-dock-btn:hover { color: var(--dock-ink); }
+  }
+}
+/* 360: пять кнопок по 54 */
+@media (max-width: 374px) {
+  .kt-dock { padding: 0 6px 0 0; }
+  .kt-dock-btn { letter-spacing: -0.03em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-dock-bell, .kt-dock-ndl { will-change: auto; }
+}

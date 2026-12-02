@@ -118,8 +118,9 @@ describe('когда показывать окно «Доступно обнов
   });
   test('окно не считает помехой само себя (иначе мигало бы), а проверка освобождается и после раннего выхода', () => {
     const dlg = readFileSync('src/ui/UpdateDialog.tsx', 'utf8');
-    assert.match(dlg, /!el\.closest\('\.upd-backdrop, \.qa-hidden'\)/);
-    assert.match(dlg, /className="modal-backdrop upd-backdrop"/);
+    assert.match(dlg, /!el\.closest\('\.upd-backdrop, \.qa-hidden, \.is-leaving'\)/);
+    // окно — общий Sheet: его слой сам с классом modal-backdrop, upd-backdrop добавляется через rootClassName
+    assert.match(dlg, /rootClassName="upd-backdrop"/);
     assert.match(readFileSync('src/ui/appUpdate.ts', 'utf8'), /\.finally\(\(\) => \{[^}]*running = null;/);
   });
   test('поверх чего не показывать', () => {

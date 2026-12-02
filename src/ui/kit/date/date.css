@@ -1,0 +1,368 @@
+/* ==========================================================================
+   Дата: месяц (kt-dg-), поле формы (kt-df-), страница инструмента (kt-dpg-). Ряд вариантов — чипы набора (kit.css).
+   Цвета — роли из tokens.css: выбранный день — заливка --go, сегодня — контур --mark, загрузка — риски.
+   ========================================================================== */
+
+/* ---------- месяц ---------- */
+.kt-dg {
+  position: relative;
+  isolation: isolate;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  /* сколько месяц выходит за поля родителя при листании (страница инструмента — до краёв экрана) */
+  --kt-dg-bleed: 0px;
+  margin: 0 calc(-1 * var(--kt-dg-bleed));
+}
+.kt-dg button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* лента видна высотой 34, а её коробка — 44 (по 5 px сверху и снизу): маска режет и касания, поэтому зона касания
+   названий помещается внутри коробки. Над днями недели (они не нажимаются) — z-index */
+.kt-dg-head {
+  position: relative;
+  z-index: 1;
+  height: 44px;
+  margin: -5px 0;
+  /* clip, а не hidden: фокус на соседнем месяце не прокручивает ленту */
+  overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+.kt-dg-names {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 0;
+  height: 34px;
+}
+.kt-dg .kt-dg-name {
+  position: absolute;
+  top: 0;
+  width: 148px;
+  height: 34px;
+  margin-left: -74px;
+  font-size: 16px;
+  line-height: 20px;
+  padding-top: 3px;
+  font-weight: 520;
+  color: var(--ink-2);
+  white-space: nowrap;
+  border-radius: 12px;
+}
+.kt-dg .kt-dg-name.on {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.015em;
+}
+.kt-dg-name::before {
+  /* зона касания 44 по высоте: 5 px над лентой и 5 px под ней */
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+.kt-dg-name small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-2);
+  letter-spacing: 0;
+}
+.kt-dg-name:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.kt-dg-tick {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 3px;
+  height: 7px;
+  margin-left: -1.5px;
+  border-radius: 0 0 2px 2px;
+  background: var(--mark);
+  pointer-events: none;
+}
+
+.kt-dg-body {
+  position: relative;
+  margin-top: 4px;
+  transform-origin: 50% 0;
+}
+.kt-dg-wd {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: 16px;
+  padding: 0 var(--kt-dg-bleed);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.kt-dg-view {
+  position: relative;
+  height: 264px; /* всегда 6 рядов по 44 */
+  margin-top: 4px;
+  overflow: hidden;
+  /* вертикаль — прокрутка окна, горизонталь — листание месяца */
+  touch-action: pan-y;
+}
+.kt-dg-strip {
+  /* месяцы стоят через зазор: шаг ленты = ширина + зазор, сдвиг считается в % ленты */
+  --kt-dg-gap: 24px;
+  position: relative;
+  width: calc(100% + var(--kt-dg-gap));
+  height: 100%;
+}
+.kt-dg-page {
+  position: absolute;
+  top: 0;
+  width: calc(100% - var(--kt-dg-gap));
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--kt-dg-bleed);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, 44px);
+}
+
+/* квадрат выбора: стоит в клетке дня, переезжает движком */
+.kt-dg-sel {
+  margin: 2px;
+  border-radius: 12px;
+  background: var(--go);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.kt-dg .kt-dg-day {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  border-radius: 12px;
+}
+/* различие — весом: текущий месяц 600 (--ink, прошедшие дни --ink-2), чужой месяц 400 --ink-2 (контраст текста ≥ 4,5) */
+.kt-dg .kt-dg-day.past {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.kt-dg .kt-dg-day.out {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.kt-dg .kt-dg-day.sel {
+  color: var(--on-go);
+  font-weight: 700;
+  /* белое число — когда квадрат уже подъехал; снятие — сразу */
+  transition: color 0.1s 0.07s;
+}
+.kt-dg .kt-dg-day:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* сегодня — внутренний контур; сегодня и выбран — тонкий контур цвета текста на заливке */
+.kt-dg-day.now::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--mark);
+  pointer-events: none;
+}
+.kt-dg-day.now.sel::before {
+  inset: 5px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px var(--on-go);
+}
+.kt-dg-day:focus-visible {
+  outline: none;
+}
+.kt-dg-day:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .kt-dg-day:not(.sel):not(:disabled):hover::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    border-radius: 12px;
+    background: var(--well);
+  }
+}
+
+/* загрузка: 1–3 дела — риски, 4–5 — полоска, 6+ — длинная полоска-предупреждение */
+.kt-dg-ld {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  height: 6px;
+}
+.kt-dg-ld i {
+  width: 2.5px;
+  height: 6px;
+  border-radius: 1.25px;
+  background: var(--ink-3);
+}
+.kt-dg-ld.bar i {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink-2);
+}
+.kt-dg-ld.full i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--warn-mark);
+}
+.kt-dg-day.sel .kt-dg-ld i {
+  background: var(--on-go);
+}
+
+/* выбор месяца и года */
+.kt-dg-pick {
+  position: absolute;
+  inset: 0 var(--kt-dg-bleed);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel);
+  transform-origin: 50% 0;
+}
+.kt-dg-year {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  height: 44px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.kt-dg .kt-dg-arrow {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--ink);
+}
+.kt-dg .kt-dg-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.kt-dg-months {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
+  gap: 8px;
+}
+.kt-dg .kt-dg-mon {
+  position: relative;
+  border-radius: 14px;
+  background: var(--well);
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+.kt-dg .kt-dg-mon.now {
+  box-shadow: inset 0 0 0 2px var(--mark);
+}
+.kt-dg .kt-dg-mon.on {
+  background: var(--go);
+  color: var(--on-go);
+  box-shadow: none;
+}
+.kt-dg .kt-dg-mon.on.now {
+  box-shadow: inset 0 0 0 1.5px var(--on-go), inset 0 0 0 3px var(--go);
+}
+.kt-dg .kt-dg-mon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.kt-dg-mon:focus-visible,
+.kt-dg-arrow:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---------- поле даты в форме ---------- */
+.kt-df {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.kt-df-pop {
+  padding: 10px 0 4px;
+  transform-origin: 50% 0;
+}
+
+/* ---------- страница «Дата» инструмента ----------
+   Помещается в поле высотой с клавиатуру (338 на 390×844): строка 18 + месяц 318 = 336 */
+.kt-dpg {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+.kt-dpg .kt-dg {
+  --kt-dg-bleed: 16px;
+}
+.kt-dpg .kt-dg-body,
+.kt-dpg .kt-dg-view {
+  margin-top: 2px;
+}
+.kt-dpg-line {
+  height: 18px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kt-dpg-line.many {
+  color: var(--warn-ink);
+}
+
+/* В поле инструмента (высота = клавиатура, iPhone 336, Android 300 → 318) месяц обязан уместиться вместе с отступом
+   над полоской «домой»: ряды ужимаются с 44 до 40 (не меньше), ширина клеток та же. Вне поля — всегда 44 */
+.kt-fa-pg > .kt-dpg, .kt-fa-pg > :has(> .kt-dpg), .kt-fa-pg > :has(> .kt-dpg) > .kt-dpg { height: 100%; min-height: 0; }
+.kt-fa-pg .kt-dpg > .kt-dg { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.kt-fa-pg .kt-dpg .kt-dg-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.kt-fa-pg .kt-dpg .kt-dg-view { flex: 0 1 264px; height: auto; min-height: 240px; }
+.kt-fa-pg .kt-dpg .kt-dg-page { grid-template-rows: repeat(6, minmax(0, 1fr)); }

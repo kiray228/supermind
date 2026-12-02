@@ -2,6 +2,9 @@
  * Панель навигации как в iOS: большой заголовок раздела, который при прокрутке
  * сворачивается в компактный (17 pt) внутри стеклянной полосы.
  *
+ * Телефон: высота шапки постоянна (одна полоса), большой заголовок и сегменты свисают под ней на место,
+ * оставленное в начале прокрутки (--nb-zone), и уезжают вместе со списком — область прокрутки не меняется.
+ *
  * Работает для всех разделов сразу: слушаем прокрутку `.page-body` (или любого
  * элемента с атрибутом `data-navscroll`) и ставим разделу класс `is-scrolled`.
  * Внешний вид — в src/app.css и src/ui/appearance.css.
@@ -11,23 +14,37 @@ const SCROLLERS = '.page-body, [data-navscroll]';
 
 function update(el: HTMLElement) {
   const page = el.closest<HTMLElement>('.page');
-  if (!page) return;
+  const header = page?.querySelector<HTMLElement>(':scope > .page-header');
+  if (!page || !header) return;
   const was = page.classList.contains('is-scrolled');
   const y = el.scrollTop;
-  // запас прокрутки: если содержимого мало, не сворачиваем — иначе заголовок «дрожит»
-  const room = el.scrollHeight - el.clientHeight;
-  const next = was ? y > 4 : y > 14 && room > 72;
-  if (next === was) return;
-  if (next) fitCompactTitle(page);
-  page.classList.toggle('is-scrolled', next);
+  const zone = parseFloat(getComputedStyle(page).getPropertyValue('--nb-zone')) || 0;
+  // сворачиваем, когда большой заголовок уже уехал; без него — почти сразу, но не в короткой прокрутке
+  const next = zone ? y >= zone - (was ? 8 : 0) : was ? y > 4 : y > 14 && el.scrollHeight - el.clientHeight > 72;
+  if (next !== was) {
+    if (next) fitCompactTitle(header);
+    page.classList.toggle('is-scrolled', next);
+  }
+  followScroll(header, zone && !next ? y : 0);
+}
+
+/** Большой заголовок и сегменты едут вместе со списком и уходят под край полосы */
+function followScroll(header: HTMLElement, y: number) {
+  if (!y && !header.classList.contains('nb-moved')) return;
+  header.classList.toggle('nb-moved', !!y);
+  for (const el of Array.from(header.children) as HTMLElement[]) {
+    const below = el.offsetTop - header.clientHeight;
+    const on = !!y && below > -8;
+    el.style.transform = on ? `translate3d(0, ${-y}px, 0)` : '';
+    el.style.clipPath = on ? `inset(${Math.max(0, y - below)}px -12px -12px)` : '';
+  }
 }
 
 const TITLE = ':scope > h1, :scope > .tk-title-btn, :scope > .nt-title-btn';
 
 /** Компактный заголовок — по центру, но не наезжая на кнопки; если места мало — слева */
-function fitCompactTitle(page: HTMLElement) {
-  const header = page.querySelector<HTMLElement>(':scope > .page-header');
-  if (!header || !window.matchMedia('(max-width: 760px)').matches) return;
+function fitCompactTitle(header: HTMLElement) {
+  if (!window.matchMedia('(max-width: 760px)').matches) return;
   const title = header.querySelector(TITLE);
   const hr = header.getBoundingClientRect();
   const mid = hr.left + hr.width / 2;
@@ -68,4 +85,8 @@ export function initLargeTitles(): void {
     },
     { capture: true, passive: true },
   );
+  // вкладка внутри раздела могла сменить содержимое и место прокрутки без события scroll
+  document.addEventListener('click', () => {
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(SCROLLERS).forEach((el) => el.clientHeight && update(el)));
+  });
 }
