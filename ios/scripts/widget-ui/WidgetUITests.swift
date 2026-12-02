@@ -81,44 +81,74 @@ final class WidgetUITests: XCTestCase {
 
     // MARK: - Поиск и касания
 
-    func q(_ root: XCUIElement, _ format: String, _ args: Any...) -> XCUIElementQuery {
-        root.descendants(matching: .any).matching(NSPredicate(format: format, argumentArray: args))
+    /// Элемент из снимка дерева: снимок берётся один раз за поиск, поэтому элемент не может «исчезнуть»
+    /// между поиском и чтением рамки (у живых XCUIElement это роняло тест)
+    final class Node: NSObject {
+        @objc let label: String
+        @objc let identifier: String
+        @objc let value: String
+        @objc let elementType: UInt
+        let frame: CGRect
+        init(_ s: XCUIElementSnapshot) {
+            label = s.label
+            identifier = s.identifier
+            value = (s.value as? String) ?? ""
+            elementType = s.elementType.rawValue
+            frame = s.frame
+        }
     }
 
-    var screen: CGRect { sb.frame }
+    func nodes(_ root: XCUIElement) -> [Node] {
+        guard let snap = try? root.snapshot() else { return [] }
+        var out: [Node] = []
+        func walk(_ s: XCUIElementSnapshot) {
+            out.append(Node(s))
+            s.children.forEach(walk)
+        }
+        walk(snap)
+        return out
+    }
 
-    func visible(_ e: XCUIElement) -> Bool {
-        guard e.exists else { return false }
-        let f = e.frame
+    func q(_ root: XCUIElement, _ format: String, _ args: Any...) -> [Node] {
+        let p = NSPredicate(format: format, argumentArray: args)
+        return nodes(root).filter { p.evaluate(with: $0) }
+    }
+
+    lazy var screen: CGRect = sb.frame
+
+    func visible(_ n: Node) -> Bool {
+        let f = n.frame
         let s = screen
         return !f.isEmpty && f.midX > s.minX && f.midX < s.maxX && f.midY > s.minY && f.midY < s.maxY
     }
 
-    func firstVisible(_ query: XCUIElementQuery, last: Bool = false) -> XCUIElement? {
-        let all = query.allElementsBoundByIndex.filter { visible($0) }
+    func firstVisible(_ list: [Node], last: Bool = false) -> Node? {
+        let all = list.filter { visible($0) }
         if last { return all.max { $0.frame.minY < $1.frame.minY } }
         return all.first
     }
 
     /// Кнопка по подписи; у кнопок виджетов подпись бывает повторена: «Новая трата, Новая трата»
-    func button(_ label: String) -> XCUIElement? {
+    func button(_ label: String) -> Node? {
         let b = XCUIElement.ElementType.button.rawValue
         return firstVisible(q(sb, "elementType == %d AND (label == %@ OR label BEGINSWITH %@)", b, label, label + ","))
             ?? firstVisible(q(sb, "label == %@", label))
     }
 
     func has(_ format: String, _ args: Any...) -> Bool {
-        firstVisible(sb.descendants(matching: .any).matching(NSPredicate(format: format, argumentArray: args))) != nil
+        let p = NSPredicate(format: format, argumentArray: args)
+        return nodes(sb).contains { p.evaluate(with: $0) && visible($0) }
     }
 
     func labels(_ format: String, _ args: Any...) -> [String] {
-        sb.descendants(matching: .any).matching(NSPredicate(format: format, argumentArray: args)).allElementsBoundByIndex
-            .filter { visible($0) }.map(\.label)
+        let p = NSPredicate(format: format, argumentArray: args)
+        return nodes(sb).filter { p.evaluate(with: $0) && visible($0) }.map(\.label)
     }
 
-    func tap(_ e: XCUIElement) {
-        log("касание «\(e.label)» \(e.frame)")
-        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    /// Касание середины элемента экрана «Домой» (координаты снимка — точки экрана)
+    func tap(_ n: Node) {
+        log("касание «\(n.label)» \(n.frame)")
+        sb.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: n.frame.midX, dy: n.frame.midY)).tap()
     }
 
     func pause(_ s: Double) { Thread.sleep(forTimeInterval: s) }
@@ -141,7 +171,6 @@ final class WidgetUITests: XCTestCase {
 
     /// Очередь нажатий: queue.json пишет run.sh (defaults внутри симулятора, раз в полсекунды); иначе — файл plist
     func queue() -> [[String: Any]] {
-        pause(1.5)
         let fresh = (try? String(contentsOf: out.appendingPathComponent("queue.json"), encoding: .utf8))
         guard let raw = fresh ?? group()?["widget-pending"] as? String,
               let list = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [[String: Any]] else { return [] }
@@ -166,7 +195,7 @@ final class WidgetUITests: XCTestCase {
     }
 
     /// Кнопка режима правки: iOS 18+ «Edit» (меню «Add Widget» / «Customize»), iOS 17 — «+» с подписью «Add Widget»
-    func editButton() -> XCUIElement? {
+    func editButton() -> Node? {
         firstVisible(q(sb, "elementType == %d AND (label == 'Edit' OR label == 'Add Widget' OR identifier == 'edit-button')", XCUIElement.ElementType.button.rawValue))
     }
 
@@ -207,7 +236,7 @@ final class WidgetUITests: XCTestCase {
             tap(add)
             pause(2)
         }
-        let ok = waitFor(10) { self.firstVisible(self.sb.searchFields) != nil }
+        let ok = waitFor(10) { self.firstVisible(self.q(self.sb, "elementType == %d", XCUIElement.ElementType.searchField.rawValue)) != nil }
         if !ok {
             tree("no-gallery")
             shot("no-gallery")
@@ -235,7 +264,7 @@ final class WidgetUITests: XCTestCase {
         home()
         guard openGallery() else { return false }
         // видимое поле поиска галереи (есть ещё скрытое поле «App Library»)
-        guard let field = firstVisible(sb.searchFields) else {
+        guard let field = firstVisible(q(sb, "elementType == %d", XCUIElement.ElementType.searchField.rawValue)) else {
             shot("gallery-no-search")
             return false
         }
@@ -246,8 +275,7 @@ final class WidgetUITests: XCTestCase {
         pause(2.5)
         tree("gallery-search")
         // строка результата поиска, а не уже добавленный виджет «SuperMind» (Icon) за листом галереи
-        let sheet = sb.collectionViews["add-sheet-collection-view"]
-        guard let row = firstVisible(sheet.cells.matching(NSPredicate(format: "label == 'SuperMind'")))
+        guard let row = firstVisible(q(sb, "elementType == %d AND label == 'SuperMind'", XCUIElement.ElementType.cell.rawValue))
             ?? firstVisible(q(sb, "label == 'SuperMind' AND elementType != %d AND elementType != %d", XCUIElement.ElementType.searchField.rawValue, XCUIElement.ElementType.icon.rawValue)) else {
             shot("gallery-no-app")
             return false
@@ -261,9 +289,9 @@ final class WidgetUITests: XCTestCase {
         var found = false
         for _ in 0..<16 {
             let cur = firstVisible(q(sb, "elementType == %d AND label BEGINSWITH 'SuperMind, '", XCUIElement.ElementType.button.rawValue))
-            let page = cur.map { "\($0.label) [\(($0.value as? String) ?? "")]" } ?? galleryTitle()
+            let page = cur.map { "\($0.label) [\($0.value)]" } ?? galleryTitle()
             pages.append(page)
-            if let cur, cur.label == "SuperMind, " + kind, (cur.value as? String ?? "").contains(size) {
+            if let cur, cur.label == "SuperMind, " + kind, cur.value.contains(size) {
                 found = true
                 break
             }
@@ -336,6 +364,7 @@ final class WidgetUITests: XCTestCase {
             let gone = waitFor(15) { self.firstVisible(completeQuery(t)) == nil }
             let s1 = shot("b-completed")
             tree("b-after-complete")
+            _ = waitFor(10) { self.queueTypes().contains("complete") }
             let undo = button("Отменить")
             let q1 = queueTypes()
             facts["b.queue"] = q1
@@ -364,6 +393,7 @@ final class WidgetUITests: XCTestCase {
             let bar = labels("label BEGINSWITH 'Перенесено'")
             let s1 = shot("c-moved")
             tree("c-after-move")
+            _ = waitFor(8) { self.queueTypes().contains("move_overdue") }
             let q1 = queueTypes()
             var undone = false
             var s2 = ""
@@ -372,6 +402,7 @@ final class WidgetUITests: XCTestCase {
                 undone = waitFor(15) { self.has("label BEGINSWITH 'Просрочено'") }
                 s2 = shot("c-move-undone")
             }
+            _ = waitFor(8) { !self.queueTypes().contains("move_overdue") }
             let q2 = queueTypes()
             check("c-move-and-undo", moved && undone && !q2.contains("move_overdue"),
                   "было: \(before); перенесено: \(moved), полоска: \(bar); очередь: \(q1); после «Отменить» вернулись: \(undone), очередь: \(q2)", [s1, s2])
@@ -379,6 +410,7 @@ final class WidgetUITests: XCTestCase {
                 tap(again)
                 let ok = waitFor(15) { !self.has("label BEGINSWITH 'Просрочено'") }
                 let s3 = shot("c-moved-final")
+                _ = waitFor(8) { self.queueTypes().contains("move_overdue") }
                 check("c-move-final", ok && queueTypes().filter { $0 == "move_overdue" }.count == 1, "снова «На сегодня»: \(ok); очередь: \(queueTypes())", [s3])
             } else {
                 check("c-move-final", false, "кнопки «На сегодня» нет после отмены")
@@ -418,6 +450,7 @@ final class WidgetUITests: XCTestCase {
                 saved = waitFor(15) { self.has("label BEGINSWITH 'Записано'") }
                 s3 = shot("d-saved")
             }
+            _ = waitFor(8) { self.queueTypes().contains("add_tx") }
             let qtx = queue().first { $0["type"] as? String == "add_tx" }
             facts["d.tx"] = qtx.map { "\($0["amount"] ?? "")" } ?? "нет"
             check("d-finance-keypad", open && saved && (qtx?["amount"] as? NSNumber)?.doubleValue == 4500,
@@ -470,8 +503,9 @@ final class WidgetUITests: XCTestCase {
         tree("f-app", app)
         // в интерфейсе приложения: перенесённые задачи — по одному разу
         var uiCounts: [String: Int] = [:]
+        let appTexts = nodes(app).filter { $0.elementType == XCUIElement.ElementType.staticText.rawValue }
         for t in overdue + [weekly] + todayTitles {
-            uiCounts[t] = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", t)).count
+            uiCounts[t] = appTexts.filter { $0.label == t }.count
         }
         facts["f.uiCounts"] = uiCounts
         evaluate(report(), uiCounts, shots)
