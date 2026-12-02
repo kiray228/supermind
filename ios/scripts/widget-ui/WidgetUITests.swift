@@ -244,26 +244,27 @@ final class WidgetUITests: XCTestCase {
         tap(row)
         pause(2.5)
         tree("gallery-app")
-        var titles: [String] = []
+        // предпросмотр на странице — кнопка «SuperMind, Finance» со значением «Widget, Medium»
+        let size = ["Small", "Medium", "Large"][family]
+        var pages: [String] = []
         var found = false
         for _ in 0..<16 {
-            let t = galleryTitle()
-            titles.append(t)
-            if t == kind {
+            let cur = firstVisible(q(sb, "elementType == %d AND label BEGINSWITH 'SuperMind, '", XCUIElement.ElementType.button.rawValue))
+            let page = cur.map { "\($0.label) [\(($0.value as? String) ?? "")]" } ?? galleryTitle()
+            pages.append(page)
+            if let cur, cur.label == "SuperMind, " + kind, (cur.value as? String ?? "").contains(size) {
                 found = true
                 break
             }
             swipeGallery()
         }
-        log("страницы галереи: " + titles.joined(separator: ", "))
-        guard found else {
-            shot("gallery-no-\(kind)")
-            return false
-        }
-        for _ in 0..<family { swipeGallery() }
+        log("страницы галереи: " + pages.joined(separator: " | "))
         tree("gallery-\(kind)-\(family)")
         shot("gallery-\(kind)-\(family)")
-        guard let add = firstVisible(q(sb, "elementType == %d AND label == 'Add Widget'", XCUIElement.ElementType.button.rawValue), last: true) else {
+        guard found else { return false }
+        // «Add Widget» внизу (в подписи перед словами — значок)
+        guard let add = firstVisible(q(sb, "elementType == %d AND label ENDSWITH 'Add Widget'", XCUIElement.ElementType.button.rawValue), last: true),
+              add.frame.minY > screen.height / 2 else {
             return false
         }
         tap(add)

@@ -127,3 +127,10 @@ jobs:
             xcodebuild-*.log
           if-no-files-found: warn
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-ui-video-xcresult
+          path: widget-ui-big
+          if-no-files-found: warn
+          retention-days: 14

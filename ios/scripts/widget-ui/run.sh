@@ -114,8 +114,8 @@ kill "$MONPID" "$LOGPID" 2>/dev/null || true
 cp "$DATA/Documents/widget-report.json" "$OUT/report-final.json" 2>/dev/null || true
 [ -f "$PLIST" ] && plutil -convert json -o "$OUT/group-final.json" "$PLIST" 2>/dev/null || true
 xcrun simctl io "$UDID" screenshot "$OUT/shots/99-end.png" >/dev/null 2>&1 || true
-# снимки из xcresult (на случай, если тест не смог писать в папку на Mac)
-mkdir -p "$OUT/xcresult-attachments"
-xcrun xcresulttool export attachments --path "$OUT/WidgetUI.xcresult" --output-path "$OUT/xcresult-attachments" >/dev/null 2>&1 || true
+# большое (видео и xcresult) — отдельным артефактом
+mkdir -p "$OUT-big"
+mv "$OUT/WidgetUI.xcresult" "$OUT/run.mp4" "$OUT-big/" 2>/dev/null || true
 echo "Код теста: $CODE"
 exit $CODE
