@@ -11,6 +11,16 @@ const motion: Record<string, string> = {
   'Лёгкий — при заряде до 20% и по настройке системы': 'Light at 20% battery or less, or when reduced motion is on in the system',
   'Лёгкий — на слабом устройстве и по настройке системы': 'Light on slower devices or when reduced motion is on in the system',
   'Лёгкий — если в системе включено «Уменьшение движения»': 'Light if “Reduce Motion” is on in the system',
+  // «Что нового» 1.57
+  'Виджеты, которые умеют больше': 'Widgets that do more',
+  'Всё, что помещается': 'Everything that fits',
+  'Виджет «Сегодня» показывает столько задач, сколько помещается, а в свободном месте — дела на ближайшие дни.': 'The Today widget shows as many tasks as fit and uses spare room for the next few days.',
+  'Дела — прямо в виджете': 'Get things done in the widget',
+  'Отметьте задачу, перенесите просроченное на сегодня или запишите трату, не открывая приложение. Ошиблись — «Отменить» тут же, в виджете.': 'Check off a task, move overdue ones to today or log an expense without opening the app. Made a mistake? Undo is right there in the widget.',
+  'Быстрый ввод на Android': 'Quick entry on Android',
+  'На Android задачу или трату можно ввести в маленьком окне прямо с экрана «Домой» — приложение открывать не нужно. Виджет «Календарь» сразу учитывает то, что вы отметили или перенесли в «Сегодня».': 'On Android, type a task or an expense in a small window right from the Home screen, no need to open the app. The Calendar widget instantly reflects what you check off or move in Today.',
+  'Казахский язык': 'Kazakh language',
+  'Казахские даты теперь пишутся правильно, а одно слово больше не переводится по-разному. Привычки про шаги и сон с казахскими названиями отмечаются сами.': 'Kazakh dates are now written correctly, and each word is translated the same way everywhere. Step and sleep habits with Kazakh names are checked off automatically.',
   // «Что нового» 1.56
   'Строгий фокус и удобное «Сегодня»': 'Strict focus and a better Today',
   'Строгий фокус и галактика планет': 'Strict focus and a galaxy of planets',
