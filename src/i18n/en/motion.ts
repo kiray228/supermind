@@ -11,6 +11,16 @@ const motion: Record<string, string> = {
   'Лёгкий — при заряде до 20% и по настройке системы': 'Lite at 20% battery or less, or when reduced motion is on in the system',
   'Лёгкий — на слабом устройстве и по настройке системы': 'Lite on slower devices or when reduced motion is on in the system',
   'Лёгкий — если в системе включено «Уменьшение движения»': 'Lite if “Reduce Motion” is on in the system',
+  // «Что нового» 1.58
+  'Вход в одно касание': 'One-tap sign-in',
+  'Вход через Google и Apple': 'Sign in with Google and Apple',
+  'Войти или создать аккаунт можно в одно касание — через Google или Apple. Пароль не нужен, а задать его можно позже в настройках аккаунта.': 'Sign in or create an account in one tap with Google or Apple. No password needed — you can set one later in account settings.',
+  'Новый экран входа': 'A new sign-in screen',
+  'Кнопки входа внизу, под рукой, а сверху — все разделы SuperMind.': 'The sign-in buttons sit at the bottom, right under your thumb, with all SuperMind sections above.',
+  'Ссылка на карту — сразу в приложении': 'Map links open in the app',
+  'Карта, которой с вами поделились в WhatsApp или Telegram, открывается в приложении, а не в браузере. Если вы ещё не вошли, она откроется сразу после входа.': 'A map shared with you in WhatsApp or Telegram opens in the app, not in the browser. If you are not signed in yet, it opens right after you sign in.',
+  'Задачи без даты на виду': 'Tasks without a date stay in sight',
+  'Они видны в «Сегодня», в «Задачах» и на полке под календарём — оттуда их легко поставить на день.': 'They show up in Today, in Tasks and on the shelf under the calendar, where it is easy to put them on a day.',
   // «Что нового» 1.57
   'Виджеты, которые умеют больше': 'Widgets that do more',
   'Новые окна и виджеты, которые умеют больше': 'New windows and widgets that do more',

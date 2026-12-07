@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2 } from 'lucide-react';
+import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   // 1.50 и новее — с переводом (t), старые записи остаются по-русски
+  {
+    version: '1.58',
+    title: t('Вход в одно касание'),
+    items: [
+      { icon: LogIn, title: t('Вход через Google и Apple'), text: t('Войти или создать аккаунт можно в одно касание — через Google или Apple. Пароль не нужен, а задать его можно позже в настройках аккаунта.') },
+      { icon: Sparkles, title: t('Новый экран входа'), text: t('Кнопки входа внизу, под рукой, а сверху — все разделы SuperMind.') },
+      { icon: Link2, title: t('Ссылка на карту — сразу в приложении'), text: t('Карта, которой с вами поделились в WhatsApp или Telegram, открывается в приложении, а не в браузере. Если вы ещё не вошли, она откроется сразу после входа.') },
+      { icon: ListChecks, title: t('Задачи без даты на виду'), text: t('Они видны в «Сегодня», в «Задачах» и на полке под календарём — оттуда их легко поставить на день.') },
+    ],
+  },
   {
     version: '1.57',
     title: t('Новые окна и виджеты, которые умеют больше'),
