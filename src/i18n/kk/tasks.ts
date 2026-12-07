@@ -695,5 +695,8 @@ const d: Record<string, string> = {
   'Неделя@@duration': 'Бір апта',
   'День@@daypart': 'Күндіз',
   'до {date}@@until': '{date} күніне дейін',
+  'Ещё без даты: {n}': 'Күнсіз тағы: {n}',
+  'Назначено: {day}': 'Күні белгіленді: {day}',
+  'Назначить: {day}': 'Күні: {day}',
 };
 export default d;

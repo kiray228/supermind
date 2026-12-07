@@ -22,6 +22,7 @@ import { IconTile } from '../ui/icons';
 import { ensureNotes, useNotes } from '../notes/store';
 import { hapticSelect } from '../ui/haptics';
 import { Menu, MenuItem } from '../ui/menu/Menu';
+import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
 
 // ---------- Константы ----------
@@ -530,6 +531,7 @@ export default function Calendar() {
       </div>
 
       <div className="cv-body" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {data && <NodateTray tasks={data.tasks} cursor={cursor} today={today} />}
         {!data ? (
           <div className="empty">{t('Загрузка…')}</div>
         ) : view === 'month' ? (
@@ -640,6 +642,75 @@ function TaskLine({ it, t: task }: { it: Item; t: TaskItem }) {
         <span className="cv-row-time">{timeLabel(it)}</span>
       </div>
       {overlays}
+    </div>
+  );
+}
+
+/** Задачи без даты: в самом календаре их иначе не видно. Сворачиваемая полоска над видом */
+function NodateTray({ tasks, cursor, today }: { tasks: TaskItem[]; cursor: string; today: string }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem('sm-cal-nodate') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const list = useMemo(() => datelessActive(tasks), [tasks]);
+  if (!list.length) return null;
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem('sm-cal-nodate', open ? '0' : '1');
+    } catch {
+      /* не страшно */
+    }
+  };
+  const day = dayLabel(cursor, today);
+  return (
+    <div className="cv-nd">
+      <button className="cv-nd-bar" onClick={toggle} aria-expanded={open}>
+        <span>
+          {t('Без даты')} · {list.length}
+        </span>
+        <ChevronRight size={16} className={open ? 'cv-nd-caret open' : 'cv-nd-caret'} />
+      </button>
+      {open && (
+        <div className="cv-nd-list">
+          {list.map((x) => (
+            <NodateRow key={x.id} task={x} day={day} cursor={cursor} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NodateRow({ task, day, cursor }: { task: TaskItem; day: string; cursor: string }) {
+  const { done, completing } = useTaskActions(task);
+  return (
+    <div className={`cv-row cv-nd-row${completing ? ' done' : ''}`} onClick={() => openTask(task.id)}>
+      <button
+        className={`cv-check${completing ? ' on' : ''}`}
+        style={{ '--c': 'var(--text-3)' } as CSSProperties}
+        onClick={(e) => {
+          e.stopPropagation();
+          done();
+        }}
+        aria-label={t('Выполнено')}
+      >
+        {completing && <Check size={13} strokeWidth={3} />}
+      </button>
+      <span className="grow ellipsis cv-row-title">{task.title || t('Без названия')}</span>
+      <button
+        className="cv-nd-set"
+        onClick={(e) => {
+          e.stopPropagation();
+          updateTask(task.id, { date: cursor });
+          toast(t('Назначено: {day}', { day }));
+        }}
+      >
+        {t('Назначить: {day}', { day })}
+      </button>
     </div>
   );
 }

@@ -19,7 +19,8 @@ import { activate, openCalendarAt } from '../Calendar';
 import type { Item } from '../Calendar';
 import { OverdueSheet } from './OverdueSheet';
 import { useDayItems } from './useDayItems';
-import { dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
+import { openTasksSmart } from '../tasksNav';
+import { datelessActive, dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
 
 const WD = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 const MONTH_KEY = 'sm-today-month';
@@ -84,6 +85,19 @@ function lateLine(task: TaskItem): Line {
   };
 }
 
+function nodateLine(task: TaskItem): Line {
+  return {
+    key: 'nd:' + task.id,
+    title: task.title || t('Без названия'),
+    color: 'var(--text-3)',
+    done: false,
+    task,
+    date: '',
+    base: true,
+    open: () => openTask(task.id),
+  };
+}
+
 interface Props {
   /** весь столбец блоков: они едут вместе с планом */
   around: RefObject<HTMLElement | null>;
@@ -127,6 +141,8 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
     () => (isToday ? tasks.filter((x) => x.date && x.date < today).sort((a, b) => a.date!.localeCompare(b.date!)) : []),
     [isToday, tasks, today],
   );
+  // задачи без даты: «+» создаёт их без дня, а здесь иначе их не видно
+  const nodate = useMemo(() => (isToday ? datelessActive(tasks) : []), [isToday, tasks]);
   const nowMin = isToday ? new Date(now).getHours() * 60 + new Date(now).getMinutes() : null;
   const { timed, untimed, nowAt } = useMemo(() => splitDay(dayLines, nowMin), [dayLines, nowMin]);
   // «сделано из всего» — только дела: встречи телефона и сроки целей здесь не отметить
@@ -188,7 +204,7 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   };
 
   const row = (l: Line) => <PlanRow key={l.key} l={l} />;
-  const empty = loaded && dayLines.length === 0 && late.length === 0;
+  const empty = loaded && dayLines.length === 0 && late.length === 0 && nodate.length === 0;
   const showStarter = empty && isToday && !!starter;
   // до отрисовки: карточка «Первые шаги» сразу нужного вида
   useLayoutEffect(() => {
@@ -276,6 +292,19 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
           {untimed.map(row)}
         </div>
       )}
+      {nodate.length > 0 && (
+        <div className="td-group" data-lm="">
+          <div className="td-sub">
+            {t('Без даты')} · {nodate.length}
+          </div>
+          {nodate.slice(0, 3).map((x) => row(nodateLine(x)))}
+          {nodate.length > 3 && (
+            <button className="td-more td-more-nd" onClick={() => openTasksSmart('nodate')}>
+              {t('Ещё без даты: {n}', { n: nodate.length - 3 })}
+            </button>
+          )}
+        </div>
+      )}
       {showStarter ? starter : empty && <p className="td-empty">{isToday ? t('На сегодня задач нет') : t('На этот день задач нет')}</p>}
 
       <div className="td-plan-foot">
@@ -314,7 +343,7 @@ function PlanRow({ l }: { l: Line }) {
 
 /** Задача: свайп вправо — выполнить, влево — удалить; отметка у будущего повтора объясняет, что делать */
 function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
-  const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date);
+  const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date || undefined);
   return (
     <>
       <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>

@@ -29,6 +29,7 @@ import {
   LayoutTemplate,
 } from 'lucide-react';
 import { useApp } from '../store/appStore';
+import { TASKS_SMART_EVENT } from './tasksNav';
 import { loadAllDocs } from '../store/db';
 import { addDaysYmd, collectMapTasks, fromYmd, todayYmd, updateMapTask, PRIORITY_META, type MapTask } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -128,7 +129,8 @@ function applyFilter(t: TaskItem, f: TaskFilter, today: string) {
 }
 
 /** Задачи выбранного раздела: base — все подходящие (включая выполненные) */
-function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string): boolean {
+/** dateless — «Сегодня» показывает ещё и задачи без даты (в счётчик раздела они не входят) */
+function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string, dateless = false): boolean {
   if (sel.k === 'smart' && sel.id === 'trash') return !!t.deleted;
   if (t.deleted) return false;
   switch (sel.k) {
@@ -145,7 +147,14 @@ function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string): boolea
     case 'smart':
       switch (sel.id) {
         case 'today':
-          return !!t.date && (t.done ? t.date === today : t.date <= today);
+          if (!t.date) {
+            if (!dateless) return false;
+            if (!t.done && !t.wontDo) return true;
+            // выполненные без даты — только сегодняшние
+            const from = fromYmd(today).getTime();
+            return !!t.completedAt && t.completedAt >= from && t.completedAt < from + 86400000;
+          }
+          return t.done ? t.date === today : t.date <= today;
         case 'tomorrow':
           return t.date === addDaysYmd(today, 1);
         case 'week':
@@ -259,6 +268,13 @@ export default function Tasks() {
     setDrawer(false);
     setShowDone(false);
   };
+  // «Без даты» с экрана «Сегодня» или календаря, когда раздел уже открыт
+  useEffect(() => {
+    const on = (e: Event) => setSel({ k: 'smart', id: (e as CustomEvent<SmartId>).detail });
+    window.addEventListener(TASKS_SMART_EVENT, on);
+    return () => window.removeEventListener(TASKS_SMART_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const setMode = (m: 'list' | 'kanban') => (setModeState(m), writeLS('sm-tasks-mode', m));
   const setGroupBy = (g: GroupBy) => (setGroupByState(g), writeLS('sm-tasks-group', g));
 
@@ -292,7 +308,7 @@ export default function Tasks() {
   const listView = useMemo(() => {
     if (!data) return null;
     const q = deferredQuery?.trim().toLowerCase();
-    const all = data.tasks.filter((t) => (q ? !t.deleted && (t.title + ' ' + (t.notes ?? '') + ' ' + t.tags.join(' ')).toLowerCase().includes(q) : inSelection(data, sel, t, today)));
+    const all = data.tasks.filter((t) => (q ? !t.deleted && (t.title + ' ' + (t.notes ?? '') + ' ' + t.tags.join(' ')).toLowerCase().includes(q) : inSelection(data, sel, t, today, true)));
     const active = all.filter((t) => !t.done && !t.wontDo).sort((a, b) => compareTasks(a, b, data.prefs.sortBy));
     const done = all.filter((t) => t.done || t.wontDo).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
     const effectiveGroup: GroupBy = sel.k === 'smart' && (sel.id === 'tomorrow' || sel.id === 'nodate') && groupBy === 'date' ? 'none' : groupBy;

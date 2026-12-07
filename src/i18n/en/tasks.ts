@@ -695,5 +695,8 @@ const d: Record<string, string> = {
   'Неделя@@duration': 'A week',
   'День@@daypart': 'Afternoon',
   'до {date}@@until': 'until {date}',
+  'Ещё без даты: {n}': 'More without a date: {n}',
+  'Назначено: {day}': 'Scheduled: {day}',
+  'Назначить: {day}': 'Set: {day}',
 };
 export default d;

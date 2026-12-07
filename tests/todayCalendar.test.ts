@@ -58,3 +58,16 @@ test('план дня: со временем и без; отметка «сей�
   assert.equal(splitDay(l, null).nowAt, -1);
   assert.equal(splitDay([{ start: undefined }], 700).nowAt, -1);
 });
+
+test('без даты: только активные, новые сверху', async () => {
+  const { datelessActive } = await import('../src/views/today/model.ts');
+  const list = [
+    { id: 'a', createdAt: 1, order: 1 },
+    { id: 'b', createdAt: 3, order: 2 },
+    { id: 'c', createdAt: 2, order: 3, date: '2026-12-07' },
+    { id: 'd', createdAt: 4, order: 4, done: true },
+    { id: 'e', createdAt: 5, order: 5, deleted: true },
+    { id: 'f', createdAt: 3, order: 9 },
+  ];
+  assert.deepEqual(datelessActive(list).map((x) => x.id), ['f', 'b', 'a']);
+});

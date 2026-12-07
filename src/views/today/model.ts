@@ -54,3 +54,10 @@ export function splitDay<T extends { start?: number }>(list: T[], nowMin: number
   }
   return { timed, untimed, nowAt };
 }
+
+/** Активные задачи без даты, новые сверху (createdAt, при равенстве — order); их видно только отдельным списком */
+export function datelessActive<T extends { date?: string; deleted?: unknown; done?: unknown; wontDo?: unknown; createdAt?: number; order?: number }>(tasks: T[]): T[] {
+  return tasks
+    .filter((x) => !x.date && !x.deleted && !x.done && !x.wontDo)
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || (b.order ?? 0) - (a.order ?? 0));
+}

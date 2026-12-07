@@ -311,3 +311,11 @@ html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { pa
   .cv-period { font-size: 16px; }
   .cv-header .cv-today { padding: 0 8px; font-size: 13px; }
 }
+
+/* ---------- Задачи без даты ---------- */
+.cv-nd { flex-shrink: 0; margin: 0 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.cv-nd-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 6px 12px 6px 14px; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cv-nd-caret { transition: transform .18s; }
+.cv-nd-caret.open { transform: rotate(90deg); }
+.cv-nd-list { max-height: 240px; overflow-y: auto; padding: 0 4px 4px; border-top: 1px solid var(--border); }
+.cv-nd-set { flex-shrink: 0; cursor: pointer; padding: 5px 11px; border: none; border-radius: 999px; background: var(--surface-2); color: var(--accent); font-size: 12.5px; white-space: nowrap; }
