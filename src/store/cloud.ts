@@ -176,6 +176,26 @@ export async function login(email: string, password: string) {
   await startSession(r);
 }
 
+/** Вход через Google/Apple: одноразовый код из адреса возврата → сессия. true — аккаунт только что создан */
+export async function redeemSso(code: string): Promise<boolean> {
+  const r = await api<Account & { created?: boolean }>('/auth/sso/redeem', { method: 'POST', body: JSON.stringify({ code }) });
+  await startSession({ token: r.token, user: r.user });
+  return !!r.created;
+}
+
+/** iPhone: токен системного окна «Войти с Apple» → сессия. true — аккаунт только что создан */
+export async function nativeSso(provider: 'apple', idToken: string, nonce: string, name?: string): Promise<boolean> {
+  const r = await api<Account & { created?: boolean }>('/auth/sso/native', { method: 'POST', body: JSON.stringify({ provider, idToken, nonce, name }) });
+  await startSession({ token: r.token, user: r.user });
+  return !!r.created;
+}
+
+/** Есть ли у аккаунта пароль (у вошедших через Google/Apple его может не быть) */
+export async function accountHasPassword(): Promise<boolean> {
+  const r = await api<{ password?: boolean }>('/auth/me');
+  return r.password !== false;
+}
+
 /** Восстановление пароля: код на почту */
 export async function requestReset(email: string) {
   await api('/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) });
@@ -197,12 +217,14 @@ export async function logout() {
   useCloud.setState({ account: null, status: 'idle' });
 }
 
+/** Сменить пароль; без пароля (вход через Google/Apple) — задать первый, oldPassword пустой */
 export async function changePassword(oldPassword: string, newPassword: string) {
   await api('/auth/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
 }
 
-export async function deleteAccount(password: string) {
-  await api('/account', { method: 'DELETE', body: JSON.stringify({ password }) });
+/** Удалить аккаунт: подтверждение паролем, а у аккаунта без пароля — его email */
+export async function deleteAccount(confirm: { password: string } | { email: string }) {
+  await api('/account', { method: 'DELETE', body: JSON.stringify(confirm) });
   account = null;
   meta = { cursor: 0, seqs: {} };
   await delFromSync(ACCOUNT_KEY);

@@ -16,6 +16,21 @@
             android:launchMode="singleTask"
             android:exported="true">
             <!-- значок в списке приложений — у activity-alias ниже (смена иконки, AppIconPlugin) -->
+            <!-- ссылки supermind.kz/app/… (карта по ссылке из мессенджера) открываются сразу в приложении:
+                 сайт подтверждает это файлом https://supermind.kz/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="supermind.kz" android:pathPrefix="/app" />
+            </intent-filter>
+            <!-- supermind://sso?code=… — возврат после входа через Google/Apple; supermind://map?t=… — «Открыть в приложении» на сайте -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="supermind" />
+            </intent-filter>
             <!-- «Поделиться → SuperMind»: текст и ссылки из других приложений -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

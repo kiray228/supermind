@@ -196,6 +196,23 @@ export const SCHEMA = [
     key text PRIMARY KEY,
     value jsonb NOT NULL
   )`,
+  // вход через Google и Apple: чей это аккаунт у провайдера (sub) → наш пользователь
+  `CREATE TABLE IF NOT EXISTS user_logins (
+    provider text NOT NULL,
+    subject text NOT NULL,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider, subject)
+  )`,
+  `CREATE INDEX IF NOT EXISTS user_logins_user ON user_logins (user_id)`,
+  // одноразовый код после входа у провайдера: приложение меняет его на сессию (в адресе — не сам токен сессии)
+  `CREATE TABLE IF NOT EXISTS sso_codes (
+    code_hash text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ];
 
 export async function ensureSchema(sql: Sql) {

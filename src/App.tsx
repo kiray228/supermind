@@ -156,6 +156,8 @@ export default function App() {
     void ensureTasks();
     // аккаунт и синхронизация между устройствами (экран входа ждёт только чтения аккаунта)
     void import('./store/cloudWire').then((m) => m.setupCloud()).catch(() => {});
+    // приложение открыли ссылкой: карта из мессенджера или возврат после входа через Google/Apple
+    void import('./native/deepLinks').then((m) => m.initDeepLinks()).catch(() => {});
     // остальное — когда первый экран уже отрисован: не мешает запуску
     whenIdle(() => {
       if (deferredStarted) return;

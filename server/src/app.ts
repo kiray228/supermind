@@ -3,6 +3,8 @@
  *
  *   POST /auth/register, /auth/login, /auth/logout, /auth/password · GET /auth/me · DELETE /account
  *   POST /auth/forgot (код на почту) · POST /auth/reset (код + новый пароль → вход)
+ *   GET /auth/sso/google|apple?return= → провайдер → POST /auth/sso/callback → код в адресе возврата → POST /auth/sso/redeem
+ *   POST /auth/sso/native — iPhone: токен системного окна «Войти с Apple» → вход
  *   POST /feedback (проблема, идея или вопрос → база, письмо и push владельцу; на вопрос — сразу автоответ ИИ)
  *   GET /feedback (мои обращения с перепиской) · POST /feedback/:id/messages (дописать в своё обращение)
  *   POST /errors — отчёты об ошибках приложения (без входа; текст ошибки, версия, устройство)
@@ -29,6 +31,21 @@ import { commandPrompt, envAi, envVision, ocrPrompt, parseAiJson, parseOcrText, 
 import { fetchPublicPage, isPublicIp, WebError, type FetchPage } from './web.ts';
 import { HELP_DOC } from './helpdoc.ts';
 import { randomBytes, randomInt } from 'node:crypto';
+import {
+  appleName,
+  defaultFetchJwks,
+  jwksCache,
+  PROVIDERS,
+  readState,
+  returnOk,
+  sha256hex,
+  signState,
+  SsoError,
+  verifyIdToken,
+  withResult,
+  type FetchJwks,
+  type Provider,
+} from './sso.ts';
 
 export interface Deps {
   sql: Sql;
@@ -57,6 +74,21 @@ export interface Deps {
   pushHostOk?: (host: string) => boolean;
   /** место в облаке на пользователя, байт */
   quotaBytes?: number;
+  /** открытые ключи Google и Apple для проверки входа; в тестах — свои */
+  jwks?: FetchJwks;
+  /** вход через Google и Apple (по умолчанию из переменных окружения) */
+  sso?: SsoConfig;
+}
+
+export interface SsoConfig {
+  /** OAuth-клиент Google «Веб-приложение» (GOOGLE_CLIENT_ID) */
+  googleClientId?: string;
+  /** Services ID «Войти с Apple» для веба и Android (APPLE_SERVICES_ID) */
+  appleServicesId?: string;
+  /** bundle id приложения для iPhone: системное окно Apple выдаёт токен для него */
+  appleBundleIds?: string[];
+  /** внешний адрес этого сервера — для redirect_uri (PUBLIC_URL; иначе из заголовка Host) */
+  publicUrl?: string;
 }
 
 const VAPID_SUBJECT = 'https://kiray228.github.io/2mind/';
@@ -131,6 +163,13 @@ export function createApp(deps: Deps) {
   const aiGlobalLimit = deps.aiGlobalLimit ?? (Number(process.env.AI_GLOBAL_DAILY) || 3000);
   const pushHostOk = deps.pushHostOk ?? pushHostDefault;
   const quotaBytes = deps.quotaBytes ?? QUOTA_BYTES;
+  const ssoCfg: SsoConfig = deps.sso ?? {
+    googleClientId: process.env.GOOGLE_CLIENT_ID,
+    appleServicesId: process.env.APPLE_SERVICES_ID,
+    publicUrl: process.env.PUBLIC_URL,
+  };
+  const appleBundles = ssoCfg.appleBundleIds ?? ['app.twomind.mindmap'];
+  const jwkOf = jwksCache(deps.jwks ?? defaultFetchJwks, now);
 
   /** Отметить событие и вернуть, сколько их за окно (запись до подсчёта — параллельные запросы не проскочат) */
   async function hit(bucket: string, key: string, windowSec: number): Promise<number> {
@@ -291,9 +330,158 @@ export function createApp(deps: Deps) {
       await verifyPassword(str(b.password), await (dummyHash ??= hashPassword('нет такого пользователя')));
       throw new HttpError(401, 'Неверный email или пароль');
     }
+    // аккаунт из входа через Google/Apple: пароля нет — подсказать, как войти
+    if (!user[2]) throw new HttpError(401, 'Этот аккаунт создан через Google или Apple — войдите так же или задайте пароль через «Забыли пароль?»');
     if (!(await verifyPassword(str(b.password), user[2]))) throw new HttpError(401, 'Неверный email или пароль');
     await sql.query(`DELETE FROM auth_failures WHERE email = $1`, [email]);
     return json({ token: await createSession(user[0], request), user: { id: user[0], email, name: user[1] } });
+  }
+
+  // ---------- Вход через Google и Apple ----------
+
+  /** Секрет для подписи метки запроса: создаётся при первом входе и живёт в базе (как ключи push) */
+  let ssoSecret: string | null = null;
+  async function stateSecret(): Promise<string> {
+    if (ssoSecret) return ssoSecret;
+    await sql.query(`INSERT INTO meta (key, value) VALUES ('sso', $1::jsonb) ON CONFLICT DO NOTHING`, [
+      JSON.stringify({ secret: randomBytes(32).toString('base64url') }),
+    ]);
+    const rows = await sql.query(`SELECT value FROM meta WHERE key = 'sso'`);
+    return (ssoSecret = (JSON.parse(rows[0][0]!) as { secret: string }).secret);
+  }
+
+  /** Для каких клиентов провайдера выдан токен: веб/Android — наш клиент, iPhone — ещё и bundle id */
+  const clientOf = (p: Provider) => (p === 'google' ? ssoCfg.googleClientId : ssoCfg.appleServicesId);
+
+  const publicUrl = (request: Request) =>
+    (ssoCfg.publicUrl || `https://${request.headers.get('host') ?? new URL(request.url).host}`).replace(/\/+$/, '');
+
+  const redirect = (location: string) => new Response(null, { status: 303, headers: { Location: location, 'Cache-Control': 'no-store' } });
+
+  /** Кнопка «Войти через …»: на страницу провайдера */
+  async function ssoStart(request: Request, url: URL, provider: string) {
+    const ret = url.searchParams.get('return') ?? '';
+    if (!returnOk(ret)) throw new HttpError(400, 'Неверный адрес возврата');
+    if (provider !== 'google' && provider !== 'apple') return redirect(withResult(ret, 'sso_error', 'Неизвестный способ входа'));
+    const client = clientOf(provider);
+    if (!client) return redirect(withResult(ret, 'sso_error', provider === 'google' ? 'Вход через Google пока не настроен' : 'Вход через Apple пока не настроен'));
+    await limitIp(request, 'sso', 60, 900, 'Слишком много попыток входа — подождите 15 минут');
+    const nonce = randomBytes(16).toString('base64url');
+    const state = signState({ p: provider, r: ret, n: nonce, e: now() + 15 * 60_000 }, await stateSecret());
+    const q = new URLSearchParams({
+      client_id: client,
+      redirect_uri: publicUrl(request) + '/auth/sso/callback',
+      response_mode: 'form_post',
+      nonce,
+      state,
+      ...(provider === 'google'
+        ? { response_type: 'id_token', scope: 'openid email profile', prompt: 'select_account' }
+        : { response_type: 'code id_token', scope: 'name email' }),
+    });
+    return redirect(`${PROVIDERS[provider].authorize}?${q}`);
+  }
+
+  /** Наш пользователь для входа у провайдера: уже связан → он; есть аккаунт с этим email → связать; иначе новый */
+  async function ssoUser(provider: Provider, sub: string, email: string, verified: boolean, name: string): Promise<{ id: string; created: boolean }> {
+    const linked = await sql.query(`SELECT user_id FROM user_logins WHERE provider = $1 AND subject = $2`, [provider, sub]);
+    if (linked[0]) return { id: linked[0][0]!, created: false };
+    if (!email || !EMAIL.test(email)) throw new SsoError(provider === 'apple' ? 'Apple не передал email — войдите по почте' : 'Google не передал email — войдите по почте');
+    // чужой непроверенный адрес не даёт входа в существующий аккаунт
+    if (!verified) throw new SsoError('Почта этого аккаунта не подтверждена — войдите по почте');
+    let id: string;
+    let created = false;
+    const byEmail = await sql.query(`SELECT id FROM users WHERE email = $1`, [email]);
+    if (byEmail[0]) id = byEmail[0][0]!;
+    else {
+      // без пароля: войти можно через провайдера, а пароль задать потом («Забыли пароль?» или в настройках)
+      const rows = await sql.query(
+        `INSERT INTO users (email, name, pass_hash) VALUES ($1, $2, '') ON CONFLICT (email) DO NOTHING RETURNING id`,
+        [email, name],
+      );
+      if (rows[0]) {
+        id = rows[0][0]!;
+        created = true;
+      } else id = (await sql.query(`SELECT id FROM users WHERE email = $1`, [email]))[0][0]!;
+    }
+    await sql.query(`INSERT INTO user_logins (provider, subject, user_id, email) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [provider, sub, id, email]);
+    return { id, created };
+  }
+
+  /** Ответ провайдера (form_post): проверить токен, выдать одноразовый код и вернуть в приложение */
+  async function ssoCallback(request: Request) {
+    let form: URLSearchParams;
+    try {
+      form = new URLSearchParams(await request.text());
+    } catch {
+      throw new HttpError(400, 'Некорректный запрос');
+    }
+    let st;
+    try {
+      st = readState(form.get('state') ?? '', await stateSecret(), now());
+    } catch (e) {
+      throw new HttpError(400, e instanceof Error ? e.message : 'Вход устарел — попробуйте ещё раз');
+    }
+    // отменили на странице провайдера — молча назад
+    if (form.get('error')) return redirect(withResult(st.r, 'sso_error', 'cancel'));
+    try {
+      await limitIp(request, 'sso', 60, 900, 'Слишком много попыток входа — подождите 15 минут');
+      const client = clientOf(st.p);
+      if (!client) throw new SsoError('Вход не настроен');
+      const claims = await verifyIdToken(form.get('id_token') ?? '', st.p, [client], jwkOf, now());
+      if (claims.nonce !== st.n) throw new SsoError('Вход устарел — попробуйте ещё раз');
+      const name = claims.name || (st.p === 'apple' ? appleName(form.get('user')) : '');
+      const user = await ssoUser(st.p, claims.sub, claims.email, claims.emailVerified, name);
+      const code = newToken();
+      await sql.query(`INSERT INTO sso_codes (code_hash, user_id, created) VALUES ($1, $2, $3)`, [tokenHash(code), user.id, user.created]);
+      return redirect(withResult(st.r, 'sso', code));
+    } catch (e) {
+      if (!(e instanceof SsoError) && !(e instanceof HttpError)) console.error(e);
+      const msg = e instanceof SsoError || e instanceof HttpError ? e.message : 'Не удалось войти — попробуйте ещё раз';
+      return redirect(withResult(st.r, 'sso_error', msg));
+    }
+  }
+
+  async function userReply(id: string, created: boolean, request: Request) {
+    const rows = await sql.query(`SELECT email, name FROM users WHERE id = $1`, [id]);
+    if (!rows[0]) throw new HttpError(401, 'Аккаунт не найден');
+    const [email, name] = rows[0] as string[];
+    return json({ token: await createSession(id, request), user: { id, email, name }, ...(created ? { created: true } : {}) }, created ? 201 : 200);
+  }
+
+  /** Одноразовый код из адреса возврата → сессия (код живёт 5 минут) */
+  async function ssoRedeem(request: Request) {
+    const b = await body<{ code?: string }>(request);
+    await limitIp(request, 'sso-redeem', 60, 900, 'Слишком много попыток входа — подождите 15 минут');
+    const rows = await sql.query(
+      `DELETE FROM sso_codes WHERE code_hash = $1 RETURNING user_id, created, created_at > now() - interval '5 minutes'`,
+      [tokenHash(str(b.code))],
+    );
+    const row = rows[0];
+    // логические значения приходят текстом: 't' / 'f'
+    if (!row || row[2] !== 't') throw new HttpError(401, 'Вход устарел — попробуйте ещё раз');
+    return userReply(row[0]!, row[1] === 't', request);
+  }
+
+  /** iPhone: системное окно «Войти с Apple» отдало id_token (получатель — bundle id); nonce — исходный, в токене его sha256 */
+  async function ssoNative(request: Request) {
+    const b = await body<{ provider?: string; idToken?: string; nonce?: string; name?: string }>(request);
+    if (b.provider !== 'apple') throw new HttpError(400, 'Неизвестный способ входа');
+    await limitIp(request, 'sso', 60, 900, 'Слишком много попыток входа — подождите 15 минут');
+    try {
+      const claims = await verifyIdToken(str(b.idToken), 'apple', appleBundles, jwkOf, now());
+      if (!b.nonce || claims.nonce !== sha256hex(str(b.nonce))) throw new SsoError('Вход устарел — попробуйте ещё раз');
+      const user = await ssoUser('apple', claims.sub, claims.email, claims.emailVerified, str(b.name).trim().slice(0, 80));
+      return userReply(user.id, user.created, request);
+    } catch (e) {
+      if (e instanceof SsoError) throw new HttpError(401, e.message);
+      throw e;
+    }
+  }
+
+  /** Пароль задан (вход по почте); у вошедших через Google/Apple его может не быть */
+  async function hasPassword(userId: string) {
+    const rows = await sql.query(`SELECT pass_hash FROM users WHERE id = $1`, [userId]);
+    return !!rows[0]?.[0];
   }
 
   // ---------- Поддержка: проблемы, идеи и вопросы ----------
@@ -814,7 +1002,8 @@ ${HELP_DOC}`;
     const b = await body<{ oldPassword?: string; newPassword?: string }>(request);
     const rows = await sql.query(`SELECT pass_hash FROM users WHERE id = $1`, [user.id]);
     const next = str(b.newPassword);
-    if (!(await verifyPassword(str(b.oldPassword), rows[0][0]!))) throw new HttpError(401, 'Текущий пароль неверный');
+    // вошёл через Google/Apple и пароля ещё нет — задаёт первый, старый не нужен
+    if (rows[0][0] && !(await verifyPassword(str(b.oldPassword), rows[0][0]))) throw new HttpError(401, 'Текущий пароль неверный');
     if (next.length < 8) throw new HttpError(400, 'Новый пароль — минимум 8 символов');
     if (next.length > 200) throw new HttpError(400, 'Слишком длинный пароль');
     await sql.query(`UPDATE users SET pass_hash = $2 WHERE id = $1`, [user.id, await hashPassword(next)]);
@@ -826,9 +1015,14 @@ ${HELP_DOC}`;
 
   async function deleteAccount(request: Request) {
     const user = await userOf(request);
-    const b = await body<{ password?: string }>(request);
+    const b = await body<{ password?: string; email?: string }>(request);
     const rows = await sql.query(`SELECT pass_hash FROM users WHERE id = $1`, [user.id]);
-    if (!(await verifyPassword(str(b.password), rows[0][0]!))) throw new HttpError(401, 'Неверный пароль');
+    if (rows[0][0]) {
+      if (!(await verifyPassword(str(b.password), rows[0][0]))) throw new HttpError(401, 'Неверный пароль');
+    } else if (str(b.email).trim().toLowerCase() !== user.email.toLowerCase()) {
+      // без пароля (вход через Google/Apple) — подтверждение своим email
+      throw new HttpError(401, 'Введите email этого аккаунта');
+    }
     await sql.query(`DELETE FROM users WHERE id = $1`, [user.id]);
     return json({ ok: true });
   }
@@ -1292,6 +1486,7 @@ ${HELP_DOC}`;
     await sql.query(`DELETE FROM push_queue WHERE fire_at < now() - interval '2 days'`);
     await sql.query(`DELETE FROM auth_failures WHERE at < now() - interval '1 day'`);
     await sql.query(`DELETE FROM password_resets WHERE created_at < now() - interval '1 day'`);
+    await sql.query(`DELETE FROM sso_codes WHERE created_at < now() - interval '1 hour'`);
     await sql.query(`DELETE FROM rate_hits WHERE at < now() - interval '2 days'`);
     await sql.query(`DELETE FROM client_errors WHERE last_at < now() - interval '90 days'`);
     await refreshNextDue({ mark });
@@ -1332,8 +1527,13 @@ ${HELP_DOC}`;
     if (m === 'POST' && path === '/auth/password') return changePassword(request);
     if (m === 'GET' && path === '/auth/me') {
       const user = await userOf(request);
-      return json({ user, ...(admins.has(user.email.toLowerCase()) ? { admin: true } : {}) });
+      return json({ user, password: await hasPassword(user.id), ...(admins.has(user.email.toLowerCase()) ? { admin: true } : {}) });
     }
+    const sso = /^\/auth\/sso\/(google|apple|[a-z]{1,20})$/.exec(path);
+    if (sso && m === 'GET') return ssoStart(request, url, sso[1]);
+    if (m === 'POST' && path === '/auth/sso/callback') return ssoCallback(request);
+    if (m === 'POST' && path === '/auth/sso/redeem') return ssoRedeem(request);
+    if (m === 'POST' && path === '/auth/sso/native') return ssoNative(request);
     if (m === 'GET' && path === '/admin/feedback') return adminFeedback(request, url);
     const fb = path.match(/^\/admin\/feedback\/(\d{1,18})(\/image|\/reply|\/diag)?$/);
     if (fb && m === 'GET' && fb[2] === '/image') return adminFeedbackImage(request, fb[1]);

@@ -217,6 +217,36 @@ public class WidgetBridgePlugin extends Plugin {
         }
     }
 
+    /**
+     * Вход через Google и Apple: страница провайдера во вкладке браузера поверх приложения (Custom Tab).
+     * Ответ вернётся ссылкой supermind://sso?… (appUrlOpen). Нет браузера с вкладками — обычный браузер.
+     */
+    @PluginMethod
+    public void openTab(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("bad url");
+            return;
+        }
+        android.net.Uri uri = android.net.Uri.parse(url);
+        try {
+            androidx.browser.customtabs.CustomTabsIntent tab = new androidx.browser.customtabs.CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .setShareState(androidx.browser.customtabs.CustomTabsIntent.SHARE_STATE_OFF)
+                .build();
+            tab.launchUrl(getActivity(), uri);
+            call.resolve();
+        } catch (Exception e) {
+            try {
+                getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+            } catch (Exception e2) {
+                call.reject(e2.getMessage());
+            }
+        }
+    }
+
     /** Новые действия в очереди — приложение заберёт их сразу, если запущено */
     static void notifyPending() {
         WidgetBridgePlugin p = instance.get();

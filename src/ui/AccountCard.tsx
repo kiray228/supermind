@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowsClockwise, BellRinging, CloudArrowUp, CloudCheck, CloudSlash, CloudWarning, PaperPlaneTilt, Password, User } from '@phosphor-icons/react';
-import { changePassword, deleteAccount, login, logout, register, syncNow, useCloud } from '../store/cloud';
+import { accountHasPassword, changePassword, deleteAccount, login, logout, register, syncNow, useCloud } from '../store/cloud';
+import { signInWith, ssoLabel, ssoProviders, useSso } from '../store/sso';
 import { enablePush, disablePush, isStandalone, pushActive, pushSupported, testPush } from '../store/push';
 import { toast } from '../store/appStore';
 import { dirtyKeys } from '../store/kv';
@@ -37,6 +38,22 @@ export function AccountCard() {
   const [sending, setSending] = useState(false);
   // неотправленные изменения (пересчёт по событиям)
   const { count, since } = usePendingSync();
+  const ssoBusy = useSso((st) => st.busy);
+  // у вошедших через Google/Apple пароля может не быть: «Задать пароль», удаление — подтверждение email
+  const userId = account?.user.id;
+  const [pw, setPw] = useState<{ id: string; has: boolean } | null>(null);
+  const hasPw = pw && pw.id === userId ? pw.has : null;
+  const setHasPw = (has: boolean) => userId && setPw({ id: userId, has });
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    accountHasPassword()
+      .then((has) => alive && setPw({ id: userId, has }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 30000);
@@ -140,16 +157,18 @@ export function AccountCard() {
         <ListSection>
           <ListRow
             icon={<IconTile icon={Password} tone="gray" size="list" />}
-            title={t('Сменить пароль')}
+            title={hasPw === false ? t('Задать пароль') : t('Сменить пароль')}
             chevron
             onClick={async () => {
-              const oldP = await askPassword(t('Текущий пароль'));
-              if (!oldP) return;
+              const first = hasPw === false;
+              const oldP = first ? '' : await askPassword(t('Текущий пароль'));
+              if (!first && !oldP) return;
               const newP = await askText(t('Новый пароль'), { placeholder: t('Минимум 8 символов') });
               if (!newP) return;
               try {
-                await changePassword(oldP, newP);
-                toast(t('Пароль изменён. На других устройствах нужно войти заново'));
+                await changePassword(oldP ?? '', newP);
+                setHasPw(true);
+                toast(first ? t('Пароль задан — теперь можно входить и по почте') : t('Пароль изменён. На других устройствах нужно войти заново'));
               } catch (e) {
                 toast(e instanceof Error ? e.message : String(e));
               }
@@ -173,10 +192,11 @@ export function AccountCard() {
             tone="danger"
             onClick={async () => {
               if (!(await confirmDialog(t('Удалить аккаунт?'), t('Данные будут удалены из облака навсегда. На этом устройстве они останутся.'), { danger: true, okText: t('Удалить') }))) return;
-              const p = await askPassword(t('Пароль для подтверждения'));
+              // без пароля (вход через Google/Apple) — подтверждение email аккаунта
+              const p = hasPw === false ? await askText(t('Email аккаунта для подтверждения'), { placeholder: 'Email' }) : await askPassword(t('Пароль для подтверждения'));
               if (!p) return;
               try {
-                await deleteAccount(p);
+                await deleteAccount(hasPw === false ? { email: p.trim() } : { password: p });
                 toast(t('Аккаунт удалён'));
               } catch (e) {
                 toast(e instanceof Error ? e.message : String(e));
@@ -260,6 +280,17 @@ export function AccountCard() {
           </button>
         </div>
       </form>
+      <ListSection header={t('Или войдите через')}>
+        {ssoProviders().map((p) => (
+          <ListRow
+            key={p}
+            title={ssoBusy === p ? t('Входим…') : ssoLabel(p)}
+            tone="accent"
+            disabled={!!ssoBusy}
+            onClick={() => void signInWith(p)}
+          />
+        ))}
+      </ListSection>
     </>
   );
 }

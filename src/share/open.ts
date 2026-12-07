@@ -9,6 +9,7 @@ import { findInSheet } from '../utils/tree';
 import { t } from '../i18n/index';
 import { askText } from '../ui/dialogs';
 import { openShare, parseShareToken, sharedWithMe, cacheShared, type OpenResult } from './api';
+import { PENDING_MAP_EVENT } from './link';
 
 const PENDING = 'sm-open-map';
 
@@ -23,6 +24,7 @@ export async function openSharedMap(token: string): Promise<boolean> {
     } catch {
       /* без хранилища — откроют ссылку ещё раз */
     }
+    window.dispatchEvent(new Event(PENDING_MAP_EVENT));
     toast(t('Войдите в аккаунт — карта откроется сразу после входа'));
     return false;
   }
