@@ -29,7 +29,7 @@
 | # | Где | Зачем | Время |
 |---|---|---|---|
 | 1 | **YouTube**: загрузить 2 готовых видео из папки «Презентация SuperMind» | Видео показываются в Google, ИИ ссылаются на YouTube | 20 мин |
-| 2 | **Применить `store/aso-1.59.md`** в App Store и Google Play при выпуске 1.59 | Поиск внутри магазинов | 30 мин |
+| 2 | **Применить `store/aso-1.59.md`** и **скриншоты `store/screenshots-1.59/`** в App Store и Google Play при выпуске 1.59 (какая папка куда — раздел ниже) | Поиск внутри магазинов; старые скриншоты показывают убранный «Мозг» | 45 мин |
 | 3 | **AlternativeTo.net**: добавить SuperMind как альтернативу XMind, MindMeister, TickTick, Todoist, Habitica | ChatGPT и Perplexity часто берут списки альтернатив отсюда | 20 мин |
 | 4 | **Product Hunt**: запуск (вторник–четверг, старт в 00:01 по Тихоокеанскому времени = 13:01 по Астане) | Сотни ссылок и упоминаний за день | 1 ч + день ответов |
 | 5 | **Wikidata**: элемент «SuperMind (приложение)» | Источник для Google Knowledge Graph и ИИ | 20 мин |
@@ -40,6 +40,41 @@
 | 10 | **Отзывы в магазинах**: попросить первых пользователей оценить приложение | Рейтинг влияет на позиции и на рекомендации | постоянно |
 
 Ещё в приложение стоит добавить окно оценки после удачного момента (серия привычки, закрытая цель): SKStoreReviewController на iPhone и In-App Review API в Google Play. Это отдельная задача разработки.
+
+---
+
+## Скриншоты 1.59: какая папка куда
+
+Новые скриншоты лежат в `store/screenshots-1.59/<язык>/<устройство>/`. На них то, что есть в 1.59: внизу «Сегодня · Карты · микрофон · Финансы · Ещё», «Мозга» нет. Сверху каждого снимка подпись из `store/aso-1.59.md`, ниже экран в рамке устройства. Данные на скриншотах выдуманы: проект «Открытие кофейни», задачи, привычки, траты, заметки. Загружать вместе с выпуском 1.59 и с текстами из `aso-1.59.md`. Старые наборы в `store/appstore/` и `store/play/` больше не подходят.
+
+Порядок везде одинаковый:
+1. интеллект-карта;
+2. «Сегодня»;
+3. задачи с приоритетами;
+4. матрица Эйзенхауэра;
+5. привычки;
+6. фокус со звуками;
+7. финансы;
+8. заметки;
+9. календарь.
+
+Номер в имени файла = место в магазине. Формат — JPEG (оба магазина его принимают).
+
+| Куда | Где в консоли | Папка | Файлы |
+|---|---|---|---|
+| **App Store**, iPhone | App Store Connect → SuperMind → версия 1.59 → «Предварительные просмотры и снимки экрана» → **iPhone 6,9"** | Русский: `ru/iphone`, English (U.S.): `en/iphone` | 01–09, 1320×2868 |
+| **App Store**, iPad | там же → **iPad 13"** | Русский: `ru/ipad`, English (U.S.): `en/ipad` | 01–09, 2064×2752 |
+| **Google Play**, телефон | Play Console → «Основная страница магазина» → «Скриншоты телефона»; для каждого перевода свой набор | ru-RU: `ru/android`, en-US: `en/android`, kk: `kk/android` | 01–08, 1080×2160 (в Play не больше 8, календаря нет) |
+| **Google Play**, планшет (по желанию) | там же → «Скриншоты планшета 10 дюймов» (и 7 дюймов) | `ru/ipad`, `en/ipad`, `kk/ipad` (первые 8) | 2064×2752 |
+
+- **Казахский в App Store.** App Store не поддерживает казахский язык, поэтому `kk/iphone` и `kk/ipad` для App Store не нужны. Они пригодятся для сайта, соцсетей и планшетов в Google Play.
+- **Другие размеры iPhone.** Достаточно набора 6,9": меньшие iPhone App Store Connect берёт из него сам. Если консоль всё же попросит слот 6,5" или 6,3", загрузите те же файлы или уменьшите их до 1284×2778 или 1206×2622.
+- **В рекламном тексте App Store** можно упомянуть новые экраны: он меняется без проверки.
+- **Сайт.** Скриншоты на supermind.kz уже заменены на эти, на каждом языке свои:
+  - русские: https://supermind.kz/img/iphone-1.webp … iphone-9.webp;
+  - английские: `/img/en/…`;
+  - казахские: `/img/kk/…`.
+- **Переснять** (следующий выпуск, другие подписи): `scripts/store-shots/README.md`.
 
 ---
 
@@ -54,7 +89,7 @@
 **EN, ~250 символов:** SuperMind is a free all-in-one app: mind maps (opens .xmind), a to-do list with reminders and calendar, habit tracker, notes, Pomodoro timer and expense tracker. No ads, no subscriptions, works offline on iPhone, Android, Windows and web.
 
 **Ссылки:** сайт https://supermind.kz · App Store https://apps.apple.com/app/id6832500680 · Google Play https://play.google.com/store/apps/details?id=app.twomind.mindmap · Windows https://supermind.kz/download/ · веб https://supermind.kz/app/
-**Картинки:** логотип https://supermind.kz/img/icon-512.png · обложка https://supermind.kz/img/og-en.png · скриншоты https://supermind.kz/img/iphone-1.webp … iphone-6.webp
+**Картинки:** логотип https://supermind.kz/img/icon-512.png · обложка https://supermind.kz/img/og-en.png · скриншоты https://supermind.kz/img/iphone-1.webp … iphone-9.webp (английские — `/img/en/iphone-N.webp`, казахские — `/img/kk/iphone-N.webp`; с подписями для магазинов — `store/screenshots-1.59/`)
 
 ### 1. YouTube
 

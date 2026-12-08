@@ -1,0 +1,521 @@
+/**
+ * Демо-данные для скриншотов магазинов и сайта (scripts/store-shots/shots.mjs).
+ * Загружается в странице dev-сервера (VITE_SELFTEST=1, ?qa): `await import('/scripts/store-shots/seed.ts')`.
+ * Все люди, суммы и проекты выдуманы. Даты — от «сегодня» страницы (часы подменяет shots.mjs).
+ */
+import { saveDoc, loadPlanner, savePlanner } from '../../src/store/db';
+import { ensureTasks, addTask, addList, flushTasks, mutateTasks } from '../../src/tasks/store';
+import { ensureNotes, createNote, addFolder, saveNoteBody, flushNotes } from '../../src/notes/store';
+import { newBlock } from '../../src/notes/model';
+import { ensureFinance, mutateFinance, flushFinance } from '../../src/finance/store';
+import { uid } from '../../src/utils/tree';
+import type { Habit, MindDoc, Sheet, Topic } from '../../src/types';
+import type { Block, BlockType } from '../../src/notes/model';
+
+type Lang = 'ru' | 'en' | 'kk';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const day = (off: number) => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + off);
+  return ymd(d);
+};
+
+// ---------- тексты ----------
+type Branch = [string, string[], { prio?: number; prog?: number }?];
+interface Txt {
+  map: { title: string; root: string; branches: Branch[] };
+  map2: string[];
+  lists: [string, string, string][];
+  tags: { cafe: string; sport: string; home: string; shop: string };
+  tasks: {
+    call: string; deck: string; deckSteps: string[]; lunch: string; rent: string; mail: string; gym: string; groceries: string; run: string;
+    designer: string; flowers: string; interview: string; insurance: string; dentist: string; photos: string; course: string; taxes: string; plan: string;
+  };
+  habits: [string, string, string?][];
+  unit: string;
+  fin: {
+    cur: string; k: number; accounts: [string, string, string, number][];
+    notes: Record<string, string>; subs: [string, number][]; debt: string;
+  };
+  notes: {
+    folders: [string, string][];
+    idea: { title: string; blocks: [BlockType, string, boolean?][] };
+    plan: { title: string; blocks: [BlockType, string, boolean?][] };
+    suppliers: { title: string; blocks: [BlockType, string, boolean?][] };
+    books: { title: string; blocks: [BlockType, string, boolean?][] };
+    recipe: { title: string; blocks: [BlockType, string, boolean?][] };
+    trip: { title: string; blocks: [BlockType, string, boolean?][] };
+  };
+}
+
+const RU: Txt = {
+  map: {
+    title: 'Открытие кофейни',
+    root: 'Открытие кофейни',
+    branches: [
+      ['Концепция', ['Меню и цены', 'Интерьер-лофт', 'Логотип'], { prog: 4 }],
+      ['Помещение', ['Аренда 60 м²', 'Ремонт 3 недели', 'Мебель'], { prio: 1 }],
+      ['Команда', ['Два бариста', 'Администратор', 'Обучение'], { prog: 2 }],
+      ['Маркетинг', ['Соцсети', 'Дегустация', 'Карта лояльности'], { prio: 2 }],
+      ['Финансы', ['Бюджет 8 млн ₸', 'Кредит', 'Окупаемость 14 мес.'], { prog: 1 }],
+      ['Поставщики', ['Зерно', 'Молоко', 'Выпечка'], { prio: 3 }],
+    ],
+  },
+  map2: ['Отпуск в горах', 'Цели на 2027 год', 'Курсовая по маркетингу'],
+  lists: [['Работа', '#3b82f6', '💼'], ['Личное', '#22c55e', '🏠'], ['Кофейня', '#f97316', '☕']],
+  tags: { cafe: 'кофейня', sport: 'спорт', home: 'дом', shop: 'покупки' },
+  tasks: {
+    call: 'Созвон с поставщиком зерна',
+    deck: 'Презентация для банка',
+    deckSteps: ['Цифры за квартал', 'План открытия', 'Слайды с меню', 'Отправить Данияру'],
+    lunch: 'Обед с Айгерим',
+    rent: 'Оплатить аренду',
+    mail: 'Ответить на письма',
+    gym: 'Тренировка в зале',
+    groceries: 'Купить продукты на неделю',
+    run: 'Утренняя пробежка',
+    designer: 'Встреча с дизайнером интерьера',
+    flowers: 'Цветы маме на день рождения',
+    interview: 'Собеседование с бариста',
+    insurance: 'Продлить страховку машины',
+    dentist: 'Записаться к стоматологу',
+    photos: 'Разобрать фото за год',
+    course: 'Пройти курс по финансам',
+    taxes: 'Подать налоговую декларацию',
+    plan: 'Составить план на неделю',
+  },
+  habits: [['Выпить 8 стаканов воды', '💧'], ['Зарядка', '🤸'], ['Медитация', '🧘'], ['Читать 20 минут', '📖'], ['10 000 шагов', '👟'], ['Без сладкого', '🍎']],
+  unit: 'стакан',
+  fin: {
+    cur: 'KZT',
+    k: 1,
+    accounts: [['Карта', '💳', '#3b82f6', 412000], ['Наличные', '💵', '#22c55e', 38000], ['Накопления', '🏦', '#8b5cf6', 1250000]],
+    notes: { coffee: 'Кофе с собой', taxi: 'Такси', lunch: 'Обед с коллегами', market: 'Супермаркет', bazaar: 'Овощи на базаре', utilities: 'Коммунальные услуги', mobile: 'Мобильная связь', pharmacy: 'Аптека', cinema: 'Кино', salary: 'Зарплата', side: 'Фриланс: логотип', book: 'Книги', gift: 'Подарок другу', clothes: 'Куртка' },
+    subs: [['Музыка', 1990], ['Облачное хранилище', 990], ['Спортзал', 15000]],
+    debt: 'Ерлан',
+  },
+  notes: {
+    folders: [['Работа', '💼'], ['Личное', '🏠'], ['Идеи', '💡']],
+    idea: {
+      title: 'Идеи для кофейни',
+      blocks: [
+        ['p', 'Всё, что пришло в голову для [[Бизнес-план кофейни]]. Поставщиков собираю в [[Список поставщиков]].'],
+        ['h2', 'Меню'],
+        ['bullet', 'Раф с халвой и солёной карамелью'],
+        ['bullet', 'Матча на кокосовом молоке'],
+        ['bullet', 'Баурсаки к кофе по выходным'],
+        ['h2', 'Атмосфера'],
+        ['bullet', 'Большой стол для ноутбуков у окна'],
+        ['bullet', 'Полка с книгами — обмен «принёс — взял»'],
+        ['h2', 'Сделать'],
+        ['todo', 'Сравнить три кофемашины', true],
+        ['todo', 'Дегустация зерна с бариста', true],
+        ['todo', 'Макет меню на доске', false],
+        ['quote', 'Хороший кофе — это 30% зерно, 30% вода и 40% бариста.'],
+      ],
+    },
+    plan: { title: 'Бизнес-план кофейни', blocks: [['h2', 'Цифры'], ['bullet', 'Средний чек — 1 800 ₸'], ['bullet', '120 гостей в день к третьему месяцу'], ['p', 'Идеи по меню — в [[Идеи для кофейни]].']] },
+    suppliers: { title: 'Список поставщиков', blocks: [['bullet', 'Зерно — обжарщик в Алматы'], ['bullet', 'Молоко — местная ферма'], ['bullet', 'Выпечка — пекарня по соседству']] },
+    books: { title: 'Книги на зиму', blocks: [['todo', 'Абай — «Слова назидания»', true], ['todo', 'Книга про привычки', false], ['todo', 'Что-то лёгкое на выходные', false]] },
+    recipe: { title: 'Плов как у бабушки', blocks: [['bullet', 'Рис девзира — 1 кг'], ['bullet', 'Морковь — 1 кг, баранина — 1 кг'], ['p', 'Зира, барбарис и головка чеснока в центр.']] },
+    trip: { title: 'Поездка на Кольсай', blocks: [['todo', 'Палатка и спальники', true], ['todo', 'Забронировать гостевой дом', false], ['p', 'Выезд в пятницу в 7:00.']] },
+  },
+};
+
+const EN: Txt = {
+  map: {
+    title: 'Coffee shop launch',
+    root: 'Coffee shop launch',
+    branches: [
+      ['Concept', ['Menu and prices', 'Loft interior', 'Logo'], { prog: 4 }],
+      ['Premises', ['Lease: 650 sq ft', 'Renovation', 'Furniture'], { prio: 1 }],
+      ['Team', ['Two baristas', 'Shift manager', 'Training'], { prog: 2 }],
+      ['Marketing', ['Social media', 'Tasting day', 'Loyalty card'], { prio: 2 }],
+      ['Finance', ['Budget: $16,000', 'Equipment loan', 'Payback: 14 mo'], { prog: 1 }],
+      ['Suppliers', ['Coffee beans', 'Milk', 'Pastries'], { prio: 3 }],
+    ],
+  },
+  map2: ['Mountain trip', 'Goals for 2027', 'Marketing coursework'],
+  lists: [['Work', '#3b82f6', '💼'], ['Personal', '#22c55e', '🏠'], ['Coffee shop', '#f97316', '☕']],
+  tags: { cafe: 'cafe', sport: 'sport', home: 'home', shop: 'shopping' },
+  tasks: {
+    call: 'Call the coffee bean supplier',
+    deck: 'Pitch deck for the bank',
+    deckSteps: ['Quarterly numbers', 'Opening plan', 'Menu slides', 'Send to Daniyar'],
+    lunch: 'Lunch with Aigerim',
+    rent: 'Pay the rent',
+    mail: 'Reply to emails',
+    gym: 'Gym workout',
+    groceries: 'Groceries for the week',
+    run: 'Morning run',
+    designer: 'Meet the interior designer',
+    flowers: 'Flowers for Mom’s birthday',
+    interview: 'Interview a barista',
+    insurance: 'Renew car insurance',
+    dentist: 'Book a dentist appointment',
+    photos: 'Sort this year’s photos',
+    course: 'Take a personal finance course',
+    taxes: 'File the tax return',
+    plan: 'Plan the week',
+  },
+  habits: [['Drink 8 glasses of water', '💧'], ['Morning exercise', '🤸'], ['Meditate', '🧘'], ['Read for 20 minutes', '📖'], ['10,000 steps', '👟'], ['No sweets', '🍎']],
+  unit: 'glass',
+  fin: {
+    cur: 'USD',
+    k: 1 / 480,
+    accounts: [['Card', '💳', '#3b82f6', 860], ['Cash', '💵', '#22c55e', 80], ['Savings', '🏦', '#8b5cf6', 2600]],
+    notes: { coffee: 'Coffee to go', taxi: 'Taxi', lunch: 'Lunch with coworkers', market: 'Supermarket', bazaar: 'Farmers market', utilities: 'Utilities', mobile: 'Phone plan', pharmacy: 'Pharmacy', cinema: 'Movies', salary: 'Salary', side: 'Freelance: logo design', book: 'Books', gift: 'Gift for a friend', clothes: 'Winter jacket' },
+    subs: [['Music', 4.99], ['Cloud storage', 1.99], ['Gym', 30]],
+    debt: 'Yerlan',
+  },
+  notes: {
+    folders: [['Work', '💼'], ['Personal', '🏠'], ['Ideas', '💡']],
+    idea: {
+      title: 'Coffee shop ideas',
+      blocks: [
+        ['p', 'Everything for the [[Coffee shop business plan]]. Suppliers go to [[Supplier list]].'],
+        ['h2', 'Menu'],
+        ['bullet', 'Halva raf with salted caramel'],
+        ['bullet', 'Matcha with coconut milk'],
+        ['bullet', 'Baursaks with coffee on weekends'],
+        ['h2', 'Atmosphere'],
+        ['bullet', 'A long laptop table by the window'],
+        ['bullet', 'Book swap shelf — bring one, take one'],
+        ['h2', 'To do'],
+        ['todo', 'Compare three espresso machines', true],
+        ['todo', 'Bean tasting with the baristas', true],
+        ['todo', 'Chalkboard menu mockup', false],
+        ['quote', 'Good coffee is 30% beans, 30% water and 40% barista.'],
+      ],
+    },
+    plan: { title: 'Coffee shop business plan', blocks: [['h2', 'Numbers'], ['bullet', 'Average check — $4'], ['bullet', '120 guests a day by month three'], ['p', 'Menu ideas live in [[Coffee shop ideas]].']] },
+    suppliers: { title: 'Supplier list', blocks: [['bullet', 'Beans — a local roaster'], ['bullet', 'Milk — a family farm'], ['bullet', 'Pastries — the bakery next door']] },
+    books: { title: 'Winter reading list', blocks: [['todo', 'Abai — “Book of Words”', true], ['todo', 'A book about habits', false], ['todo', 'Something light for the weekend', false]] },
+    recipe: { title: 'Grandma’s plov', blocks: [['bullet', 'Rice — 2 lb'], ['bullet', 'Carrots — 2 lb, lamb — 2 lb'], ['p', 'Cumin, barberries and a whole garlic bulb in the middle.']] },
+    trip: { title: 'Trip to the lakes', blocks: [['todo', 'Tent and sleeping bags', true], ['todo', 'Book the guesthouse', false], ['p', 'Leave on Friday at 7:00.']] },
+  },
+};
+
+const KK: Txt = {
+  map: {
+    title: 'Кофехана ашу',
+    root: 'Кофехана ашу',
+    branches: [
+      ['Тұжырымдама', ['Мәзір мен бағалар', 'Лофт интерьер', 'Логотип'], { prog: 4 }],
+      ['Орын-жай', ['Жалға алу 60 м²', 'Жөндеу 3 апта', 'Жиһаз'], { prio: 1 }],
+      ['Команда', ['Екі бариста', 'Әкімші', 'Оқыту'], { prog: 2 }],
+      ['Маркетинг', ['Әлеуметтік желі', 'Дәм тату', 'Адалдық картасы'], { prio: 2 }],
+      ['Қаржы', ['Бюджет 8 млн ₸', 'Несие', 'Өтелуі 14 ай'], { prog: 1 }],
+      ['Жеткізушілер', ['Кофе дәні', 'Сүт', 'Тоқаштар'], { prio: 3 }],
+    ],
+  },
+  map2: ['Таудағы демалыс', '2027 жылғы мақсаттар', 'Маркетинг бойынша курстық жұмыс'],
+  lists: [['Жұмыс', '#3b82f6', '💼'], ['Жеке', '#22c55e', '🏠'], ['Кофехана', '#f97316', '☕']],
+  tags: { cafe: 'кофехана', sport: 'спорт', home: 'үй', shop: 'сауда' },
+  tasks: {
+    call: 'Кофе жеткізушісімен сөйлесу',
+    deck: 'Банкке презентация',
+    deckSteps: ['Тоқсан қорытындысы', 'Ашылу жоспары', 'Мәзір слайдтары', 'Даниярға жіберу'],
+    lunch: 'Айгеріммен түскі ас',
+    rent: 'Жалдау ақысын төлеу',
+    mail: 'Хаттарға жауап беру',
+    gym: 'Залда жаттығу',
+    groceries: 'Аптаға азық-түлік алу',
+    run: 'Таңғы жүгіру',
+    designer: 'Интерьер дизайнерімен кездесу',
+    flowers: 'Анамның туған күніне гүл',
+    interview: 'Баристамен сұхбат',
+    insurance: 'Көлік сақтандыруын ұзарту',
+    dentist: 'Тіс дәрігеріне жазылу',
+    photos: 'Жылдың суреттерін реттеу',
+    course: 'Қаржы курсынан өту',
+    taxes: 'Салық декларациясын тапсыру',
+    plan: 'Аптаның жоспарын құру',
+  },
+  habits: [['8 стақан су ішу', '💧'], ['Жаттығу', '🤸'], ['Медитация', '🧘'], ['20 минут кітап оқу', '📖'], ['10 000 қадам', '👟'], ['Тәттісіз', '🍎']],
+  unit: 'стақан',
+  fin: {
+    cur: 'KZT',
+    k: 1,
+    accounts: [['Карта', '💳', '#3b82f6', 412000], ['Қолма-қол', '💵', '#22c55e', 38000], ['Жинақ', '🏦', '#8b5cf6', 1250000]],
+    notes: { coffee: 'Кофе', taxi: 'Такси', lunch: 'Әріптестермен түскі ас', market: 'Супермаркет', bazaar: 'Базардан көкөніс', utilities: 'Коммуналдық қызметтер', mobile: 'Ұялы байланыс', pharmacy: 'Дәріхана', cinema: 'Кино', salary: 'Жалақы', side: 'Фриланс: логотип', book: 'Кітаптар', gift: 'Досқа сыйлық', clothes: 'Күртеше' },
+    subs: [['Музыка', 1990], ['Бұлттық қойма', 990], ['Спортзал', 15000]],
+    debt: 'Ерлан',
+  },
+  notes: {
+    folders: [['Жұмыс', '💼'], ['Жеке', '🏠'], ['Идеялар', '💡']],
+    idea: {
+      title: 'Кофехана идеялары',
+      blocks: [
+        ['p', '[[Кофехананың бизнес-жоспары]] үшін ойға келгеннің бәрі. Жеткізушілер — [[Жеткізушілер тізімі]] жазбасында.'],
+        ['h2', 'Мәзір'],
+        ['bullet', 'Халва мен тұзды карамель қосылған раф'],
+        ['bullet', 'Кокос сүтіндегі матча'],
+        ['bullet', 'Демалыс күндері кофеге бауырсақ'],
+        ['h2', 'Атмосфера'],
+        ['bullet', 'Терезе жанында ноутбукқа арналған үлкен үстел'],
+        ['bullet', 'Кітап алмасу сөресі'],
+        ['h2', 'Істеу керек'],
+        ['todo', 'Үш кофе машинасын салыстыру', true],
+        ['todo', 'Баристалармен дән дәмін тату', true],
+        ['todo', 'Тақтадағы мәзір макеті', false],
+        ['quote', 'Жақсы кофе — 30% дән, 30% су және 40% бариста.'],
+      ],
+    },
+    plan: { title: 'Кофехананың бизнес-жоспары', blocks: [['h2', 'Сандар'], ['bullet', 'Орташа чек — 1 800 ₸'], ['bullet', 'Үшінші айда күніне 120 қонақ'], ['p', 'Мәзір идеялары — [[Кофехана идеялары]].']] },
+    suppliers: { title: 'Жеткізушілер тізімі', blocks: [['bullet', 'Дән — Алматыдағы қуырушы'], ['bullet', 'Сүт — жергілікті ферма'], ['bullet', 'Тоқаштар — көршілес наубайхана']] },
+    books: { title: 'Қысқы кітаптар', blocks: [['todo', 'Абай — «Қара сөздер»', true], ['todo', 'Әдеттер туралы кітап', false], ['todo', 'Демалысқа жеңіл кітап', false]] },
+    recipe: { title: 'Әжемнің палауы', blocks: [['bullet', 'Девзира күріші — 1 кг'], ['bullet', 'Сәбіз — 1 кг, қой еті — 1 кг'], ['p', 'Зере, бөріқарақат және ортасына бір бас сарымсақ.']] },
+    trip: { title: 'Көлсайға сапар', blocks: [['todo', 'Шатыр мен ұйқы қаптары', true], ['todo', 'Қонақ үй брондау', false], ['p', 'Жұма күні сағат 7:00-де шығамыз.']] },
+  },
+};
+
+const TXT: Record<Lang, Txt> = { ru: RU, en: EN, kk: KK };
+
+// ---------- карты ----------
+function topic(text: string, children: Topic[] = [], extra: Partial<Topic> = {}): Topic {
+  return { id: uid(), text, children, ...extra };
+}
+
+function sheetOf(title: string, root: Topic, structure: Sheet['structure'] = 'map', themeId = 'classic'): Sheet {
+  return { id: uid(), title, root, floating: [], relationships: [], boundaries: [], summaries: [], structure, themeId, rainbow: true };
+}
+
+function docOf(title: string, sheet: Sheet, ageMin: number): MindDoc {
+  const at = Date.now() - ageMin * 60_000;
+  return { id: uid(), title, sheets: [sheet], activeSheet: sheet.id, createdAt: at - 86_400_000 * 3, updatedAt: at };
+}
+
+async function seedMaps(x: Txt, oneSide: boolean): Promise<string> {
+  const m = x.map;
+  const kids = m.branches.map(([name, subs, o]) =>
+    topic(
+      name,
+      subs.map((s) => topic(s)),
+      // телефон: все ветви вправо — карта выше, чем шире, и текст читается без масштаба
+      { markers: [...(o?.prio ? [`priority-${o.prio}`] : []), ...(o?.prog !== undefined ? [`progress-${o.prog}`] : [])], ...(oneSide ? { side: 'right' as const } : {}) },
+    ),
+  );
+  const main = sheetOf(m.title, topic(m.root, kids));
+  // связь «Финансы → Помещение» для наглядности (на широком экране)
+  if (!oneSide) main.relationships.push({ id: uid(), from: kids[4].id, to: kids[1].id, label: '' });
+  const others = [
+    docOf(x.map2[0], sheetOf(x.map2[0], topic(x.map2[0], [topic('1'), topic('2'), topic('3')]), 'logic-right', 'classic'), 60 * 26),
+    docOf(x.map2[1], sheetOf(x.map2[1], topic(x.map2[1], [topic('1'), topic('2'), topic('3'), topic('4')]), 'org', 'classic'), 60 * 50),
+    docOf(x.map2[2], sheetOf(x.map2[2], topic(x.map2[2], [topic('1'), topic('2'), topic('3'), topic('4'), topic('5')]), 'tree', 'classic'), 60 * 24 * 5),
+  ];
+  for (const d of others) await saveDoc(d);
+  const doc = docOf(m.title, main, 12);
+  await saveDoc(doc);
+  return doc.id;
+}
+
+// ---------- задачи ----------
+async function seedTasks(x: Txt): Promise<string> {
+  await ensureTasks();
+  const [work, personal, cafe] = x.lists.map(([n, c, e]) => addList(n, c, e)!.id);
+  const T = x.tasks;
+  const g = x.tags;
+  const today = day(0);
+  const add = (p: Parameters<typeof addTask>[0]) => addTask({ reminders: [], ...p });
+  // в обратном порядке: addTask кладёт новые сверху
+  add({ title: T.photos, listId: personal, priority: 0, date: day(10) });
+  add({ title: T.course, listId: personal, priority: 2, date: day(5) });
+  add({ title: T.dentist, listId: personal, priority: 3 });
+  add({ title: T.taxes, listId: work, priority: 1, date: day(4) });
+  add({ title: T.insurance, listId: personal, priority: 2, date: day(6) });
+  add({ title: T.interview, listId: cafe, priority: 2, date: day(2), time: '14:00', duration: 60, tags: [g.cafe] });
+  add({ title: T.flowers, listId: personal, priority: 1, date: day(1), tags: [g.shop] });
+  add({ title: T.designer, listId: cafe, priority: 2, date: day(1), time: '10:00', duration: 90, tags: [g.cafe] });
+  add({ title: T.plan, listId: work, priority: 3, date: day(3) });
+  add({ title: T.groceries, listId: personal, priority: 3, date: today, tags: [g.shop] });
+  add({ title: T.gym, listId: personal, priority: 3, date: today, time: '19:00', duration: 60, tags: [g.sport] });
+  add({ title: T.mail, listId: work, priority: 3, date: today, time: '15:30', duration: 30 });
+  add({ title: T.rent, listId: personal, priority: 1, date: today, tags: [g.home] });
+  add({ title: T.lunch, listId: personal, priority: 0, date: today, time: '13:00', duration: 60 });
+  const deck = add({
+    title: T.deck,
+    listId: cafe,
+    priority: 1,
+    date: today,
+    time: '11:00',
+    duration: 90,
+    tags: [g.cafe],
+    checklist: T.deckSteps.map((s, i) => ({ id: uid(), text: s, done: i < 2 })) as never,
+  });
+  add({ title: T.call, listId: cafe, priority: 2, date: today, time: '09:30', duration: 30, tags: [g.cafe] });
+  const run = add({ title: T.run, listId: personal, priority: 0, date: today, time: '07:00', duration: 30, tags: [g.sport] });
+  if (run) {
+    const at = Date.now() - 2.5 * 3600_000;
+    mutateTasks((d) => {
+      const t = d.tasks.find((z) => z.id === run.id);
+      if (t) Object.assign(t, { done: true, completedAt: at });
+      d.log = [...(d.log ?? []), { taskId: run.id, title: run.title, listId: run.listId, at, date: today }];
+    });
+  }
+  // история выполненного: опыт, уровень и серия на «Сегодня»
+  mutateTasks((d) => {
+    const log = d.log ?? [];
+    for (let i = 1; i <= 24; i++) {
+      const n = 2 + ((i * 7) % 4);
+      for (let k = 0; k < n; k++) {
+        const at = new Date();
+        at.setDate(at.getDate() - i);
+        at.setHours(9 + k * 2, 15, 0, 0);
+        log.push({ taskId: `past-${i}-${k}`, title: '…', listId: work, at: at.getTime(), date: ymd(at) });
+      }
+    }
+    d.log = log;
+  });
+  await flushTasks();
+  return deck?.id ?? '';
+}
+
+// ---------- привычки ----------
+async function seedHabits(x: Txt) {
+  const p = await loadPlanner();
+  const now = Date.now();
+  const [water, gym, med, read, steps, sweet] = x.habits.map(([name, icon], i) => ({
+    id: `demo-h${i}`,
+    name,
+    icon,
+    color: ['#0ea5e9', '#f97316', '#8b5cf6', '#22c55e', '#ef4444', '#eab308'][i],
+    createdAt: now - 60 * 86_400_000,
+    updatedAt: now,
+  })) as Habit[];
+  water.target = 8;
+  water.unit = x.unit;
+  gym.time = '07:00';
+  gym.part = 'morning';
+  gym.duration = 15;
+  med.part = 'morning';
+  read.time = '21:30';
+  read.part = 'evening';
+  steps.part = 'day';
+  sweet.part = 'any';
+  const habits = [gym, med, water, steps, read, sweet];
+  const days = { ...(p.days ?? {}) };
+  // пропуски выбраны вручную: серии длинные, но не идеальные
+  const miss: Record<string, number[]> = { [gym.id]: [24, 38], [med.id]: [12, 29, 41], [water.id]: [7, 21, 33], [steps.id]: [3, 15, 16, 30], [read.id]: [11, 26, 39], [sweet.id]: [5, 18, 31, 44] };
+  for (let i = 1; i <= 45; i++) {
+    const key = day(-i);
+    const done = habits.filter((h) => !miss[h.id].includes(i)).map((h) => h.id);
+    days[key] = { journal: '', tasks: [], habits: done, habitCounts: done.includes(water.id) ? { [water.id]: 8 } : { [water.id]: 5 }, updatedAt: now, mood: i % 5 === 0 ? '🙂' : i % 7 === 0 ? '😐' : '😄' };
+  }
+  days[day(0)] = { journal: '', tasks: [], habits: [gym.id, med.id], habitCounts: { [water.id]: 5 }, updatedAt: now, mood: '😄' };
+  await savePlanner({ ...p, days, habits });
+}
+
+// ---------- финансы ----------
+async function seedFinance(x: Txt) {
+  const f = x.fin;
+  await ensureFinance();
+  const k = f.k;
+  const amt = (n: number) => (k === 1 ? n : Math.max(1, Math.round(n * k * 100) / 100));
+  mutateFinance((d) => {
+    const now = Date.now();
+    d.prefs = { ...d.prefs, mainCurrency: f.cur, autoRates: false, rates: {}, updatedAt: now };
+    d.accounts = f.accounts.map(([name, emoji, color, initial], i) => ({ id: ['a-card', 'a-cash', 'a-save'][i], name, emoji, color, currency: f.cur, initial, order: i, updatedAt: now }));
+    const txs: [number, string, number, string, string?, string?][] = [
+      // [дней назад, категория, сумма в тенге, заметка, счёт, время]
+      [0, 'c-cafe', 1500, 'coffee', 'a-card', '08:40'],
+      [0, 'c-transport', 1900, 'taxi', 'a-card', '09:05'],
+      [1, 'c-food', 12300, 'market', 'a-card'],
+      [1, 'c-cafe', 4200, 'lunch', 'a-card'],
+      [2, 'c-transport', 2400, 'taxi', 'a-card'],
+      [2, 'c-fun', 6000, 'cinema', 'a-card'],
+      [3, 'c-food', 5600, 'bazaar', 'a-cash'],
+      [3, 'c-health', 7500, 'pharmacy', 'a-card'],
+      [4, 'c-home', 28000, 'utilities', 'a-card'],
+      [4, 'c-cafe', 2800, 'coffee', 'a-card'],
+      [5, 'c-mobile', 5990, 'mobile', 'a-card'],
+      [5, 'c-food', 18400, 'market', 'a-card'],
+      [6, 'c-edu', 9800, 'book', 'a-card'],
+      [7, 'c-gifts', 15000, 'gift', 'a-card'],
+      [7, 'c-transport', 1700, 'taxi', 'a-cash'],
+      [8, 'c-clothes', 32000, 'clothes', 'a-card'],
+      [8, 'c-food', 9300, 'market', 'a-card'],
+      [12, 'c-food', 14100, 'market', 'a-card'],
+      [15, 'c-cafe', 5200, 'lunch', 'a-card'],
+      [20, 'c-food', 11000, 'market', 'a-card'],
+      [24, 'c-home', 27000, 'utilities', 'a-card'],
+    ];
+    const incomes: [number, string, number, string][] = [
+      [8, 'i-salary', 650000, 'salary'],
+      [3, 'i-side', 120000, 'side'],
+      [38, 'i-salary', 650000, 'salary'],
+    ];
+    const tx = (off: number, type: 'expense' | 'income', categoryId: string, amount: number, note: string, accountId = 'a-card', time?: string) => ({
+      id: uid(),
+      type,
+      amount: amt(amount),
+      accountId,
+      categoryId,
+      date: day(-off),
+      ...(time ? { time } : {}),
+      note: f.notes[note],
+      tags: [],
+      createdAt: now - off * 86_400_000,
+      updatedAt: now,
+    });
+    d.transactions = [
+      ...txs.map(([off, c, a, n, acc, time]) => tx(off, 'expense', c, a, n, acc, time)),
+      ...incomes.map(([off, c, a, n]) => tx(off, 'income', c, a, n)),
+    ];
+    d.budgets = [
+      { id: uid(), limit: amt(400000), createdAt: now, updatedAt: now },
+      { id: uid(), categoryId: 'c-food', limit: amt(120000), createdAt: now, updatedAt: now },
+      { id: uid(), categoryId: 'c-cafe', limit: amt(40000), createdAt: now, updatedAt: now },
+      { id: uid(), categoryId: 'c-transport', limit: amt(25000), createdAt: now, updatedAt: now },
+    ];
+    d.subscriptions = f.subs.map(([name, amount], i) => ({
+      id: uid(),
+      name,
+      amount: k === 1 ? amount : amount,
+      accountId: 'a-card',
+      categoryId: i === 2 ? 'c-health' : 'c-subs',
+      period: 'month' as const,
+      every: 1,
+      nextDate: day([3, 11, 17][i]),
+      active: true,
+      remindDays: 1,
+      updatedAt: now,
+    }));
+    d.debts = [{ id: uid(), kind: 'lent', person: f.debt, amount: amt(20000), currency: f.cur, date: day(-10), dueDate: day(12), payments: [], closed: false, updatedAt: now }];
+  });
+  await flushFinance();
+}
+
+// ---------- заметки ----------
+async function seedNotes(x: Txt): Promise<string> {
+  await ensureNotes();
+  const [work, personal, ideas] = x.notes.folders.map(([n, e]) => addFolder(n, e)!.id);
+  const mk = (folderId: string, n: { title: string; blocks: [BlockType, string, boolean?][] }, pinned = false) => {
+    const blocks: Block[] = n.blocks.map(([type, text, checked]) => newBlock(type, { text, ...(type === 'todo' ? { checked: !!checked } : {}) }));
+    const meta = createNote({ folderId, title: n.title, blocks, pinned })!;
+    saveNoteBody(meta.id, { title: n.title, blocks, updatedAt: Date.now() });
+    return meta.id;
+  };
+  mk(personal, x.notes.trip);
+  mk(personal, x.notes.recipe);
+  mk(personal, x.notes.books);
+  mk(work, x.notes.suppliers);
+  mk(work, x.notes.plan);
+  const idea = mk(ideas, x.notes.idea, true);
+  await flushNotes();
+  return idea;
+}
+
+export async function seed(lang: Lang, device = 'iphone') {
+  const x = TXT[lang];
+  const mapId = await seedMaps(x, device !== 'ipad');
+  const deckId = await seedTasks(x);
+  await seedHabits(x);
+  await seedFinance(x);
+  const noteId = await seedNotes(x);
+  localStorage.setItem('sm-demo', JSON.stringify({ mapId, noteId, deckId, lang }));
+  return { mapId, noteId, deckId };
+}
