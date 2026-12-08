@@ -1,48 +1,38 @@
-# SuperMind — интеллект-карты, задачи и ежедневник
+# SuperMind — mind maps, tasks, habits & finance in one free app
 
-Бесплатная альтернатива Xmind: все функции открыты, без подписок. Работает в браузере, на телефоне (как приложение с экрана «Домой») и как APK на Android. Данные хранятся локально на устройстве и доступны без интернета.
+**SuperMind** is a free all-in-one productivity app: mind maps, a task planner with calendar and reminders, habit tracker, notes, goals, a Pomodoro focus timer, personal finance and a free AI assistant. No ads, no subscriptions, works offline and syncs across devices. Interface in English, Russian and Kazakh.
 
-## Возможности
+🌐 **Website:** [supermind.kz](https://supermind.kz) · **Web app:** [supermind.kz/app](https://supermind.kz/app/)
+📱 [App Store (iPhone, iPad)](https://apps.apple.com/app/id6832500680) · [Google Play (Android)](https://play.google.com/store/apps/details?id=app.twomind.mindmap) · 🖥 [Windows installer](https://github.com/kiray228/supermind/releases/download/windows/SuperMind-Setup.exe)
+🏢 Developer: [JARVIS SOFT LLP](https://jarvissoft.kz), Shymkent, Kazakhstan
 
-**Интеллект-карты**
-- 8 структур: интеллект-карта, логическая схема (вправо/влево), орг-структура, дерево, таймлайн, «рыбья кость», скобки
-- 9 тем оформления, радужные ветви, 5 стилей линий, 8 форм тем, свои цвета, шрифты, толщина рамок и линий
-- Подтемы, плавающие темы, связи между темами (с подписями), границы, итоги
-- Маркеры (приоритеты, прогресс, флажки, звёзды, эмоции, символы), метки, заметки, ссылки, картинки
-- Задачи в темах: статус, приоритет, даты начала и срока, исполнитель, прогресс
-- Несколько листов в одном документе
-- Режимы просмотра: **Карта**, **Структура** (outliner), **Гант** (диаграмма с перетаскиванием сроков)
-- Презентация (Pitch), режим Zen, поиск, свернуть/развернуть ветви
-- Перетаскивание тем, копирование/вставка, отмена/повтор, горячие клавиши как в Xmind
-- Жесты на телефоне: щипок — масштаб, долгое нажатие — меню, двойной тап — редактирование
-- Защита карты паролем (шифрование AES-256)
+> Not to be confused with "SuperMind: Mind Mapping" (寻简思维导图) by Shanghai Yushu Technology — that is a different app.
 
-**ИИ (Claude)** — генерация карты по идее, «текст → карта», мозговой штурм, разбивка на задачи, объяснение темы, улучшение формулировок, перевод карты, резюме, чат с картой. Нужен свой API-ключ Anthropic (Настройки → ИИ); ключ хранится только на устройстве.
+## Features
 
-**Импорт:** Xmind (.xmind, включая старый XMind 8), Markdown, OPML, текст, файлы SuperMind (.supermind, а также старые .2mind).
-**Экспорт:** PNG, PDF, SVG, Xmind, Word, Excel, PowerPoint, Markdown, OPML, резервная копия.
+- **Mind maps** — 8 layouts (mind map, logic chart, org chart, tree, timeline, fishbone, brackets), relationships, boundaries, summaries, markers, images, outline and Gantt views, presentation mode, password-protected maps, version history, share by link. Imports `.xmind` (incl. XMind 8), FreeMind/Freeplane `.mm`, Markdown, OPML; exports PNG, PDF, SVG, Xmind, Word, Excel, PowerPoint. [More →](https://supermind.kz/en/mind-map/)
+- **Tasks & calendar** — smart input («позвонить маме завтра в 18:30 каждый понедельник», "call mom tomorrow at 18:30"), repeats, reminders with alarm mode, lists, tags, subtasks, Eisenhower matrix, kanban board, month/week/day calendar, `.ics` export. [More →](https://supermind.kz/en/tasks/)
+- **Habit tracker** — flexible schedules, daily counters, streaks with skip and pause, mood journal, steps and sleep from Apple Health / Health Connect. [More →](https://supermind.kz/en/habits/)
+- **Notes** — folders, templates, `[[wiki links]]`, daily note, save articles, text from photo, Obsidian import/export. [More →](https://supermind.kz/en/notes/)
+- **Focus** — Pomodoro and stopwatch, background sounds, statistics, Live Activity on iPhone. [More →](https://supermind.kz/en/focus/)
+- **Personal finance** — accounts, budgets, debts, subscriptions, multi-currency, analytics, CSV import. [More →](https://supermind.kz/en/finance/)
+- **AI assistant** — a mind map from one sentence, break a task into steps, plan your day, spending review. Free built-in AI or your own Claude key. [More →](https://supermind.kz/en/ai/)
+- Widgets, Siri & Shortcuts, share sheet, passcode / Face ID, hourly cloud backups.
 
-**Задачи (как TickTick, все функции Premium бесплатно)**
-- Умный ввод на русском: «Позвонить маме завтра в 18:30 каждый понедельник #семья !1 ~Личное напомнить за 15 минут» — дата, время, длительность, повтор, теги, приоритет, список и напоминание распознаются из текста
-- Списки с цветами и значками, теги, свои фильтры, умные списки: Сегодня, Завтра, 7 дней, Входящие, Все, Без даты, Из карт, Выполненные, Корзина
-- Подзадачи (чек-лист), заметки, приоритеты, закрепление, «Не буду делать», дублирование, ИИ-разбивка на подзадачи
-- Повторы: каждый день / будни / выходные / дни недели / каждые N дней, недель, месяцев, лет, N-й день недели месяца, последний день месяца, до даты или N раз, «от даты выполнения»
-- Несколько напоминаний на задачу, напоминания по умолчанию, настойчивые напоминания, кнопки «Выполнено» и «Отложить» прямо в уведомлении, ежедневные напоминания о привычках
-- Виды: список, канбан, матрица Эйзенхауэра; группировка и сортировка; свайпы на телефоне
-- **Календарь телефона:** в APK для Android задачи сами записываются в системный календарь (Google Календарь и др.), события календаря телефона видны в SuperMind. На iPhone и в браузере — экспорт в файл .ics с напоминаниями (Календарь iPhone напомнит сам)
-- **Календарь:** месяц, неделя, 3 дня, день, список; перетаскивание задач по дням и времени, изменение длительности
-- **Фокус:** помодоро и секундомер, привязка к задаче, фоновый шум (белый, розовый, коричневый, дождь), статистика выполнения и фокуса, обратный отсчёт до событий
+---
 
-**Доска задач** — канбан с колонками, карточками, чек-листами, метками, сроками; задачи из всех карт попадают на доску автоматически.
+## SuperMind на русском
 
-**Ежедневник** — задачи дня (общие с разделом «Задачи», с напоминаниями), задачи из карт по срокам, настроение, трекер привычек со стриками и напоминаниями, дневник.
+**SuperMind** — бесплатное приложение «всё в одном»: интеллект-карты, задачи с календарём и напоминаниями, трекер привычек, заметки, цели, помодоро-таймер, учёт личных финансов и бесплатный ИИ-помощник. Без рекламы и подписок, работает офлайн, синхронизируется между iPhone, Android, Windows и браузером. Интерфейс на русском, английском и казахском.
 
-## Как пользоваться
+- Сайт: [supermind.kz](https://supermind.kz) · веб-версия: [supermind.kz/app](https://supermind.kz/app/)
+- [App Store](https://apps.apple.com/app/id6832500680) · [Google Play](https://play.google.com/store/apps/details?id=app.twomind.mindmap) · [Windows](https://github.com/kiray228/supermind/releases/download/windows/SuperMind-Setup.exe)
+- Разработчик: [ТОО «JARVIS SOFT»](https://jarvissoft.kz), Шымкент, Казахстан · поддержка: jarvis.soft.kz@gmail.com
+- Бесплатная альтернатива Xmind: открывает и сохраняет `.xmind` — [сравнение](https://supermind.kz/alternatives/xmind/)
 
-- **Веб-версия:** откройте ссылку на сайт в любом браузере.
-- **iPhone:** откройте сайт в Safari → «Поделиться» → «На экран „Домой“».
-- **Windows:** скачайте [`SuperMind-Setup.exe`](https://github.com/kiray228/supermind/releases/download/windows/SuperMind-Setup.exe) — установщик создаст ярлык на рабочем столе и в меню «Пуск». Или в Chrome/Edge: значок установки в адресной строке → «Установить» (так же на macOS и Linux).
-- **Android:** установите `SuperMind.apk` (разрешите установку из неизвестных источников) или в Chrome: меню ⋮ → «Установить приложение».
+## SuperMind қазақша
+
+**SuperMind** — тегін қолданба: ой карталары, тапсырмалар мен күнтізбе, әдет трекері, жазбалар, мақсаттар, помодоро таймері, жеке қаржы және ЖИ көмекшісі. Жарнамасыз, интернетсіз жұмыс істейді. Интерфейс қазақ, орыс және ағылшын тілдерінде — [supermind.kz/kk](https://supermind.kz/kk/).
 
 ## Разработка
 
