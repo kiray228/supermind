@@ -74,6 +74,8 @@ async function ask(stillValid: () => boolean) {
   try {
     const { isAndroidApp, isIOSApp } = await import('../platform');
     if (!(isIOSApp() || isAndroidApp()) || !Capacitor.isPluginAvailable('StoreReview')) return;
+    // отметка из голосовой команды, фокуса или знакомства — не повод, даже когда они закроются
+    if (await busy()) return;
     await sleep(SETTLE_MS);
     for (const until = Date.now() + WAIT_MS; await covered(); await sleep(STEP_MS)) if (Date.now() > until) return;
     // отменили отметку, ушли в фокус или голос — момент прошёл, дождёмся следующего
