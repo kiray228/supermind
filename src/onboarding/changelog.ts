@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn } from 'lucide-react';
+import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -17,6 +17,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   // 1.50 и новее — с переводом (t), старые записи остаются по-русски
+  {
+    version: '1.59',
+    title: t('Звуки фокуса и задачи в картах'),
+    items: [
+      { icon: Headphones, title: t("13 звуков для фокуса"), text: t("Дождь, гроза, прибой, костёр, кафе, лесные птицы, альфа-волны и шумы. Нажмите плитку — звук прозвучит, а во время таймера он играет и на телефоне.") },
+      { icon: Target, title: t("Цель на день и сигнал в конце"), text: t("Задайте, сколько минут хотите сосредоточиться за день, — полоска покажет, сколько осталось. Конец этапа звучит колокольчиком, колоколом, гонгом или мягко. Пока идёт таймер, экран не гаснет.") },
+      { icon: Network, title: t("Задача — в ветку карты"), text: t("По желанию задачу можно положить в ветку интеллект-карты рядом с другими задачами: «Куда» → «И в карту…». Название, срок и выполнение меняются и в карте.") },
+      { icon: Wallet, title: t("Внизу — «Финансы»"), text: t("Вместо «Мозга» внизу теперь «Финансы». «Второй мозг» убран, заметки остались: «Ещё» → «Заметки».") },
+      { icon: BellRing, title: t("Записать траты за день"), text: t("Вечером приложение напомнит записать траты — с кнопкой «+ трата». Включается в настройках задач: «Записать траты».") },
+      { icon: RefreshCw, title: t("Правки на двух устройствах не теряются"), text: t("Меняете настройки на телефоне и на компьютере одновременно — у каждой настройки остаётся последняя правка.") },
+      { icon: Wrench, title: t("Исправления"), text: t("Приложение стало устойчивее: если система телефона сбоит, оно не закрывается, а открывается снова. Серая полоса внизу карты на планшете и компьютере исчезла. «Сделать с ИИ» убрано — задачи остаются вашими.") },
+    ],
+  },
   {
     version: '1.58',
     title: t('Вход в одно касание'),
