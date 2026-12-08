@@ -67,28 +67,6 @@ export function buildCommands(): Entry[] {
       },
     }),
     entry({
-      key: 'c:ask-brain',
-      kind: 'cmd',
-      title: t('Спросить у мозга'),
-      emoji: '🧠',
-      body: 'вопрос ответ по заметкам ии найти что я писал второй мозг',
-      run: async () => {
-        await nav('notes');
-        (await import('../notes/brainAsk')).openAsk();
-      },
-    }),
-    entry({
-      key: 'c:brain-hub',
-      kind: 'cmd',
-      title: t('Второй мозг: что умеет'),
-      emoji: '🧠',
-      body: 'второй мозг возможности функции связи граф конспект карточки дневник обзор справка помощь',
-      run: async () => {
-        await nav('notes');
-        setTimeout(() => window.dispatchEvent(new Event('sm-open-brain-hub')), 200);
-      },
-    }),
-    entry({
       key: 'c:save-article',
       kind: 'cmd',
       title: t('Сохранить статью по ссылке'),
@@ -96,17 +74,6 @@ export function buildCommands(): Entry[] {
       body: 'статья ссылка сайт url прочитать позже пересказ главное сохранить страницу',
       run: async () => {
         await (await import('../notes/article')).askArticle();
-      },
-    }),
-    entry({
-      key: 'c:cards-review',
-      kind: 'cmd',
-      title: t('Повторение карточек'),
-      emoji: '🎓',
-      body: 'карточки повторить вспомнить выучить запомнить anki флешкарты',
-      run: async () => {
-        await nav('notes');
-        (await import('../notes/cards')).openCardsReview();
       },
     }),
     entry({

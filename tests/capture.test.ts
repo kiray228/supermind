@@ -1,104 +1,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import './tsResolve.ts';
-import type { StudyCard } from '../src/notes/model.ts';
 
-const { schedule, nextInterval, dueCards, newCard, parseCards, intervalLabel, addDays, buildCardsPrompt, CARDS_SYSTEM } = await import('../src/notes/cardsCore.ts');
 const { insertIntoSection, journalLine, dailyBlocks, DAILY_OLD, DAILY_SECTIONS } = await import('../src/notes/dailyCore.ts');
 const { sharedBlocks, sharedTitle, sharedNoteBlocks } = await import('../src/native/shareCore.ts');
 const { parseVoice, parseJournal } = await import('../src/voice/intent.ts');
 const { newBlock } = await import('../src/notes/model.ts');
 
 const T = '2026-10-15';
-const card = (p: Partial<StudyCard> = {}): StudyCard => ({ ...newCard({ id: 'c', noteId: 'n', q: 'Вопрос?', a: 'Ответ', by: 'ai' }, T, 1), ...p });
-
-describe('интервальное повторение', () => {
-  test('новая карточка: «хорошо» — завтра, потом 3 дня, потом растёт', () => {
-    let c = schedule(card(), 2, T);
-    assert.deepEqual([c.interval, c.due, c.reps], [1, '2026-10-16', 1]);
-    c = schedule(c, 2, c.due);
-    assert.deepEqual([c.interval, c.due], [3, '2026-10-19']);
-    c = schedule(c, 2, c.due);
-    assert.equal(c.interval, Math.round(3 * 2.5));
-    const before = c.interval;
-    c = schedule(c, 2, c.due);
-    assert.ok(c.interval > before);
-  });
-
-  test('«снова» — сегодня же, повторы с нуля, забываний +1, лёгкость падает (не ниже 1.3)', () => {
-    let c = schedule(schedule(card(), 2, T), 2, T);
-    c = schedule(c, 0, T);
-    assert.deepEqual([c.interval, c.due, c.reps, c.lapses], [0, T, 0, 1]);
-    assert.equal(c.ease, 2.3);
-    for (let i = 0; i < 20; i++) c = schedule(c, 0, T);
-    assert.equal(c.ease, 1.3);
-    // новая карточка, которую не вспомнили, — не «забыта» (её ещё не знали)
-    assert.equal(schedule(card(), 0, T).lapses, 0);
-  });
-
-  test('«легко» дальше «хорошо», «трудно» ближе; потолок — год', () => {
-    const c = schedule(schedule(card(), 2, T), 2, T);
-    assert.ok(nextInterval(c, 3) > nextInterval(c, 2));
-    assert.ok(nextInterval(c, 1) < nextInterval(c, 2));
-    assert.ok(nextInterval(c, 1) >= 1);
-    assert.equal(nextInterval({ interval: 300, ease: 3, reps: 9 }, 3), 365);
-    assert.equal(schedule(card({ ease: 3 }), 3, T).ease, 3);
-  });
-
-  test('«хорошо» всегда дальше прежнего интервала, даже при низкой лёгкости', () => {
-    const c = card({ interval: 10, ease: 1.3, reps: 5 });
-    assert.ok(nextInterval(c, 2) > 10);
-  });
-
-  test('на сегодня: сначала давние повторы, потом новые (не больше лимита); будущие — нет', () => {
-    const list = [
-      card({ id: 'new1', createdAt: 1 }),
-      card({ id: 'new2', createdAt: 2 }),
-      card({ id: 'old', due: '2026-10-01', reps: 3, interval: 5 }),
-      card({ id: 'mid', due: '2026-10-10', reps: 2, interval: 3 }),
-      card({ id: 'future', due: '2026-10-20', reps: 1, interval: 5 }),
-    ];
-    assert.deepEqual(
-      dueCards(list, T).map((c) => c.id),
-      ['old', 'mid', 'new1', 'new2'],
-    );
-    assert.deepEqual(
-      dueCards(list, T, 1).map((c) => c.id),
-      ['old', 'mid', 'new1'],
-    );
-  });
-
-  test('подписи интервалов и даты', () => {
-    assert.deepEqual([0, 1, 13, 21, 90, 400].map(intervalLabel), ['сейчас', '1 д', '13 д', '3 нед', '3 мес', '1 г']);
-    assert.equal(addDays('2026-12-31', 1), '2027-01-01');
-    assert.equal(addDays('2024-02-28', 1), '2024-02-29');
-  });
-});
-
-describe('карточки от ИИ', () => {
-  test('JSON в ```, вопрос/ответ под разными именами, без пустых и повторов', () => {
-    const r = parseCards('Вот:\n```json\n[{"q":"Сколько откладывать?","a":"20% дохода"},{"question":"Где подушка?","answer":"На накопительном счёте"},{"q":"","a":"x"},{"q":"сколько  откладывать","a":"повтор"}]\n```');
-    assert.deepEqual(r, [
-      { q: 'Сколько откладывать?', a: '20% дохода' },
-      { q: 'Где подушка?', a: 'На накопительном счёте' },
-    ]);
-  });
-
-  test('уже есть — не повторяются; мусор — пусто; лимит', () => {
-    assert.deepEqual(parseCards('[{"q":"Сколько откладывать?","a":"20%"}]', ['сколько откладывать']), []);
-    assert.deepEqual(parseCards('не JSON'), []);
-    assert.deepEqual(parseCards('{"q":"a","a":"b"}'), []);
-    const many = JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ q: 'Вопрос ' + i, a: 'Ответ' })));
-    assert.equal(parseCards(many).length, 8);
-  });
-
-  test('запрос: заметка и список «Уже есть»', () => {
-    const p = buildCardsPrompt('Бюджет', 'Откладываю 20%', ['Сколько откладывать?']);
-    assert.ok(p.startsWith('Заметка «Бюджет»:'));
-    assert.ok(p.includes('Уже есть:\n- Сколько откладывать?'));
-    assert.ok(CARDS_SYSTEM.includes('JSON'));
-  });
-});
 
 describe('запись в раздел заметки дня', () => {
   const day = () => dailyBlocks({ ymd: T, tasks: ['Купить хлеб'] });

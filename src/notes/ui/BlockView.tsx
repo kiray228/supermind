@@ -4,10 +4,6 @@ import { Check, FileText, Lightbulb, Mic, MoreHorizontal } from 'lucide-react';
 import type { ID } from '../../types';
 import { type Block, type BlockType, fmtDuration } from '../model';
 import { hasMarkup, renderInline } from '../inline';
-import { findMentions } from '../links';
-import { KIND_LABEL } from '../brainDocs';
-import { openItem } from '../brain';
-import { brainItem, useLinks } from '../related';
 import { useNotes } from '../store';
 import { parseEmbed } from '../embedCore';
 import { AudioPlayer } from './AudioPlayer';
@@ -65,26 +61,18 @@ function Handle({ id, ctx }: { id: ID; ctx: BlockCtx }) {
 // ---------- Ссылки в тексте ----------
 
 const INLINE_BASE = {
-  onMention: (id: string) => void openItem(id, { fromNote: true }),
   onWiki: openWiki,
   wikiExists: (title: string) => !!findByTitle(title),
-  mentionTitle: (id: string) => {
-    const it = brainItem(id);
-    return it ? `${KIND_LABEL[it.kind]} «${it.title}»` : '';
-  },
 };
 
 const TextBlock = memo(function TextBlock({ b, num, sole, ctx }: { b: Block; num: number; sole: boolean; ctx: BlockCtx }) {
   const [editing, setEditing] = useState(false);
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const text = b.text ?? '';
-  // названия других заметок, карт и целей в тексте — ссылки (своё название — нет)
   const noteId = useNotes((st) => st.openId);
-  const mx = useLinks((st) => st.mentions);
   // «![[Заметка]]» целым абзацем — встроенная заметка
   const embed = useMemo(() => (b.type === 'p' ? parseEmbed(text) : null), [b.type, text]);
-  const mentions = useMemo(() => (mx && !embed && b.type !== 'code' && text ? findMentions(text, mx, noteId ?? undefined) : []), [mx, text, noteId, b.type, embed]);
-  const ghost = !editing && b.type !== 'code' && (!!embed || hasMarkup(text) || mentions.length > 0);
+  const ghost = !editing && b.type !== 'code' && (!!embed || hasMarkup(text));
 
   useLayoutEffect(() => autosize(ta.current), [text, ghost, b.type]);
 
@@ -110,7 +98,7 @@ const TextBlock = memo(function TextBlock({ b, num, sole, ctx }: { b: Block; num
           (embed ? (
             <NoteEmbed target={embed} selfId={noteId} onEdit={() => ta.current?.focus()} />
           ) : (
-            <div className="nt-tb-view">{renderInline(text, 0, { ...INLINE_BASE, mentions })}</div>
+            <div className="nt-tb-view">{renderInline(text, 0, INLINE_BASE)}</div>
           ))}
         <textarea
           ref={(el) => {

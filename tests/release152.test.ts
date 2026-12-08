@@ -8,9 +8,9 @@ const nav = await import('../src/store/phoneNav.ts');
 const { groupDigits, fmtInputNum, parseMoneyInput, convertAmount, rateText } = await import('../src/finance/model.ts');
 
 test('панель: ровно три разных раздела, неизвестное отбрасывается', () => {
-  assert.deepEqual(nav.normTabs(undefined), ['today', 'home', 'notes']);
+  assert.deepEqual(nav.normTabs(undefined), ['today', 'home', 'finance']);
   assert.deepEqual(nav.normTabs(['finance', 'finance', 'nope', 'health']), ['finance', 'health', 'today']);
-  assert.deepEqual(nav.normTabs(['a', 'b']), ['today', 'home', 'notes']);
+  assert.deepEqual(nav.normTabs(['a', 'b']), ['today', 'home', 'finance']);
   assert.equal(nav.normTabs(['today', 'home', 'notes', 'finance']).length, 3);
 });
 
@@ -19,7 +19,7 @@ test('панель: подсветка и «назад» при своих ра�
   assert.equal(nav.phoneTab('finance', tabs), 'finance');
   assert.equal(nav.phoneTab('health', tabs), 'health');
   assert.equal(nav.phoneTab('tasks', tabs), 'today');
-  // «Мозга» и «Карт» нет в панели — их разделы в «Ещё»
+  // «Заметок» и «Карт» нет в панели — их разделы в «Ещё»
   assert.equal(nav.phoneTab('notes', tabs), 'more');
   assert.equal(nav.phoneTab('goals', tabs), 'more');
   assert.equal(nav.phoneTab('editor', tabs), 'more');
@@ -43,7 +43,7 @@ test('«Ещё» показывает разделы, которых нет в �
 test('первый запуск: «Сегодня» первым, затем выбранное', () => {
   assert.deepEqual(nav.tabsFromInterests(['finance', 'health']), ['today', 'finance', 'health']);
   assert.deepEqual(nav.tabsFromInterests(['finance']), ['today', 'finance', 'home']);
-  assert.deepEqual(nav.tabsFromInterests([]), ['today', 'home', 'notes']);
+  assert.deepEqual(nav.tabsFromInterests([]), ['today', 'home', 'finance']);
 });
 
 test('у каждого раздела панели есть подпись и экран', () => {

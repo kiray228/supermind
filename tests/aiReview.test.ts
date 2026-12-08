@@ -1,7 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyTermReview, buildIndex, edgesOf, extractFeatures, keywordTerms, keywordsOf, type LinkIndex, pairKey, relatedTo, termKey } from '../src/notes/links.ts';
-import { buildReviewPrompt, parseReview, type ReviewInput } from '../src/notes/aiReviewPrompt.ts';
 import { CORPUS } from './fixtures/corpus.ts';
 
 const feats = new Map(CORPUS.map((f) => [f.id, extractFeatures(f)]));
@@ -127,117 +126,5 @@ describe('правка важных слов', () => {
   test('ключевые слова для ИИ совпадают с теми, что видит человек', () => {
     const ix = index();
     for (const id of ['run-plan', 'trip-plan', 'fin-budget']) assert.deepEqual(keywordTerms(ix, feats.get(id)!, 6).map((k) => k.form), keywordsOf(ix, id, 6), id);
-  });
-});
-
-const INPUT: ReviewInput = {
-  title: 'Бюджет на октябрь',
-  text: 'Доход: зарплата. Откладываю на подушку безопасности и брокерский счёт. Решил сократить доставку еды.',
-  keywords: [
-    { key: 'бюджет', form: 'бюджет' },
-    { key: 'решил', form: 'решил' },
-    { key: 'доход', form: 'доход' },
-    { key: 'половин', form: 'половину' },
-  ],
-  candidates: [
-    { id: 'c1', title: 'Подушка безопасности', preview: 'Финансовая подушка — 6 месячных расходов', keywords: ['подушка безопасности'], shared: ['подушку безопасности'], linked: true },
-    { id: 'c2', title: 'Деплой приложения', preview: 'Сборка через Vite', keywords: ['деплой'], shared: ['приложения'], linked: true },
-    { id: 'c3', title: 'Как выбрать брокера', preview: 'Комиссия, ИИС', keywords: ['брокер'], shared: [], linked: false },
-  ],
-};
-
-describe('запрос к ИИ', () => {
-  test('в запросе — текст, пронумерованные слова и кандидаты с общими словами', () => {
-    const p = buildReviewPrompt(INPUT);
-    assert.ok(p.includes('Заметка «Бюджет на октябрь»'));
-    assert.ok(p.includes('2. решил'));
-    assert.ok(p.includes('1. «Подушка безопасности»'));
-    assert.ok(p.includes('общие слова: подушку безопасности'));
-    assert.ok(p.includes('сейчас не связаны'));
-    assert.ok(p.includes('общих слов мало'));
-  });
-
-  test('длинная заметка обрезается', () => {
-    const p = buildReviewPrompt({ ...INPUT, text: 'слово '.repeat(5000) });
-    assert.ok(p.length < 7000, String(p.length));
-  });
-});
-
-describe('разбор ответа ИИ', () => {
-  const ok = JSON.stringify({
-    keywords: [
-      { n: 1, keep: true },
-      { n: 2, keep: false },
-      { n: 3, keep: true },
-      { n: 4, keep: false },
-    ],
-    missing: ['брокерский счёт', 'доставку еды', 'криптовалюта'],
-    links: [
-      { n: 1, ok: true, why: 'Подушка — часть бюджета' },
-      { n: 2, ok: false, why: 'Случайное слово «приложение»' },
-      { n: 3, ok: true, why: 'Брокер — куда идут сбережения' },
-    ],
-  });
-
-  test('обычный ответ', () => {
-    const r = parseReview(ok, INPUT)!;
-    assert.deepEqual(r.drop, ['решил', 'половин']);
-    assert.deepEqual(r.add, ['брокерский счёт', 'доставку еды'], 'выдуманная «криптовалюта» отброшена — её нет в тексте');
-    assert.deepEqual(
-      r.links.map((l) => [l.id, l.ok]),
-      [
-        ['c1', true],
-        ['c2', false],
-        ['c3', true],
-      ],
-    );
-    assert.equal(r.links[1].why, 'Случайное слово «приложение»');
-  });
-
-  test('ответ в ```json и с лишними словами вокруг', () => {
-    const r = parseReview('Вот результат:\n```json\n' + ok + '\n```\nГотово!', INPUT);
-    assert.ok(r);
-    assert.equal(r.links.length, 3);
-    assert.ok(parseReview('Конечно! ' + ok + ' Надеюсь, помог.', INPUT));
-  });
-
-  test('строки вместо чисел и булевых значений понимаются', () => {
-    const r = parseReview('{"keywords":[{"n":"2","keep":"false"}],"links":[{"n":"3","ok":"true"}]}', INPUT)!;
-    assert.deepEqual(r.drop, ['решил']);
-    assert.deepEqual(r.links, [{ id: 'c3', ok: true }]);
-  });
-
-  test('номера вне списка, повторы и мусор отбрасываются', () => {
-    const r = parseReview(
-      JSON.stringify({
-        keywords: [{ n: 9, keep: false }, { n: 0, keep: false }, 'x', { n: 2 }],
-        missing: [42, '', 'очень длинная фраза из многих слов тут', 'Доход'],
-        links: [{ n: 7, ok: true }, { n: 1, ok: false }, { n: 1, ok: true }, { n: 2, ok: 'может быть' }],
-      }),
-      INPUT,
-    )!;
-    assert.deepEqual(r.drop, []);
-    assert.deepEqual(r.add, [], '«Доход» уже среди важных слов');
-    assert.deepEqual(r.links, [{ id: 'c1', ok: false }]);
-  });
-
-  test('все слова убрать нельзя — самые весомые остаются', () => {
-    const r = parseReview(JSON.stringify({ keywords: [1, 2, 3, 4].map((n) => ({ n, keep: false })) }), INPUT)!;
-    assert.deepEqual(r.drop, ['доход', 'половин']);
-    const ten = { ...INPUT, keywords: Array.from({ length: 10 }, (_, i) => ({ key: 'k' + i, form: 'слово' + i })) };
-    const r10 = parseReview(JSON.stringify({ keywords: ten.keywords.map((_, i) => ({ n: i + 1, keep: false })) }), ten)!;
-    assert.equal(r10.drop.length, 7);
-    assert.ok(!r10.drop.includes('k0'));
-  });
-
-  test('непонятный ответ — null', () => {
-    assert.equal(parseReview('Извините, не могу помочь', INPUT), null);
-    assert.equal(parseReview('{сломанный json', INPUT), null);
-    assert.equal(parseReview('[1,2,3]', INPUT), null);
-  });
-
-  test('кавычки и скобки внутри строк не ломают разбор', () => {
-    const r = parseReview('{"links":[{"n":2,"ok":false,"why":"слово «}» и \\"кавычки\\" {тут}"}]}', INPUT)!;
-    assert.equal(r.links[0].why, 'слово «}» и "кавычки" {тут}');
   });
 });

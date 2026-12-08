@@ -1,6 +1,6 @@
 /**
  * Одинаковые настройки на всех устройствах: тема, цвет, стекло, фон, модель ИИ, анимации, озвучка,
- * что видит ассистент и утренние уведомления второго мозга. Хранятся в синхронизируемом ключе
+ * что видит ассистент. Хранятся в синхронизируемом ключе
  * 'ui-prefs': у каждой настройки своё время изменения — при слиянии побеждает более свежая (merge.ts).
  * API-ключ, код-пароль и защита экрана — только на этом устройстве и сюда не попадают.
  */
@@ -19,7 +19,7 @@ export interface SharedPrefs {
 /** Поля настроек приложения, общие для устройств */
 export const SHARED_SETTINGS = ['theme', 'accent', 'glass', 'backdrop', 'model'] as const satisfies readonly (keyof Settings)[];
 /** Настройки в localStorage (значение — строка как есть, null — не задано) */
-export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-brain-notify', 'sm-voice-speak', 'sm-celebrate'] as const;
+export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate'] as const;
 
 const settingField = (k: string) => `settings.${k}`;
 const localField = (k: string) => `ls:${k}`;
@@ -162,8 +162,6 @@ export async function applySharedPrefs(): Promise<string[]> {
     }
   }
   if (changed.length && typeof window !== 'undefined') window.dispatchEvent(new Event('sm-prefs-changed'));
-  // утренние уведомления второго мозга — перепланировать
-  if (changed.includes(localField('sm-brain-notify'))) void import('../tasks/sync').then((m) => m.syncSoon(300)).catch(() => undefined);
   return changed;
 }
 

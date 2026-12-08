@@ -14,8 +14,6 @@ const queue = await import('../src/notes/aiQueue.ts');
 const article = await import('../src/notes/article.ts');
 const voice = await import('../src/voice/run.ts');
 const daily = await import('../src/notes/daily.ts');
-const question = await import('../src/notes/question.ts');
-const qc = await import('../src/notes/questionCore.ts');
 const perf = await import('../src/notes/perfLog.ts');
 const { todayYmd } = await import('../src/utils/mapTasks.ts');
 const ai = await import('./fixtures/aiStub.ts');
@@ -123,53 +121,6 @@ describe('доделать, когда появится связь', () => {
     assert.equal(queue.useAiQueue.getState().items.length, 1);
     await done.undo!();
     assert.equal(queue.useAiQueue.getState().items.length, 0);
-  });
-});
-
-describe('вопрос дня', () => {
-  const DAY = 86400000;
-  const now = Date.UTC(2026, 9, 16, 8);
-  const n = (id: string, age: number, words: number, extra: Partial<{ day: string; digest: boolean; trashed: number }> = {}) => ({ id, title: 'Заметка ' + id, updatedAt: now - age * DAY, wordCount: words, ...extra });
-
-  test('выбор: давняя, содержательная, обычная; на день — постоянный; «другой» — следующая', () => {
-    const list = [n('fresh', 3, 200), n('short', 60, 10), n('day', 60, 200, { day: '2026-08-01' }), n('dig', 60, 200, { digest: true }), n('bin', 60, 200, { trashed: 1 }), n('a', 30, 100), n('b', 90, 300), n('c', 200, 50)];
-    const p = qc.pickQuestionNote(list, '2026-10-16', now)!;
-    assert.ok(['a', 'b', 'c'].includes(p.id));
-    assert.equal(qc.pickQuestionNote(list, '2026-10-16', now)!.id, p.id, 'в течение дня — та же');
-    const others = new Set([0, 1, 2].map((k) => qc.pickQuestionNote(list, '2026-10-16', now, {}, k)!.id));
-    assert.equal(others.size, 3, 'другой вопрос — другая заметка');
-    // недавно спрашивали — пропускается
-    const asked = { a: now - 5 * DAY, b: now - 5 * DAY };
-    assert.equal(qc.pickQuestionNote(list, '2026-10-16', now, asked)!.id, 'c');
-    assert.equal(qc.pickQuestionNote([n('fresh', 3, 200)], '2026-10-16', now), null);
-  });
-
-  test('вопрос из ответа ИИ', () => {
-    assert.equal(qc.parseQuestion('Вопрос: «Ты всё ещё откладываешь 20% дохода?»'), 'Ты всё ещё откладываешь 20% дохода?');
-    assert.equal(qc.parseQuestion('1. Что изменилось с планом тренировок.'), 'Что изменилось с планом тренировок?');
-    assert.equal(qc.parseQuestion('ок'), null);
-    assert.ok(qc.fallbackQuestion('Бюджет').includes('«Бюджет»'));
-  });
-
-  test('в приложении: вопрос от ИИ по давней заметке, ответ — в дневник и в заметку', async () => {
-    const m = notes.createNote({ title: 'План накоплений', blocks: model.markdownToBlocks(Array.from({ length: 8 }, (_, i) => `Откладываю двадцать процентов дохода на подушку безопасности, шаг ${i}.`).join('\n')) })!;
-    await notes.flushNotes();
-    notes.mutateNotes((d) => {
-      for (const x of d.notes) if (x.id !== m.id) x.trashed = x.trashed ?? 1;
-      d.notes.find((x) => x.id === m.id)!.updatedAt = Date.now() - 60 * DAY;
-    });
-    localStorage.removeItem('sm-question-day');
-    question.useQuestion.setState({ q: null });
-    ai.aiAnswers.push('Ты всё ещё откладываешь двадцать процентов?');
-    const q = (await question.ensureQuestion())!;
-    assert.equal(q.noteId, m.id);
-    assert.equal(q.question, 'Ты всё ещё откладываешь двадцать процентов?');
-    assert.equal(await question.ensureQuestion(), q, 'второй раз за день — тот же, без ИИ');
-    assert.ok(await question.answerQuestion('Да, и ещё десять на инвестиции', true));
-    const day = await lines(daily.dailyNoteOf(todayYmd())!);
-    assert.ok(day.some((x) => x.includes('❓ Ты всё ещё откладываешь двадцать процентов? — Да, и ещё десять на инвестиции')));
-    assert.match((await lines(m.id)).at(-1)!, /^p:\*\*Обновление .+:\*\* Да, и ещё десять на инвестиции$/);
-    assert.equal(question.useQuestion.getState().q!.state, 'answered');
   });
 });
 

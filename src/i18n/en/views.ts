@@ -33,7 +33,7 @@ const d: Record<string, string> = {
   'Цвет акцента': 'Accent color',
   'Цвет кнопок, выбранных вкладок и отметок во всём приложении.': 'The color of buttons, selected tabs and checkmarks across the app.',
   'Устройства': 'Devices',
-  'Тема, цвет, стекло, фон, модель Claude, анимации, озвучка ответов, что видит ассистент и утренние уведомления мозга — одинаковые на всех устройствах аккаунта. API-ключ, код-пароль и защита экрана всегда остаются только на этом устройстве.': 'Theme, color, glass, background, Claude model, animations, spoken replies, what the assistant sees and morning Brain notifications are the same on all devices of your account. The API key, passcode and screen protection always stay on this device only.',
+  'Тема, цвет, стекло, фон, модель Claude, анимации, озвучка ответов и что видит ассистент — одинаковые на всех устройствах аккаунта. API-ключ, код-пароль и защита экрана всегда остаются только на этом устройстве.': 'Theme, color, glass, background, Claude model, animations, spoken replies and what the assistant sees are the same on all devices of your account. The API key, passcode and screen protection always stay on this device only.',
   'Одинаковые настройки': 'Same settings everywhere',
   'Изменения переходят на другие устройства': 'Changes carry over to your other devices',
   'Только на этом устройстве': 'Only on this device',

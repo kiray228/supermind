@@ -33,9 +33,6 @@ describe('кнопка «Пожаловаться» у ответов ИИ', () 
     'src/views/HomeAI.tsx',
     'src/editor/AIPanel.tsx',
     'src/finance/ui/Analytics.tsx',
-    'src/notes/ui/BrainAsk.tsx',
-    'src/notes/ui/TopicDigest.tsx',
-    'src/notes/ui/QuestionCard.tsx',
     'src/views/Settings.tsx',
     'src/tasks/ui/AiDoSheet.tsx',
   ];

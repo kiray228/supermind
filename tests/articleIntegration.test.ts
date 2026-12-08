@@ -12,10 +12,7 @@ const model = await import('../src/notes/model.ts');
 const tasks = await import('../src/tasks/store.ts');
 const cloud = await import('../src/store/cloud.ts');
 const article = await import('../src/notes/article.ts');
-const digest = await import('../src/notes/digest.ts');
-const cards = await import('../src/notes/cards.ts');
 const rel = await import('../src/notes/related.ts');
-const sync = await import('../src/tasks/sync.ts');
 const { todayYmd } = await import('../src/utils/mapTasks.ts');
 const ai = await import('./fixtures/aiStub.ts');
 
@@ -105,49 +102,5 @@ describe('статья по ссылке', () => {
     await assert.rejects(article.saveArticle('https://run.test/down'), /Сайт не ответил/);
     assert.equal(data().notes.length, n);
     serverDown = false;
-  });
-});
-
-describe('карточки по теме', () => {
-  test('конспект сохраняется заметкой, из него — карточки', async () => {
-    const topics = await digest.brainTopics();
-    const t = topics[0];
-    ai.aiAnswers.push('## Главное\n- Интервалы раз в неделю [1].\n- Длинная пробежка по выходным [2]. Подушка — шесть месяцев расходов, держать на счёте.');
-    digest.openDigest(t.name, t.ids);
-    for (let i = 0; i < 100 && digest.useDigest.getState().state !== 'done'; i++) await new Promise((r) => setTimeout(r, 10));
-    ai.aiAnswers.push('[{"q":"Как часто интервалы?","a":"Раз в неделю"},{"q":"Когда длинная пробежка?","a":"По выходным"}]');
-    const r = (await digest.digestCards())!;
-    assert.equal(r.added, 2);
-    assert.equal(data().notes.find((n) => n.id === r.noteId)!.digest, true);
-    assert.equal(cards.cardsOf(r.noteId).length, 2);
-    // второй раз — та же заметка, ИИ знает про уже сделанные
-    ai.aiAnswers.push('[{"q":"Как часто интервалы?","a":"повтор"}]');
-    const r2 = (await digest.digestCards())!;
-    assert.equal(r2.noteId, r.noteId);
-    assert.equal(r2.added, 0);
-    digest.closeDigest();
-  });
-});
-
-describe('утреннее уведомление', () => {
-  test('карточки и «перечитать» — в тексте, длина не больше 180', async () => {
-    // заметки о беге давно не открывали, а сегодня — задача про кроссовки
-    notes.mutateNotes((d) => {
-      for (const n of d.notes) if (CORPUS.some((f) => ids[f.id] === n.id)) n.updatedAt = Date.now() - 60 * 86400000;
-    });
-    const t = tasks.addTask({ title: 'Купить кроссовки для длинных пробежек', date: todayYmd() })!;
-    await tasks.flushTasks();
-    await rel.ensureLinkIndex();
-    const { brainBriefFor, briefParts } = await import('../src/notes/brainBrief.ts');
-    const b = (await brainBriefFor(todayYmd(), [t.id]))!;
-    assert.ok(b.cards >= 2, String(b.cards));
-    assert.ok(b.reread, 'есть что перечитать');
-    const msg = sync.briefingFor(tasks.useTasks.getState().data!.tasks, undefined, todayYmd(), briefParts(b));
-    assert.match(msg.body, /карточек: \d+/);
-    assert.match(msg.body, /Перечитать: «/);
-    assert.ok(msg.body.length <= 180);
-    // длинное название задачи — «перечитать» не влезает и не обрезается посередине
-    const long = sync.briefingFor([{ ...t, title: 'Очень '.repeat(25) }], undefined, todayYmd(), briefParts(b));
-    assert.ok(!long.body.includes('Перечитать'));
   });
 });

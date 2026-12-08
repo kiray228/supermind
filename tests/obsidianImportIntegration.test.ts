@@ -1,5 +1,5 @@
 /**
- * Синонимы и импорт из Obsidian поверх настоящих хранилищ (fake-indexeddb, ИИ — заглушка).
+ * Импорт из Obsidian поверх настоящих хранилищ (fake-indexeddb, ИИ — заглушка).
  */
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,9 +24,7 @@ const notes = await import('../src/notes/store.ts');
 const model = await import('../src/notes/model.ts');
 const rel = await import('../src/notes/related.ts');
 const links = await import('../src/notes/links.ts');
-const syn = await import('../src/notes/synonyms.ts');
 const imp = await import('../src/notes/obsidianImportRun.ts');
-const ai = await import('./fixtures/aiStub.ts');
 
 const ids: Record<string, string> = {};
 async function note(title: string, text: string) {
@@ -47,80 +45,6 @@ before(async () => {
   ids.auto = await note('Автомобиль', 'Автомобиль после ремонта: проверить тормоза, давление в шинах.');
   for (let i = 0; i < 6; i++) await note('Разное ' + i, `Заметка номер ${i}: книги, кино, музыка, путешествия, работа, отдых ${i}.`);
   await rel.ensureLinkIndex();
-});
-
-describe('синонимы в приложении', () => {
-  test('ИИ получает словарь записей, группы сохраняются, связи появляются', async () => {
-    assert.ok(!(await related(ids.morning)).includes(ids.evening));
-    ai.aiAnswers.push('```json\n[["бег","пробежка","спорт"],["машина","автомобиль"],["пирог"]]\n```');
-    const n = await syn.findSynonyms();
-    const req = ai.aiRequests.at(-1)!;
-    assert.ok(req.system.includes('СИНОНИМ'));
-    assert.ok(/Словарь:\n.*бег/.test(req.messages[0].content), req.messages[0].content.slice(0, 200));
-    assert.equal(n, 4, 'слова не из словаря («спорт») и группы из одного слова — не добавляются');
-    const g = data().synonyms!;
-    assert.equal(g.length, 2);
-    assert.ok(g.every((x) => x.by === 'ai'));
-    assert.ok((await related(ids.morning)).includes(ids.evening));
-    // поиск: «бег» находит «пробежку»
-    const hits = links.searchIndex(await rel.ensureLinkIndex(), 'бег').map((h) => h.id);
-    assert.ok(hits.includes(ids.evening), hits.join(', '));
-  });
-
-  test('повторный поиск: те же группы не дублируются', async () => {
-    ai.aiAnswers.push('[["бег","пробежка"],["автомобиль","машина"]]');
-    assert.equal(await syn.findSynonyms(), 0);
-    assert.equal(data().synonyms!.length, 2);
-  });
-
-  test('убрать слово — связь пропадает, ИИ его больше не вернёт', async () => {
-    const g = data().synonyms!.find((x) => x.words.includes('бег'))!;
-    syn.removeSynonymWord(g.id, 'пробежка');
-    assert.equal(data().synonyms!.some((x) => x.id === g.id), false, 'группа из одного слова удаляется');
-    assert.ok(data().gone![`synonym:${g.id}`]);
-    assert.equal(data().synNo!.length, 1);
-    assert.ok(!(await related(ids.morning)).includes(ids.evening));
-    ai.aiAnswers.push('[["бег","пробежка"]]');
-    assert.equal(await syn.findSynonyms(), 0);
-  });
-
-  test('своя группа снимает запрет и сливает группы', async () => {
-    const w = syn.addSynonymGroup('бег = пробежка, джоггинг');
-    assert.deepEqual(w, ['бег', 'пробежка', 'джоггинг']);
-    assert.equal(data().synNo!.length, 0);
-    const mine = data().synonyms!.find((x) => x.by === 'user')!;
-    assert.ok(mine);
-    assert.ok((await related(ids.morning)).includes(ids.evening));
-    assert.equal(syn.addSynonymGroup('бег'), null);
-    // слово из группы ИИ — сливает
-    const car = data().synonyms!.find((x) => x.words.includes('машина'))!;
-    syn.addSynonymGroup('авто, машина');
-    const merged = data().synonyms!.find((x) => x.id === car.id)!;
-    assert.deepEqual(merged.words.sort(), ['авто', 'автомобиль', 'машина']);
-    assert.equal(merged.by, 'user');
-  });
-
-  test('удалить группу целиком — все её пары запоминаются', async () => {
-    const g = data().synonyms!.find((x) => x.words.includes('бег'))!;
-    syn.removeSynonymGroup(g.id);
-    assert.equal(data().synNo!.length, 3);
-    assert.ok(!(await related(ids.morning)).includes(ids.evening));
-  });
-
-  test('мало слов и ошибка ИИ — понятные ошибки, данные не меняются', async () => {
-    const before = JSON.stringify(data().synonyms);
-    ai.aiAnswers.push(new ai.AIError('Нет сети'));
-    await assert.rejects(syn.findSynonyms(), /Нет сети/);
-    ai.aiAnswers.push('не JSON');
-    assert.equal(await syn.findSynonyms(), 0);
-    assert.equal(JSON.stringify(data().synonyms), before);
-  });
-
-  test('синонимы переживают нормализацию (как после синхронизации)', async () => {
-    await notes.flushNotes();
-    const d = data();
-    assert.ok(Array.isArray(d.synonyms) && Array.isArray(d.synNo));
-  });
 });
 
 describe('импорт из Obsidian', () => {

@@ -84,7 +84,7 @@ export interface InAppReminder {
   saver?: boolean;
   /** срок цели — «Открыть» ведёт в цель */
   goalId?: string;
-  /** второй мозг: вопрос дня или карточка (данные уведомления — в extra) */
+  /** уведомление «второго мозга» прошлых версий (вопрос дня, карточка) — только «Открыть» */
   brain?: string;
   extra?: Record<string, string>;
   /** будильник: звенит, пока не выключат */
@@ -288,15 +288,9 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
       const day = addDaysYmd(toYmd(new Date(fromMs)), i);
       const at = fromYmd(day).getTime() + minutesOf(brief) * 60000;
       if (at < fromMs || at > toMs) continue;
-      // из «второго мозга»: карточки на день и давняя заметка к задачам дня
-      const ids = d.tasks.filter((t) => isActive(t) && t.date === day).map((t) => t.id);
-      const brain = await import('../notes/brainBrief').then((m) => m.brainBriefFor(day, ids).then(m.briefParts)).catch(() => ({}));
-      out.push({ id: hash(`brief|${day}`), at, ...briefingFor(d.tasks, p, day, brain), extra: { briefing: 1, date: day, sm: 1 } });
+      out.push({ id: hash(`brief|${day}`), at, ...briefingFor(d.tasks, p, day), extra: { briefing: 1, date: day, sm: 1 } });
     }
   }
-  // второй мозг: вопрос дня и карточка — сразу после «Плана на день»
-  const brainN = await import('../notes/brainNotify').then((m) => m.planBrainNotifications(fromMs, toMs, brief)).catch(() => []);
-  for (const b of brainN) out.push({ id: hash(b.key), at: b.at, title: b.title, body: b.body, extra: { ...b.extra, sm: 1 } });
   // привычки с напоминанием: только в запланированные дни и пока не выполнены
   if (p?.habits?.length) {
     const pdays = p.days ?? {};
@@ -384,7 +378,7 @@ async function planStreakSaver(pref: string | undefined, p: PlannerData | undefi
 }
 
 /** Текст утреннего уведомления на день */
-export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string, brain: { part?: string; tail?: string } = {}): { title: string; body: string } {
+export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string): { title: string; body: string } {
   const active = tasks.filter((t) => isActive(t) && t.date);
   const today = active.filter((t) => t.date === day).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.time ?? '99').localeCompare(b.time ?? '99'));
   // «завтра» — один раз, а не для каждой задачи
@@ -395,15 +389,12 @@ export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: 
   parts.push(today.length ? t('Задач на сегодня: {n}', { n: today.length }) : t('Задач на сегодня нет'));
   if (overdue) parts.push(t('просрочено: {n}', { n: overdue }));
   if (habits) parts.push(habits < due.length ? t('привычки: осталось {n} из {total}', { n: habits, total: due.length }) : t('привычек: {n}', { n: habits }));
-  if (brain.part) parts.push(brain.part);
   let body = parts.join(' · ');
   if (today[0]) {
     const time = today[0].time;
     const title = today[0].title || t('Задача');
     body += time ? t('. Главное: {title} в {time}', { title, time }) : t('. Главное: {title}', { title });
   }
-  // «Перечитать» — только если влезает целиком
-  if (brain.tail && body.length + brain.tail.length + 2 <= 180) body += `. ${brain.tail}`;
   return { title: t('☀️ Доброе утро! План на день'), body: body.length > 180 ? body.slice(0, 177) + '…' : body };
 }
 
@@ -435,21 +426,21 @@ function setupNative(): Promise<void> {
           ],
         },
         { id: 'sm-habit', actions: [{ id: 'habit-done', title: t('✓ Отметить') }] },
-        ...(await import('../notes/brainNotify').then((m) => m.BRAIN_ACTION_TYPES).catch(() => [])),
       ],
     }).catch(() => {});
     await LN.addListener('localNotificationActionPerformed', (e) => {
       const ex = (e.notification.extra ?? {}) as Record<string, string>;
-      void handleAction(e.actionId, ex, e.inputValue);
+      void handleAction(e.actionId, ex);
     });
   })();
   return nativeReady;
 }
 
-/** Действие из уведомления: выполнено / отложить / открыть; input — текст, набранный в шторке */
-async function handleAction(action: string, ex: Record<string, string>, input?: string) {
+/** Действие из уведомления: выполнено / отложить / открыть */
+async function handleAction(action: string, ex: Record<string, string>) {
+  // уведомление «второго мозга» из прошлых версий (вопрос дня, карточка) — просто открыть заметки
   if (ex.brain) {
-    await import('../notes/brainNotify').then((m) => m.brainAction(action, ex, input));
+    if (action !== 'dismiss') useApp.getState().go('notes');
     return;
   }
   const { ensureTasks } = await import('./store');
@@ -626,7 +617,7 @@ async function syncNative() {
         schedule: { at: new Date(w.at), allowWhileIdle: true },
         isExactNotification: exact,
         channelId: 'sm-reminders',
-        actionTypeId: w.extra.brain === 'question' ? 'sm-question' : w.extra.brain === 'cards' ? 'sm-card' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
+        actionTypeId: w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),

@@ -54,8 +54,6 @@ import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { usePress } from '../../ui/kit/usePress';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
-import { RelatedNotes } from '../../notes/ui/RelatedNotes';
-import { itemId } from '../../notes/brainDocs';
 import { openAiDo } from '../aiDoState';
 import { openAiNote } from '../aiRun';
 import { Orb } from '../../voice/Orb';
@@ -346,10 +344,6 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               <CaretRight aria-hidden="true" />
             </button>
           )}
-
-          <div className="td-related tdx-related">
-            <RelatedNotes id={itemId('task', task.id)} compact />
-          </div>
 
           <p className="tdx-hist">
             {t('Создано {date}', { date: stamp(task.createdAt) })}

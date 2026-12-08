@@ -44,7 +44,7 @@
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .spinner { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--fill-2); border-top-color: var(--text-2); animation: spin .8s linear infinite; }
 
-/* ================= Панель вкладок (телефон): Сегодня · Карты · (микрофон) · Мозг · Ещё ================= */
+/* ================= Панель вкладок (телефон): Сегодня · Карты · (микрофон) · Финансы · Ещё (настраивается) ================= */
 .tabbar, .phone-back, .phone-only { display: none; }
 @media (max-width: 760px) {
   .app { flex-direction: column-reverse; }

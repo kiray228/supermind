@@ -15,8 +15,6 @@ const db = await import('../src/store/db.ts');
 const kv = await import('../src/store/kv.ts');
 const rel = await import('../src/notes/related.ts');
 const links = await import('../src/notes/links.ts');
-const review = await import('../src/notes/aiReview.ts');
-const ai = await import('./fixtures/aiStub.ts');
 const { mergeValues } = await import('../src/store/merge.ts');
 
 const P = (text: string) => model.markdownToBlocks(text);
@@ -152,95 +150,6 @@ describe('изменения подхватываются', () => {
   });
 });
 
-describe('проверка связей ИИ поверх настоящего хранилища', () => {
-  test('случайная связь (сериал и финансовая подушка) убирается, правка слов сохраняется', async () => {
-    const before = related(ids.serial);
-    assert.ok(before.includes(ids.cushion), 'алгоритм связал по названию: ' + before.join(', '));
-    ai.aiAnswers.push(
-      JSON.stringify({
-        keywords: [{ n: 1, keep: true }],
-        missing: ['автомобильную компанию'],
-        links: before.map((_, i) => ({ n: i + 1, ok: false, why: 'Автоподушки, а не финансы' })),
-      }),
-    );
-    const res = await review.reviewNote(ids.serial);
-    assert.ok(res.rejected.some((r) => r.id === ids.cushion));
-    await rel.ensureLinkIndex();
-    assert.ok(!related(ids.serial).includes(ids.cushion), related(ids.serial).join(', '));
-    assert.ok(!related(ids.cushion).includes(ids.serial), 'и с другой стороны');
-    const d = notes.useNotes.getState().data!;
-    assert.deepEqual(d.aiTerms!.find((r) => r.id === ids.serial)!.add, ['автомобильную компанию']);
-    assert.equal(review.reviewState(ids.serial)?.stale, false);
-    // запрос к ИИ: текст заметки и кандидаты
-    const req = ai.aiRequests.at(-1)!;
-    assert.ok(req.messages[0].content.includes('Детектив про автомобильную компанию'));
-    assert.ok(req.messages[0].content.includes('«Подушка безопасности»'));
-  });
-
-  test('«Отменить проверку» возвращает связи', async () => {
-    ai.aiAnswers.push(JSON.stringify({ links: [{ n: 1, ok: false }] }));
-    const first = links.relatedTo(rel.linkIndex()!, ids.budget, { raw: true, loose: true, min: 0.015 })[0].id;
-    const res = await review.reviewNote(ids.budget);
-    await rel.ensureLinkIndex();
-    assert.ok(!related(ids.budget).includes(first));
-    res.undo();
-    await rel.ensureLinkIndex();
-    assert.ok(res.rejected.some((r) => r.id === first), 'первый кандидат был связан и убран');
-    assert.ok(related(ids.budget).includes(first), 'после отмены связь вернулась');
-    assert.equal(review.reviewState(ids.budget), null, 'проверки как не было');
-  });
-
-  test('решение человека ИИ не меняет', async () => {
-    review.setLinkVerdict(ids.serial, ids.cushion, true);
-    await rel.ensureLinkIndex();
-    assert.ok(related(ids.serial).includes(ids.cushion));
-    ai.aiAnswers.push(JSON.stringify({ links: [{ n: 1, ok: false }, { n: 2, ok: false }, { n: 3, ok: false }] }));
-    await review.reviewNote(ids.serial);
-    await rel.ensureLinkIndex();
-    assert.ok(related(ids.serial).includes(ids.cushion), 'осталась связь, которую вернул человек');
-    const v = notes.useNotes.getState().data!.aiLinks!.find((r) => r.id === links.pairKey(ids.serial, ids.cushion))!;
-    assert.equal(v.by, 'user');
-    review.setLinkVerdict(ids.serial, ids.cushion, null);
-    await rel.ensureLinkIndex();
-  });
-
-  test('явную [[ссылку]] ИИ не трогает', async () => {
-    ai.aiAnswers.push(JSON.stringify({ links: [] }));
-    await review.reviewNote(ids.trip);
-    const req = ai.aiRequests.at(-1)!.messages[0].content;
-    const candidates = req.slice(req.indexOf('Заметки-кандидаты'));
-    assert.ok(!candidates.includes('Карта «Япония»'), candidates);
-    assert.ok(rel.isWikiLink(ids.trip, 'map:m1'));
-  });
-
-  test('кандидаты для ИИ подписаны типом: «Карта», «Задача», «Цель»', async () => {
-    ai.aiAnswers.push(JSON.stringify({ links: [] }));
-    await review.reviewNote(ids.food);
-    const req = ai.aiRequests.at(-1)!.messages[0].content;
-    assert.ok(/Карта «|Задача «|Цель «/.test(req), req);
-  });
-
-  test('ошибка ИИ и непонятный ответ — понятные ошибки, ничего не меняется', async () => {
-    const before = JSON.stringify(notes.useNotes.getState().data!.aiLinks);
-    ai.aiAnswers.push(new ai.AIError('Бесплатный ИИ на сегодня исчерпан'));
-    await assert.rejects(() => review.reviewNote(ids.food), /исчерпан/);
-    ai.aiAnswers.push('Извините, не могу');
-    await assert.rejects(() => review.reviewNote(ids.food), review.ReviewError);
-    assert.equal(JSON.stringify(notes.useNotes.getState().data!.aiLinks), before);
-  });
-
-  test('заметка без текста — проверять нечего', async () => {
-    const id = notes.createNote({ title: '' })!.id;
-    await assert.rejects(() => review.reviewNote(id), /мало текста/);
-  });
-
-  test('массовая проверка берёт только непроверенные и изменённые', async () => {
-    const list = await review.notesToReview([ids.serial, ids.borsch, 'map:m1']);
-    assert.ok(!list.includes(ids.serial), 'уже проверена и не менялась');
-    assert.ok(list.includes(ids.borsch));
-    assert.ok(!list.includes('map:m1'), 'карты ИИ не проверяет');
-  });
-});
 
 describe('хранилище заметок: гонки', () => {
   test('новая заметка с названием сразу открывается с названием (тело ещё пишется)', async () => {
@@ -278,11 +187,6 @@ describe('синхронизация решений ИИ между устрой
     assert.equal(m.aiTerms.length, 0);
   });
 
-  test('решения ИИ попадают в сохранённый индекс заметок', async () => {
-    await notes.flushNotes();
-    const saved = await kv.get<{ aiLinks?: unknown[]; aiTerms?: unknown[] }>('notes');
-    assert.ok(saved?.aiTerms?.length);
-  });
 });
 
 describe('кэш признаков', () => {
