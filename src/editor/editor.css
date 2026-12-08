@@ -57,7 +57,9 @@
 .ed-toolbar {
   position: absolute; z-index: 15; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 16px; border: var(--hairline) solid var(--separator); box-shadow: var(--shadow-lg);
-  max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
+  /* по ширине области карты, а не окна: с открытой справа панелью свойств панель иначе вылезала за края,
+     обрезалась, а её тень лежала серой полосой во всю ширину внизу */
+  max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none;
 }
 .ed-toolbar::-webkit-scrollbar { display: none; }
 .tb-btn {

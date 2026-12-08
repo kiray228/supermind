@@ -12,18 +12,5 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SmSystemPlugin())
         bridge?.registerPluginInstance(SpotlightPlugin())
         bridge?.registerPluginInstance(FocusGuardPlugin())
-        hideScrollEdgeEffects()
-    }
-
-    /// iOS 26 сам затемняет и размывает края прокрутки WebView под системными отступами — на Mac (приложение
-    /// для iPad в окне) это серая полупрозрачная полоса поверх нижней панели. Свои панели-«стекло» у нас уже есть.
-    private func hideScrollEdgeEffects() {
-        guard let scroll = webView?.scrollView else { return }
-        if #available(iOS 26.0, *) {
-            scroll.topEdgeEffect.isHidden = true
-            scroll.bottomEdgeEffect.isHidden = true
-            scroll.leftEdgeEffect.isHidden = true
-            scroll.rightEdgeEffect.isHidden = true
-        }
     }
 }

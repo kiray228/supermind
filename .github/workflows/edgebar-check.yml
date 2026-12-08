@@ -17,13 +17,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPad, iPhone]
+        device: [iPad]
         variant: [fix, nofix]
     steps:
       - uses: actions/checkout@v4
-      - name: Без исправления — прежний MainViewController
+      - name: Без исправления — прежний editor.css
         if: matrix.variant == 'nofix'
-        run: git fetch --depth=1 origin 9b4b411fbda3ec35fcb37097d82de7178b52daae && git show 9b4b411fbda3ec35fcb37097d82de7178b52daae:ios/App/App/MainViewController.swift > ios/App/App/MainViewController.swift
+        run: git fetch --depth=1 origin 9b4b411fbda3ec35fcb37097d82de7178b52daae && git show 9b4b411fbda3ec35fcb37097d82de7178b52daae:src/editor/editor.css > src/editor/editor.css
       - uses: actions/setup-node@v4
         with:
           node-version: 22
