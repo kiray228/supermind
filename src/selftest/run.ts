@@ -88,8 +88,10 @@ async function screens(docId: string) {
     assert(useApp.getState().view === 'editor', 'редактор не открылся');
     assert(!document.querySelector('.view-crash'), 'редактор упал');
     await shot('editor');
+    // на медленном iPad-симуляторе снимок иногда опаздывает и ловит уже «Сегодня» — второй кадр позже
+    if (Capacitor.getPlatform() === 'ios') await shot('editor-2');
     await leaveEditor('today');
-  }, 20000);
+  }, 40000);
   await check('экран: голосовые команды', async () => {
     const { useVoice } = await import('../voice/state');
     useVoice.setState({ open: true });
