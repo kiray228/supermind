@@ -820,5 +820,9 @@ const d: Record<string, string> = {
   'Тема@@look': 'Theme',
   'По умолчанию@@section': 'Defaults',
   'Очистить@@trash': 'Empty',
+  '💸 Записать траты за сегодня?': '💸 Log today’s spending?',
+  'Запишите, на что ушли деньги, пока помните — это 10 секунд': 'Note where the money went while you still remember — it takes 10 seconds',
+  'Записать траты': 'Log spending',
+  'Вечером, если за день не записано ни одной траты': 'In the evening, if no expense was logged that day',
 };
 export default d;

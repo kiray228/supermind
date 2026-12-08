@@ -32,8 +32,8 @@ export function ReminderStack() {
                 {t('Отложить 10 мин')}
               </button>
             )}
-            <button className="btn btn-sm" onClick={() => reminderAction(r, 'open')}>
-              {t('Открыть')}
+            <button className={`btn btn-sm${r.spend ? ' btn-primary' : ''}`} onClick={() => reminderAction(r, 'open')}>
+              {r.spend ? t('+ трата') : t('Открыть')}
             </button>
             {(r.taskId || r.habitId) && (
               <button className="btn btn-sm btn-primary" onClick={() => reminderAction(r, 'done')}>

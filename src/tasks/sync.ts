@@ -82,6 +82,8 @@ export interface InAppReminder {
   briefing?: boolean;
   /** вечернее «серия под угрозой» (без привычки — «Открыть» ведёт в «Привычки») */
   saver?: boolean;
+  /** вечернее «Записать траты?» — кнопка «+ трата» */
+  spend?: boolean;
   /** срок цели — «Открыть» ведёт в цель */
   goalId?: string;
   /** уведомление «второго мозга» прошлых версий (вопрос дня, карточка) — только «Открыть» */
@@ -331,6 +333,7 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
     }
   }
   await planStreakSaver(d.prefs.streakSaver, p, fromMs, toMs, out);
+  await planSpendReminder(d.prefs.spendReminder, fin?.transactions, fromMs, toMs, out);
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -373,6 +376,47 @@ async function planStreakSaver(pref: string | undefined, p: PlannerData | undefi
       title: t('🔥 Сохраните серию'),
       body: h ? t('Серия {n} 🔥 — отметьте «{name}», это 10 секунд', { n, name: h.name }) : t('Серия {n} 🔥 — отметьте одну привычку или задачу, это 10 секунд', { n }),
       extra: h ? { habitId: h.id, saver: 1, date: day, sm: 1 } : { saver: 1, date: day, sm: 1 },
+    });
+  }
+}
+
+export const SPEND_REMINDER_DEFAULT = '21:00';
+
+type TxLite = { type: string; date: string };
+/** Траты записывали последние две недели — вечернее «Записать траты?» включено по умолчанию */
+export function financeActive(txs: TxLite[] | undefined, today = todayYmd()): boolean {
+  const from = addDaysYmd(today, -14);
+  return !!txs?.some((x) => x.type === 'expense' && x.date >= from && x.date <= today);
+}
+
+/** Время «Записать траты?» ('' — выключено): своё, а по умолчанию — 21:00, если уведомления разрешены и финансы ведут */
+export async function spendReminderTime(pref: string | undefined, txs: TxLite[] | undefined): Promise<string> {
+  if (pref !== undefined) return pref;
+  if (!financeActive(txs)) return '';
+  return (await notifyPermission().catch(() => 'unsupported')) === 'granted' ? SPEND_REMINDER_DEFAULT : '';
+}
+
+/**
+ * Вечером «Записать траты за сегодня?» с кнопкой «+ трата»: сегодня — только если за день ни одной траты,
+ * завтра — заранее (первая трата завтра пересчитает расписание, см. finance/store, и напоминание уйдёт).
+ * Дальше завтрашнего не планируем: кто не открывает приложение, не получает напоминание каждый вечер.
+ */
+export async function planSpendReminder(pref: string | undefined, txs: TxLite[] | undefined, fromMs: number, toMs: number, out: Planned[]) {
+  const time = await spendReminderTime(pref, txs);
+  if (!time) return;
+  const today = todayYmd();
+  const spentToday = !!txs?.some((x) => x.type === 'expense' && x.date === today);
+  for (const day of [today, addDaysYmd(today, 1)]) {
+    if (day === today && spentToday) continue;
+    const at = fromYmd(day).getTime() + minutesOf(time) * 60000;
+    if (at < fromMs || at > toMs) continue;
+    out.push({
+      id: hash(`spend|${day}`),
+      at,
+      title: t('💸 Записать траты за сегодня?'),
+      body: t('Запишите, на что ушли деньги, пока помните — это 10 секунд'),
+      // btn — подпись кнопки для веб-уведомления (sw.js не знает переводов)
+      extra: { spend: 1, btn: t('+ трата'), date: day, sm: 1 },
     });
   }
 }
@@ -426,6 +470,8 @@ function setupNative(): Promise<void> {
           ],
         },
         { id: 'sm-habit', actions: [{ id: 'habit-done', title: t('✓ Отметить') }] },
+        // открывает приложение сразу на окне новой траты
+        { id: 'sm-spend', actions: [{ id: 'spend', title: t('+ трата'), foreground: true }] },
       ],
     }).catch(() => {});
     await LN.addListener('localNotificationActionPerformed', (e) => {
@@ -438,6 +484,11 @@ function setupNative(): Promise<void> {
 
 /** Действие из уведомления: выполнено / отложить / открыть */
 async function handleAction(action: string, ex: Record<string, string>) {
+  // «Записать траты?» — нажатие или «+ трата»: окно новой траты
+  if (ex.spend) {
+    if (action !== 'dismiss') void import('../ui/createActions').then((m) => setTimeout(() => void m.createThing('expense'), 300));
+    return;
+  }
   // уведомление «второго мозга» из прошлых версий (вопрос дня, карточка) — просто открыть заметки
   if (ex.brain) {
     if (action !== 'dismiss') useApp.getState().go('notes');
@@ -617,7 +668,7 @@ async function syncNative() {
         schedule: { at: new Date(w.at), allowWhileIdle: true },
         isExactNotification: exact,
         channelId: 'sm-reminders',
-        actionTypeId: w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
+        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),
@@ -703,11 +754,11 @@ function saveWebSnoozes() {
 }
 
 async function showWeb(title: string, body: string, data: Record<string, string>) {
-  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? 'brief'}|${data.date ?? ''}|${Date.now()}`;
+  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : 'brief')}|${data.date ?? ''}|${Date.now()}`;
   const alarm = data.alarm === '1';
   // будильник — и когда окно свёрнуто: звенит, пока не выключат
   if (document.visibilityState === 'visible' || alarm) {
-    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), date: data.date || undefined, title, body }] }));
+    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), date: data.date || undefined, title, body }] }));
     if (alarm) ringWeb();
     else playChime();
   }
@@ -716,7 +767,7 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   if (pushActive()) return;
   const opts: NotificationOptions & { actions?: { action: string; title: string }[]; requireInteraction?: boolean } = {
     body,
-    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? 'brief'}|${data.date ?? ''}`,
+    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : 'brief')}|${data.date ?? ''}`,
     icon: './icon-192.png',
     badge: './icon-192.png',
     data,
@@ -727,7 +778,9 @@ async function showWeb(title: string, body: string, data: Record<string, string>
           { action: 'done', title: t('✓ Выполнено') },
           { action: 'snooze', title: t('Отложить 10 мин') },
         ]
-      : [],
+      : data.spend
+        ? [{ action: 'spend', title: t('+ трата') }]
+        : [],
   };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -1061,6 +1114,10 @@ export function reminderAction(r: InAppReminder, action: 'done' | 'snooze' | 'op
   dismissReminder(r.key);
   if (r.brain) {
     if (action === 'open') void handleAction('open', r.extra ?? { brain: r.brain });
+    return;
+  }
+  if (r.spend) {
+    if (action === 'open') void handleAction('spend', { spend: '1' });
     return;
   }
   if (r.goalId) {

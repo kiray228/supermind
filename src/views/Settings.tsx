@@ -22,6 +22,8 @@ import {
   requestNotifyPermission,
   testAlarm,
   STREAK_SAVER_DEFAULT,
+  SPEND_REMINDER_DEFAULT,
+  financeActive,
   syncCalendar,
   phoneCalendarId,
   setPhoneCalendarId,
@@ -469,6 +471,14 @@ function TaskSettings() {
   const [perm, setPerm] = useState<NotifyPermission | null>(null);
   const [exact, setExact] = useState<'granted' | 'denied' | 'n/a'>('n/a');
   const [fullScreen, setFullScreen] = useState<'granted' | 'denied' | 'n/a'>('n/a');
+  // «Записать траты?» по умолчанию — только у тех, кто ведёт траты (как в tasks/sync.spendReminderTime)
+  const [finActive, setFinActive] = useState(false);
+  useEffect(() => {
+    void import('../finance/store')
+      .then((m) => m.ensureFinance())
+      .then((d) => setFinActive(financeActive(d.transactions)))
+      .catch(() => undefined);
+  }, []);
   const [cals, setCals] = useState<PhoneCalendar[]>([]);
   // календарь — свой у каждого телефона (номер календаря на другом устройстве означает другое)
   const [calId, setCalId] = useState(() => (data ? (phoneCalendarId(data) ?? '') : ''));
@@ -598,6 +608,16 @@ function TaskSettings() {
             ...['19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'].map((hm) => ({ value: hm, label: t('В {time}', { time: hm }) })),
           ]}
           onChange={(v) => setPrefs({ streakSaver: v })}
+        />
+        <SelectRow
+          title={t('Записать траты')}
+          subtitle={t('Вечером, если за день не записано ни одной траты')}
+          value={p.spendReminder ?? (perm === 'granted' && finActive ? SPEND_REMINDER_DEFAULT : '')}
+          options={[
+            { value: '', label: t('Выключено') },
+            ...['19:00', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30', '23:00'].map((hm) => ({ value: hm, label: t('В {time}', { time: hm }) })),
+          ]}
+          onChange={(v) => setPrefs({ spendReminder: v })}
         />
       </ListSection>
 
