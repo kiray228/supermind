@@ -4,7 +4,6 @@ import './tsResolve.ts';
 import { CORPUS } from './fixtures/corpus.ts';
 
 const { bestPassages, buildIndex, extractFeatures, queryTerms, searchIndex, termKey } = await import('../src/notes/links.ts');
-const { buildAskMessages, citedSources, parseExpansion, splitCitations, ASK_SYSTEM } = await import('../src/notes/askPrompt.ts');
 
 const ix = buildIndex(CORPUS.map((f) => ({ id: f.id, f: extractFeatures(f) })));
 const top = (q: string, extra?: string[]) => searchIndex(ix, q, { limit: 3, extra }).map((h) => h.id);
@@ -83,54 +82,5 @@ describe('выбор абзацев', () => {
     const p = bestPassages(long, ['zzz'], 60);
     assert.ok(p.startsWith('Вступление'));
     assert.ok(!p.includes('Подушка'));
-  });
-});
-
-describe('запрос к ИИ и ссылки на источники', () => {
-  const sources = [
-    { n: 1, id: 'a', kind: 'Заметка', title: 'Бюджет на октябрь', date: '1 октября 2026 г.', text: 'Откладываю 20% дохода.' },
-    { n: 2, id: 'map:m', kind: 'Карта', title: 'Финансы', text: 'Подушка безопасности, брокер.' },
-  ];
-
-  test('источники пронумерованы, с типом, датой и текстом; вопрос — в конце', () => {
-    const m = buildAskMessages('Сколько я откладываю?', sources);
-    assert.equal(m.length, 1);
-    const c = m[0].content;
-    assert.ok(c.includes('[1] Заметка «Бюджет на октябрь» (1 октября 2026 г.)\nОткладываю 20% дохода.'));
-    assert.ok(c.includes('[2] Карта «Финансы»'));
-    assert.ok(c.trimEnd().endsWith('Вопрос: Сколько я откладываю?'));
-    assert.ok(ASK_SYSTEM.includes('ТОЛЬКО по источникам'));
-  });
-
-  test('история беседы — до трёх последних вопросов, длинные ответы обрезаны', () => {
-    const hist = Array.from({ length: 5 }, (_, i) => ({ q: 'вопрос ' + i, a: 'ответ ' + i + ' ' + 'x'.repeat(3000) }));
-    const m = buildAskMessages('новый', sources, hist);
-    assert.equal(m.length, 7);
-    assert.equal(m[0].content, 'вопрос 2');
-    assert.ok(m[1].content.length <= 1500);
-    assert.equal(m[1].role, 'assistant');
-  });
-
-  test('ссылки [1], [1, 2], [1][2], [1–2]; номера вне списка — обычный текст', () => {
-    const parts = splitCitations('Да [1]. Ещё [1, 2][2] и [7] и [1–2].', 2);
-    assert.deepEqual(parts, [
-      { t: 'text', s: 'Да ' },
-      { t: 'cite', n: [1] },
-      { t: 'text', s: '. Ещё ' },
-      { t: 'cite', n: [1, 2] },
-      { t: 'text', s: ' и [7] и ' },
-      { t: 'cite', n: [1, 2] },
-      { t: 'text', s: '.' },
-    ]);
-    assert.deepEqual(citedSources('А [2] и [2] и [1]', 2), [1, 2]);
-    assert.deepEqual(splitCitations('без ссылок', 3), [{ t: 'text', s: 'без ссылок' }]);
-    assert.deepEqual(splitCitations('[0] [x]', 3), [{ t: 'text', s: '[0] [x]' }]);
-  });
-
-  test('синонимы от ИИ: список, нумерация, кавычки, мусор', () => {
-    assert.deepEqual(parseExpansion('бег, пробежка; «марафон»\n1. тренировки\n- длинная пробежка'), ['бег', 'пробежка', 'марафон', 'тренировки', 'длинная пробежка']);
-    assert.deepEqual(parseExpansion('бег, Бег, слишком длинное выражение из многих слов подряд'), ['бег']);
-    assert.equal(parseExpansion(Array.from({ length: 20 }, (_, i) => 'слово' + i).join(', ')).length, 12);
-    assert.deepEqual(parseExpansion(''), []);
   });
 });

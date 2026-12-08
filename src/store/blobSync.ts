@@ -5,7 +5,7 @@
  * сначала записываются (со слиянием) и только потом раздел перечитывается.
  */
 import { get, remoteRev, set } from './kv';
-import { isObj, mergeValues, type Obj } from './merge';
+import { GONE_TTL, isObj, mergeValues, SET, type Obj } from './merge';
 
 const sigOf = (x: Obj) => JSON.stringify({ ...x, updatedAt: 0 });
 const isIdList = (v: unknown): v is Obj[] => Array.isArray(v) && v.every((x) => isObj(x) && typeof x.id === 'string');
@@ -34,9 +34,37 @@ function stampNested(next: Obj, prev: Obj | undefined, now: number, gone: Record
   return out ?? next;
 }
 
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Поля без id (настройки раздела, цвета тегов, архив журнала, одиночные значения): изменённым — время
+ * изменения в gone['set:поле'] или, у словаря, в gone['set:поле.ключ']. По нему слияние берёт более свежее
+ * (mergeBlob), а не версию «этого устройства». Отметка, пришедшая слиянием (новее прежней), не обновляется:
+ * иначе чужая давняя правка стала бы «свежей».
+ */
+function stampFields(next: Obj, prev: Obj, now: number, gone: Record<string, number>) {
+  const had = (isObj(prev.gone) ? prev.gone : {}) as Record<string, number>;
+  const has = (isObj(next.gone) ? next.gone : {}) as Record<string, number>;
+  const mark = (k: string) => {
+    if ((has[k] ?? 0) <= (had[k] ?? 0)) gone[k] = now;
+  };
+  for (const field of new Set([...Object.keys(next), ...Object.keys(prev)])) {
+    if (field === 'gone' || field === 'log' || field === 'version') continue;
+    const v = next[field];
+    const p = prev[field];
+    if (v === p || isIdList(v) || isIdList(p)) continue;
+    if (isObj(v) && isObj(p)) {
+      for (const k of new Set([...Object.keys(v), ...Object.keys(p)])) if (k !== 'updatedAt' && !same(v[k], p[k])) mark(`${SET}${field}.${k}`);
+    } else if (!same(v, p)) mark(`${SET}${field}`);
+  }
+  // отметки полей, которых нет в памяти (её изменили, пока шла запись), — не терять
+  for (const [k, t] of Object.entries(had)) if (k.startsWith(SET) && (has[k] ?? 0) < t && t > now - GONE_TTL && !(k in gone)) gone[k] = t;
+}
+
 /**
  * Изменённые с прошлой записи сущности (элементы массивов с id) получают свежую отметку времени —
  * так при слиянии правка побеждает, даже если код, менявший её, забыл обновить updatedAt.
+ * Изменённые поля без id — время в gone['set:…'] (stampFields).
  */
 export function stampChanged<T>(next: T, prev: T | null): { value: T; stamped: boolean } {
   if (!isObj(next)) return { value: next, stamped: false };
@@ -44,6 +72,7 @@ export function stampChanged<T>(next: T, prev: T | null): { value: T; stamped: b
   let stamped = false;
   const out: Obj = { ...next };
   const gone: Record<string, number> = {};
+  if (isObj(prev)) stampFields(next, prev, now, gone);
   for (const [field, arr] of Object.entries(next)) {
     if (!Array.isArray(arr) || !arr.every((x) => isObj(x) && typeof x.id === 'string')) continue;
     const before = isObj(prev) && Array.isArray(prev[field]) ? new Map((prev[field] as Obj[]).map((x) => [x.id as string, x])) : new Map<string, Obj>();
@@ -61,8 +90,11 @@ export function stampChanged<T>(next: T, prev: T | null): { value: T; stamped: b
       stamped = true;
     }
   }
-  // удалённые вложенные пункты — в отметки об удалении (синхронизируются вместе с данными)
-  if (Object.keys(gone).length) out.gone = { ...((isObj(next.gone) ? next.gone : {}) as Obj), ...gone };
+  // удалённые вложенные пункты и изменённые поля — в отметки (синхронизируются вместе с данными)
+  if (Object.keys(gone).length) {
+    out.gone = { ...((isObj(next.gone) ? next.gone : {}) as Obj), ...gone };
+    stamped = true;
+  }
   return { value: (stamped ? out : next) as T, stamped };
 }
 

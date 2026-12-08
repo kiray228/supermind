@@ -41,32 +41,65 @@ export function mergeValues(key: string, local: unknown, remote: unknown): unkno
 }
 
 /** Отметки об удалении живут год: устройство, не выходившее в сеть дольше, может вернуть удалённое */
-const GONE_TTL = 365 * 86400000;
+export const GONE_TTL = 365 * 86400000;
 
 /** Время последнего изменения сущности (метаданные — звёздочка, корзина — тоже изменения) */
 const stamp = (x: Obj) => Math.max(Number(x.updatedAt) || 0, Number(x.metaAt) || 0);
 
-/** Набор сущностей: массивы объектов с id сливаются по id (свежее по updatedAt), удалённое не возвращается */
+/**
+ * Префикс отметок изменения полей без id в gone: 'set:prefs.currency', 'set:tagColors.работа', 'set:version'
+ * (ставит запись, blobSync.stampChanged). Хранятся в gone, потому что его сохраняют все разделы и все версии.
+ */
+export const SET = 'set:';
+type Stamps = Record<string, number>;
+const fieldAt = (g: Stamps, field: string, key?: string) => Math.max(g[SET + field] ?? 0, key === undefined ? 0 : (g[`${SET}${field}.${key}`] ?? 0));
+
+/** Поле-словарь (настройки, цвета тегов…): по ключам — от устройства, где ключ меняли позже */
+function mergeDict(field: string, l: Obj, r: Obj, lg: Stamps, rg: Stamps): Obj {
+  // без отметок: настройки — целиком более свежие по updatedAt, остальное — этого устройства (как до 1.59)
+  const whole = field === 'prefs' ? ((Number(r.updatedAt) || 0) > (Number(l.updatedAt) || 0) ? r : l) : null;
+  const out: Obj = {};
+  for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+    if (k === 'updatedAt' && field === 'prefs') {
+      out[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
+      continue;
+    }
+    const la = fieldAt(lg, field, k);
+    const ra = fieldAt(rg, field, k);
+    const src = la !== ra ? (la > ra ? l : r) : (whole ?? (k in l ? l : r));
+    if (k in src) out[k] = src[k];
+  }
+  return out;
+}
+
+/**
+ * Набор сущностей: массивы объектов с id сливаются по id (свежее по updatedAt), удалённое не возвращается.
+ * Остальные поля — от устройства, где их меняли позже (отметки 'set:'); без отметок — этого устройства.
+ */
 function mergeBlob(local: Obj, remote: Obj): Obj {
-  const gone: Record<string, number> = { ...((remote.gone as Record<string, number>) ?? {}) };
-  for (const [k, t] of Object.entries((local.gone as Record<string, number>) ?? {})) gone[k] = Math.max(gone[k] ?? 0, t);
+  const lg = (isObj(local.gone) ? local.gone : {}) as Stamps;
+  const rg = (isObj(remote.gone) ? remote.gone : {}) as Stamps;
+  const gone: Record<string, number> = { ...rg };
+  for (const [k, t] of Object.entries(lg)) gone[k] = Math.max(gone[k] ?? 0, t);
   const out: Obj = { ...remote, ...local };
   for (const field of new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    if (field === 'gone') continue;
     const l = local[field];
     const r = remote[field];
+    const la = fieldAt(lg, field);
+    const ra = fieldAt(rg, field);
     if (Array.isArray(l) || Array.isArray(r)) {
-      const la = (Array.isArray(l) ? l : []) as unknown[];
-      const ra = (Array.isArray(r) ? r : []) as unknown[];
-      const withId = [...la, ...ra].every((x) => isObj(x) && typeof x.id === 'string');
-      if (withId) out[field] = mergeArray(la as Obj[], ra as Obj[], gone, field.replace(/s$/, ''));
+      const ll = (Array.isArray(l) ? l : []) as unknown[];
+      const rl = (Array.isArray(r) ? r : []) as unknown[];
+      const withId = [...ll, ...rl].every((x) => isObj(x) && typeof x.id === 'string');
+      if (withId) out[field] = mergeArray(ll as Obj[], rl as Obj[], gone, field.replace(/s$/, ''));
       // журнал выполнений: объединение, кроме записей, снятых «Отменить»/снятием галочки (gone['log:…'])
-      else if (field === 'log') out[field] = unionBy(la as Obj[], ra as Obj[], logId).filter((x) => !gone[`log:${logId(x)}`]);
-      else out[field] = la.length ? la : ra;
-    } else if (isObj(l) && isObj(r)) {
-      // настройки раздела: целиком более свежие (если время изменения известно), иначе — этого устройства
-      if (field === 'prefs') out[field] = (Number(r.updatedAt) || 0) > (Number(l.updatedAt) || 0) ? r : l;
-      else out[field] = { ...r, ...l };
-    }
+      else if (field === 'log') out[field] = unionBy(ll as Obj[], rl as Obj[], logId).filter((x) => !gone[`log:${logId(x)}`]);
+      else if (la !== ra) pick(out, field, la > ra ? local : remote);
+      else out[field] = ll.length ? ll : rl;
+    } else if (isObj(l) && isObj(r)) out[field] = mergeDict(field, l, r, lg, rg);
+    // одиночное значение (или поле есть только у одной версии): более свежее
+    else if (la !== ra) pick(out, field, la > ra ? local : remote);
   }
   const old = Date.now() - GONE_TTL;
   for (const [k, t] of Object.entries(gone)) if (t < old) delete gone[k];
@@ -133,6 +166,12 @@ function mergeArray(local: Obj[], remote: Obj[], gone: Record<string, number>, s
 
 /** Ключ записи журнала выполнений задач (для отметки об удалении: gone['log:' + ключ]) */
 export const logId = (x: Obj) => `${x.taskId}|${x.at}`;
+
+/** Поле из версии src (нет в ней — убрать) */
+function pick(out: Obj, field: string, src: Obj) {
+  if (field in src) out[field] = src[field];
+  else delete out[field];
+}
 
 function unionBy(a: Obj[], b: Obj[], key: (x: Obj) => string): Obj[] {
   const seen = new Set<string>();

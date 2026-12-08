@@ -9,7 +9,6 @@ import {
   Download,
   FolderInput,
   FolderPlus,
-  GraduationCap,
   Hash,
   LayoutTemplate,
   Image as ImageIcon,
@@ -43,8 +42,6 @@ import { autosize, BlockView, type BlockCtx } from './BlockView';
 import { cloneBlocks, convertBlock, detectShortcut, listNumbers, nextTypeAfter, wrapSelection } from './editorOps';
 import { BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from './Menu';
-import { RelatedNotes } from './RelatedNotes';
-import { openNoteCards } from '../cards';
 import { KIND_ICON } from './kindIcons';
 import { KIND_LABEL } from '../brainDocs';
 import { normTitle } from '../links';
@@ -1082,7 +1079,6 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
               focusBlock(p.id, 0);
             }}
           />
-          <RelatedNotes id={meta.id} />
         </div>
       </div>
 
@@ -1228,7 +1224,6 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           {(Object.keys(NOTE_AI_LABELS) as NoteAIKind[]).map((k) => (
             <MenuItem key={k} icon={<Sparkles size={17} />} label={NOTE_AI_LABELS[k]} onClick={() => void runAI(k)} />
           ))}
-          <MenuItem icon={<GraduationCap size={17} />} label={t('Карточки для повторения')} onClick={() => openNoteCards(meta.id)} />
           <MenuSep />
           <MenuItem
             icon={<Copy size={17} />}

@@ -1,11 +1,11 @@
 // Отчёт самопроверки (CI): разбирает строки «SMTEST {json}» из журналов обоих запусков,
 // пишет таблицу в сводку GitHub Actions и report.md, падает, если есть провалы или запуск не закончился.
-// Использование: node scripts/selftest-report.mjs ios|android папка-результатов
+// Использование: node scripts/selftest-report.mjs ios|android папка-результатов [устройство: iPad]
 import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [platform, dir = 'selftest-out'] = process.argv.slice(2);
-const title = platform === 'ios' ? 'iPhone (симулятор)' : 'Android (эмулятор)';
+const [platform, dir = 'selftest-out', device] = process.argv.slice(2);
+const title = device ? `${device} (симулятор)` : platform === 'ios' ? 'iPhone (симулятор)' : 'Android (эмулятор)';
 
 const events = (n) => {
   const file = join(dir, `${platform}-phase${n}.log`);

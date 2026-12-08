@@ -707,6 +707,11 @@ export default function Editor() {
             </>
           ) : (
             <>
+              {/* узкая панель (окно поуже или открыта панель свойств): режимы — одной кнопкой с меню, см. editor.css */}
+              <button className="icon-btn ed-mode-btn ed-mode-compact" onClick={openModeMenu} title={t('Вид')} aria-label={t('Вид: {mode}', { mode: MODES.find((m) => m.id === mode)!.label })}>
+                <CurrentModeIcon mode={mode} />
+                <CaretDown className="ed-mode-caret" weight="bold" />
+              </button>
               <div className="segmented ed-modes">
                 {MODES.map((m) => (
                   <button key={m.id} className={mode === m.id ? 'active' : ''} onClick={() => setMode(m.id)} title={m.label}>

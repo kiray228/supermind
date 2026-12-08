@@ -101,7 +101,13 @@ export function flushFinance(): Promise<void> {
   return store.flush();
 }
 
-/** Изменить данные: fn получает копию, сохранение — автоматически через 250 мс */
+/** Есть ли сегодня хоть одна трата (от этого зависит вечернее «Записать траты?») */
+const spentToday = (d: FinanceData, day = todayYmd()) => d.transactions.some((x) => x.type === 'expense' && x.date === day);
+/** первая трата за день (или удалили последнюю) — пересчитать уведомления: вечернее «Записать траты?» уходит или возвращается */
+function spendDayChanged(prev: FinanceData, next: FinanceData) {
+  if (prev.transactions !== next.transactions && spentToday(prev) !== spentToday(next)) void import('../tasks/sync').then((m) => m.syncSoon(1500)).catch(() => undefined);
+}
+
 /** Заменить одну операцию / добавить операцию без копирования всего блока (остальные — те же объекты) */
 function patchFinance(fn: (d: FinanceData) => FinanceData | void) {
   const cur = useFinance.getState().data;
@@ -110,8 +116,10 @@ function patchFinance(fn: (d: FinanceData) => FinanceData | void) {
   if (!d) return;
   useFinance.setState({ data: d });
   store.schedule();
+  spendDayChanged(cur, d);
 }
 
+/** Изменить данные: fn получает копию, сохранение — автоматически через 250 мс */
 export function mutateFinance(fn: (d: FinanceData) => void) {
   const cur = useFinance.getState().data;
   if (!cur) return;
@@ -119,6 +127,7 @@ export function mutateFinance(fn: (d: FinanceData) => void) {
   fn(d);
   useFinance.setState({ data: d });
   store.schedule();
+  spendDayChanged(cur, d);
 }
 
 export const financeData = () => useFinance.getState().data;

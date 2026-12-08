@@ -1,6 +1,6 @@
 import { LOCALE, t } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Brain, Check, ChevronDown, Compass, Copy, CopyCheck, Download, Equal, GraduationCap, Newspaper, NotebookPen, FolderInput, FolderPlus, LayoutGrid, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, Waypoints, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
@@ -24,23 +24,8 @@ import {
   useNotes,
 } from '../notes/store';
 import { NoteEditor } from '../notes/ui/NoteEditor';
-import { NotesGraph } from '../notes/ui/NotesGraph';
-import { BrainAsk } from '../notes/ui/BrainAsk';
-import { DuplicatesSheet } from '../notes/ui/DuplicatesSheet';
-import { SynonymsSheet } from '../notes/ui/SynonymsSheet';
-import { BrainReviewSheet } from '../notes/ui/BrainReviewSheet';
-import { TopicDigest } from '../notes/ui/TopicDigest';
-import { CardsLayer } from '../notes/ui/CardsLayer';
 import { TemplatesLayer } from '../notes/ui/TemplatesSheet';
 import { isTemplateNote, listTemplates, openTemplates, templateFolderIds } from '../notes/templates';
-import { QuestionCard } from '../notes/ui/QuestionCard';
-import { BrainHome } from '../notes/ui/BrainHome';
-import { BrainHub } from '../notes/ui/BrainHub';
-import { hubSeen, markHubSeen } from '../notes/hub';
-import { openCardsReview, todaysCards } from '../notes/cards';
-import { collectReview, markReviewSeen, reviewCount, reviewDue } from '../notes/brainReview';
-import { openAsk, useAsk } from '../notes/brainAsk';
-import { useLinks } from '../notes/related';
 import { FolderDialog, NoteCard } from '../notes/ui/ListParts';
 import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
@@ -51,7 +36,6 @@ type Sel = { k: 'all' } | { k: 'pinned' } | { k: 'trash' } | { k: 'folder'; id: 
 type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page'; anchor: MenuAnchor } | { kind: 'folder'; id: ID; anchor: MenuAnchor } | null;
 
 const TRASH_DAYS = 30;
-const NO_IDS = new Set<ID>();
 const SORTS: [NotesSort, string][] = [
   ['updated', t('По изменению')],
   ['created', t('По созданию')],
@@ -101,98 +85,11 @@ async function importObsidianFiles() {
   }
 }
 
-/** Один раз — приглашение посмотреть, что умеет второй мозг (когда заметок уже несколько) */
-function HubNudge({ count, onOpen }: { count: number; onOpen: () => void }) {
-  const [hidden, setHidden] = useState(hubSeen);
-  if (hidden || count < 3) return null;
-  return (
-    <div className="nt-rv-nudge">
-      <Brain size={18} />
-      <span className="grow">{t('Второй мозг: связи, конспекты, карточки, дневник — что он умеет, за минуту')}</span>
-      <button className="nt-ai-btn" onClick={onOpen}>
-        {t('Посмотреть')}
-      </button>
-      <button
-        className="icon-btn"
-        onClick={() => {
-          markHubSeen();
-          setHidden(true);
-        }}
-        aria-label={t('Скрыть')}
-      >
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
-
 /** Заметка дня: открыть (создав по шаблону) */
 const openDaily = () =>
   import('../notes/daily')
     .then((m) => m.openDailyNote())
     .catch(() => toast(t('Не удалось открыть заметку дня')));
-
-/** Карточки на сегодня — повторить */
-function CardsNudge() {
-  const cards = useNotes((s) => s.data?.cards);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const n = useMemo(() => todaysCards().length, [cards]);
-  if (!n) return null;
-  return (
-    <div className="nt-rv-nudge">
-      <GraduationCap size={18} />
-      <span className="grow">{t('Карточек на сегодня: {n}', { n })}</span>
-      <button className="nt-ai-btn" onClick={openCardsReview}>
-        {t('Повторить@@cards')}
-      </button>
-    </div>
-  );
-}
-
-/** Раз в неделю — напоминание об обзоре мозга (если есть что посмотреть) */
-function ReviewNudge({ onOpen }: { onOpen: () => void }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!reviewDue()) return;
-    let alive = true;
-    // не мешать первому показу списка
-    const t = setTimeout(() => {
-      void collectReview()
-        .then((r) => alive && setN(reviewCount(r)))
-        .catch(() => undefined);
-    }, 1500);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, []);
-  if (!n) return null;
-  return (
-    <div className="nt-rv-nudge">
-      <Compass size={18} />
-      <span className="grow">{t('Обзор мозга за неделю: забытые и несвязанные заметки, дубли — поводов заглянуть: {n}', { n })}</span>
-      <button
-        className="nt-ai-btn"
-        onClick={() => {
-          setN(0);
-          onOpen();
-        }}
-      >
-        {t('Открыть')}
-      </button>
-      <button
-        className="icon-btn"
-        onClick={() => {
-          markReviewSeen();
-          setN(0);
-        }}
-        aria-label={t('Скрыть до следующей недели')}
-      >
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
 
 export default function Notes() {
   const data = useNotes((s) => s.data);
@@ -204,20 +101,6 @@ export default function Notes() {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState<MenuState>(null);
   const [folderDlg, setFolderDlg] = useState<{ id?: ID } | null>(null);
-  const [mode, setModeState] = useState<'list' | 'graph'>(() => readLS<'list' | 'graph'>('sm-notes-mode', 'list'));
-  const [graphSel, setGraphSel] = useState<ID | null>(null);
-  const graphFocus = useLinks((s) => s.graphFocus);
-  const askOpen = useAsk((s) => s.open);
-  const [dupSheet, setDupSheet] = useState(false);
-  const [synSheet, setSynSheet] = useState(false);
-  const [reviewSheet, setReviewSheet] = useState(false);
-  const [hub, setHub] = useState(false);
-  // «Второй мозг» из поиска по приложению
-  useEffect(() => {
-    const open = () => setHub(true);
-    window.addEventListener('sm-open-brain-hub', open);
-    return () => window.removeEventListener('sm-open-brain-hub', open);
-  }, []);
 
   useEffect(() => {
     void ensureNotes().then((d) => {
@@ -247,24 +130,6 @@ export default function Notes() {
     if (f) setSel({ k: 'folder', id: f.id });
   };
   const setSort = (s: NotesSort) => (setSortState(s), writeLS('sm-notes-sort', s));
-  const setMode = (m: 'list' | 'graph') => {
-    // тот же режим — ничего не сбрасывать (выделение на графе уже могло появиться)
-    if (m === mode) return;
-    setModeState(m);
-    writeLS('sm-notes-mode', m);
-    setGraphSel(null);
-  };
-
-  // «Показать на графе» из заметки: закрыть её и открыть граф (со всеми заметками, если её нет в текущей папке)
-  useEffect(() => {
-    if (!graphFocus) return;
-    const n = useNotes.getState().data?.notes.find((x) => x.id === graphFocus);
-    if (n && (sel.k === 'trash' || (sel.k === 'pinned' && !n.pinned) || (sel.k === 'folder' && n.folderId !== sel.id))) setSel({ k: 'all' });
-    setMode('graph');
-    void openNote(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graphFocus]);
-
   // папку удалили — назад ко всем заметкам
   useEffect(() => {
     if (data && sel.k === 'folder' && !data.folders.some((f) => f.id === sel.id)) setSel({ k: 'all' });
@@ -336,7 +201,6 @@ export default function Notes() {
   const folders = sortedFolders(data);
   const curFolder = sel.k === 'folder' ? data.folders.find((f) => f.id === sel.id) : undefined;
   const isTrash = sel.k === 'trash' && !q;
-  const graphMode = mode === 'graph' && sel.k !== 'trash';
   const title = q ? t('Поиск') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : curFolder ? (curFolder.emoji ? curFolder.emoji + ' ' : '') + curFolder.name : t('Заметки');
 
   const tplFolders = templateFolderIds(data);
@@ -433,31 +297,13 @@ export default function Notes() {
       <div className="page-header nt-header">
         <IconTile section="notes" size="sm" className="ph-tile" />
         <button className="nt-title-btn" onClick={() => setDrawer(true)}>
-          <h1 className="ellipsis">
-            {/* на телефоне вкладка «Мозг»: все заметки — это «Второй мозг» */}
-            {title === t('Заметки') && !curFolder ? (
-              <>
-                <span className="nt-desk-only">{t('Заметки')}</span>
-                <span className="nt-phone-only">{t('Второй мозг')}</span>
-              </>
-            ) : (
-              title
-            )}
-          </h1>
+          <h1 className="ellipsis">{title}</h1>
           <ChevronDown size={18} className="nt-mobile-only" />
         </button>
         <div className="grow" />
         <button className="icon-btn nt-desk-only" onClick={() => void openDaily()} aria-label={t('Заметка дня')} title={t('Заметка дня')}>
           <NotebookPen />
         </button>
-        <button className="icon-btn nt-desk-only" onClick={() => openAsk()} aria-label={t('Спросить у мозга')} title={t('Спросить у мозга')}>
-          <Brain />
-        </button>
-        {sel.k !== 'trash' && (
-          <button className={`icon-btn${mode === 'graph' ? ' active' : ' nt-desk-only'}`} onClick={() => setMode(mode === 'graph' ? 'list' : 'graph')} aria-label={mode === 'graph' ? t('Показать списком') : t('Граф заметок')} title={mode === 'graph' ? t('Списком') : t('Граф связей')}>
-            {mode === 'graph' ? <LayoutGrid /> : <Waypoints />}
-          </button>
-        )}
         {query !== null ? (
           <div className="nt-search">
             <Search size={16} />
@@ -479,31 +325,7 @@ export default function Notes() {
       <div className="nt-layout">
         <aside className="nt-nav">{nav}</aside>
         <div className={`nt-main${openId ? ' has-editor' : ''}`}>
-          {graphMode && (
-            <NotesGraph
-              noteScope={q || sel.k === 'all' ? null : new Set(data.notes.filter(inSel).map((n) => n.id))}
-              folders={data.folders}
-              highlight={q ? (found ?? NO_IDS) : null}
-              focusId={graphFocus}
-              onFocused={() => useLinks.setState({ graphFocus: null })}
-              onSelect={setGraphSel}
-            />
-          )}
-          <div className="page-body nt-list" hidden={graphMode}>
-            {/* телефон: верх «Второго мозга» вместо подсказок и значков в шапке */}
-            {sel.k === 'all' && !q && <BrainHome onGraph={() => setMode('graph')} onReview={() => setReviewSheet(true)} onDaily={() => void openDaily()} />}
-            {sel.k === 'all' && !q && (
-              <div className="nt-desk-only">
-                <HubNudge count={data.notes.filter((n) => !n.trashed).length} onOpen={() => setHub(true)} />
-              </div>
-            )}
-            {sel.k === 'all' && !q && <QuestionCard />}
-            {sel.k === 'all' && !q && (
-              <div className="nt-desk-only">
-                <CardsNudge />
-                <ReviewNudge onOpen={() => setReviewSheet(true)} />
-              </div>
-            )}
+          <div className="page-body nt-list">
             {isTrash && list.length > 0 && <div className="nt-trash-hint small faint">{t('Заметки в корзине удаляются навсегда через {n} дней.', { n: TRASH_DAYS })}</div>}
             {list.length === 0 ? (
               <div className="empty">
@@ -530,12 +352,12 @@ export default function Notes() {
         </div>
       </div>
 
-      {!openId && !(graphMode && graphSel) && (
+      {!openId && (
         <button className="nt-fab" onClick={create} aria-label={t('Новая заметка')}>
           <Plus size={26} />
         </button>
       )}
-      {!openId && !(graphMode && graphSel) && !isTrash && hasTemplates && (
+      {!openId && !isTrash && hasTemplates && (
         <button className="nt-fab nt-fab-mini nt-desk-only" onClick={fromTemplate} aria-label={t('Новая заметка по шаблону')} title={t('Новая заметка по шаблону')}>
           <LayoutTemplate size={20} />
         </button>
@@ -547,33 +369,6 @@ export default function Notes() {
         </Sheet>
       )}
 
-      {askOpen && <BrainAsk />}
-      {dupSheet && <DuplicatesSheet onClose={() => setDupSheet(false)} />}
-      {synSheet && <SynonymsSheet onClose={() => setSynSheet(false)} />}
-      {reviewSheet && (
-        <BrainReviewSheet
-          onClose={() => setReviewSheet(false)}
-          onDuplicates={() => {
-            setReviewSheet(false);
-            setDupSheet(true);
-          }}
-        />
-      )}
-      <TopicDigest />
-      {hub && (
-        <BrainHub
-          onClose={() => setHub(false)}
-          act={{
-            graph: () => setMode('graph'),
-            ask: () => openAsk(),
-            review: () => setReviewSheet(true),
-            synonyms: () => setSynSheet(true),
-            duplicates: () => setDupSheet(true),
-            importObsidian: () => void importObsidianFiles(),
-          }}
-        />
-      )}
-      <CardsLayer />
       <TemplatesLayer />
 
       {folderDlg && (
@@ -594,13 +389,9 @@ export default function Notes() {
           <MenuSep />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка')} onClick={() => setFolderDlg({})} />
           <MenuItem icon={<LayoutTemplate size={17} />} label={t('Шаблоны заметок')} onClick={fromTemplate} />
-          <MenuItem icon={<Brain size={17} />} label={t('Второй мозг: что умеет')} onClick={() => setHub(true)} />
+          <MenuItem icon={<NotebookPen size={17} />} label={t('Заметка дня')} onClick={() => void openDaily()} />
           <MenuItem icon={<Newspaper size={17} />} label={t('Статья по ссылке')} onClick={() => void import('../notes/article').then((m) => m.askArticle())} />
           <MenuItem icon={<ScanText size={17} />} label={t('Текст с фото')} onClick={() => void import('../notes/photoText').then((m) => m.openPhotoText({ folderId: sel.k === 'folder' ? sel.id : undefined }))} />
-          <MenuItem icon={<Compass size={17} />} label={t('Обзор мозга')} onClick={() => setReviewSheet(true)} />
-          <MenuItem icon={<GraduationCap size={17} />} label={t('Повторение карточек')} onClick={openCardsReview} />
-          <MenuItem icon={<CopyCheck size={17} />} label={t('Найти дубли')} onClick={() => setDupSheet(true)} />
-          <MenuItem icon={<Equal size={17} />} label={t('Синонимы')} onClick={() => setSynSheet(true)} />
           <MenuItem
             icon={<Download size={17} />}
             label={t('Экспорт для Obsidian')}

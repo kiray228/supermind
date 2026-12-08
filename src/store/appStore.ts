@@ -6,7 +6,7 @@ import { shareSettings } from './sharedPrefs';
 export type View = 'today' | 'more' | 'home' | 'editor' | 'board' | 'planner' | 'settings' | 'tasks' | 'calendar' | 'focus' | 'notes' | 'goals' | 'finance' | 'assistant' | 'progress' | 'habits' | 'health';
 
 export { phoneTab, isPhoneTab, type PhoneTab, type TabBlock } from './phoneNav';
-import { DEFAULT_TABS, nextBackTab, normTabs, type PhoneTab, type TabBlock } from './phoneNav';
+import { DEFAULT_TABS, migrateBrainTab, nextBackTab, normTabs, type PhoneTab, type TabBlock } from './phoneNav';
 
 interface AppState {
   view: View;
@@ -40,10 +40,20 @@ function initialView(): View {
 }
 
 const TABS_KEY = 'sm-tabs';
+const TABS_V2 = 'sm-tabs-v2';
 function initialTabs(): TabBlock[] {
   try {
     const raw = localStorage.getItem(TABS_KEY);
-    return raw ? normTabs(JSON.parse(raw)) : DEFAULT_TABS;
+    // до 1.59 в панели мог стоять «Мозг» — один раз заменить «Финансами» (выбранные потом «Заметки» не трогать)
+    const old = !localStorage.getItem(TABS_V2);
+    localStorage.setItem(TABS_V2, '1');
+    if (!raw) return DEFAULT_TABS;
+    if (old) {
+      const tabs = migrateBrainTab(JSON.parse(raw));
+      localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+      return tabs;
+    }
+    return normTabs(JSON.parse(raw));
   } catch {
     return DEFAULT_TABS;
   }

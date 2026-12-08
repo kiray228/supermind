@@ -33,7 +33,7 @@ const d: Record<string, string> = {
   'Цвет акцента': 'Accent color',
   'Цвет кнопок, выбранных вкладок и отметок во всём приложении.': 'The color of buttons, selected tabs and checkmarks across the app.',
   'Устройства': 'Devices',
-  'Тема, цвет, стекло, фон, модель Claude, анимации, озвучка ответов, что видит ассистент и утренние уведомления мозга — одинаковые на всех устройствах аккаунта. API-ключ, код-пароль и защита экрана всегда остаются только на этом устройстве.': 'Theme, color, glass, background, Claude model, animations, spoken replies, what the assistant sees and morning Brain notifications are the same on all devices of your account. The API key, passcode and screen protection always stay on this device only.',
+  'Тема, цвет, стекло, фон, модель Claude, анимации, озвучка ответов и что видит ассистент — одинаковые на всех устройствах аккаунта. API-ключ, код-пароль и защита экрана всегда остаются только на этом устройстве.': 'Theme, color, glass, background, Claude model, animations, spoken replies and what the assistant sees are the same on all devices of your account. The API key, passcode and screen protection always stay on this device only.',
   'Одинаковые настройки': 'Same settings everywhere',
   'Изменения переходят на другие устройства': 'Changes carry over to your other devices',
   'Только на этом устройстве': 'Only on this device',
@@ -820,5 +820,9 @@ const d: Record<string, string> = {
   'Тема@@look': 'Theme',
   'По умолчанию@@section': 'Defaults',
   'Очистить@@trash': 'Empty',
+  '💸 Записать траты за сегодня?': '💸 Log today’s spending?',
+  'Запишите, на что ушли деньги, пока помните — это 10 секунд': 'Note where the money went while you still remember — it takes 10 seconds',
+  'Записать траты': 'Log spending',
+  'Вечером, если за день не записано ни одной траты': 'In the evening, if no expense was logged that day',
 };
 export default d;

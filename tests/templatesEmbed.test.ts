@@ -8,7 +8,6 @@ const ec = await import('../src/notes/embedCore.ts');
 const { dailyBlocks } = await import('../src/notes/dailyCore.ts');
 const { newBlock, stripInline, markdownToBlocks } = await import('../src/notes/model.ts');
 const { parseWiki, extractWiki, buildIndex, extractFeatures, relatedTo } = await import('../src/notes/links.ts');
-const { retargetWiki } = await import('../src/notes/backlinks.ts');
 const { noteDoc } = await import('../src/notes/brainDocs.ts');
 
 const V = { ymd: '2026-10-16', time: '14:05' };
@@ -162,12 +161,6 @@ describe('ссылки на разделы', () => {
     assert.deepEqual(extractWiki('см. [[Бюджет#Расходы]] и ![[Бюджет]]'), ['Бюджет'], 'раздел и встраивание — ссылка на ту же заметку');
   });
 
-  test('переименование заметки сохраняет раздел', () => {
-    assert.equal(retargetWiki('[[Бюджет#Расходы]]', 'Бюджет', 'Деньги'), '[[Деньги#Расходы|Бюджет]]');
-    assert.equal(retargetWiki('![[Бюджет#Итог|итог]]', 'Бюджет', 'Деньги'), '![[Деньги#Итог|итог]]');
-    assert.equal(retargetWiki('[[Бюджет]]', 'Бюджет', 'Деньги'), '[[Деньги|Бюджет]]');
-  });
-
   test('простой текст: встраивание и раздел — читаемо', () => {
     assert.equal(stripInline('![[Бюджет#Итог]]'), 'Бюджет › Итог');
     assert.equal(stripInline('см. [[Бюджет|бюджет]]'), 'см. бюджет');
@@ -201,39 +194,5 @@ describe('встраивание', () => {
     assert.deepEqual(shape(r.blocks), ['p:строка 0', 'p:строка 1', 'p:строка 2']);
     assert.equal(r.more, 2);
     assert.equal(ec.embedBlocks([newBlock('p')]).blocks.length, 0);
-  });
-});
-
-describe('план вопросов дня', async () => {
-  const qc = await import('../src/notes/questionCore.ts');
-  const DAY = 86400000;
-  const now = Date.UTC(2026, 9, 16, 9);
-  const n = (id: string, ageDays: number, words = 200) => ({ id, title: `Заметка ${id}`, updatedAt: now - ageDays * DAY, wordCount: words });
-  const pool = ['a', 'b', 'c', 'd'].map((id, i) => n(id, 30 + i * 10));
-  const days = ['2026-10-16', '2026-10-17', '2026-10-18'];
-
-  test('каждый день — своя заметка, без повторов; уже выбранное не меняется', () => {
-    const p = qc.fillQuestionPlan({}, days, pool, now);
-    assert.deepEqual(Object.keys(p).sort(), days);
-    assert.equal(new Set(Object.values(p).map((x) => x.noteId)).size, 3);
-    assert.ok(Object.values(p).every((x) => x.question === qc.fallbackQuestion(x.title) && !x.ai));
-    const fixed = { ...p, '2026-10-16': { ...p['2026-10-16'], question: 'Свой?', ai: true } };
-    assert.deepEqual(qc.fillQuestionPlan(fixed, days, pool, now), fixed);
-  });
-
-  test('прошедшие дни и удалённые заметки уходят из плана; недавно спрошенные не берутся', () => {
-    const p = qc.fillQuestionPlan({ '2026-10-15': { noteId: 'a', title: 'x', question: '?' } }, days, pool, now, { a: now - DAY, b: now - DAY });
-    assert.ok(!p['2026-10-15']);
-    assert.ok(Object.values(p).every((x) => x.noteId !== 'a' && x.noteId !== 'b'));
-    assert.equal(Object.keys(p).length, 2, 'заметок хватило на два дня');
-    const gone = qc.fillQuestionPlan(p, days, pool.map((x) => (x.id === p['2026-10-16'].noteId ? { ...x, trashed: 1 } : x)), now, { a: now - DAY, b: now - DAY });
-    assert.ok(!gone['2026-10-16'] || gone['2026-10-16'].noteId !== p['2026-10-16'].noteId);
-  });
-
-  test('название в плане — актуальное (заметку переименовали)', () => {
-    const p = qc.fillQuestionPlan({}, days.slice(0, 1), pool, now);
-    const id = p[days[0]].noteId;
-    const renamed = qc.fillQuestionPlan(p, days.slice(0, 1), pool.map((x) => (x.id === id ? { ...x, title: 'Новое имя' } : x)), now);
-    assert.equal(renamed[days[0]].title, 'Новое имя');
   });
 });

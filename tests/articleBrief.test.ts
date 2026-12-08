@@ -1,14 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import './tsResolve.ts';
-import { CORPUS } from './fixtures/corpus.ts';
-import type { NoteMeta, StudyCard } from '../src/notes/model.ts';
 
+import { CORPUS } from './fixtures/corpus.ts';
 const { extractArticle, articleText, decodePage, charsetOf, decodeEntities, firstUrl, articleMarkdown, buildArticlePrompt, ARTICLE_SYSTEM } = await import('../src/notes/articleCore.ts');
-const { brainBriefOf, briefParts, REREAD_DAYS } = await import('../src/notes/brainBrief.ts');
 const { buildIndex, extractFeatures } = await import('../src/notes/links.ts');
-const { newCard } = await import('../src/notes/cardsCore.ts');
-const { itemId } = await import('../src/notes/brainDocs.ts');
 const { markdownToBlocks } = await import('../src/notes/model.ts');
 
 const P = (s: string) => `<p>${s}</p>`;
@@ -144,50 +140,3 @@ describe('статьи в связях', async () => {
   });
 });
 
-describe('утренняя сводка из мозга', () => {
-  const DAY = 86400000;
-  const now = Date.UTC(2026, 9, 15, 6);
-  const today = '2026-10-15';
-  const meta = (id: string, title: string, age: number, extra: Partial<NoteMeta> = {}): NoteMeta => ({ id, title, preview: '', createdAt: now - age * DAY, updatedAt: now - age * DAY, ...extra });
-  const docs = [
-    ...CORPUS.map((f) => ({ id: f.id, f: extractFeatures(f) })),
-    { id: itemId('task', 't1'), f: extractFeatures({ title: 'Купить кроссовки для длинных пробежек', text: 'амортизация, пробег' }) },
-  ];
-  const ix = buildIndex(docs);
-  const notes = CORPUS.map((f) => meta(f.id, f.title, 60));
-  const card = (p: Partial<StudyCard>): StudyCard => ({ ...newCard({ id: 'c' + Math.random(), noteId: 'run-plan', q: 'q', a: 'a', by: 'ai' }, today, 1), ...p });
-
-  test('карточки на день: только живых заметок, не будущие', () => {
-    const cards = [card({}), card({ due: '2026-10-10', reps: 2 }), card({ due: '2026-10-20', reps: 1 }), card({ noteId: 'нет' })];
-    assert.equal(brainBriefOf({ day: today, now, notes, cards, taskIds: [], ix: null }).cards, 2);
-    const trashed = notes.map((n) => (n.id === 'run-plan' ? { ...n, trashed: now } : n));
-    assert.equal(brainBriefOf({ day: today, now, notes: trashed, cards, taskIds: [], ix: null }).cards, 0);
-  });
-
-  test('перечитать: давняя заметка, связанная с задачей дня', () => {
-    const b = brainBriefOf({ day: today, now, notes, cards: [], taskIds: ['t1'], ix });
-    assert.ok(b.reread, JSON.stringify(b));
-    assert.ok(['run-shoes', 'run-plan', 'run-log'].includes(b.reread!.id), b.reread!.id);
-    assert.equal(b.reread!.title, CORPUS.find((f) => f.id === b.reread!.id)!.title);
-  });
-
-  test('свежие, заметки дня и конспекты — не «перечитать»; без задач — через недавние заметки', () => {
-    const fresh = notes.map((n) => (n.id.startsWith('run-') ? { ...n, updatedAt: now - DAY } : n));
-    const b = brainBriefOf({ day: today, now, notes: fresh, cards: [], taskIds: ['t1'], ix });
-    assert.ok(!b.reread || !b.reread.id.startsWith('run-'), JSON.stringify(b));
-    const special = notes.map((n) => (n.id.startsWith('run-') ? { ...n, digest: true } : n));
-    const b2 = brainBriefOf({ day: today, now, notes: special, cards: [], taskIds: ['t1'], ix });
-    assert.ok(!b2.reread || !b2.reread.id.startsWith('run-'));
-    // задач нет, но вчера правили план тренировок — давние заметки о беге
-    const recent = notes.map((n) => (n.id === 'run-plan' ? { ...n, updatedAt: now - DAY } : n));
-    const b3 = brainBriefOf({ day: today, now, notes: recent, cards: [], taskIds: [], ix });
-    assert.ok(b3.reread && b3.reread.id.startsWith('run-') && b3.reread.id !== 'run-plan', JSON.stringify(b3));
-    assert.ok(REREAD_DAYS >= 14);
-  });
-
-  test('текст для уведомления', () => {
-    assert.deepEqual(briefParts({ cards: 5, reread: { id: 'x', title: 'Бюджет' } }), { part: 'карточек: 5', tail: 'Перечитать: «Бюджет»' });
-    assert.deepEqual(briefParts({ cards: 0 }), {});
-    assert.deepEqual(briefParts(null), {});
-  });
-});

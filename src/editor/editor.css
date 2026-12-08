@@ -57,9 +57,13 @@
 .ed-toolbar {
   position: absolute; z-index: 15; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 16px; border: var(--hairline) solid var(--separator); box-shadow: var(--shadow-lg);
-  max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
+  /* по ширине области карты, а не окна: с открытой справа панелью свойств панель иначе вылезала за края,
+     обрезалась, а её тень лежала серой полосой во всю ширину внизу */
+  max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none;
 }
 .ed-toolbar::-webkit-scrollbar { display: none; }
+/* кнопки не сжимаются уже подписи (иначе «Relationship» налезало на «Boundary») — узкая панель листается */
+.ed-toolbar > * { flex-shrink: 0; }
 .tb-btn {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 52px; height: 48px; padding: 0 6px;
   border: none; background: transparent; border-radius: 11px; color: var(--text); font-size: 10.5px; font-weight: 600;
@@ -418,6 +422,28 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
 .ed-back svg { width: 22px; height: 22px; }
 .ed-mode-btn { width: auto !important; padding: 0 8px 0 10px; gap: 2px; border-radius: 999px !important; }
 .ed-mode-btn .ed-mode-caret { width: 11px !important; height: 11px !important; opacity: .55; }
+
+/* Верхняя панель подстраивается под свою ширину (окно поуже, iPad, открытая справа панель свойств):
+   сначала без подписей, потом режимы — одной кнопкой с меню, потом без «Повторить» (Ctrl+Shift+Z).
+   Иначе кнопки уезжали под панель свойств. */
+.ed-top { container: edtop / inline-size; }
+.ed-mode-compact { display: none !important; }
+@container edtop (max-width: 860px) {
+  .ed-save { width: var(--h-icon-btn); padding: 0; justify-content: center; gap: 0; }
+  .ed-save-label { display: none; }
+  .ed-modes span { display: none; }
+  .ed-modes button { padding: 0 9px; }
+  .ed-title { flex: 1 1 140px; width: 0; min-width: 48px; }
+  .ed-top > .grow { display: none; }
+}
+@container edtop (max-width: 600px) {
+  .ed-modes { display: none !important; }
+  .ed-mode-compact { display: inline-flex !important; }
+}
+/* 530, а не меньше: на iPad кнопки 44 px — при 474 px панели без этого не хватало 20 px (самопроверка на iPad) */
+@container edtop (max-width: 530px) {
+  .ed-top .icon-btn.hide-xs { display: none; }
+}
 .tb-btn.danger:not(:disabled) { color: var(--danger, #ff3b30); }
 .tb-btn.wide { min-width: 220px; flex-direction: row; gap: 8px; font-size: 14px; padding: 0 16px; }
 .tb-btn svg { flex-shrink: 0; }

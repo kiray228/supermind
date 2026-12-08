@@ -1,6 +1,7 @@
-name: Self-test on iPhone and Android
+name: Self-test on iPhone, iPad and Android
 
-# Самопроверка всех разделов на симуляторе iPhone и эмуляторе Android при каждом изменении приложения.
+# Самопроверка всех разделов на симуляторах iPhone и iPad и эмуляторе Android при каждом изменении приложения.
+# iPad — та же сборка, второй прогон: широкий экран с панелью свойств (с 1.59; там вылезала панель редактора).
 # Тестовая сборка (VITE_SELFTEST=1) сама создаёт карту, задачу, заметку, привычку и трату,
 # проверяет плагины телефона, открывает каждый экран (снимки — в артефактах), затем перезапускается
 # и проверяет, что данные сохранились. Отчёт — в сводке запуска. Скрипты: scripts/selftest-*.
@@ -19,9 +20,9 @@ concurrency:
 
 jobs:
   ios:
-    name: iPhone (симулятор)
+    name: iPhone и iPad (симуляторы)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,11 +57,28 @@ jobs:
       - name: Отчёт
         if: always()
         run: node scripts/selftest-report.mjs ios selftest-out
+      - name: Самопроверка на iPad
+        if: success() || failure()
+        env:
+          SIM_KIND: iPad
+        # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
+        run: |
+          xcrun simctl shutdown all || true
+          bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out-ipad
+      - name: Отчёт (iPad)
+        if: success() || failure()
+        run: node scripts/selftest-report.mjs ios selftest-out-ipad iPad
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: selftest-ios
           path: selftest-out
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-ipad
+          path: selftest-out-ipad
           retention-days: 30
 
   android:

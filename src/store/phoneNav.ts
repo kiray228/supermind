@@ -5,20 +5,20 @@
 import type { View } from './appStore';
 import { t } from '../i18n/index';
 
-/** Разделы, которые можно поставить в нижнюю панель. «Сегодня» и «Мозг» — блоки: в них сразу несколько функций */
+/** Разделы, которые можно поставить в нижнюю панель. «Сегодня» — блок: в нём сразу несколько функций */
 export type TabBlock = 'today' | 'home' | 'notes' | 'tasks' | 'board' | 'calendar' | 'habits' | 'health' | 'finance' | 'goals' | 'focus' | 'assistant' | 'progress';
 export type PhoneTab = TabBlock | 'more';
 
 export const TAB_BLOCKS: TabBlock[] = ['today', 'home', 'notes', 'tasks', 'board', 'calendar', 'habits', 'health', 'finance', 'goals', 'focus', 'assistant', 'progress'];
 /** Сколько разделов выбирает пользователь (плюс микрофон и «Ещё») */
 export const TAB_SLOTS = 3;
-export const DEFAULT_TABS: TabBlock[] = ['today', 'home', 'notes'];
+export const DEFAULT_TABS: TabBlock[] = ['today', 'home', 'finance'];
 
 /** Подписи: на вкладке — коротко; title — над кнопкой «назад» и в настройке панели */
 export const TAB_INFO: Record<PhoneTab, { label: string; title: string; hint: string }> = {
   today: { label: t('Сегодня'), title: t('Сегодня'), hint: t('Задачи, привычки, календарь и траты дня') },
   home: { label: t('Карты'), title: t('Карты'), hint: t('Интеллект-карты') },
-  notes: { label: t('Мозг'), title: t('Второй мозг'), hint: t('Заметки, цели, карточки, граф связей') },
+  notes: { label: t('Заметки'), title: t('Заметки'), hint: t('Заметки, папки и шаблоны') },
   tasks: { label: t('Задачи'), title: t('Задачи'), hint: t('Все задачи и списки') },
   board: { label: t('Доска'), title: t('Доска'), hint: t('Канбан: карточки и задачи из карт') },
   calendar: { label: t('Календарь'), title: t('Календарь'), hint: t('События, задачи и привычки по дням') },
@@ -53,7 +53,6 @@ export function phoneTab(v: View, tabs: TabBlock[] = DEFAULT_TABS): PhoneTab {
   const w: View = v === 'planner' ? 'habits' : v === 'editor' ? 'home' : v;
   if ((tabs as View[]).includes(w)) return w as TabBlock;
   if (TODAY_PARTS.includes(w) && tabs.includes('today')) return 'today';
-  if (w === 'goals' && tabs.includes('notes')) return 'notes';
   return 'more';
 }
 export const isPhoneTab = (v: View, tabs: TabBlock[] = DEFAULT_TABS): v is PhoneTab => v === 'more' || (tabs as View[]).includes(v);
@@ -78,4 +77,13 @@ export const moreBlocks = (tabs: TabBlock[]): TabBlock[] => TAB_BLOCKS.filter((t
  */
 export function tabsFromInterests(picked: TabBlock[]): TabBlock[] {
   return normTabs(['today', ...picked.filter((t) => t !== 'today')]);
+}
+
+/**
+ * Панель, сохранённая до 1.59: вкладку «Мозг» (второй мозг убран) занимают «Финансы»;
+ * если «Финансы» уже стоят — место займёт следующий раздел по умолчанию. Заметки остаются в «Ещё».
+ */
+export function migrateBrainTab(x: unknown): TabBlock[] {
+  const list = Array.isArray(x) ? x : [];
+  return normTabs(list.includes('finance') ? list.filter((t) => t !== 'notes') : list.map((t) => (t === 'notes' ? 'finance' : t)));
 }

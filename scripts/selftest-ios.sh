@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Самопроверка на симуляторе iPhone (CI): установить тестовую сборку, запустить, снимать экраны
+# Самопроверка на симуляторе iPhone или iPad (CI, SIM_KIND=iPad): установить тестовую сборку, запустить, снимать экраны
 # по сигналу приложения («SMTEST {"kind":"shot"…}»), перезапустить и прогнать второй раз (данные сохранились?).
 # Использование: scripts/selftest-ios.sh путь/к/App.app [папка-результатов]
 set -uo pipefail
@@ -8,9 +8,10 @@ OUT="${2:-selftest-out}"
 BUNDLE=app.twomind.mindmap
 mkdir -p "$OUT/shots"
 
-# iPhone поновее из установленных симуляторов
-UDID=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | grep -m1 ' Pro (' | grep -oE '[0-9A-F-]{36}')
-[ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | grep -m1 -oE '[0-9A-F-]{36}')
+# iPhone (или iPad: SIM_KIND=iPad) поновее из установленных симуляторов
+KIND="${SIM_KIND:-iPhone}"
+UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
+[ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -oE '[0-9A-F-]{36}')
 echo "Симулятор: $(xcrun simctl list devices | grep "$UDID" | sed 's/^ *//')"
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
