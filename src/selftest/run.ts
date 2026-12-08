@@ -33,6 +33,23 @@ function watchErrors() {
   window.addEventListener('unhandledrejection', (e) => push(e.reason));
 }
 
+/** Верхняя и нижняя панели редактора — в пределах области карты, кнопки и подписи не обрезаны */
+function editorLayoutProblems(): string[] {
+  const stage = document.querySelector('.ed-stage')?.getBoundingClientRect();
+  if (!stage) return ['нет области карты'];
+  const out: string[] = [];
+  for (const sel of ['.ed-top', '.ed-toolbar']) {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el || !el.offsetParent) continue;
+    const r = el.getBoundingClientRect();
+    if (r.left < stage.left - 1 || r.right > stage.right + 1) out.push(`${sel}: ${Math.round(r.left)}–${Math.round(r.right)} px, а область карты ${Math.round(stage.left)}–${Math.round(stage.right)} px`);
+  }
+  const top = document.querySelector<HTMLElement>('.ed-top');
+  if (top && top.scrollWidth > top.clientWidth + 1) out.push(`верхняя панель: кнопки не помещаются (${top.scrollWidth} > ${top.clientWidth} px)`);
+  for (const b of document.querySelectorAll<HTMLElement>('.ed-toolbar .tb-btn')) if (b.scrollWidth > b.clientWidth + 1) out.push(`подпись «${b.textContent}» шире кнопки`);
+  return out;
+}
+
 /** Проверка: исключение, превышение времени или ошибка страницы во время шага — провал */
 async function check(name: string, fn: () => Promise<unknown> | unknown, timeoutMs = 15000) {
   const before = errors.length;
@@ -90,8 +107,17 @@ async function screens(docId: string) {
     await shot('editor');
     // на медленном iPad-симуляторе снимок иногда опаздывает и ловит уже «Сегодня» — второй кадр позже
     if (Capacitor.getPlatform() === 'ios') await shot('editor-2');
-    await leaveEditor('today');
   }, 40000);
+  // 1.59: на iPad (и в узком окне) с открытой панелью свойств нижняя панель вылезала за края карты,
+  // а её тень лежала серой полосой внизу; верхняя уезжала под панель свойств
+  await check('редактор: панели помещаются в области карты', () => {
+    assert(useApp.getState().view === 'editor', 'редактор не открыт');
+    const bad = editorLayoutProblems();
+    assert(!bad.length, bad.join('; '));
+    const stage = document.querySelector('.ed-stage')!.getBoundingClientRect();
+    return `область карты ${Math.round(stage.width)} px${document.querySelector('.editor.panel-open') ? ', панель свойств открыта' : ''}`;
+  });
+  await leaveEditor('today').catch(() => undefined);
   await check('экран: голосовые команды', async () => {
     const { useVoice } = await import('../voice/state');
     useVoice.setState({ open: true });
