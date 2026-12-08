@@ -26,9 +26,4 @@ class MainViewController: CAPBridgeViewController {
             scroll.rightEdgeEffect.isHidden = true
         }
     }
-
-    /// на Mac полоска «домой» не нужна — прячем её (на iPhone и iPad оставляем как есть)
-    override var prefersHomeIndicatorAutoHidden: Bool {
-        ProcessInfo.processInfo.isiOSAppOnMac
-    }
 }
