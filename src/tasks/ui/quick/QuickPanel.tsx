@@ -27,6 +27,7 @@ import { registerQuickInput } from '../../../ui/keyboard';
 import { dayLabel, INBOX, type Priority, type TaskItem } from '../../model';
 import { afterAdd, applyWhen, clearQuick, emptyQuick, keepWhenWords, nextPreset, quickDraft, resolveQuick, saidWhen, setQuickDate, setQuickTags, typeQuick, type QuickPreset, type QuickResult, type QuickState } from '../../quickResolve';
 import { addTask, openTask, useTasks } from '../../store';
+import { toast } from '../../../store/appStore';
 import { askNotifyIfNeeded } from '../../sync';
 import { busyIntervals, draftWhen, quickDates, setTime, toggleReminder, whenCtx, whenSummary, type WhenDraft } from '../../when';
 import { DatePage } from '../when/DatePage';
@@ -34,6 +35,9 @@ import { ReminderShelf } from '../when/ReminderShelf';
 import { RepeatShelf } from '../when/RepeatShelf';
 import { TimePage } from '../when/TimePage';
 import { ListPage } from '../pages/ListPage';
+import { MapLine, MapPage } from '../pages/MapPage';
+import { placeInMap } from '../../mapLink';
+import type { MapTarget } from '../../mapLinkCore';
 import { PriorityPage } from '../pages/PriorityPage';
 import { TagsPage } from '../pages/TagsPage';
 import { priorityColor, priorityName, priorityShort } from '../pages/pageCore';
@@ -43,9 +47,9 @@ import { QuickText } from './QuickText';
 import { useQuickVoice } from './useQuickVoice';
 import './quick.css';
 
-type Page = 'kb' | 'date' | 'time' | 'prio' | 'list' | 'tag' | 'rep' | 'rem';
-/** Страницы-полки «Повтор» и «Напомнить» относятся к кнопке «Время» */
-const dockOf = (p: Page) => (p === 'kb' ? undefined : p === 'rep' || p === 'rem' ? 'time' : p);
+type Page = 'kb' | 'date' | 'time' | 'prio' | 'list' | 'tag' | 'rep' | 'rem' | 'map';
+/** Страницы-полки «Повтор» и «Напомнить» относятся к кнопке «Время», «В карту» — к «Куда» */
+const dockOf = (p: Page) => (p === 'kb' ? undefined : p === 'rep' || p === 'rem' ? 'time' : p === 'map' ? 'list' : p);
 /** Без длительности дело занимает полчаса: столько ищем свободного для «Указать время» */
 const POINT = 30;
 
@@ -154,7 +158,9 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     hapticSuccess();
     const first = made[0];
     if (made.some((x) => x.date && x.reminders.length)) void askNotifyIfNeeded();
-    const where = listName(first.listId);
+    const map = st.manual.map;
+    if (map) void toMap(made, map);
+    const where = listName(first.listId) + (map ? ` · ${map.docTitle}` : '');
     setReceipt({
       n: (receipt?.n ?? 0) + 1,
       text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${whenSummary(first, today)} · ${where}`,
@@ -182,6 +188,9 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       prio: (p: Priority) => act.current.setManual({ priority: p }),
       // выбрал список — назад к тексту (фокус прямо в касании)
       list: (id: string) => (act.current.setManual({ listId: id }), act.current.back()),
+      map: (m: MapTarget | null) => (act.current.setManual({ map: m }), act.current.back()),
+      openMap: () => setPage('map'),
+      clearMap: () => act.current.setManual({ map: null }),
       tags: (g: string[]) => act.current.setTags(g),
     }),
     [],
@@ -210,6 +219,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     if (!r.title.trim()) return;
     const task = addTask(r.task);
     if (!task) return;
+    if (st.manual.map) void toMap([task], st.manual.map);
     setSt(afterAdd(st));
     setKept(null);
     setSent(true);
@@ -274,6 +284,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   const has = !!r.title.trim() && !!st.text.trim();
   const tagN = r.tags.length;
   const listId = r.listId ?? INBOX;
+  const mapTo = st.manual.map ?? undefined;
   const items: DockItem[] = [
     {
       id: 'date',
@@ -301,11 +312,11 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     },
     {
       id: 'list',
-      icon: <Tray weight={listId !== INBOX ? 'fill' : 'regular'} />,
+      icon: <Tray weight={listId !== INBOX || mapTo ? 'fill' : 'regular'} />,
       label: t('Куда@@dock'),
-      value: listId !== INBOX ? listName(listId) : undefined,
-      set: listId !== INBOX,
-      aria: `${t('Список')}: ${listName(listId)}`,
+      value: listId !== INBOX ? listName(listId) : mapTo?.docTitle,
+      set: listId !== INBOX || !!mapTo,
+      aria: `${t('Список')}: ${listName(listId)}` + (mapTo ? ` · ${t('Карта')}: ${mapTo.docTitle} › ${mapTo.branch}` : ''),
     },
     {
       id: 'tag',
@@ -379,12 +390,16 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   const datePg = useMemo(() => <DatePage draft={draft} ctx={ctx} onChange={on.when} line={false} />, [draft, ctx, on]);
   const timePg = useMemo(() => <TimePage draft={draft} ctx={ctx} onChange={on.when} busy={busy} />, [draft, ctx, on, busy]);
   const prioPg = useMemo(() => <PriorityPage value={prio} onChange={on.prio} />, [prio, on]);
-  const listPg = useMemo(() => <ListPage value={listId} onChange={on.list} />, [listId, on]);
+  const mapKey = mapTo ? `${mapTo.docId}|${mapTo.topicId}` : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const listPg = useMemo(() => <ListPage value={listId} onChange={on.list} extra={<MapLine value={mapTo} onOpen={on.openMap} onClear={on.clearMap} />} />, [listId, mapKey, on]);
+  // страница карты строится заново при каждом открытии: список карт и веток — свежий
+  const mapPg = page === 'map' ? <MapPage value={mapTo} onChange={on.map} /> : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tagPg = useMemo(() => <TagsPage value={r.tags} onChange={on.tags} />, [tagKey, on]);
   const repPg = useMemo(() => <RepeatShelf draft={draft} ctx={ctx} onChange={on.when} />, [draft, ctx, on]);
   const remPg = useMemo(() => <ReminderShelf draft={draft} ctx={ctx} onChange={on.when} />, [draft, ctx, on]);
-  const pages = { date: datePg, time: timePg, prio: prioPg, list: listPg, tag: tagPg, rep: repPg, rem: remPg };
+  const pages = { date: datePg, time: timePg, prio: prioPg, list: listPg, tag: tagPg, rep: repPg, rem: remPg, map: mapPg };
 
   return (
     <div
@@ -472,4 +487,11 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
 function stepKey(page: Page, r: QuickResult): string {
   const p = page === 'date' ? 'date' : page === 'time' || page === 'rep' || page === 'rem' ? 'time' : 'kb';
   return `${p}|${r.when.date ? 'd' : '-'}|${saidWhen(r) ? 't' : ''}`;
+}
+
+/** Положить новые задачи в выбранную ветку карты; ветки больше нет — сказать */
+async function toMap(tasks: TaskItem[], map: MapTarget) {
+  let ok = true;
+  for (const x of tasks) ok = (await placeInMap(x.id, map)) && ok;
+  if (!ok) toast(t('Не получилось положить задачу в карту «{title}»: ветки больше нет', { title: map.docTitle }));
 }

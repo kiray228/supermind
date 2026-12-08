@@ -35,6 +35,18 @@ body:has(.foz-layer) .rm-stack:has(.rm-alarm) { z-index: 9100; }
 }
 .foz-icon.on { color: var(--foz-text); }
 .foz-icon:active { background: rgba(190, 200, 255, .24); }
+
+/* панель «Фоновый звук» поверх планеты: тёмное стекло, цвета выбора звука — под космос */
+.foz-sound {
+  position: absolute; z-index: 3; top: calc(62px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(520px, calc(100% - 24px)); box-sizing: border-box; padding: 12px 14px 14px; border-radius: 22px;
+  background: rgba(14, 18, 44, .86); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: 0 0 0 0.5px rgba(190, 200, 255, .18), 0 18px 50px rgba(0, 0, 0, .5);
+  --fill-2: rgba(190, 200, 255, .1); --fill-3: rgba(190, 200, 255, .18); --text: var(--foz-text); --text-2: var(--foz-dim); --ink-2: var(--foz-dim); --sep: rgba(190, 200, 255, .16);
+  animation: foz-in .25s ease;
+}
+.foz-sound-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; font-weight: 650; }
+.foz-sound .foz-icon.foz-sound-x { width: 34px; height: 34px; }
 .foz-badge {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px;
   background: var(--foz-fill); color: var(--foz-text); font-size: 13.5px; font-weight: 600;

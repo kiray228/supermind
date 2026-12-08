@@ -3,7 +3,7 @@ import { get, set } from '../store/kv';
 import { blobSync } from '../store/blobSync';
 import type { ID, PlannerData } from '../types';
 import { uid } from '../utils/tree';
-import { addDaysYmd, todayYmd, toYmd, updateMapTask } from '../utils/mapTasks';
+import { addDaysYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
@@ -261,6 +261,20 @@ export function updateTask(id: ID, patch: Partial<TaskItem>) {
     }
     for (const k of Object.keys(next) as (keyof TaskItem)[]) if (next[k] === undefined) delete next[k];
   });
+  syncToMap(id, patch);
+}
+
+/** Задача, положенная в карту («В карту»): название, срок и важность — и в её теме */
+function syncToMap(id: ID, patch: Partial<TaskItem>) {
+  if ('deleted' in patch) return void (patch.deleted ? mapHide([id]) : mapShow(id));
+  if (!('title' in patch) && !('priority' in patch) && !touchesWhen(patch)) return;
+  const x = getTask(id);
+  const src = x?.source;
+  if (!x || !src?.added) return;
+  void updateMapTopic(src.docId, src.topicId, {
+    ...('title' in patch && x.title.trim() ? { text: x.title.trim() } : {}),
+    task: { due: x.date, priority: x.priority || undefined },
+  }).catch(() => {});
 }
 
 export function getTask(id: ID): TaskItem | undefined {
@@ -393,6 +407,7 @@ export function skipOccurrence(id: ID, date: string): boolean {
     } else x.deleted = Date.now();
     x.updatedAt = Date.now();
   });
+  if (!next) mapHide([id]);
   toast(next ? MSG.skippedNext(next) : MSG.lastDeleted(), { label: MSG.restore(), run: () => (next ? restoreSnapshot(id, snap) : restoreTask(id)) });
   return true;
 }
@@ -576,6 +591,16 @@ export function restoreTask(id: ID) {
     // свежая отметка — восстановление побеждает удаление и на других устройствах
     x.updatedAt = Date.now();
   });
+  mapShow(id);
+}
+
+/** Задачи, положенные в карту: в корзине их тем в карте нет, восстановили — темы снова там (mapLink) */
+export function mapHide(ids: ID[]) {
+  const added = ids.filter((id) => getTask(id)?.source?.added);
+  if (added.length) void import('./mapLink').then((m) => Promise.all(added.map((id) => m.hideInMap(id)))).catch(() => {});
+}
+export function mapShow(id: ID) {
+  if (getTask(id)?.source?.added) void import('./mapLink').then((m) => m.showInMap(id)).catch(() => {});
 }
 /** Убрать последнюю запись журнала о выполнении задачи (с отметкой об удалении — синхронизация её не вернёт) */
 export function unlogLast(d: TasksData, id: ID) {

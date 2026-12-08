@@ -27,6 +27,7 @@ interface FocusGuardPlugin {
   pinned(): Promise<{ pinned?: boolean }>;
   /** away — объект отсутствия; нет его — не было */
   takeLastAway(): Promise<{ away?: unknown }>;
+  keepAwake(o: { on: boolean }): Promise<void>;
   addListener(event: 'away', fn: (a: unknown) => void): Promise<PluginListenerHandle>;
 }
 const FocusGuard = registerPlugin<FocusGuardPlugin>('FocusGuard');
@@ -53,6 +54,17 @@ export async function guardStart(o: GuardStart): Promise<{ pinned: boolean }> {
 export async function guardStop(): Promise<void> {
   if (!available()) return;
   await FocusGuard.stop().catch(() => {});
+}
+
+/** Не гасить экран (приложение на телефоне). false — плагина нет или он старый: пусть пробует браузерный способ */
+export async function keepScreenOn(on: boolean): Promise<boolean> {
+  if (!available()) return false;
+  try {
+    await FocusGuard.keepAwake({ on });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Закреплён ли экран сейчас (человек мог открепить жестом) */

@@ -73,16 +73,17 @@ export interface TaskItem {
   pinned?: boolean;
   /** время перемещения в корзину */
   deleted?: number;
-  /** связанная тема карты */
-  source?: { docId: ID; topicId: ID; docTitle?: string };
+  /**
+   * связанная тема карты; added — тему создала сама задача («В карту»): её название, срок и важность идут в карту,
+   * в корзине задачи темы в карте нет, восстановили — тема снова в ветке branch
+   */
+  source?: { docId: ID; topicId: ID; docTitle?: string; added?: boolean; branch?: ID };
   /** событие в календаре телефона: id и «подпись» состояния, чтобы обновлять только изменённое */
   cal?: { id: string; sig: string };
   /** минуты фокуса (помодоро) по задаче */
   focusMinutes?: number;
   /** задача сделана из пункта чек-листа этой задачи (подзадача со своей датой) */
   parentId?: ID;
-  /** заметка с результатом «Сделать с ИИ» (черновик презентации, текста, письма…) */
-  aiNoteId?: ID;
 }
 
 export interface TaskList {
@@ -167,7 +168,8 @@ export interface TaskPrefs {
   calendarId?: string;
   /** показывать события календаря телефона в SuperMind */
   showPhoneEvents: boolean;
-  pomo: { work: number; short: number; long: number; longEvery: number; autoNext: boolean };
+  /** goal — цель фокуса на день, минут (нет или 0 — без цели) */
+  pomo: { work: number; short: number; long: number; longEvery: number; autoNext: boolean; goal?: number };
   /** скрывать выполненные в списках */
   hideCompleted: boolean;
   sortBy: 'date' | 'priority' | 'title' | 'created';

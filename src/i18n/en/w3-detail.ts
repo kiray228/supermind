@@ -27,7 +27,5 @@ const d: Record<string, string> = {
   'разное время': 'different times',
   'Время и напоминания у каждой задачи останутся свои': 'Each task keeps its own time and reminders',
   'День у каждой задачи останется свой': 'Each task keeps its own day',
-  // ── «Сделать с ИИ»
-  'Пожелания': 'Wishes',
 };
 export default d;

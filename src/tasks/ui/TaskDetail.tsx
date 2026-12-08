@@ -1,6 +1,6 @@
 /**
  * Окно задачи (design-final §6): неподвижная шапка (список, «Сохранено», «⋯», «×») → кружок и название →
- * строка «когда» (месяц или лента раскрываются на месте) → одна прокрутка: «Сделать с ИИ», подзадачи-ветка,
+ * строка «когда» (месяц или лента раскрываются на месте) → одна прокрутка: подзадачи-ветка,
  * заметки, повтор итогом, связи, история → неподвижный низ: док Важно · Куда · Теги + «Выполнить».
  * Всё сохраняется само («Сохранено»). Удаление — из «⋯», без вопроса, с тостом «Вернуть».
  * Телефон — лист почти во весь экран, компьютер — окно 520 по центру.
@@ -16,7 +16,7 @@ import {
   DotsThree,
   Graph,
   Layout,
-  NotePencil,
+  LinkBreak,
   Prohibit,
   PushPin,
   Repeat,
@@ -56,10 +56,9 @@ import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 import { RelatedNotes } from '../../notes/ui/RelatedNotes';
 import { itemId } from '../../notes/brainDocs';
-import { openAiDo } from '../aiDoState';
-import { openAiNote } from '../aiRun';
-import { Orb } from '../../voice/Orb';
 import { WhenRow, type WhenSlot } from './detail/WhenRow';
+import { MapPage } from './pages/MapPage';
+import { placeInMap, removeFromMap } from '../mapLink';
 import { Subtasks } from './detail/Subtasks';
 import { DetailDock, type DockPage } from './detail/DetailDock';
 import { ListPage } from './pages/ListPage';
@@ -90,6 +89,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const [slot, setSlot] = useState<WhenSlot>(null);
   const [page, setPage] = useState<DockPage>(null);
   const [menu, setMenu] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [flash, setFlash] = useState(0);
   const moreRef = useRef<HTMLButtonElement>(null);
   const rest = useRef<HTMLDivElement>(null);
@@ -285,17 +285,6 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         />
 
         <div ref={rest} className="tdx-rest">
-          {!task.deleted && (
-            <div className="tdx-ai">
-              {!closed && <AiButton onClick={() => (commit(), openAiDo(task.id))} />}
-              {task.aiNoteId && (
-                <button type="button" className="tdx-ai-res" onClick={() => void openAiNote(task.aiNoteId!)}>
-                  <NotePencil /> {t('Результат ИИ')}
-                </button>
-              )}
-            </div>
-          )}
-
           <Subtasks
             list={task.checklist}
             setList={setChecklist}
@@ -342,6 +331,16 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               <span>
                 <b>{task.source.docTitle || t('Открыть тему')}</b>
                 <small>{t('Карта')}</small>
+              </span>
+              <CaretRight aria-hidden="true" />
+            </button>
+          )}
+          {!task.source && !task.deleted && (
+            <button type="button" className="tdx-rep tdx-tomap" onClick={() => setMapOpen(true)}>
+              <Graph aria-hidden="true" />
+              <span>
+                <b>{t('Добавить в карту')}</b>
+                <small>{t('По желанию: положить задачу в ветку интеллект-карты')}</small>
               </span>
               <CaretRight aria-hidden="true" />
             </button>
@@ -397,6 +396,17 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               {t('Открыть в карте')}
             </MenuItem>
           )}
+          {task.source?.added && (
+            <MenuItem
+              icon={<LinkBreak />}
+              onClick={() => {
+                const title = task.source?.docTitle ?? '';
+                void removeFromMap(task.id).then(() => toast(t('Задача убрана из карты «{title}»', { title })));
+              }}
+            >
+              {t('Убрать из карты')}
+            </MenuItem>
+          )}
           {!closed && (
             <MenuItem icon={<Prohibit />} onClick={() => setWontDo(task.id)}>
               {t('Не буду делать')}
@@ -418,6 +428,22 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
             </MenuItem>
           )}
         </Menu>
+      )}
+      {mapOpen && (
+        <Sheet title={t('Добавить в карту')} width={480} onClose={() => setMapOpen(false)}>
+          <MapPage
+            none={false}
+            onChange={(m) => {
+              setMapOpen(false);
+              if (!m) return;
+              void placeInMap(task.id, m).then((ok) =>
+                ok
+                  ? toast(t('Задача в карте «{title}» · {branch}', { title: m.docTitle, branch: m.branch }), { label: t('Открыть'), run: () => void openDoc(m.docId, getTask(task.id)?.source?.topicId) })
+                  : toast(t('Не получилось положить задачу в карту «{title}»: ветки больше нет', { title: m.docTitle })),
+              );
+            }}
+          />
+        </Sheet>
       )}
     </Sheet>
   );
@@ -456,21 +482,6 @@ function DoneRing({ task }: { task: TaskItem }) {
       }}
     >
       <i aria-hidden="true">{done && <Check weight="bold" />}</i>
-    </button>
-  );
-}
-
-/** «Сделать с ИИ» со сферой, 64 */
-function AiButton({ onClick }: { onClick(): void }) {
-  const { ref, onPointerDown, onClickCapture } = usePress<HTMLButtonElement>();
-  return (
-    <button ref={ref} type="button" className="tdx-ai-btn" onPointerDown={onPointerDown} onClickCapture={onClickCapture} onClick={onClick}>
-      <Orb size={38} className="tdx-orb" />
-      <span className="tdx-ai-tx">
-        {t('Сделать с ИИ')}
-        <small>{t('Черновик по вашим заметкам')}</small>
-      </span>
-      <CaretRight aria-hidden="true" />
     </button>
   );
 }

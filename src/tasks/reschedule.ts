@@ -148,8 +148,8 @@ export function undoMove(tasks: TaskItem[], undo: MoveUndo, now = Date.now()): {
   for (const s of undo) {
     const cur = byId.get(s.id);
     const copy = s.copy && byId.get(s.copy.id);
-    // событие в календаре телефона и черновик ИИ появляются сами — это не правка человека
-    const auto = { cal: undefined, aiNoteId: undefined };
+    // событие в календаре телефона появляется само — это не правка человека
+    const auto = { cal: undefined };
     const copySame = !s.copy || (!!copy && same({ ...copy, ...auto }, { ...s.copy, ...auto }));
     if (!cur || !isActive(cur) || !copySame || !same(pick(cur, Object.keys(s.after) as Key[]), s.after)) {
       kept++;
@@ -159,7 +159,6 @@ export function undoMove(tasks: TaskItem[], undo: MoveUndo, now = Date.now()): {
     clean(x);
     if (copy) {
       gone.add(copy.id);
-      if (copy.aiNoteId) x.aiNoteId = copy.aiNoteId;
     }
     back.set(s.id, x);
   }

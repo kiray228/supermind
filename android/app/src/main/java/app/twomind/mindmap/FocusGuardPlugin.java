@@ -1,5 +1,8 @@
 package app.twomind.mindmap;
 
+import android.app.Activity;
+import android.view.WindowManager;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -57,6 +60,20 @@ public class FocusGuardPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("pinned", FocusGuard.get(getContext()).pinned());
         call.resolve(r);
+    }
+
+    /** Экран не гаснет, пока идёт таймер фокуса (on=false — снова гаснет как обычно) */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getBridge().executeOnMainThread(() -> {
+            Activity a = getActivity();
+            if (a != null) {
+                if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+            call.resolve();
+        });
     }
 
     /** В главном потоке — уже после onStart, который закрывает отсутствие */

@@ -10,7 +10,7 @@ import { t, tn } from '../i18n/index';
 import { todayYmd, updateMapTask } from '../utils/mapTasks';
 import { planBulkWhen, type BulkSkipped, type BulkWhen } from './bulkWhen';
 import { undoMove } from './reschedule';
-import { getTask, mutateTasks, restoreSnapshot, snapshotOf, tasksData, toggleDone, updateTask } from './store';
+import { getTask, mapHide, mapShow, mutateTasks, restoreSnapshot, snapshotOf, tasksData, toggleDone, updateTask } from './store';
 
 interface BulkState {
   /** выбранные задачи; null — режим выбора выключен */
@@ -43,19 +43,21 @@ export const tasksWord = (n: number) => `${n} ${tn(n, 'задача', 'зада�
 const alive = (ids: ID[]) => ids.map(getTask).filter((t): t is TaskItem => !!t);
 
 /** Изменить задачи с возможностью вернуть: прежние версии ставятся обратно со свежей отметкой времени */
-function undoable(list: TaskItem[], run: () => void, msg: string) {
+function undoable(list: TaskItem[], run: () => void, msg: string, undone?: () => void) {
   const before = list.map((t) => structuredClone(t));
   run();
   toast(msg, {
     label: t('Отменить'),
-    run: () =>
+    run: () => {
       mutateTasks((d) => {
         const now = Date.now();
         for (const b of before) {
           const i = d.tasks.findIndex((t) => t.id === b.id);
           if (i >= 0) d.tasks[i] = { ...b, updatedAt: now };
         }
-      }),
+      });
+      undone?.();
+    },
   });
 }
 
@@ -141,9 +143,18 @@ export const bulkTag = (ids: ID[], tag: string) =>
 export function bulkTrash(ids: ID[]): number {
   const list = alive(ids).filter((t) => !t.deleted);
   if (!list.length) return 0;
-  undoable(list, () => mutateTasks((d) => {
-    const now = Date.now();
-    for (const t of d.tasks) if (ids.includes(t.id) && !t.deleted) Object.assign(t, { deleted: now, updatedAt: now });
-  }), t('Удалено: {n}', { n: tasksWord(list.length) }));
+  undoable(
+    list,
+    () => {
+      mutateTasks((d) => {
+        const now = Date.now();
+        for (const t of d.tasks) if (ids.includes(t.id) && !t.deleted) Object.assign(t, { deleted: now, updatedAt: now });
+      });
+      // положенные в карту — и из карты (вернули — снова там)
+      mapHide(list.map((x) => x.id));
+    },
+    t('Удалено: {n}', { n: tasksWord(list.length) }),
+    () => list.forEach((x) => mapShow(x.id)),
+  );
   return list.length;
 }

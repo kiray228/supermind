@@ -37,7 +37,6 @@ describe('кнопка «Пожаловаться» у ответов ИИ', () 
     'src/notes/ui/TopicDigest.tsx',
     'src/notes/ui/QuestionCard.tsx',
     'src/views/Settings.tsx',
-    'src/tasks/ui/AiDoSheet.tsx',
   ];
   for (const f of places)
     test(f, () => {

@@ -45,7 +45,14 @@ public class SmSpeechPlugin extends Plugin {
     @PluginMethod
     public void available(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("available", SpeechRecognizer.isRecognitionAvailable(getContext()));
+        boolean ok;
+        try {
+            ok = SpeechRecognizer.isRecognitionAvailable(getContext());
+        } catch (Exception e) {
+            // у части прошивок проверка сама падает — считаем, что распознавания нет
+            ok = false;
+        }
+        r.put("available", ok);
         call.resolve(r);
     }
 
@@ -130,10 +137,14 @@ public class SmSpeechPlugin extends Plugin {
     }
 
     private void emit(String type, JSObject extra) {
-        JSObject o = extra != null ? extra : new JSObject();
-        o.put("type", type);
-        o.put("session", session);
-        notifyListeners("speech", o);
+        try {
+            JSObject o = extra != null ? extra : new JSObject();
+            o.put("type", type);
+            o.put("session", session);
+            notifyListeners("speech", o);
+        } catch (Exception ignored) {
+            // событие не дошло до приложения — не повод падать
+        }
     }
 
     private static String first(Bundle b) {

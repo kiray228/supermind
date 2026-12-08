@@ -6,16 +6,12 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Plant, Play, Wallet } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
-import { autoDrafts, helpable } from '../tasks/aiAuto';
-import { openAiDo } from '../tasks/aiDoState';
-import { openAiNote } from '../tasks/aiRun';
-import { Orb } from '../voice/Orb';
 import { openVoice } from '../voice/state';
 import { FirstSteps } from '../onboarding/FirstSteps';
 import { useFirstSteps } from '../onboarding/useFirstSteps';
 import { createThing } from '../ui/createActions';
 import { activeHabits } from '../habits/model';
-import { isActive, minutesOf, whenLabel, type TaskItem } from '../tasks/model';
+import { isActive, minutesOf, type TaskItem } from '../tasks/model';
 import { todayYmd } from '../utils/mapTasks';
 import { loadPlanner } from '../store/db';
 import type { Habit, PlannerData } from '../types';
@@ -80,18 +76,12 @@ export default function Today() {
   const now = useMemo(() => pickNow(timed, allDay, overdue), [timed, allDay, overdue]);
   const habits = useMemo(() => habitsForDay(planner, today), [planner, today]);
   const spent = useMemo(() => (fin ? summarize(fin, { from: today, to: today }).expense : 0), [fin, today]);
-  const aiHelp = useMemo(() => helpable(tasks, today).slice(0, 2), [tasks, today]);
   // новичку в пустой день — кнопки; карточка «Первые шаги» тогда свёрнута, чтобы не повторять их
   const { newcomer, card } = useFirstSteps();
   const [dayEmpty, setDayEmpty] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const noHabits = !!planner && activeHabits(planner.habits).length === 0;
-  // черновики заранее (если включены в настройках) — когда задачи загрузились
-  useEffect(() => {
-    if (data) void autoDrafts(data.tasks.filter(isActive), today);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!data, today]);
 
   return (
     <div className="page td-page">
@@ -112,7 +102,6 @@ export default function Today() {
           />
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
-          {aiHelp.length > 0 && <AiHelpCard tasks={aiHelp} />}
           {habits.length > 0 && <HabitsRow habits={habits} planner={planner} today={today} />}
           <button className="td-money" onClick={() => go('finance')}>
             <span className="td-money-ico">
@@ -181,35 +170,6 @@ function pickNow(timed: TaskItem[], allDay: TaskItem[], overdue: TaskItem[]): Ta
   const pool = [...overdue, ...allDay];
   if (!pool.length) return timed.find((t) => minutesOf(t.time!) >= m) ?? null;
   return pool.reduce((a, b) => ((b.priority || 0) > (a.priority || 0) ? b : a));
-}
-
-/** Срок близко, а задачу может сделать ИИ (презентация, текст, письмо…) — предложить */
-function AiHelpCard({ tasks }: { tasks: TaskItem[] }) {
-  return (
-    <section className="td-aihelp">
-      <div className="td-aihelp-h">
-        <Orb size={22} />
-        <span>{t('ИИ поможет успеть')}</span>
-      </div>
-      {tasks.map((x) => (
-        <div key={x.id} className="td-aihelp-row">
-          <button className="td-aihelp-x" onClick={() => openTask(x.id)}>
-            <b>{x.title || t('Без названия')}</b>
-            <small>{whenLabel(x)}</small>
-          </button>
-          {x.aiNoteId ? (
-            <button className="td-aihelp-go ready" onClick={() => void openAiNote(x.aiNoteId!)}>
-              {t('Черновик')}
-            </button>
-          ) : (
-            <button className="td-aihelp-go" onClick={() => openAiDo(x.id)}>
-              {t('Сделать')}
-            </button>
-          )}
-        </div>
-      ))}
-    </section>
-  );
 }
 
 function NowCard({ task }: { task: TaskItem }) {

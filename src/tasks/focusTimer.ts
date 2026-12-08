@@ -3,12 +3,14 @@ import { isNative } from '../platform';
 import { DEFAULT_PREFS, type FocusSession } from './model';
 import { t } from '../i18n/index';
 import { addFocusSession, ensureTasks, useTasks } from './store';
-import { guardCaps } from '../native/focusGuard';
+import { guardCaps, keepScreenOn } from '../native/focusGuard';
 import { afterShield, AwayGate, judgeAway, shieldReady, steadyEnd, workedMinutes, type Away } from '../focus/strict';
 import { MIN_FULL_MIN, MIN_PLANET_MIN, pickPlanet, planetName, planetType, totalMinutes } from '../focus/planets';
 import { readCopy, saveCopy, type Stamped } from '../focus/backup';
 import { toast } from '../store/appStore';
 import { todayYmd } from '../utils/mapTasks';
+import { playEnd, playSound, stopSound } from '../focus/audio';
+import { isEndSound, isSoundKind, type EndSound, type NoiseKind } from '../focus/soundGen';
 
 // ================= Глобальный таймер фокуса (помодоро / секундомер) =================
 // Живёт вне компонентов: переход между разделами его не останавливает,
@@ -16,7 +18,7 @@ import { todayYmd } from '../utils/mapTasks';
 
 export type FocusMode = 'pomo' | 'stopwatch';
 export type FocusPhase = 'work' | 'short' | 'long';
-export type NoiseKind = 'none' | 'white' | 'pink' | 'brown' | 'rain';
+export type { EndSound, NoiseKind } from '../focus/soundGen';
 
 /** Чем кончилась сессия: экран «Планета открыта» или «Планета рассыпалась» */
 export interface FocusResult {
@@ -83,6 +85,8 @@ export interface FocusState {
   graceAt?: number;
   /** последний выбранный звук — для кнопки «Звук» */
   lastNoise?: NoiseKind;
+  /** сигнал в конце этапа; нет — колокольчик */
+  endSound?: EndSound;
 }
 
 /** Действия доступны и как функции модуля, и через useFocus.getState() */
@@ -106,6 +110,11 @@ const NID = 777001;
 export function saneState(raw: Partial<FocusState>): Partial<FocusState> {
   const num = (...v: unknown[]) => v.every((x) => typeof x === 'number' && Number.isFinite(x));
   const s = { ...raw };
+  // звук из более новой версии приложения (или испорченный) — без звука
+  if (s.noise !== undefined && s.noise !== 'none' && !isSoundKind(s.noise)) s.noise = 'none';
+  if (s.lastNoise !== undefined && !isSoundKind(s.lastNoise)) delete s.lastNoise;
+  if (s.endSound !== undefined && !isEndSound(s.endSound)) delete s.endSound;
+  if (typeof s.volume !== 'number' || !Number.isFinite(s.volume)) delete s.volume;
   const r = s.result;
   if (r && !((r.kind === 'done' || r.kind === 'broken') && num(r.start, r.at, r.endAt, r.total, r.minutes, r.shownAt) && planetType(r.planet))) s.result = null;
   if (s.sessionStart != null) {
@@ -570,8 +579,10 @@ export function setSmall(small: boolean) {
   if (!isStrictWork(g())) put({ small });
 }
 
+/** Выбрать фоновый звук. До старта таймера он звучит несколько секунд — чтобы было слышно, какой он */
 export function setNoise(n: NoiseKind) {
   put(n === 'none' ? { noise: n } : { noise: n, lastNoise: n });
+  if (!g().running) startPreview(n);
 }
 /** Кнопка «Звук»: выключить или вернуть последний выбранный (по умолчанию — дождь) */
 export function toggleNoise() {
@@ -580,6 +591,14 @@ export function toggleNoise() {
 }
 export function setVolume(v: number) {
   put({ volume: Math.min(1, Math.max(0, v)) });
+  // громкость двигают до старта — дать её услышать
+  const s = g();
+  if (!s.running && s.noise !== 'none' && !previewing()) startPreview(s.noise);
+}
+/** Сигнал в конце этапа (сразу звучит, чтобы его услышать) */
+export function setEndSound(k: EndSound) {
+  put({ endSound: k });
+  playEnd(k);
 }
 
 function enterPhase(phase: FocusPhase, autoStart: boolean, base: number) {
@@ -617,7 +636,7 @@ function finishPhase(s: FocusState, now: number) {
   }
   // сигнал — только если фаза закончилась только что, а не пока приложение было закрыто
   if (late < 120000) {
-    playChime();
+    playEnd(s.endSound ?? 'chime');
     try {
       navigator.vibrate?.([200, 100, 200, 100, 300]);
     } catch {
@@ -706,8 +725,14 @@ function syncWake() {
   const want = g().running;
   if (want === wakeWanted) return;
   wakeWanted = want;
-  if (want) void acquireWake();
-  else if (wake) {
+  // в приложении на телефоне — системный флаг окна (браузерный способ в WebView Android не работает)
+  if (isNative() && want)
+    void keepScreenOn(true).then((ok) => {
+      if (!ok && wakeWanted) void acquireWake();
+    });
+  else if (want) void acquireWake();
+  if (isNative() && !want) void keepScreenOn(false);
+  if (!want && wake) {
     const w = wake;
     wake = null;
     void w.release().catch(() => {});
@@ -820,154 +845,33 @@ function webNotify(title: string, body: string) {
 
 // ---------- Звук ----------
 
-let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
-  try {
-    if (!ctx) {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
-    }
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    return ctx;
-  } catch {
-    return null;
-  }
+/** Прослушивание звука до старта: выбрали звук или подвинули громкость — играет несколько секунд */
+const PREVIEW_MS = 7000;
+let preview: { kind: NoiseKind; until: number } | null = null;
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+
+function startPreview(kind: NoiseKind) {
+  if (kind === 'none') return stopPreview();
+  preview = { kind, until: Date.now() + PREVIEW_MS };
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(stopPreview, PREVIEW_MS);
+  syncNoise();
 }
 
-/** Мягкий колокольчик: восходящее арпеджио с обертонами */
-export function playChime() {
-  const a = audio();
-  if (!a) return;
-  const t0 = a.currentTime + 0.05;
-  const notes = [659.25, 830.61, 987.77, 1318.51];
-  const partials = [
-    [1, 0.2],
-    [2, 0.05],
-    [3.01, 0.02],
-  ] as const;
-  notes.forEach((f, i) => {
-    const t = t0 + i * 0.17;
-    for (const [mult, amp] of partials) {
-      const o = a.createOscillator();
-      const gn = a.createGain();
-      o.type = 'sine';
-      o.frequency.value = f * mult;
-      gn.gain.setValueAtTime(0.0001, t);
-      gn.gain.exponentialRampToValueAtTime(amp, t + 0.015);
-      gn.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
-      o.connect(gn).connect(a.destination);
-      o.start(t);
-      o.stop(t + 2);
-    }
-  });
+export function stopPreview() {
+  clearTimeout(previewTimer);
+  if (!preview) return;
+  preview = null;
+  syncNoise();
 }
 
-const buffers: Partial<Record<NoiseKind, AudioBuffer>> = {};
+/** Сейчас звучит прослушивание (кнопка на плитке показывает «играет») */
+export const previewing = (): NoiseKind | null => (preview && preview.until > Date.now() ? preview.kind : null);
 
-/** Шум в буфере с плавной склейкой концов (без щелчка при повторе) */
-function makeNoise(a: AudioContext, kind: NoiseKind): AudioBuffer {
-  const sr = a.sampleRate;
-  const len = Math.floor(sr * 8);
-  const fade = Math.floor(sr * 0.5);
-  const buf = a.createBuffer(2, len, sr);
-  const raw = new Float32Array(len + fade);
-  for (let ch = 0; ch < 2; ch++) {
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, brown = 0;
-    for (let i = 0; i < raw.length; i++) {
-      const w = Math.random() * 2 - 1;
-      // розовый шум (фильтр Пола Келлета)
-      b0 = 0.99886 * b0 + w * 0.0555179;
-      b1 = 0.99332 * b1 + w * 0.0750759;
-      b2 = 0.969 * b2 + w * 0.153852;
-      b3 = 0.8665 * b3 + w * 0.3104856;
-      b4 = 0.55 * b4 + w * 0.5329522;
-      b5 = -0.7616 * b5 - w * 0.016898;
-      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
-      b6 = w * 0.115926;
-      brown = (brown + 0.02 * w) / 1.02;
-      raw[i] = kind === 'white' ? w * 0.3 : kind === 'pink' ? pink : kind === 'brown' ? brown * 3.2 : pink * 0.8 + brown * 1.2;
-    }
-    if (kind === 'rain') {
-      // капли: короткие затухающие щелчки разной силы
-      const drops = Math.floor((raw.length / sr) * 45);
-      for (let k = 0; k < drops; k++) {
-        const pos = Math.floor(Math.random() * raw.length);
-        const amp = 0.08 + Math.random() * 0.35;
-        const dur = Math.floor(sr * (0.003 + Math.random() * 0.01));
-        let prev = 0;
-        for (let j = 0; j < dur && pos + j < raw.length; j++) {
-          const n = Math.random() * 2 - 1;
-          raw[pos + j] += (n - prev) * amp * Math.exp(-j / (dur / 4));
-          prev = n;
-        }
-      }
-    }
-    const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = raw[i];
-    for (let i = 0; i < fade; i++) {
-      const k = i / fade;
-      d[i] = raw[i] * k + raw[len + i] * (1 - k);
-    }
-  }
-  return buf;
-}
-
-let noiseSrc: AudioBufferSourceNode | null = null;
-let noiseGain: GainNode | null = null;
-let noisePlaying: NoiseKind = 'none';
-const gainOf = (v: number) => v * v * 0.9;
-
-function stopNoise() {
-  if (noiseSrc && noiseGain && ctx) {
-    const t = ctx.currentTime;
-    noiseGain.gain.cancelScheduledValues(t);
-    noiseGain.gain.setValueAtTime(noiseGain.gain.value, t);
-    noiseGain.gain.linearRampToValueAtTime(0, t + 0.3);
-    try {
-      noiseSrc.stop(t + 0.35);
-    } catch {
-      /* уже остановлен */
-    }
-  }
-  noiseSrc = null;
-  noiseGain = null;
-  noisePlaying = 'none';
-}
-
-/** Шум звучит только пока таймер идёт */
+/** Звук играет, пока идёт таймер; до старта — только прослушивание */
 function syncNoise() {
   const s = g();
-  const want: NoiseKind = s.running ? s.noise : 'none';
-  if (want === noisePlaying) {
-    if (noiseGain && ctx) noiseGain.gain.setTargetAtTime(gainOf(s.volume), ctx.currentTime, 0.05);
-    return;
-  }
-  stopNoise();
-  if (want === 'none') return;
-  const a = audio();
-  if (!a) return;
-  const buf = (buffers[want] ??= makeNoise(a, want));
-  const src = a.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  const gn = a.createGain();
-  gn.gain.setValueAtTime(0, a.currentTime);
-  gn.gain.linearRampToValueAtTime(gainOf(s.volume), a.currentTime + 0.8);
-  let node: AudioNode = src;
-  if (want === 'rain') {
-    const hp = a.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 300;
-    const lp = a.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 5500;
-    node = src.connect(hp).connect(lp);
-  }
-  node.connect(gn).connect(a.destination);
-  src.start();
-  noiseSrc = src;
-  noiseGain = gn;
-  noisePlaying = want;
+  const want: NoiseKind = s.running && s.noise !== 'none' ? s.noise : (previewing() ?? 'none');
+  if (want === 'none') stopSound();
+  else playSound(want, s.volume);
 }
-

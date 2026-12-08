@@ -10,6 +10,7 @@
  *
  * Из названия вырезаются только слова, которые действительно сработали; остальные остаются в нём.
  */
+import type { MapTarget } from './mapLinkCore';
 import type { ID } from '../types';
 import { minutesOf, parsedReminder, snapToRule, type Priority, type RepeatRule, type TaskItem, type TaskList, type TaskPrefs } from './model';
 import { parseTask, type ParsedPart, type PartKind, type TextRange } from './parse';
@@ -46,6 +47,8 @@ export interface QuickManual {
   tags?: string[];
   /** снятые теги раздела (preset.tags) */
   tagsOff?: string[];
+  /** «И в карту» (по желанию): ветка карты, куда ляжет задача; остаётся для следующей задачи, как список */
+  map?: MapTarget | null;
 }
 
 export interface QuickOptions {
@@ -342,8 +345,8 @@ export function setQuickTags(st: QuickState, r: QuickResult, next: string[], own
  * а список и теги остаются на всю серию. Место, где нажали «+», дальше только подсказывает свой день (nextPreset).
  */
 export function afterAdd(st: QuickState): QuickState {
-  const { listId, tags, tagsOff } = st.manual;
-  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff }) };
+  const { listId, tags, tagsOff, map } = st.manual;
+  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff, map }) };
 }
 
 /** Место после первой задачи серии: его день, час и повтор становятся подсказкой, список и теги остаются */

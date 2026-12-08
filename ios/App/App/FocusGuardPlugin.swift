@@ -19,6 +19,7 @@ public class FocusGuardPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pinned", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeLastAway", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise),
     ]
 
     /// Рабочая фаза (время — секунды)
@@ -132,6 +133,15 @@ public class FocusGuardPlugin: CAPPlugin, CAPBridgedPlugin {
             self.saved.leave = nil
             self.saved.phase = nil
             self.save()
+            call.resolve()
+        }
+    }
+
+    /// Экран не гаснет, пока идёт таймер фокуса
+    @objc func keepAwake(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
             call.resolve()
         }
     }

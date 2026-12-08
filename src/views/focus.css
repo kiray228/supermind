@@ -66,6 +66,11 @@
 .fx-complete { color: var(--ok); }
 
 /* фоновый звук — сгруппированный блок */
+.fx-goal { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; }
+.fx-goal-bar { height: 8px; border-radius: 99px; background: var(--fill-2); overflow: hidden; }
+.fx-goal-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; transition: transform .6s var(--ease-out, ease); }
+.fx-goal.is-done .fx-goal-bar i { background: var(--ok, #34c759); }
+.fx-goal-of { color: var(--text-2); }
 .fx-noise { width: 100%; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border-radius: var(--radius-group); }
 .fx-noise-head { gap: 8px; }
 .fx-noise-head .small { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }

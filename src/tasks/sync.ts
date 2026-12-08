@@ -784,25 +784,9 @@ async function webTick() {
   }
 }
 
-let audio: AudioContext | null = null;
+/** Короткий сигнал напоминания — общим звуковым движком (он сам будит звук после касания) */
 function playChime() {
-  try {
-    audio ??= new AudioContext();
-    const t0 = audio.currentTime;
-    for (const [i, f] of [880, 1320].entries()) {
-      const o = audio.createOscillator();
-      const g = audio.createGain();
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0 + i * 0.18);
-      g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.18 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 0.5);
-      o.connect(g).connect(audio.destination);
-      o.start(t0 + i * 0.18);
-      o.stop(t0 + i * 0.18 + 0.55);
-    }
-  } catch {
-    /* звук недоступен */
-  }
+  void import('../focus/audio').then((m) => m.playEnd('soft')).catch(() => {});
 }
 
 // ================= Календарь телефона (Android) =================

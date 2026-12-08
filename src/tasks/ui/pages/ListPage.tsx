@@ -3,7 +3,7 @@
  * незакрытых дел. Последняя плитка — «+ Новый список» (имя спрашивает askText, новый список сразу выбран).
  * value не задан — «Входящие».
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { t } from '../../../i18n/index';
 import { askText } from '../../../ui/dialogs';
 import { primeKeyboard } from '../../../ui/keyboard';
@@ -17,7 +17,7 @@ import './pages.css';
 const NO_LISTS: TaskList[] = [];
 const NO_TASKS: TaskItem[] = [];
 
-export function ListPage({ value, onChange }: { value?: ID; onChange(id: ID): void }) {
+export function ListPage({ value, onChange, extra }: { value?: ID; onChange(id: ID): void; /** под плитками (быстрый ввод: «И в карту…») */ extra?: ReactNode }) {
   const lists = useTasks((s) => s.data?.lists ?? NO_LISTS);
   const tasks = useTasks((s) => s.data?.tasks ?? NO_TASKS);
   const counts = useMemo(() => listCounts(tasks), [tasks]);
@@ -50,6 +50,7 @@ export function ListPage({ value, onChange }: { value?: ID; onChange(id: ID): vo
         }}
         addLabel={t('Новый список')}
       />
+      {extra}
     </div>
   );
 }

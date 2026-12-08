@@ -5,7 +5,6 @@ import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pa
 import type { Countdown, TasksData } from '../tasks/model';
 import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
 import { deleteCountdown, ensureTasks, saveCountdown, setPrefs, toggleDone, useTasks } from '../tasks/store';
-import type { NoiseKind } from '../tasks/focusTimer';
 import {
   elapsedMs,
   focusProgress,
@@ -17,9 +16,7 @@ import {
   remainingMs,
   resume,
   setMode,
-  setNoise,
   setTask,
-  setVolume,
   skip,
   start,
   stop,
@@ -30,7 +27,6 @@ import { uid } from '../utils/tree';
 import { toast } from '../store/appStore';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Field } from '../ui/kit/Field';
-import { Slider } from '../ui/kit/Slider';
 import { Stepper } from '../ui/kit/Stepper';
 import { DateField } from '../ui/kit/date/DateField';
 import { FormLabel, SwitchLine } from '../habits/sheetParts';
@@ -38,17 +34,10 @@ import './focus.css';
 import { IconTile } from '../ui/icons';
 import { setFocusTab, useFocusTab } from '../focus/tab';
 import { ExpandButton, FocusSetup, RingPlanet, TimePresets, TimeSteps } from '../focus/TimerParts';
+import { SoundPicker } from '../focus/SoundPicker';
 
 // галактика с её графикой — отдельным файлом, когда откроют вкладку
 const Galaxy = lazy(() => import('../focus/Galaxy'));
-
-const NOISES: { v: NoiseKind; label: string }[] = [
-  { v: 'none', label: t('Нет') },
-  { v: 'white', label: t('Белый шум') },
-  { v: 'pink', label: t('Розовый шум') },
-  { v: 'brown', label: t('Коричневый шум') },
-  { v: 'rain', label: t('Дождь') },
-];
 
 const EMOJIS = ['🎂', '🎉', '❤️', '💍', '✈️', '🏖️', '🎓', '💼', '🏠', '👶', '🎄', '🎁', '⭐', '🏆', '📅', '⏳'];
 const WD_SHORT = [t('Вс'), t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб')];
@@ -132,6 +121,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
   const todaySessions = useMemo(() => data.focus.filter((s) => dayOf(s.start) === today).sort((a, b) => b.start - a.start), [data.focus, today]);
   const todayPomos = todaySessions.filter((s) => s.kind === 'pomo' && !s.broken).length;
   const todayMin = todaySessions.reduce((a, s) => a + s.minutes, 0);
+  const goal = pomo.goal ?? 0;
   const titleOf = (id?: string) => (id ? data.tasks.find((t) => t.id === id)?.title || t('Без названия') : '');
 
   const completeTask = () => {
@@ -251,28 +241,22 @@ function PomodoroTab({ data }: { data: TasksData }) {
           <SpeakerHigh size={17} weight="fill" className="fx-noise-ic" />
           <span className="small bold">{t('Фоновый звук')}</span>
         </div>
-        <div className="fx-chips">
-          {NOISES.map((n) => (
-            <button key={n.v} className={'chip' + (f.noise === n.v ? ' active' : '')} onClick={() => setNoise(n.v)}>
-              {n.label}
-            </button>
-          ))}
-        </div>
-        {f.noise !== 'none' && (
-          <div className="fx-volume">
-            <span className="fx-volume-label">{t('Громкость')}</span>
-            <div className="grow">
-              <Slider label={t('Громкость')} value={Math.round(f.volume * 100)} min={0} max={100} step={5} ticks={21} format={(v) => `${v}%`} onChange={(v) => setVolume(v / 100)} />
-            </div>
-          </div>
-        )}
-        {f.noise !== 'none' && !f.running && <div className="tiny faint">{t('Звук играет, пока идёт таймер')}</div>}
+        <SoundPicker />
       </div>
 
       <div className="fx-today">
         <div className="fx-today-head">
           {t('Сегодня:')} <b>{todayPomos}</b> {tn(todayPomos, 'помодоро', 'помодоро', 'помодоро')} · <b>{durationLabel(todayMin)}</b>
+          {goal > 0 && <span className="fx-goal-of"> {t('из {time}', { time: durationLabel(goal) })}</span>}
         </div>
+        {goal > 0 && (
+          <div className={'fx-goal' + (todayMin >= goal ? ' is-done' : '')}>
+            <div className="fx-goal-bar" role="progressbar" aria-label={t('Цель на день')} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal, todayMin)}>
+              <i style={{ transform: `scaleX(${Math.min(1, todayMin / goal)})` }} />
+            </div>
+            <span className="tiny faint">{todayMin >= goal ? t('Цель на день выполнена 🎉') : t('Осталось {time}', { time: durationLabel(goal - todayMin) })}</span>
+          </div>
+        )}
         {todaySessions.length === 0 ? (
           <div className="faint small fx-today-empty">{t('Сессий фокуса сегодня ещё не было')}</div>
         ) : (
@@ -347,7 +331,7 @@ function TaskPicker({ data, selected, onClose }: { data: TasksData; selected?: s
 function PomoSettings({ data, onClose }: { data: TasksData; onClose: () => void }) {
   const [first] = useState(() => ({ ...data.prefs.pomo }));
   const [p, setP] = useState(first);
-  const dirty = (['work', 'short', 'long', 'longEvery', 'autoNext'] as const).some((k) => p[k] !== first[k]);
+  const dirty = (['work', 'short', 'long', 'longEvery', 'autoNext', 'goal'] as const).some((k) => (p[k] ?? 0) !== (first[k] ?? 0));
   const min = (v: number) => t('{n} мин', { n: v });
   const num = (k: 'work' | 'short' | 'long' | 'longEvery', label: string, lo: number, hi: number, step: number, format?: (v: number) => string) => (
     <div className="fx-set-row">
@@ -363,6 +347,7 @@ function PomoSettings({ data, onClose }: { data: TasksData; onClose: () => void 
         long: Math.max(1, p.long),
         longEvery: Math.max(1, p.longEvery),
         autoNext: p.autoNext,
+        ...(p.goal ? { goal: p.goal } : {}),
       },
     });
     onClose();
@@ -373,6 +358,18 @@ function PomoSettings({ data, onClose }: { data: TasksData; onClose: () => void 
       {num('short', t('Короткий перерыв'), 1, 60, 1, min)}
       {num('long', t('Длинный перерыв'), 5, 90, 5, min)}
       {num('longEvery', t('Длинный перерыв каждые'), 2, 12, 1, (v) => t('{n} помодоро', { n: v }))}
+      <div className="fx-set-row">
+        <span className="fx-set-label">{t('Цель на день')}</span>
+        <Stepper
+          label={t('Цель на день')}
+          value={p.goal ?? 0}
+          min={0}
+          max={600}
+          step={15}
+          format={(v) => (v ? durationLabel(v) : t('Без цели'))}
+          onChange={(v) => setP((x) => ({ ...x, goal: v }))}
+        />
+      </div>
       <SwitchLine label={t('Автоматически начинать следующий этап')} checked={p.autoNext} onChange={(v) => setP((x) => ({ ...x, autoNext: v }))} />
       <p className="fx-set-note">{t('Новые длительности применятся со следующего запуска таймера.')}</p>
     </Sheet>

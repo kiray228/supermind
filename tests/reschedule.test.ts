@@ -198,7 +198,7 @@ describe('повторяющиеся задачи', () => {
     assert.deepEqual(r.tasks.map(bare), [bare({ ...x, date: TODAY })]);
   });
 
-  test('копию или серию изменили — отмена оставляет обе; отметки времени и черновик ИИ не в счёт', () => {
+  test('копию или серию изменили — отмена оставляет обе; отметки времени не в счёт', () => {
     const x = mk({ checklist: ck, repeat: { freq: 'daily', interval: 3 } });
     const r = move([x], TODAY);
     const [copy, series] = r.tasks;
@@ -208,11 +208,11 @@ describe('повторяющиеся задачи', () => {
     assert.equal(undoMove(moved, r.undo).kept, 1);
     assert.equal(undoMove([series], r.undo).kept, 1, 'копию удалили — серия не откатывается');
     const stamped = [
-      { ...copy, updatedAt: 999, aiNoteId: 'note', cal: { id: 'e', sig: 's' }, checklist: copy.checklist.map((c) => ({ ...c, updatedAt: 999 })) },
+      { ...copy, updatedAt: 999, cal: { id: 'e', sig: 's' }, checklist: copy.checklist.map((c) => ({ ...c, updatedAt: 999 })) },
       { ...series, updatedAt: 999, checklist: series.checklist.map((c) => ({ ...c, updatedAt: 999 })) },
     ];
     const u = undoMove(stamped, r.undo);
-    assert.deepEqual(u.tasks.map(bare), [{ ...bare(x), aiNoteId: 'note' }]);
+    assert.deepEqual(u.tasks.map(bare), [bare(x)]);
   });
 });
 

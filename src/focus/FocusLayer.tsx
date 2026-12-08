@@ -22,7 +22,6 @@ import {
   start,
   startAnother,
   stop,
-  toggleNoise,
   useFocus,
   type FocusResult,
 } from '../tasks/focusTimer';
@@ -38,6 +37,7 @@ import { buildGalaxy, newlyUnlocked, planetName, planetType, rng, stageLabel, to
 import { paintDust, paintStars } from './render';
 import { GRACE_MS } from './strict';
 import { setFocusTab, type FocusTab } from './tab';
+import { SoundPicker } from './SoundPicker';
 import './layer.css';
 
 const PHRASES = [
@@ -175,6 +175,7 @@ function Session() {
   const size = useSyncExternalStore(onResize, stageSize);
   const pinned = useGuard((s) => s.pinned);
   const [confirm, setConfirm] = useState(false);
+  const [soundOpen, setSoundOpen] = useState(false);
   const strict = isStrictWork(f);
   const watch = f.mode === 'stopwatch';
   const now = Math.max(f.now, Date.now());
@@ -223,10 +224,27 @@ function Session() {
             <CaretDown size={22} weight="bold" />
           </button>
         )}
-        <button className={'foz-icon' + (sound ? ' on' : '')} onClick={toggleNoise} aria-pressed={sound} aria-label={t('Фоновый звук')} title={t('Фоновый звук')}>
+        <button
+          className={'foz-icon' + (sound ? ' on' : '')}
+          onClick={() => setSoundOpen((o) => !o)}
+          aria-expanded={soundOpen}
+          aria-label={t('Фоновый звук')}
+          title={t('Фоновый звук')}
+        >
           {sound ? <SpeakerHigh size={21} weight="fill" /> : <SpeakerSlash size={21} weight="fill" />}
         </button>
       </div>
+      {soundOpen && (
+        <div className="foz-sound" role="dialog" aria-label={t('Фоновый звук')}>
+          <div className="foz-sound-head">
+            <span>{t('Фоновый звук')}</span>
+            <button className="foz-icon foz-sound-x" onClick={() => setSoundOpen(false)} aria-label={t('Закрыть')} title={t('Закрыть')}>
+              <X size={18} weight="bold" />
+            </button>
+          </div>
+          <SoundPicker compact />
+        </div>
+      )}
 
       <div className={'foz-stage' + (f.running ? '' : ' is-paused')} style={{ width: size, height: size, '--dust': Math.max(0, 1 - p * 1.5) } as CSSProperties}>
         {p < 0.67 && <Dust size={size} seed={begun % 1e9} color={planetType(type)!.color} half="back" />}

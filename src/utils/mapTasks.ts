@@ -49,44 +49,55 @@ export function collectMapTasks(docs: MindDoc[]): MapTask[] {
 // Очередь записей по документу, чтобы быстрые последовательные изменения не перетирали друг друга
 const queues: Record<string, Promise<void>> = {};
 
-/** Изменить задачу темы прямо в сохранённом документе */
-export function updateMapTask(docId: ID, topicId: ID, patch: Partial<TaskInfo>): Promise<void> {
+/**
+ * Изменить сохранённую карту: открыта в редакторе (и тема на одном из её листов) — через редактор,
+ * иначе прямо в хранилище. fn вернула false — менять нечего (тему не нашли).
+ */
+export function editMapDoc(docId: ID, has: (d: MindDoc) => boolean, fn: (d: MindDoc) => boolean | void): Promise<void> {
   const prev = queues[docId] ?? Promise.resolve();
-  const viaEditor = import('../store/docStore').then(({ useDoc }) => {
-    const st = useDoc.getState();
-    if (st.doc?.id !== docId) return false;
-    // тема может быть и на неактивном листе: запись мимо редактора он потом перетёр бы своим сохранением
-    if (!st.doc.sheets.some((sh) => findInSheet(sh, topicId))) return false;
-    st.mutateDoc((d) => {
-      for (const sh of d.sheets) {
-        const f = findInSheet(sh, topicId);
-        if (f) {
-          f.topic.task = { status: 'todo', ...f.topic.task, ...patch };
-          return;
-        }
-      }
-    });
-    return true;
-  });
   const next = prev
     .catch(() => undefined)
     .then(async () => {
-      // карта открыта в редакторе — изменение уже внесено через него
-      if (await viaEditor.catch(() => false)) return;
-      const raw = await loadDoc(docId);
-      if (!raw || 'locked' in raw) return;
-      const doc = raw;
-      for (const sheet of doc.sheets) {
-        const f = findInSheet(sheet, topicId);
-        if (!f) continue;
-        f.topic.task = { status: 'todo', ...f.topic.task, ...patch };
-        doc.updatedAt = Date.now();
-        await saveDoc(doc);
+      const { useDoc } = await import('../store/docStore');
+      const st = useDoc.getState();
+      // тема может быть и на неактивном листе: запись мимо редактора он потом перетёр бы своим сохранением
+      if (st.doc?.id === docId && has(st.doc)) {
+        st.mutateDoc((d) => void fn(d));
         return;
       }
+      const raw = await loadDoc(docId);
+      if (!raw || 'locked' in raw) return;
+      if (fn(raw) === false) return;
+      raw.updatedAt = Date.now();
+      await saveDoc(raw);
     });
   queues[docId] = next;
   return next;
+}
+
+const hasTopic = (topicId: ID) => (d: MindDoc) => d.sheets.some((sh) => findInSheet(sh, topicId));
+
+/** Изменить тему карты (текст и/или задачу) прямо в сохранённом документе */
+export function updateMapTopic(docId: ID, topicId: ID, patch: { text?: string; task?: Partial<TaskInfo> }): Promise<void> {
+  return editMapDoc(docId, hasTopic(topicId), (d) => {
+    for (const sh of d.sheets) {
+      const f = findInSheet(sh, topicId);
+      if (!f) continue;
+      if (patch.text !== undefined) f.topic.text = patch.text;
+      if (patch.task) {
+        const task: TaskInfo = { status: 'todo', ...f.topic.task, ...patch.task };
+        for (const k of Object.keys(task) as (keyof TaskInfo)[]) if (task[k] === undefined) delete task[k];
+        f.topic.task = task;
+      }
+      return true;
+    }
+    return false;
+  });
+}
+
+/** Изменить задачу темы прямо в сохранённом документе */
+export function updateMapTask(docId: ID, topicId: ID, patch: Partial<TaskInfo>): Promise<void> {
+  return updateMapTopic(docId, topicId, { task: patch });
 }
 
 // ---------- Локальные даты (YYYY-MM-DD без перехода в UTC) ----------
