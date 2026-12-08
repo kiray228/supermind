@@ -51,10 +51,16 @@ jobs:
       - name: Снимки
         env:
           SIM_KIND: ${{ matrix.device }}
-        run: bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app out
+        run: |
+          # непрерывные кадры (снимки самопроверки на медленном iPad отстают от экранов)
+          mkdir -p out/frames
+          ( while true; do xcrun simctl io booted screenshot "out/frames/f-$(date +%s).png" >/dev/null 2>&1; sleep 1.5; done ) &
+          LOOP=$!
+          bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app out
+          kill $LOOP 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots-${{ matrix.device }}-${{ matrix.variant }}
-          path: out/shots
+          path: out
           retention-days: 7
