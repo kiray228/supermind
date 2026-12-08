@@ -30,6 +30,7 @@ import type { MapTask } from '../utils/mapTasks';
 import { openDoc } from '../actions';
 import { toast } from '../store/appStore';
 import { activeHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
+import { noteHabitDone } from '../habits/store';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers } from '../habits/freezeActions';
@@ -296,9 +297,12 @@ export default function Planner() {
       return next;
     });
     if (date === today) syncSoon(1500);
-    if (nowDone) hapticSuccess();
     // все привычки дня выполнены — маленький праздник
     const after = dataRef.current!;
+    if (nowDone) {
+      hapticSuccess();
+      noteHabitDone(after.days, h, date);
+    }
     const allNow = dueHabits.length > 0 && dueHabits.every((x) => doneOn(after.days, x, date));
     const allBefore = dueHabits.every((x) => doneOn(before.days, x, date));
     if (nowDone && allNow && !allBefore) toast(t('🎉 Все привычки на сегодня выполнены!'));

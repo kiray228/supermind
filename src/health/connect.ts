@@ -138,8 +138,8 @@ async function applyAutoMarks(state: HealthDay, today: string) {
     seen.add(key);
     const cur = await loadPlanner();
     if (!dueOn(cur.days ?? {}, h, d) || doneOn(cur.days ?? {}, h, d)) continue;
-    if (isCounter(h)) await bumpHabitOn(h, d, targetOf(h) - countOn(cur.days?.[d], h));
-    else await toggleHabitOn(h, d);
+    if (isCounter(h)) await bumpHabitOn(h, d, targetOf(h) - countOn(cur.days?.[d], h), { auto: true });
+    else await toggleHabitOn(h, d, { auto: true });
     changed = true;
   }
   // помним последние 60 отметок

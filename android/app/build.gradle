@@ -56,6 +56,8 @@ dependencies {
     implementation "androidx.biometric:biometric:1.1.0"
     // обновление из Google Play (StoreUpdatePlugin)
     implementation "com.google.android.play:app-update:2.1.0"
+    // системное окно оценки в Google Play (StoreReviewPlugin)
+    implementation "com.google.android.play:review:2.0.2"
     // вход через Google и Apple: страница провайдера во вкладке поверх приложения (Custom Tab)
     implementation "androidx.browser:browser:1.8.0"
     implementation project(':capacitor-android')

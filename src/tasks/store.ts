@@ -6,6 +6,7 @@ import { uid } from '../utils/tree';
 import { addDaysYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
+import { rateTaskDone } from '../native/rateApp';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
 import type { QuickPreset } from './quickResolve';
 import {
@@ -353,7 +354,11 @@ function completeNow(t: TaskItem, at: number) {
   };
   toast(next ? MSG.doneNext(next) : MSG.done(), undo);
   if (t.source && !next) void updateMapTask(t.source.docId, t.source.topicId, { status: 'done', progress: 100 }).catch(() => {});
+  rateTaskDone(at, () => logged(id, at));
 }
+
+/** Запись о выполнении ещё в журнале (не отменили) */
+const logged = (id: ID, at: number) => !!useTasks.getState().data?.log.some((l) => l.taskId === id && l.at === at);
 
 /**
  * Выполнить конкретный повтор (из уведомления или виджета; at — когда отметили). false — если этот повтор уже выполнен.
@@ -372,6 +377,7 @@ export function completeOccurrence(id: ID, date?: string, at = Date.now()): bool
       x.updatedAt = Date.now();
     });
     toast(MSG.doneOccurrence(date), { label: MSG.undo(), run: () => restoreSnapshot(id, snap) });
+    rateTaskDone(at, () => logged(id, at));
     return true;
   }
   completeNow(t, at);
