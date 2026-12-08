@@ -61,7 +61,10 @@ jobs:
         if: success() || failure()
         env:
           SIM_KIND: iPad
-        run: bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out-ipad
+        # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
+        run: |
+          xcrun simctl shutdown all || true
+          bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out-ipad
       - name: Отчёт (iPad)
         if: success() || failure()
         run: node scripts/selftest-report.mjs ios selftest-out-ipad iPad

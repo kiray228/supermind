@@ -440,7 +440,8 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
   .ed-modes { display: none !important; }
   .ed-mode-compact { display: inline-flex !important; }
 }
-@container edtop (max-width: 440px) {
+/* 530, а не меньше: на iPad кнопки 44 px — при 474 px панели без этого не хватало 20 px (самопроверка на iPad) */
+@container edtop (max-width: 530px) {
   .ed-top .icon-btn.hide-xs { display: none; }
 }
 .tb-btn.danger:not(:disabled) { color: var(--danger, #ff3b30); }
