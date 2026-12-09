@@ -9,6 +9,7 @@ import { addTask, ensureTasks, getTask, openTask, toggleDone, useTasks } from '.
 import { addTransaction, deleteTransaction, ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
 import { savingsInfo, setSavingsSource } from './savings';
+import { rateGoalDone } from '../native/rateApp';
 import {
   AREA_COLORS,
   fmtNum,
@@ -261,6 +262,7 @@ export function setGoalStatus(id: string, status: GoalStatus) {
   if (status === 'done') {
     useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now() } });
     toast(t('Цель достигнута! Поздравляем 🎉'), { label: t('Отменить'), run: () => setGoalStatus(id, prev) });
+    rateGoalDone(() => getGoal(id)?.status === 'done');
   } else if (status === 'paused') toast(t('Цель отложена'));
   else if (status === 'archived') toast(t('Цель перенесена в архив'));
 }

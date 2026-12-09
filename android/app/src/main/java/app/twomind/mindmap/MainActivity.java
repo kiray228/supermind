@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SmSpeechPlugin.class);
         registerPlugin(FocusGuardPlugin.class);
         registerPlugin(StoreUpdatePlugin.class);
+        registerPlugin(StoreReviewPlugin.class);
         CrashLog.install(this);
         restored = savedInstanceState != null;
         // от края до края и на Android 14 и старше — как в Android 15+ (рекомендация Google Play):

@@ -21,7 +21,7 @@ async function applyHabit(id: string, date: string, n: number) {
   const p = await loadPlanner();
   const h = p.habits?.find((x) => x.id === id);
   const delta = h ? Math.max(0, n) - countOn(p.days?.[date], h) : 0;
-  if (h && delta) await bumpHabitOn(h, date, delta);
+  if (h && delta) await bumpHabitOn(h, date, delta, { auto: true });
 }
 
 /** Выполнено в виджете; после «На сегодня» у серии повтор этого дня — уже отдельная задача */

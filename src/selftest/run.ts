@@ -81,8 +81,8 @@ async function shot(name: string) {
 /** Плагины, без которых функции не работают (у каждой платформы свои) */
 function expectedPlugins(): string[] {
   const common = ['App', 'Filesystem', 'LocalNotifications', 'Share', 'SplashScreen', 'SystemBars', 'SpeechRecognition', 'TextToSpeech', 'Health'];
-  if (Capacitor.getPlatform() === 'android') return [...common, 'SmAlarm', 'SmCalendar', 'WidgetBridge', 'FocusGuard', 'StoreUpdate'];
-  return [...common, 'FocusGuard'];
+  if (Capacitor.getPlatform() === 'android') return [...common, 'SmAlarm', 'SmCalendar', 'WidgetBridge', 'FocusGuard', 'StoreUpdate', 'StoreReview'];
+  return [...common, 'FocusGuard', 'StoreReview'];
 }
 
 async function screens(docId: string) {

@@ -65,6 +65,7 @@ import {
   historyDays,
 } from '../habits/model';
 import type { Streak } from '../habits/model';
+import { noteHabitDone } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
@@ -377,6 +378,7 @@ export default function Habits() {
       setBurst(h.id);
       burstTimer.current = setTimeout(() => setBurst(null), 750);
       const after = ref.current!;
+      noteHabitDone(after.days, h, date);
       const list = habits.filter((x) => isDue(after.days, x, date));
       const allNow = list.length > 0 && list.every((x) => doneOn(after.days, x, date));
       const allBefore = list.every((x) => doneOn(before.days, x, date));
