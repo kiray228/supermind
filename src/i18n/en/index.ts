@@ -23,6 +23,12 @@ import w3Cal from './w3-cal.ts';
 import w3Rest from './w3-rest.ts';
 import w3Finance from './w3-finance.ts';
 import w3Hgf from './w3-hgf.ts';
+import w4Day from './w4-day.ts';
+import w4News from './w4-news.ts';
+import w4Money from './w4-money.ts';
+import w4Focus from './w4-focus.ts';
+import w4Journal from './w4-journal.ts';
+import w4Habits from './w4-habits.ts';
 
-const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf };
+const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits };
 export default en;

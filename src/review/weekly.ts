@@ -2,7 +2,7 @@
  * Итоги недели (пн–вс): чистый подсчёт по локальным данным — задачи, привычки, фокус,
  * настроение, деньги, опыт — и несколько простых наблюдений. Работает офлайн, без ИИ.
  */
-import type { Habit, PlannerData } from '../types';
+import type { Habit, PlannerData, WeekGoal } from '../types';
 import { isEn, isKk, isRu, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import type { TasksData } from '../tasks/model';
@@ -10,6 +10,7 @@ import type { FinanceData } from '../finance/model';
 import { summarize } from '../finance/model';
 import { activeHabits, currentStreak, doneOn, freqOf, frozenOn, mondayOf, perWeekOf, scheduledOn, streakText, weekCount, weekGoal } from '../habits/model';
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
+import { weekPlanOf } from '../ritual/model';
 
 type Days = PlannerData['days'];
 
@@ -129,12 +130,14 @@ export interface WeeklyStats {
   prevXp: number;
   bestDay: WeekDay | null;
   insights: string[];
+  /** план недели: главные результаты, заданные в начале недели */
+  plan: WeekGoal[];
 }
 
 const dayOf = (ms: number) => toYmd(new Date(ms));
 
 /** Выполненные задачи по дням: журнал выполнений + выполненные без записи в журнале */
-function tasksPerDay(t: TasksData | null): Map<string, number> {
+export function tasksPerDay(t: TasksData | null): Map<string, number> {
   const per = new Map<string, number>();
   if (!t) return per;
   const logged = new Set<string>();
@@ -152,7 +155,7 @@ function tasksPerDay(t: TasksData | null): Map<string, number> {
   return per;
 }
 
-function focusPerDay(t: TasksData | null): Map<string, number> {
+export function focusPerDay(t: TasksData | null): Map<string, number> {
   const per = new Map<string, number>();
   for (const s of t?.focus ?? []) {
     if (!(s.minutes > 0)) continue;
@@ -366,6 +369,7 @@ export function computeWeek(src: WeekInputs, monday: string, now = new Date()): 
     prevXp: sumRange(src.dayXp, prevMon, prevSun),
     bestDay,
     insights: insights.slice(0, 3),
+    plan: weekPlanOf(pDays, monday),
   };
 }
 
@@ -388,6 +392,7 @@ export interface ReviewAnswers {
 /** Короткая сводка цифрами (для дневника и карты) */
 export function statLines(s: WeeklyStats, money: (v: number) => string): string[] {
   const out = [t('Задач выполнено: {n}', { n: s.tasksDone })];
+  if (s.plan.length) out.push(t('План недели: {done} из {total}', { done: s.plan.filter((g) => g.done).length, total: s.plan.length }));
   if (s.habitRate != null) out.push(t('Привычки: {n}% ({done} из {total})', { n: Math.round(s.habitRate * 100), done: s.habitDone, total: s.habitExpected }));
   if (s.bestStreak) out.push(t('Лучшая серия: {name} — {text}', { name: `${s.bestStreak.icon ? s.bestStreak.icon + ' ' : ''}${s.bestStreak.name}`, text: s.bestStreak.text }));
   if (s.focusMin > 0) out.push(t('Фокус: {time}', { time: minutesLabel(s.focusMin) }));
@@ -401,6 +406,7 @@ export function statLines(s: WeeklyStats, money: (v: number) => string): string[
 /** Запись в дневник воскресенья */
 export function journalText(s: WeeklyStats, a: ReviewAnswers, money: (v: number) => string): string {
   const parts = [t('🗓 Итоги недели {label}', { label: s.label }), statLines(s, money).join(' · ')];
+  if (s.plan.length) parts.push(`${t('План недели')}:\n${s.plan.map((g) => `${g.done ? '✓' : '—'} ${g.text}`).join('\n')}`);
   const block = (title: string, text: string) => {
     const ls = lines(text);
     if (ls.length) parts.push(`${title}:\n${ls.map((l) => `— ${l}`).join('\n')}`);
@@ -418,6 +424,7 @@ export function reviewMarkdown(s: WeeklyStats, a: ReviewAnswers, money: (v: numb
   return [
     `# ${t('Неделя {label}', { label: s.label })}`,
     sec(t('Итоги'), statLines(s, money)),
+    ...(s.plan.length ? [[`- ${t('План недели')}`, ...s.plan.map((g) => `  - [${g.done ? 'x' : ' '}] ${esc(g.text)}`)].join('\n')] : []),
     sec(t('Получилось'), lines(a.good)),
     sec(t('Мешало'), lines(a.bad)),
     sec(t('Планы'), lines(a.next), true),

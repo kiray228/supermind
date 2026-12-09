@@ -8,11 +8,12 @@ import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn } from '../i18n/index';
-import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type TaskItem } from './model';
+import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { buildIcs, taskDescription, toRRule, utcStamp } from './ics';
 import { primeAlarmAudio, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
 import { completeOccurrence, getTask, openTask, tasksData, useTasks } from './store';
 import * as hm from '../habits/model';
+import { quitStats, slipOn } from '../habits/quit';
 
 // тексты, нужные внутри функций, где `t` — это задача
 const MSG = {
@@ -84,6 +85,8 @@ export interface InAppReminder {
   saver?: boolean;
   /** вечернее «Записать траты?» — кнопка «+ трата» */
   spend?: boolean;
+  /** «Время фокуса» по расписанию: длительность, минут — кнопка «Начать» */
+  focus?: string;
   /** срок цели — «Открыть» ведёт в цель */
   goalId?: string;
   /** уведомление «второго мозга» прошлых версий (вопрос дня, карточка) — только «Открыть» */
@@ -332,8 +335,29 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
       }
     }
   }
+  // «бросить»: поддержка раз в день, если включена («Держитесь: 12 дней без»); в день срыва её нет
+  if (p?.habits?.length) {
+    const pdays = p.days ?? {};
+    for (const h of hm.activeQuitHabits(p.habits)) {
+      if (!h.remind) continue;
+      for (let i = 0; i <= HORIZON_DAYS; i++) {
+        const day = addDaysYmd(toYmd(new Date(fromMs)), i);
+        const at = fromYmd(day).getTime() + minutesOf(h.remind) * 60000;
+        if (at < fromMs || at > toMs || slipOn(pdays[day], h)) continue;
+        const n = quitStats(pdays, h, day).days;
+        out.push({
+          id: hash(`quit|${h.id}|${day}`),
+          at,
+          title: `${h.icon ?? '🚫'} ${h.name}`,
+          body: n > 0 ? t('Держитесь: {n} {days} без', { n, days: tn(n, 'день', 'дня', 'дней') }) : t('Каждый день без срыва — победа. Держитесь!'),
+          extra: { date: day, sm: 1 },
+        });
+      }
+    }
+  }
   await planStreakSaver(d.prefs.streakSaver, p, fromMs, toMs, out);
   await planSpendReminder(d.prefs.spendReminder, fin?.transactions, fromMs, toMs, out);
+  await planFocusSchedule(d.prefs.focusSchedule, fromMs, toMs, out);
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -421,6 +445,31 @@ export async function planSpendReminder(pref: string | undefined, txs: TxLite[] 
   }
 }
 
+/**
+ * «Время фокуса · N мин» по расписанию (настройка в «Фокусе»): кнопка «Начать» открывает приложение и запускает таймер.
+ * Если таймер уже идёт, напоминать не надо (в вебе проверка — в момент срабатывания; телефону расписание отдаём заранее).
+ */
+export async function planFocusSchedule(slots: FocusSlot[] | undefined, fromMs: number, toMs: number, out: Planned[]) {
+  if (!slots?.length) return;
+  const { planFocusSlots } = await import('../focus/focusStats');
+  const list = planFocusSlots(slots, fromMs, toMs);
+  if (!list.length) return;
+  const { useFocus, isFocusActive } = await import('./focusTimer');
+  // таймер идёт прямо сейчас — напоминание, которое выпадает на ближайшие минуты (в вебе: «сейчас»), пропускаем
+  const busy = isFocusActive(useFocus.getState());
+  for (const r of list) {
+    if (busy && r.at <= Date.now() + 60000) continue;
+    out.push({
+      id: hash(`focus|${r.slotId}|${r.day}`),
+      at: r.at,
+      title: t('Время фокуса · {n} мин', { n: r.minutes }),
+      body: t('Откройте таймер и начните — планета вырастет сама'),
+      // btn — подпись кнопки для веб-уведомления (sw.js не знает переводов)
+      extra: { focus: r.minutes, btn: t('Начать'), date: r.day, sm: 1 },
+    });
+  }
+}
+
 /** Текст утреннего уведомления на день */
 export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string): { title: string; body: string } {
   const active = tasks.filter((t) => isActive(t) && t.date);
@@ -472,6 +521,8 @@ function setupNative(): Promise<void> {
         { id: 'sm-habit', actions: [{ id: 'habit-done', title: t('✓ Отметить') }] },
         // открывает приложение сразу на окне новой траты
         { id: 'sm-spend', actions: [{ id: 'spend', title: t('+ трата'), foreground: true }] },
+        // открывает приложение на «Фокусе» и сразу запускает таймер
+        { id: 'sm-focus', actions: [{ id: 'fstart', title: t('Начать'), foreground: true }] },
       ],
     }).catch(() => {});
     await LN.addListener('localNotificationActionPerformed', (e) => {
@@ -483,10 +534,31 @@ function setupNative(): Promise<void> {
 }
 
 /** Действие из уведомления: выполнено / отложить / открыть */
+
+/**
+ * Утренний брифинг: с ритуалом дня — «Сегодня» и лист «Спланировать день» (утром, пока не пройден),
+ * без ритуала — Ассистент, как раньше.
+ */
+function openBriefing() {
+  const prefs = useTasks.getState().data?.prefs;
+  if (prefs?.ritual === false) return useApp.getState().go('assistant');
+  useApp.getState().go('today');
+  if (new Date().getHours() < 12) void import('../ritual/open').then((m) => m.requestRitual('am'));
+}
+
 async function handleAction(action: string, ex: Record<string, string>) {
   // «Записать траты?» — нажатие или «+ трата»: окно новой траты
   if (ex.spend) {
     if (action !== 'dismiss') void import('../ui/createActions').then((m) => setTimeout(() => void m.createThing('expense'), 300));
+    return;
+  }
+  // «Время фокуса»: «Начать» запускает таймер нужной длины, нажатие на сам текст — только открывает «Фокус»
+  if (ex.focus) {
+    if (action === 'dismiss') return;
+    const [{ setFocusTab }, { startScheduled }] = await Promise.all([import('../focus/tab'), import('./focusTimer')]);
+    setFocusTab('pomo');
+    useApp.getState().go('focus');
+    if (action === 'fstart') startScheduled(Number(ex.focus) || 25);
     return;
   }
   // уведомление «второго мозга» из прошлых версий (вопрос дня, карточка) — просто открыть заметки
@@ -534,7 +606,7 @@ async function handleAction(action: string, ex: Record<string, string>) {
     return;
   }
   if (ex.briefing) {
-    useApp.getState().go('assistant');
+    openBriefing();
     return;
   }
   // новое обращение в поддержку (push владельцу) — «Входящие»
@@ -668,7 +740,7 @@ async function syncNative() {
         schedule: { at: new Date(w.at), allowWhileIdle: true },
         isExactNotification: exact,
         channelId: 'sm-reminders',
-        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
+        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),
@@ -754,11 +826,11 @@ function saveWebSnoozes() {
 }
 
 async function showWeb(title: string, body: string, data: Record<string, string>) {
-  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : 'brief')}|${data.date ?? ''}|${Date.now()}`;
+  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}|${Date.now()}`;
   const alarm = data.alarm === '1';
   // будильник — и когда окно свёрнуто: звенит, пока не выключат
   if (document.visibilityState === 'visible' || alarm) {
-    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), date: data.date || undefined, title, body }] }));
+    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), date: data.date || undefined, title, body }] }));
     if (alarm) ringWeb();
     else playChime();
   }
@@ -767,7 +839,7 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   if (pushActive()) return;
   const opts: NotificationOptions & { actions?: { action: string; title: string }[]; requireInteraction?: boolean } = {
     body,
-    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : 'brief')}|${data.date ?? ''}`,
+    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}`,
     icon: './icon-192.png',
     badge: './icon-192.png',
     data,
@@ -780,7 +852,9 @@ async function showWeb(title: string, body: string, data: Record<string, string>
         ]
       : data.spend
         ? [{ action: 'spend', title: t('+ трата') }]
-        : [],
+        : data.focus
+          ? [{ action: 'fstart', title: t('Начать') }]
+          : [],
   };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -1104,12 +1178,19 @@ export function reminderAction(r: InAppReminder, action: 'done' | 'snooze' | 'op
     if (action === 'open') void handleAction('spend', { spend: '1' });
     return;
   }
+  if (r.focus) {
+    if (action === 'open') void handleAction('fstart', { focus: r.focus });
+    return;
+  }
   if (r.goalId) {
     if (action === 'open') void handleAction('open', { goalId: r.goalId });
     return;
   }
   if (r.payId || r.briefing) {
-    if (action === 'open') useApp.getState().go(r.payId ? 'finance' : 'assistant');
+    if (action === 'open') {
+      if (r.payId) useApp.getState().go('finance');
+      else openBriefing();
+    }
     return;
   }
   if (r.saver && (!r.habitId || action === 'open')) {

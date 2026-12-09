@@ -38,6 +38,7 @@ import { paintDust, paintStars } from './render';
 import { GRACE_MS } from './strict';
 import { setFocusTab, type FocusTab } from './tab';
 import { SoundPicker } from './SoundPicker';
+import { BreathButton } from './Breath';
 import './layer.css';
 
 const PHRASES = [
@@ -263,6 +264,7 @@ function Session() {
           </div>
         )}
         <TaskCard id={f.taskId} />
+        {!watch && f.phase !== 'work' && <BreathButton className="foz-btn fi-br-lay" />}
         <div className="foz-phrase">{saved ? <b role="status">{t('Вы вернулись вовремя — планета цела')}</b> : <Phrase at={now - begun} />}</div>
       </div>
 
@@ -501,6 +503,7 @@ function Done({ r }: { r: FocusResult }) {
               {t('Ещё сессия')}
             </button>
           )}
+          {canBreak && <BreathButton className="foz-btn" />}
           <button className="foz-btn" onClick={() => void openFocus('galaxy')}>
             <Planet size={18} weight="fill" /> {t('В галактику')}
           </button>

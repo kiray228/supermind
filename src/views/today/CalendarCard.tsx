@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus } from '@phosphor-icons/react';
+import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus, WarningCircle } from '@phosphor-icons/react';
 import { useApp } from '../../store/appStore';
 import { openQuickAdd, openTask, useTasks } from '../../tasks/store';
 import { Tick, useTaskActions } from '../../tasks/ui/TaskRow';
@@ -18,6 +18,9 @@ import { t } from '../../i18n/index';
 import { activate, openCalendarAt } from '../Calendar';
 import type { Item } from '../Calendar';
 import { OverdueSheet } from './OverdueSheet';
+import { DayUnloadSheet } from './UnloadSheet';
+import { clockLabel, dayLoad, isOverloaded } from '../../ritual/load';
+import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
 import { openTasksSmart } from '../tasksNav';
 import { datelessActive, dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
@@ -115,6 +118,8 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   const [pick, setPick] = useState<string | null>(null);
   const [month, setMonth] = useState(loadMonth);
   const [sorting, setSorting] = useState(false);
+  const [unload, setUnload] = useState(false);
+  const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
   const [now, setNow] = useState(() => Date.now());
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const sel = pick ?? today;
@@ -147,6 +152,9 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   const { timed, untimed, nowAt } = useMemo(() => splitDay(dayLines, nowMin), [dayLines, nowMin]);
   // «сделано из всего» — только дела: встречи телефона и сроки целей здесь не отметить
   const { total, done } = useMemo(() => dayProgress(by[sel]), [by, sel]);
+  // перегрузка: хватит ли времени до конца дня (прошедшие дни не считаем)
+  const load = useMemo(() => (sel >= today ? dayLoad(by[sel] ?? [], nowMin, dayEnd) : null), [by, sel, today, nowMin, dayEnd]);
+  const heavy = !!load && isOverloaded(load);
 
   const setMonthOpen = (v: boolean) => {
     setMonth(v);
@@ -257,6 +265,19 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
         </button>
       </div>
 
+      {heavy && load && (
+        <div className="td-load" role="status">
+          <WarningCircle size={18} weight="fill" aria-hidden="true" />
+          <span className="grow">
+            {isToday
+              ? t('Дел на {planned}, а до {end} осталось {free}', { planned: durationLabel(load.planned), end: clockLabel(load.end), free: durationLabel(load.free) })
+              : t('Дел на {planned}, а в дне — {free}', { planned: durationLabel(load.planned), free: durationLabel(load.free) })}
+          </span>
+          <button className="td-link" onClick={() => setUnload(true)}>
+            {t('Разгрузить…')}
+          </button>
+        </div>
+      )}
       {late.length > 0 && (
         <div className="td-group" data-lm="">
           <div className="td-late-h">
@@ -321,6 +342,7 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
         </button>
       </div>
       {sorting && <OverdueSheet tasks={late} onClose={() => setSorting(false)} />}
+      {unload && load && <DayUnloadSheet day={sel} items={by[sel] ?? []} load={load} nowMin={nowMin} onClose={() => setUnload(false)} />}
       <ListMotion root={around} turn={`${sel} ${month}`} />
     </section>
   );

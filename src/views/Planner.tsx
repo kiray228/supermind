@@ -29,13 +29,18 @@ import { useToday } from '../ui/useToday';
 import type { MapTask } from '../utils/mapTasks';
 import { openDoc } from '../actions';
 import { toast } from '../store/appStore';
-import { activeHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
+import { activeHabits, activeQuitHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
 import { noteHabitDone } from '../habits/store';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
+import { slipFlow } from '../habits/quitActions';
+import { canMarkDay, toggleHeatDay } from '../habits/quit';
 import { FreezeSheet } from '../habits/freeze';
 import { freezeHandlers } from '../habits/freezeActions';
 import { hapticSuccess } from '../ui/haptics';
 import { Sheet } from '../ui/sheet/Sheet';
+import { PromptChips } from '../journal/PromptChips';
+import { focusAt } from '../journal/focus';
+import type { Inserted } from '../journal/prompts';
 import './views.css';
 import './plannerSheet.css';
 
@@ -278,6 +283,8 @@ export default function Planner() {
 
   // ----- привычки -----
   const habits = activeHabits(data.habits);
+  /** привычки «бросить» — отдельная группа «Бросаю», в «X из Y» не входят */
+  const quitHabits = activeQuitHabits(data.habits);
   const dueHabits = habits.filter((h) => dueOn(data.days, h, date));
   const dueIds = new Set(dueHabits.map((h) => h.id));
   const habitsDoneToday = dueHabits.filter((h) => doneOn(data.days, h, date)).length;
@@ -309,8 +316,8 @@ export default function Planner() {
   };
   /** отметка дня из карточки привычки (тепловая карта) */
   const toggleHabitDay = (h: Habit, ymd: string) => {
-    if (ymd > today) return;
-    updateDay(ymd, (d) => withDone(d, h, !doneOn({ [ymd]: d }, h, ymd)));
+    if (!canMarkDay(h, ymd, today)) return;
+    updateDay(ymd, (d) => toggleHeatDay(d, h, ymd));
     if (ymd === today) syncSoon(1500);
   };
   const saveHabit = (h: Habit) => {
@@ -342,7 +349,7 @@ export default function Planner() {
     const touched: Record<string, PlannerDay> = {};
     const days = { ...p.days };
     for (const [k, d] of Object.entries(p.days)) {
-      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
+      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && !d.slips?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
       touched[k] = d;
       days[k] = withoutHabit(d, h.id);
     }
@@ -362,6 +369,7 @@ export default function Planner() {
           const cur: PlannerDay = { ...(next[k] ?? { journal: '', tasks: [] }) };
           if (old.habits?.includes(h.id)) cur.habits = [...new Set([...(cur.habits ?? []), h.id])];
           if (old.skipped?.includes(h.id)) cur.skipped = [...new Set([...(cur.skipped ?? []), h.id])];
+          if (old.slips?.includes(h.id)) cur.slips = [...new Set([...(cur.slips ?? []), h.id])];
           const n = old.habitCounts?.[h.id];
           if (n != null) cur.habitCounts = { ...cur.habitCounts, [h.id]: n };
           next[k] = cur;
@@ -516,7 +524,7 @@ export default function Planner() {
                       <Settings2 />
                     </button>
                   </header>
-                  {habits.length === 0 ? (
+                  {habits.length === 0 && quitHabits.length === 0 ? (
                     <div className="pl-habit-empty">
                       <div className="small muted">{t('Полезные привычки — по шагу каждый день. Отмечайте и следите за сериями.')}</div>
                       <div className="row">
@@ -540,6 +548,9 @@ export default function Planner() {
                         days={data.days}
                         date={date}
                         dueIds={dueIds}
+                        quit={quitHabits}
+                        today={today}
+                        onSlip={(h) => void slipFlow(h, date, today, data.days[date], updateDay)}
                         onTap={(h) => tapHabit(h)}
                         onMinus={(h) => tapHabit(h, -1)}
                         onOpen={(h) => setDetailId(h.id)}
@@ -603,6 +614,7 @@ export default function Planner() {
           onArchive={(a) => archiveHabit(detail, a)}
           onDelete={() => deleteHabit(detail)}
           onToggleDay={(ymd) => toggleHabitDay(detail, ymd)}
+          onSlipToday={() => void slipFlow(detail, today, today, data.days[today], updateDay)}
           freeze={{
             onSkip: (on) => freeze.skip(detail, today, on),
             onPause: () => setPauseId(detail.id),
@@ -904,6 +916,11 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     pending.current = { timer, text: v };
   };
 
+  const insert = (r: Inserted) => {
+    change(r.text);
+    focusAt(ref.current, r.caret);
+  };
+
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   return (
     <div className="pl-journal">
@@ -914,6 +931,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
         value={text}
         onChange={(e) => change(e.target.value)}
       />
+      <PromptChips date={date} text={text} onInsert={insert} />
       {words > 0 && <div className="tiny faint pl-journal-count">{isEn ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
     </div>
   );

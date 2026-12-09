@@ -35,6 +35,8 @@ import { IconTile } from '../ui/icons';
 import { setFocusTab, useFocusTab } from '../focus/tab';
 import { ExpandButton, FocusSetup, RingPlanet, TimePresets, TimeSteps } from '../focus/TimerParts';
 import { SoundPicker } from '../focus/SoundPicker';
+import { FocusExtras, LabelRow, ScoreCard, TimeReportCard } from '../focus/Insights';
+import { BreathButton, BreathPanel } from '../focus/Breath';
 
 // галактика с её графикой — отдельным файлом, когда откроют вкладку
 const Galaxy = lazy(() => import('../focus/Galaxy'));
@@ -102,6 +104,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
   const f = useFocus();
   const [picker, setPicker] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [breath, setBreath] = useState(false);
   const now = Math.max(f.now, Date.now());
   const active = isFocusActive(f);
   const pomo = data.prefs.pomo;
@@ -229,6 +232,8 @@ function PomodoroTab({ data }: { data: TasksData }) {
       {canSet && <TimePresets work={pomo.work} />}
       {growing && <ExpandButton />}
       {!active && !isBreak && <FocusSetup data={data} strict={!isWatch} />}
+      {!task && !isBreak && <LabelRow data={data} />}
+      {isBreak && <BreathButton className="btn fi-br-btn" />}
 
       {task && isActive(task) && (
         <button className="btn btn-sm btn-ghost fx-complete" onClick={completeTask}>
@@ -244,6 +249,8 @@ function PomodoroTab({ data }: { data: TasksData }) {
         <SoundPicker />
       </div>
 
+      <FocusExtras data={data} onBreath={() => setBreath(true)} />
+
       <div className="fx-today">
         <div className="fx-today-head">
           {t('Сегодня:')} <b>{todayPomos}</b> {tn(todayPomos, 'помодоро', 'помодоро', 'помодоро')} · <b>{durationLabel(todayMin)}</b>
@@ -257,6 +264,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
             <span className="tiny faint">{todayMin >= goal ? t('Цель на день выполнена 🎉') : t('Осталось {time}', { time: durationLabel(goal - todayMin) })}</span>
           </div>
         )}
+        <ScoreCard data={data} today={today} />
         {todaySessions.length === 0 ? (
           <div className="faint small fx-today-empty">{t('Сессий фокуса сегодня ещё не было')}</div>
         ) : (
@@ -277,6 +285,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
 
       {picker && <TaskPicker data={data} selected={f.taskId} onClose={() => setPicker(false)} />}
       {settings && <PomoSettings data={data} onClose={() => setSettings(false)} />}
+      {breath && <BreathPanel onClose={() => setBreath(false)} />}
     </div>
   );
 }
@@ -490,6 +499,8 @@ function StatsTab({ data }: { data: TasksData }) {
         </div>
         <Bars items={focusBars} showValues fmt={(v) => (v >= 60 ? t('{h}ч{m}', { h: Math.floor(v / 60), m: v % 60 ? v % 60 : '' }) : String(v))} tone="ok" />
       </div>
+
+      <TimeReportCard data={data} today={today} />
 
       <div className="card fx-panel">
         <div className="row fx-panel-head">

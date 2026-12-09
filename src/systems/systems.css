@@ -1,0 +1,25 @@
+/* Готовые системы (sy-) */
+.sy-lead { margin: 0 0 12px; color: var(--ink-2); font-size: 14.5px; line-height: 1.4; }
+.sy-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sy-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px; border: none; border-radius: 16px; background: color-mix(in srgb, var(--sc) 11%, var(--surface, #fff)); color: var(--ink, var(--text)); font: inherit; text-align: left; }
+.sy-tile:active { transform: scale(0.98); }
+.sy-tile-ic { width: 38px; height: 38px; display: grid; place-items: center; margin-bottom: 4px; border-radius: 12px; background: color-mix(in srgb, var(--sc) 20%, transparent); font-size: 21px; line-height: 1; }
+.sy-tile b { font-size: 15.5px; font-weight: 650; }
+.sy-tile small { font-size: 12.5px; line-height: 1.3; color: var(--ink-2, var(--text-2)); }
+.sy-sec { margin: 16px 0 4px; color: var(--ink-2); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.sy-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 4px; border: none; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; }
+.sy-row:active:not(:disabled) { background: var(--well, var(--fill-4)); }
+.sy-row:disabled { opacity: 0.55; }
+.sy-check { width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center; border: 1.8px solid var(--ink-3); border-radius: 7px; color: var(--on-go, #fff); }
+.sy-row.on .sy-check { border-color: var(--go, var(--accent)); background: var(--go, var(--accent)); }
+.sy-row-ic { width: 26px; flex-shrink: 0; text-align: center; font-size: 19px; }
+.sy-row-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sy-row-x b { font-size: 15.5px; font-weight: 500; }
+.sy-row-x small { font-size: 13px; color: var(--ink-2); line-height: 1.3; }
+
+/* вход на странице «Цели» */
+.gl-sys { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.gl-sys-head { display: flex; align-items: baseline; gap: 8px; }
+.gl-sys-head b { font-size: 15px; font-weight: 650; }
+.gl-sys-head small { color: var(--text-2); font-size: 13px; }
+.gl-sys .sy-tile { background: var(--surface); box-shadow: var(--shadow); }

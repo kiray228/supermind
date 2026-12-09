@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, Minus, Pause, Plus, Snowflake, Trash2, Trophy } from 'lucide-react';
+import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, HeartCrack, Minus, Pause, Plus, Snowflake, Trash2, Trophy } from 'lucide-react';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Button } from '../ui/kit/Button';
 import { Chip, ChipRow } from '../ui/kit/Chip';
 import { Field } from '../ui/kit/Field';
+import { DateField } from '../ui/kit/date/DateField';
 import { Segmented } from '../ui/kit/Segmented';
 import { Stepper } from '../ui/kit/Stepper';
 import { TimeField } from '../ui/kit/time/TimeField';
@@ -13,7 +14,7 @@ import type { Habit, HabitFreq, HabitPart, PlannerData } from '../types';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import {
-  activeHabits,
+  allActiveHabits,
   byOrder,
   compareByTime,
   moveHabitOrder,
@@ -31,6 +32,7 @@ import {
   HABIT_EMOJIS,
   heatmap,
   historyDays,
+  isQuit,
   partOf,
   PARTS,
   pausedOn,
@@ -48,6 +50,11 @@ import {
   weekCount,
   weekGoal,
 } from './model';
+import { curSymbol } from '../finance/model';
+import { quitFromOf, quitHeat, quitStats } from './quit';
+import type { QuitCell } from './quit';
+import { MonthBars, QuitLegend, QuitRow, QuitStatsBlock, StrengthBlock, YearHeat } from './quitUi';
+import { dayLong, quitDaysText, useMainCurrency } from './quitText';
 import { HABIT_CATEGORIES, HABIT_LIBRARY, habitFromPreset } from './library';
 import type { HabitCategory, HabitPreset } from './library';
 import { isEn, isRu, t, tn } from '../i18n/index';
@@ -164,19 +171,28 @@ export function HabitsToday({
   days,
   date,
   dueIds,
+  quit = [],
+  today,
   onTap,
   onMinus,
   onOpen,
+  onSlip,
 }: {
   habits: Habit[];
   days: Days;
   date: string;
   dueIds: Set<string>;
+  /** привычки «бросить»: отдельная группа «Бросаю», в план дня не входят */
+  quit?: Habit[];
+  today?: string;
   onTap: (h: Habit) => void;
   onMinus: (h: Habit) => void;
   onOpen: (h: Habit) => void;
+  /** круглая кнопка «Срыв» */
+  onSlip?: (h: Habit) => void;
 }) {
   const [showOff, setShowOff] = useState(false);
+  const cur = useMainCurrency(quit.some((h) => !!h.quitCost));
   const due = habits.filter((h) => dueIds.has(h.id));
   const rest = habits.filter((h) => !dueIds.has(h.id));
   const groups = PARTS.map((p) => ({
@@ -189,7 +205,7 @@ export function HabitsToday({
   );
   return (
     <div className="pl-habits">
-      {due.length === 0 && <div className="pl-empty-line">{t('На этот день привычек нет по плану')}</div>}
+      {due.length === 0 && habits.length > 0 && <div className="pl-empty-line">{t('На этот день привычек нет по плану')}</div>}
       {groups.map((g) => {
         const done = g.list.filter((h) => doneOn(days, h, date)).length;
         return (
@@ -207,6 +223,18 @@ export function HabitsToday({
           </div>
         );
       })}
+      {quit.length > 0 && onSlip && (
+        <div className="pl-habit-group">
+          <div className="pl-habit-ghead">
+            <span className="pl-habit-gicon">🚫</span>
+            <span className="grow">{t('Бросаю')}</span>
+            <span className="pl-habit-gcount">{quit.length}</span>
+          </div>
+          {quit.map((h) => (
+            <QuitRow key={h.id} h={h} days={days} date={date} today={today ?? date} cur={cur} onSlip={() => onSlip(h)} onOpen={() => onOpen(h)} />
+          ))}
+        </div>
+      )}
       {rest.length > 0 && (
         <div className="pl-habit-group">
           <button className="pl-habit-offbtn" onClick={() => setShowOff((v) => !v)} aria-expanded={showOff}>
@@ -233,6 +261,7 @@ export function HabitDetail({
   onDelete,
   onToggleDay,
   freeze,
+  onSlipToday,
 }: {
   h: Habit;
   days: Days;
@@ -241,31 +270,41 @@ export function HabitDetail({
   onEdit: () => void;
   onArchive: (archived: boolean) => void;
   onDelete: () => void;
+  /** клик по дню карты: отметка выполнения, а у «бросить» — срыв */
   onToggleDay: (ymd: string) => void;
   /** заморозка серии: пропуск сегодня, пауза, возобновление */
   freeze?: { onSkip: (on: boolean) => void; onPause: () => void; onResume: () => void };
+  /** «бросить»: кнопка «Отметить срыв сегодня» (с вопросом) */
+  onSlipToday?: () => void;
 }) {
-  const fzToday = frozenOn(days, h, today);
-  const pauseAhead = !!h.pauses?.some((p) => p.to >= today);
-  const cur = currentStreak(days, h, today);
-  const best = bestStreak(days, h, today);
-  const c30 = completion(days, h, today, 30);
-  const total = totalDone(days, h);
-  const cols = heatmap(days, h, today, 12);
+  const quit = isQuit(h);
+  const [range, setRange] = useState<'w12' | 'year'>('w12');
+  const cur = useMainCurrency(quit && !!h.quitCost);
+  const fzToday = quit ? null : frozenOn(days, h, today);
+  const pauseAhead = !quit && !!h.pauses?.some((p) => p.to >= today);
+  const streak = quit ? null : currentStreak(days, h, today);
+  const best = quit ? null : bestStreak(days, h, today);
+  const c30 = quit ? null : completion(days, h, today, 30);
+  const total = quit ? 0 : totalDone(days, h);
+  const cols = useMemo(() => (quit ? null : heatmap(days, h, today, 12)), [quit, days, h, today]);
+  const qcols = useMemo(() => (quit ? quitHeat(days, h, today, 12) : null), [quit, days, h, today]);
   const remind = reminderTimeOf(h);
   const goal = targetOf(h);
   const hc = { '--hc': h.color } as CSSProperties;
-  const info = [freqLabel(h), timeRangeLabel(h) || (h.duration ? durationLabel(h.duration) : ''), goal > 1 ? t('цель ×{n}', { n: goal }) + (h.unit ? ` (${h.unit})` : '') : '']
-    .filter(Boolean)
-    .join(' · ');
+  const info = quit
+    ? t('Бросаю с {date} · {days}', { date: dayLong(quitFromOf(h, today)), days: quitDaysText(quitStats(days, h, today).days) })
+    : [freqLabel(h), timeRangeLabel(h) || (h.duration ? durationLabel(h.duration) : ''), goal > 1 ? t('цель ×{n}', { n: goal }) + (h.unit ? ` (${h.unit})` : '') : '']
+        .filter(Boolean)
+        .join(' · ');
   // подписи месяцев над столбцами — там, где месяц сменился
-  const monthMarks = cols.map((col, i) => {
-    const m = fromYmd(col[0].ymd).getMonth();
-    return i === 0 || fromYmd(cols[i - 1][0].ymd).getMonth() !== m ? monthShort(fromYmd(col[0].ymd)) : '';
+  const firstDays = (cols ?? qcols!).map((col) => col[0].ymd);
+  const monthMarks = firstDays.map((ymd, i) => {
+    const m = fromYmd(ymd).getMonth();
+    return i === 0 || fromYmd(firstDays[i - 1]).getMonth() !== m ? monthShort(fromYmd(ymd)) : '';
   });
   const head = (
     <div className="hb-detail-head" style={hc}>
-      <span className="hb-big-icon">{h.icon ?? '🔥'}</span>
+      <span className="hb-big-icon">{h.icon ?? (quit ? '🚫' : '🔥')}</span>
       <div className="grow">
         <h2 className="hb-title">{h.name}</h2>
         <div className="hb-info">{info}</div>
@@ -311,60 +350,84 @@ export function HabitDetail({
           </div>
         )}
 
-        <div className="hb-stats">
-          <div className="hb-stat">
-            <Flame size={16} className="hb-stat-ic fire" />
-            <b>{cur.n}</b>
-            <span>{cur.unit === 'week' ? t('нед. серия') : t('дн. серия')}</span>
-          </div>
-          <div className="hb-stat">
-            <Trophy size={16} className="hb-stat-ic gold" />
-            <b>{best.n}</b>
-            <span>{t('лучшая')}</span>
-          </div>
-          <div className="hb-stat">
-            <span className="hb-pct" style={{ '--v': c30.rate } as CSSProperties} />
-            <b>{Math.round(c30.rate * 100)}%</b>
-            <span>{t('за 30 дней')}</span>
-          </div>
-          <div className="hb-stat">
-            <Check size={16} className="hb-stat-ic ok" />
-            <b>{total}</b>
-            <span>{t('всего')}</span>
-          </div>
-        </div>
+        {quit ? (
+          <QuitStatsBlock h={h} days={days} today={today} cur={cur} />
+        ) : (
+          <>
+            <div className="hb-stats">
+              <div className="hb-stat">
+                <Flame size={16} className="hb-stat-ic fire" />
+                <b>{streak!.n}</b>
+                <span>{streak!.unit === 'week' ? t('нед. серия') : t('дн. серия')}</span>
+              </div>
+              <div className="hb-stat">
+                <Trophy size={16} className="hb-stat-ic gold" />
+                <b>{best!.n}</b>
+                <span>{t('лучшая')}</span>
+              </div>
+              <div className="hb-stat">
+                <span className="hb-pct" style={{ '--v': c30!.rate } as CSSProperties} />
+                <b>{Math.round(c30!.rate * 100)}%</b>
+                <span>{t('за 30 дней')}</span>
+              </div>
+              <div className="hb-stat">
+                <Check size={16} className="hb-stat-ic ok" />
+                <b>{total}</b>
+                <span>{t('всего')}</span>
+              </div>
+            </div>
+            <StrengthBlock h={h} days={days} today={today} />
+          </>
+        )}
 
+        <div className="hq-range">
+          <Segmented
+            label={t('Период карты')}
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: 'w12', label: t('12 недель') },
+              { value: 'year', label: t('Год') },
+            ]}
+          />
+        </div>
         <div className="hb-sec-title">
-          <span>{t('12 недель')}</span>
-          <span className="hb-sec-sub">{t('нажмите на день, чтобы изменить отметку')}</span>
+          <span className="hb-sec-sub">{quit ? t('нажмите на день, чтобы отметить или убрать срыв') : t('нажмите на день, чтобы изменить отметку')}</span>
         </div>
-        <div className="hb-heat" style={{ gridTemplateColumns: `22px repeat(${cols.length}, minmax(0, 1fr))` }}>
-          <span />
-          {monthMarks.map((m, i) => (
-            <span key={i} className="hb-heat-month">
-              {m}
-            </span>
-          ))}
-          {Array.from({ length: 7 }, (_, r) => (
-            <HeatRow key={r} r={r} cols={cols} onToggle={onToggleDay} />
-          ))}
-        </div>
-        <div className="hb-legend">
-          <span>{t('меньше')}</span>
-          {[0, 0.34, 0.67, 1].map((v) => (
-            <i key={v} style={{ '--lv': v } as CSSProperties} className={v === 0 ? 'zero' : ''} />
-          ))}
-          <span>{t('больше')}</span>
-          <span className="grow" />
-          <i className="skip" /> <span>{t('не по плану')}</span>
-          {freeze && (
-            <>
-              <i className="frozen" /> <span>{t('пропуск')}</span>
-            </>
-          )}
-        </div>
+        {range === 'year' ? (
+          <YearHeat h={h} days={days} today={today} quit={quit} onToggle={onToggleDay} />
+        ) : (
+          <div className="hb-heat" style={{ gridTemplateColumns: `22px repeat(${firstDays.length}, minmax(0, 1fr))` }}>
+            <span />
+            {monthMarks.map((m, i) => (
+              <span key={i} className="hb-heat-month">
+                {m}
+              </span>
+            ))}
+            {Array.from({ length: 7 }, (_, r) => (qcols ? <QuitHeatRow key={r} r={r} cols={qcols} onToggle={onToggleDay} /> : <HeatRow key={r} r={r} cols={cols!} onToggle={onToggleDay} />))}
+          </div>
+        )}
+        {quit ? (
+          <QuitLegend />
+        ) : (
+          <div className="hb-legend">
+            <span>{t('меньше')}</span>
+            {[0, 0.34, 0.67, 1].map((v) => (
+              <i key={v} style={{ '--lv': v } as CSSProperties} className={v === 0 ? 'zero' : ''} />
+            ))}
+            <span>{t('больше')}</span>
+            <span className="grow" />
+            <i className="skip" /> <span>{t('не по плану')}</span>
+            {freeze && (
+              <>
+                <i className="frozen" /> <span>{t('пропуск')}</span>
+              </>
+            )}
+          </div>
+        )}
+        {range === 'year' && <MonthBars h={h} days={days} today={today} quit={quit} />}
 
-        {freeze && !h.archived && (
+        {freeze && !h.archived && !quit && (
           <div className="hb-actions hb-freeze-actions">
             {!fzToday && !doneOn(days, h, today) && (
               <Button kind="secondary" icon={<Snowflake size={17} />} onClick={() => freeze.onSkip(true)} label={t('Пропуск по уважительной причине — серия не прервётся')}>
@@ -376,8 +439,33 @@ export function HabitDetail({
             </Button>
           </div>
         )}
+        {quit && onSlipToday && !h.archived && (
+          <div className="hb-actions">
+            <Button kind="secondary" icon={<HeartCrack size={17} />} onClick={onSlipToday} label={t('Счётчик начнётся заново, рекорд сохранится.')}>
+              {quitStats(days, h, today).lastSlip === today ? t('Убрать срыв сегодня') : t('Отметить срыв сегодня')}
+            </Button>
+          </div>
+        )}
       </div>
     </Sheet>
+  );
+}
+
+/** Строка недели карты «бросить»: без срыва / срыв; до начала и будущее — не нажимаются */
+function QuitHeatRow({ r, cols, onToggle }: { r: number; cols: QuitCell[][]; onToggle: (ymd: string) => void }) {
+  const wd = WEEK_ORDER[r];
+  return (
+    <>
+      <span className="hb-heat-wd">{r % 2 === 0 ? WD_SHORT_BY_DAY[wd] : ''}</span>
+      {cols.map((col) => {
+        const c = col[r];
+        if (c.state === 'future') return <span key={c.ymd} className="hb-cell future" />;
+        if (c.state === 'before') return <span key={c.ymd} className="hb-cell skip" title={`${dayTitle(c.ymd)}${t(' — до начала')}`} />;
+        return (
+          <button key={c.ymd} className={`hb-cell ${c.state === 'slip' ? 'hq-slip-cell' : 'hq-clean-cell'}`} title={`${dayTitle(c.ymd)}${c.state === 'slip' ? t(' — срыв') : t(' — без срыва')}`} onClick={() => onToggle(c.ymd)} />
+        );
+      })}
+    </>
   );
 }
 
@@ -415,16 +503,17 @@ function HeatRow({ r, cols, onToggle }: { r: number; cols: ReturnType<typeof hea
 export function HabitDeleteAsk({ h, days, today, onYes, onArchive, onClose }: { h: Habit; days: Days; today: string; onYes: () => void; onArchive?: () => void; onClose: () => void }) {
   const n = historyDays(days, h);
   const done = totalDone(days, h);
+  const quit = isQuit(h);
   const streak = currentStreak(days, h, today);
   const lose = [
-    t('История за {n} {days}: отметки и пропуски', { n, days: tn(n, 'день', 'дня', 'дней') }),
-    ...(streak.n > 0 ? [t('Серия {streak}', { streak: streakText(streak) })] : []),
+    quit ? t('История срывов и счётчик дней без них') : t('История за {n} {days}: отметки и пропуски', { n, days: tn(n, 'день', 'дня', 'дней') }),
+    ...(quit ? [t('Рекорд: {n} {days}', { n: quitStats(days, h, today).record, days: tn(quitStats(days, h, today).record, 'день', 'дня', 'дней') })] : streak.n > 0 ? [t('Серия {streak}', { streak: streakText(streak) })] : []),
     ...(h.remind || h.time ? [t('Напоминания этой привычки')] : []),
   ];
   return (
     <DeleteAsk
       title={t('Удалить привычку?')}
-      root={{ icon: <span className="hb-ask-ic">{h.icon ?? '🔥'}</span>, title: h.name, sub: [freqLabel(h), t('выполнено {n} раз', { n: done })].filter(Boolean).join(' · ') }}
+      root={{ icon: <span className="hb-ask-ic">{h.icon ?? '🔥'}</span>, title: h.name, sub: quit ? quitDaysText(quitStats(days, h, today).days) : [freqLabel(h), t('выполнено {n} раз', { n: done })].filter(Boolean).join(' · ') }}
       lose={lose}
       note={
         onArchive && (
@@ -480,6 +569,14 @@ export function HabitEditor({
   const [partTouched, setPartTouched] = useState(!!habit?.part);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const up = (patch: Partial<Habit>) => setD((x) => ({ ...x, ...patch }));
+  const quit = isQuit(d);
+  const [costText, setCostText] = useState(() => (habit?.quitCost ? String(habit.quitCost) : ''));
+  const cur = useMainCurrency(quit);
+  /** «Завести» ⇄ «Бросить» у новой привычки */
+  const setKind = (k: 'build' | 'quit') => {
+    if (k === 'quit') up({ kind: 'quit', quitFrom: d.quitFrom ?? todayYmd(), icon: d.icon === '🔥' ? '🚫' : d.icon, remind: undefined, remindOff: undefined });
+    else up({ kind: undefined, quitFrom: undefined, quitCost: undefined, icon: d.icon === '🚫' ? '🔥' : d.icon, remind: undefined });
+  };
   const freq: HabitFreq = d.freq ?? 'daily';
   const goal = targetOf(d);
   /** несколько раз в день: список времён (в редакторе может быть и одно — при сохранении станет обычным временем) */
@@ -522,11 +619,12 @@ export function HabitEditor({
     else if (m === 'time') up({ remindOff: false, remind: undefined });
     else up({ remindOff: false, remind: d.remind || (d.time ?? '09:00') });
   };
-  const canSave = d.name.trim().length > 0 && !(freq === 'weekdays' && !d.days?.length);
+  const canSave = d.name.trim().length > 0 && (quit || !(freq === 'weekdays' && !d.days?.length));
   const save = () => {
     if (!canSave) return;
     // без повторов: два одинаковых времени — один приём, а не скрытый счётчик ×2
     const filled = [...new Set(times.filter(Boolean))];
+    if (quit) return onSave(cleanHabit(d));
     const out: Habit = multi ? { ...d, times: filled, target: Math.max(1, filled.length), time: filled[0] } : d;
     onSave(cleanHabit({ ...out, part: partTouched ? d.part : undefined }));
   };
@@ -534,7 +632,7 @@ export function HabitEditor({
 
   return (
     <Sheet
-      title={isNew ? t('Новая привычка') : t('Привычка')}
+      title={isNew ? (quit ? t('Бросить привычку') : t('Новая привычка')) : t('Привычка')}
       size="tall"
       width={520}
       className="hb-sheet hb-editor"
@@ -545,13 +643,26 @@ export function HabitEditor({
       primary={{ label: isNew ? t('Добавить') : t('Сохранить'), onClick: save, disabled: !canSave }}
     >
       <div style={{ '--hc': d.color } as CSSProperties}>
+        {isNew && (
+          <div className="hq-kind">
+            <Segmented
+              label={t('Вид привычки')}
+              value={quit ? 'quit' : 'build'}
+              onChange={setKind}
+              options={[
+                { value: 'build', label: t('Завести') },
+                { value: 'quit', label: t('Бросить') },
+              ]}
+            />
+          </div>
+        )}
         <div className="hb-name-row">
           <button type="button" className={`hb-emoji-btn${emojiOpen ? ' open' : ''}`} onClick={() => setEmojiOpen((v) => !v)} aria-label={t('Выбрать иконку')} aria-expanded={emojiOpen} title={t('Иконка')}>
             {d.icon || '🔥'}
           </button>
           <Field
             value={d.name}
-            placeholder={t('Название, напр. «Зарядка»')}
+            placeholder={quit ? t('Название, напр. «Не курить»') : t('Название, напр. «Зарядка»')}
             autoFocus={isNew}
             maxLength={80}
             aria-label={t('Название')}
@@ -596,6 +707,49 @@ export function HabitEditor({
           ))}
         </div>
 
+        {quit ? (
+          <>
+            <FormLabel>{t('С какого дня')}</FormLabel>
+            <DateField label={t('Не делаю с')} value={d.quitFrom ?? todayYmd()} max={todayYmd()} onChange={(v) => v && up({ quitFrom: v })} />
+            <div className="hgf-hint">{t('Можно указать прошлую дату — например, день, когда бросили.')}</div>
+
+            <FormLabel>{cur ? t('Сколько тратили в день, {cur}', { cur: curSymbol(cur) }) : t('Сколько тратили в день')}</FormLabel>
+            <div className="hq-cost">
+              <Field
+                value={costText}
+                inputMode="decimal"
+                placeholder={t('Необязательно')}
+                aria-label={t('Сколько тратили в день')}
+                maxLength={12}
+                onChange={(v) => {
+                  const clean = v.replace(',', '.').replace(/[^0-9.]/g, '');
+                  setCostText(clean);
+                  const n = parseFloat(clean);
+                  up({ quitCost: n > 0 ? n : undefined });
+                }}
+              />
+            </div>
+            <div className="hgf-hint">{cur ? t('Покажем, сколько вы сэкономили.') : t('Покажем, сколько вы сэкономили, в основной валюте раздела «Финансы».')}</div>
+
+            <FormLabel>{t('Напоминание-поддержка')}</FormLabel>
+            <Segmented
+              label={t('Напоминание-поддержка')}
+              value={d.remind ? 'on' : 'off'}
+              onChange={(v) => up({ remind: v === 'on' ? (d.remind ?? '20:00') : undefined })}
+              options={[
+                { value: 'off', label: t('Нет') },
+                { value: 'on', label: t('Раз в день') },
+              ]}
+            />
+            {d.remind && (
+              <div className="hb-times">
+                <TimeField label={t('Напомнить в')} value={d.remind} onChange={(v) => up({ remind: v })} />
+              </div>
+            )}
+            <div className="hgf-hint">{d.remind ? t('Раз в день напомним: «Держитесь: 12 дней без».') : t('Напоминаний не будет.')}</div>
+          </>
+        ) : (
+          <>
         <FormLabel>{t('Как часто')}</FormLabel>
         <div className="hgf-chips" role="group" aria-label={t('Как часто')}>
           {FREQS.map((o) => (
@@ -767,6 +921,8 @@ export function HabitEditor({
                     ? t('Напомним в {time} в дни по графику, если привычка ещё не отмечена.', { time: d.remind || d.time || '' })
                     : t('Напомним в {time}, пока цель недели не выполнена, если привычка ещё не отмечена.', { time: d.remind || d.time || '' })}
         </div>
+          </>
+        )}
       </div>
     </Sheet>
   );
@@ -797,7 +953,7 @@ export function HabitsManager({
   const [tab, setTab] = useState<'mine' | 'library'>(initialTab);
   const [cat, setCat] = useState<HabitCategory | 'all'>('all');
   const [archOpen, setArchOpen] = useState(false);
-  const active = byOrder(activeHabits(habits));
+  const active = byOrder(allActiveHabits(habits));
   const archived = habits.filter((h) => h.archived && !h.deleted);
   const names = useMemo(() => new Set(active.map((h) => h.name.trim().toLowerCase())), [active]);
   const presets = HABIT_LIBRARY.filter((p) => cat === 'all' || p.cat === cat);
@@ -843,7 +999,9 @@ export function HabitsManager({
                     <span className="grow hb-item-body">
                       <span className="hb-item-name ellipsis">{h.name}</span>
                       <span className="hb-item-meta ellipsis">
-                        {[freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
+                        {isQuit(h)
+                          ? t('Бросаю с {date}', { date: dayLong(quitFromOf(h, todayYmd())) })
+                          : [freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {reminderTimeOf(h) && <Bell size={14} className="faint" />}
@@ -923,7 +1081,7 @@ export function HabitsManager({
 
 function PresetRow({ p, added, onAdd }: { p: HabitPreset; added: boolean; onAdd: () => void }) {
   const h = { ...p, id: '', color: '' } as Habit;
-  const meta = [freqLabel(h), timeRangeLabel(h) || (p.duration ? durationLabel(p.duration) : ''), p.target ? `×${p.target}` : ''].filter(Boolean).join(' · ');
+  const meta = isQuit(p) ? t('Счётчик дней без срыва') : [freqLabel(h), timeRangeLabel(h) || (p.duration ? durationLabel(p.duration) : ''), p.target ? `×${p.target}` : ''].filter(Boolean).join(' · ');
   return (
     <div className={`hb-preset${added ? ' added' : ''}`}>
       <span className="hb-item-ic">{p.icon}</span>

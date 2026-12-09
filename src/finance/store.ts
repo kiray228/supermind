@@ -5,19 +5,15 @@ import { uid } from '../utils/tree';
 import { todayYmd } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { t } from '../i18n/index';
+import type { SubCandidate } from './subsDetect';
 import { crossRates, fetchUsdRates, ratesStale, usedCurrencies } from './rates';
 import {
   accountMap,
   advanceSub,
-  budgetLevel,
-  categoryMap,
+  budgetAlerts,
   detachTransfers,
-  fmtMoney,
-  monthEnd,
-  monthStart,
   normalizeFinance,
   r2,
-  summarize,
   type Account,
   type Budget,
   type Category,
@@ -196,15 +192,15 @@ export function addTransaction(p: TxDraft, opts: { silent?: boolean; id?: string
   if (!d) return null;
   const now = Date.now();
   const t = normalizeTx({ ...p, tags: p.tags ?? [], id: opts.id ?? uid(), createdAt: now, updatedAt: now });
-  const alert = !opts.silent && t.type === 'expense' ? budgetAlert(d, t) : null;
+  const alert = !opts.silent && t.type === 'expense' ? budgetAlerts(d, t, todayYmd()) : null;
   patchFinance((x) => ({
     ...x,
     transactions: [...x.transactions, t],
     // последний счёт — удобство этого устройства: время изменения настроек не трогаем,
     // иначе при слиянии он перетёр бы курсы и валюту, изменённые на другом устройстве
-    prefs: x.prefs.lastAccountId !== t.accountId ? { ...x.prefs, lastAccountId: t.accountId } : x.prefs,
+    prefs: x.prefs.lastAccountId !== t.accountId || alert?.warned ? { ...x.prefs, lastAccountId: t.accountId, ...(alert?.warned ? { budgetWarned: alert.warned } : {}) } : x.prefs,
   }));
-  if (alert) toast(alert);
+  if (alert?.text) toast(alert.text);
   return t;
 }
 
@@ -301,30 +297,6 @@ export function mergeSplit(id: string): number {
     removeWhere(d, 'transactions', (x) => ids.has(x.id));
   });
   return others.length;
-}
-
-/** Сообщение о превышении бюджета, если новая трата выводит категорию или общий бюджет за лимит */
-function budgetAlert(d: FinanceData, tx: Transaction): string | null {
-  if (!d.budgets.length) return null;
-  const r = { from: monthStart(tx.date), to: monthEnd(tx.date) };
-  const before = summarize(d, r);
-  const after = summarize({ ...d, transactions: [...d.transactions, tx] }, r);
-  const main = d.prefs.mainCurrency;
-  const msgs: string[] = [];
-  const cats = categoryMap(d);
-  for (const b of d.budgets) {
-    const was = b.categoryId ? (before.byCat.get(b.categoryId) ?? 0) : before.expense;
-    const now = b.categoryId ? (after.byCat.get(b.categoryId) ?? 0) : after.expense;
-    if (now <= was || budgetLevel(now, b.limit) !== 'over') continue;
-    const amount = fmtMoney(now - b.limit, main);
-    msgs.push(
-      b.categoryId
-        ? t('бюджет «{name}» превышен на {amount}', { name: cats.get(b.categoryId)?.name ?? t('Категория'), amount })
-        : t('бюджет на месяц превышен на {amount}', { amount }),
-    );
-  }
-  if (!msgs.length) return null;
-  return t('Внимание: {list}', { list: msgs.join('; ') });
 }
 
 // ---------- Счета ----------
@@ -440,6 +412,31 @@ export function saveSubscription(s: Omit<Subscription, 'updatedAt'>) {
 
 export function deleteSubscription(id: string) {
   mutateFinance((d) => removeIn(d, 'subscriptions', id));
+}
+
+/** «Похоже на подписку» → «Добавить»: подписка с найденными полями (можно отменить) */
+export function addDetectedSubscription(c: SubCandidate) {
+  const id = uid();
+  saveSubscription({
+    id,
+    name: c.name,
+    amount: c.amount,
+    accountId: c.accountId,
+    categoryId: c.categoryId,
+    period: c.period,
+    every: 1,
+    nextDate: c.nextDate,
+    anchorDay: Number(c.nextDate.slice(8)),
+    active: true,
+    remindDays: 1,
+  });
+  toast(t('Добавлено в регулярные платежи: {name}', { name: c.name }), { label: t('Отменить'), run: () => deleteSubscription(id) });
+}
+
+/** «Не подписка»: больше не предлагать это описание */
+export function dismissDetectedSubscription(key: string) {
+  const cur = useFinance.getState().data?.prefs.subsDismissed ?? [];
+  if (!cur.includes(key)) setFinancePrefs({ subsDismissed: [...cur, key] });
 }
 
 /** «Оплачено»: записать расход и перенести дату следующего платежа */

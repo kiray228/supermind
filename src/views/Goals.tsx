@@ -1,7 +1,7 @@
 import { t } from '../i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { CaretRight, ChartPieSlice, Plus, SlidersHorizontal, X } from '@phosphor-icons/react';
+import { CaretRight, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
 import { ensureTasks } from '../tasks/store';
 import { useFinance } from '../finance/store';
 import { todayYmd } from '../utils/mapTasks';
@@ -27,6 +27,8 @@ import { WheelTab } from '../goals/ui/Wheel';
 import { areaOf, ProgressRing, useTaskLookup } from '../goals/ui/parts';
 import './goals.css';
 import { IconTile } from '../ui/icons';
+import { SystemsSheet, SystemTiles } from '../systems/SystemsSheet';
+import type { LifeSystem } from '../systems/systems';
 
 type Tab = 'goals' | 'wheel';
 const TAB_KEY = 'sm-goals-tab';
@@ -124,6 +126,8 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
   const today = todayYmd();
   const view: GoalsView = data.prefs.view ?? 'active';
   const areas = useMemo(() => sortedAreas(data), [data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «Готовые системы»: 'list' — список, система — сразу её состав
+  const [sys, setSys] = useState<LifeSystem | 'list' | null>(null);
 
   const groups = useMemo<Group[]>(() => {
     const sorted = [...data.goals].sort(compareGoals);
@@ -169,6 +173,16 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
         </div>
       )}
 
+      {view === 'active' && groups.length > 0 && (
+        <div className="gl-wheel-tip">
+          <button className="gl-wheel-tip-main" onClick={() => setSys('list')}>
+            <Sparkle size={18} weight="duotone" className="gl-wheel-tip-ic" />
+            <span className="ellipsis">{t('Готовые системы: учёба, спорт, свой бизнес…')}</span>
+            <CaretRight size={13} weight="bold" className="gl-wheel-tip-chev" />
+          </button>
+        </div>
+      )}
+
       {groups.length === 0 && (
         <div className="empty">
           {view === 'done' ? <IconTile section="progress" size="lg" /> : <IconTile section="goals" size="lg" />}
@@ -180,6 +194,18 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
           )}
         </div>
       )}
+
+      {view === 'active' && groups.length === 0 && (
+        <div className="gl-sys">
+          <div className="gl-sys-head">
+            <b>{t('Или готовая система')}</b>
+            <small>{t('цель, привычки и задачи сразу')}</small>
+          </div>
+          <SystemTiles onPick={setSys} />
+        </div>
+      )}
+
+      {sys && <SystemsSheet initial={sys === 'list' ? undefined : sys} onClose={() => setSys(null)} />}
 
       {groups.map((gr) => (
         <section key={gr.key} className="gl-group" style={gr.color ? ({ '--c': gr.color } as CSSProperties) : undefined}>

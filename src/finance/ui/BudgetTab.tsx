@@ -78,7 +78,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
             <div className="fn-budget-stats">
               <div>
                 <span className="tiny faint">{tb.limit >= s.expense ? t('Осталось') : t('Перерасход')}</span>
-                <b className={tb.limit < s.expense ? 'fn-neg' : ''}>{fmtMoney(Math.abs(tb.limit - s.expense), main)}</b>
+                <b className={tb.limit < s.expense ? 'fn-neg' : budgetLevel(s.expense, tb.limit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(Math.abs(tb.limit - s.expense), main)}</b>
               </div>
               {isCur && (
                 <div>
@@ -122,7 +122,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
               <span className="row">
                 <span className="grow ellipsis fn-tx-title">{c.name}</span>
                 <span className="small">
-                  <b className={spent > b.limit ? 'fn-neg' : ''}>{fmtMoney(spent, main)}</b>
+                  <b className={spent > b.limit ? 'fn-neg' : budgetLevel(spent, b.limit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(spent, main)}</b>
                   <span className="faint"> / {fmtMoney(b.limit, main)}</span>
                 </span>
               </span>

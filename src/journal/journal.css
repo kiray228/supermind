@@ -1,0 +1,103 @@
+/* ================= Дневник: «В этот день», «Год в пикселях», вопросы под полем (src/journal) ================= */
+
+/* ---------- Карточка «В этот день» ---------- */
+.jr-otd {
+  position: relative; display: flex; align-items: stretch; border-radius: 20px; background: var(--surface);
+  border: var(--hairline) solid var(--separator); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.jr-otd-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 8px 12px 14px;
+  border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 20px;
+}
+.jr-otd-ic {
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, #f59e0b 16%, var(--surface)); color: #d97706;
+}
+.jr-otd-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.jr-otd-head { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--text-2); }
+.jr-otd-head b { font-weight: 750; color: var(--text); }
+.jr-otd-more { margin-left: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.jr-otd-text {
+  font-size: 15px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.jr-otd-mood { margin-right: 6px; }
+.jr-otd-x {
+  width: 44px; flex-shrink: 0; border: none; background: none; color: var(--text-3); cursor: pointer; border-radius: 0 20px 20px 0;
+  display: inline-flex; align-items: flex-start; justify-content: center; padding-top: 12px;
+}
+.jr-otd-x:active { color: var(--text); }
+
+/* ---------- Строка «Год назад: …» ---------- */
+.jr-ago {
+  display: flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 6px 2px;
+  border: none; background: none; color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.jr-ago svg { flex-shrink: 0; color: var(--text-3); }
+.jr-ago-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jr-ago:active .jr-ago-text { color: var(--text); }
+
+/* ---------- Лист ---------- */
+.jr-sheet { display: flex; flex-direction: column; gap: 12px; }
+.jr-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jr-nav-btn {
+  width: 44px; height: 44px; flex-shrink: 0; border: none; border-radius: 14px; background: var(--surface-2); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.jr-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.jr-nav-day { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.jr-nav-day b { font-size: 18px; font-weight: 800; }
+.jr-nav-day span { font-size: 13.5px; color: var(--text-2); }
+.jr-empty { padding: 28px 8px; text-align: center; color: var(--text-2); font-size: 15px; }
+.jr-year { padding: 14px 16px; border-radius: 18px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.jr-year-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.jr-year-head b { font-size: 16px; font-weight: 800; }
+.jr-year-head span { font-size: 13.5px; color: var(--text-2); }
+.jr-year-mood { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; }
+.jr-year-mood span:first-child { font-size: 26px; line-height: 1; }
+.jr-year-text { margin: 0; font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jr-year-row { display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+.jr-year-k { font-weight: 700; color: var(--text); }
+
+/* ---------- Год в пикселях ---------- */
+.jr-px-year { display: flex; align-items: center; justify-content: space-between; }
+.jr-px-year b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.jr-px-sum { text-align: center; font-size: 14px; line-height: 1.4; color: var(--text-2); margin-top: -4px; }
+.jr-px-grid { display: grid; grid-template-columns: 22px repeat(12, minmax(0, 1fr)); column-gap: 3px; row-gap: 3px; align-items: center; }
+.jr-px-row { display: contents; }
+.jr-px-mon { text-align: center; font-size: 10px; font-weight: 700; color: var(--text-3); overflow: hidden; }
+.jr-px-day { text-align: right; padding-right: 4px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.jr-px-cell {
+  display: block; width: 100%; height: 18px; padding: 0; border: none; border-radius: 5px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+.jr-px-cell.future { opacity: 0.5; }
+.jr-px-cell.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.jr-px-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-top: 4px; }
+.jr-px-key { display: inline-flex; align-items: center; gap: 5px; font-size: 18px; line-height: 1; }
+.jr-px-key i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.jr-px-key small { font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.jr-px-foot { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.jr-px-cap { display: flex; flex-direction: column; gap: 1px; min-height: 40px; font-size: 14px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+.jr-px-cap b { color: var(--text); font-size: 15px; }
+.jr-px-hint { color: var(--text-3); }
+
+/* ---------- Вопросы под полем ---------- */
+.jr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.jr-chip {
+  max-width: 100%; min-height: 36px; padding: 7px 13px; border: var(--hairline) solid var(--separator); border-radius: 18px;
+  background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 14px; line-height: 1.3; text-align: left; cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.jr-chip:active { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); color: var(--text); }
+
+:root[data-theme='dark'] .jr-otd { box-shadow: none; }
+:root[data-theme='dark'] .jr-otd-ic { color: #fbbf24; }
+@media (prefers-reduced-motion: reduce) { .jr-px-cell { transition: none; } }
+
+/* ---------- Кнопка «Год в пикселях» в «Как прошёл день» ---------- */
+.jr-pixels-btn {
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px;
+  border: none; border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer;
+}
+.jr-pixels-btn:active { background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); }

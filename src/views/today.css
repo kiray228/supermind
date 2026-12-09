@@ -165,3 +165,18 @@
 @media (min-width: 761px) {
   .td-start .btn { flex: 1 1 0; }
 }
+
+/* перегрузка дня: дел больше, чем времени до конца дня */
+.td-load { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 4px 6px 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.3; }
+.td-load > svg { flex-shrink: 0; color: var(--warn); }
+.td-load .grow { min-width: 0; }
+.td-load .td-link { min-height: 36px; }
+
+/* лист «Разгрузить день» */
+.uls-lead { margin: 0 0 10px; color: var(--ink-2); font-size: 14.5px; line-height: 1.4; }
+.uls-sum { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--ink); font-size: 14.5px; font-weight: 500; }
+.uls-sum svg { flex-shrink: 0; color: var(--warn); }
+.uls-sum.fits { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.uls-sum.fits svg { color: var(--ok); }
+.uls-sheet .kt-chiprow { margin-top: 10px; }
+.ovs-text small.uls-meta { color: var(--ink-2); }

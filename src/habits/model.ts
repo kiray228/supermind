@@ -45,7 +45,14 @@ export const WD_SHORT_BY_DAY = [t('Вс'), t('Пн'), t('Вт'), t('Ср'), t('�
 
 /** Не удалена и не в архиве */
 export const isActiveHabit = (h: Habit) => !h.deleted && !h.archived;
-export const activeHabits = (list: Habit[] | undefined) => (list ?? []).filter(isActiveHabit);
+/** Привычка «бросить»: счётчик дней без срыва, в «сделать сегодня» (план дня, серии, напоминания, виджеты) не входит */
+export const isQuit = (h: Pick<Habit, 'kind'>) => h.kind === 'quit';
+/** Действующие привычки «завести» — всё, что «сделать сегодня»: план дня, кольцо, серии, напоминания, виджеты */
+export const activeHabits = (list: Habit[] | undefined) => (list ?? []).filter((h) => isActiveHabit(h) && !isQuit(h));
+/** Действующие привычки «бросить» */
+export const activeQuitHabits = (list: Habit[] | undefined) => (list ?? []).filter((h) => isActiveHabit(h) && isQuit(h));
+/** Все действующие привычки обоих видов (списки управления) */
+export const allActiveHabits = (list: Habit[] | undefined) => (list ?? []).filter(isActiveHabit);
 
 export function freqOf(h: Habit): HabitFreq {
   if (h.freq === 'weekdays' && h.days?.length) return 'weekdays';
@@ -212,6 +219,11 @@ export function withoutHabit(day: PlannerDay, id: string): PlannerDay {
   const out: PlannerDay = { ...day };
   if (day.habits?.includes(id)) out.habits = day.habits.filter((x) => x !== id);
   if (day.skipped?.includes(id)) setSkipped(out, day.skipped.filter((x) => x !== id));
+  if (day.slips?.includes(id)) {
+    const rest = day.slips.filter((x) => x !== id);
+    if (rest.length) out.slips = rest;
+    else delete out.slips;
+  }
   if (day.habitCounts?.[id] != null) {
     const counts = { ...day.habitCounts };
     delete counts[id];
@@ -364,6 +376,8 @@ export function weekCount(days: Days, h: Habit, ymd: string, except?: string): n
  * N раз в неделю — пока недельная цель не выполнена другими днями (или если отмечена в этот день).
  */
 export function dueOn(days: Days, h: Habit, ymd: string): boolean {
+  // «бросить» — не «сделать сегодня»
+  if (isQuit(h)) return false;
   // пропуск и пауза — не по плану (выполненный день — по плану всегда)
   if (frozenOn(days, h, ymd)) return false;
   const f = freqOf(h);
@@ -390,7 +404,7 @@ export function firstMark(days: Days, h: Habit): string | undefined {
  * значит, пока они те же, результат тот же. Серии за 3 года — десятки мс на каждую строку при каждой отрисовке.
  */
 const memoStore = new WeakMap<object, WeakMap<object, Map<string, unknown>>>();
-function memo<T>(days: Days, h: Habit, key: string, calc: () => T): T {
+export function memo<T>(days: Days, h: Habit, key: string, calc: () => T): T {
   let byHabit = memoStore.get(days);
   if (!byHabit) memoStore.set(days, (byHabit = new WeakMap()));
   let m = byHabit.get(h);
@@ -544,7 +558,7 @@ function countScheduledDone(days: Days, h: Habit, from: string, to: string): num
 /** Дни, где у привычки есть след: отметка, счётчик или пропуск */
 export function historyDays(days: Days, h: Habit): number {
   let n = 0;
-  for (const d of Object.values(days)) if (d.habits?.includes(h.id) || (d.habitCounts?.[h.id] ?? 0) > 0 || d.skipped?.includes(h.id)) n++;
+  for (const d of Object.values(days)) if (d.habits?.includes(h.id) || (d.habitCounts?.[h.id] ?? 0) > 0 || d.skipped?.includes(h.id) || d.slips?.includes(h.id)) n++;
   return n;
 }
 
@@ -591,6 +605,10 @@ export function heatmap(days: Days, h: Habit, today: string, weeks = 12): HeatCe
 /** Нормализовать привычку перед сохранением: лишние поля прочь, отметка времени изменения */
 export function cleanHabit(h: Habit): Habit {
   const out: Habit = { ...h, name: h.name.trim() || t('Привычка'), updatedAt: Date.now() };
+  if (isQuit(out)) return cleanQuit(out);
+  delete out.kind;
+  delete out.quitFrom;
+  delete out.quitCost;
   const f = freqOf(out);
   if (f === 'daily') {
     delete out.freq;
@@ -646,6 +664,21 @@ export function cleanHabit(h: Habit): Habit {
   return out;
 }
 
+/** «Бросить»: нет частоты, цели, времени, длительности и части дня; есть дата начала, «сколько тратили» и напоминание-поддержка */
+function cleanQuit(out: Habit): Habit {
+  for (const k of ['freq', 'days', 'perWeek', 'everyDays', 'everyFrom', 'time', 'times', 'duration', 'part', 'target', 'unit', 'pauses'] as const) delete out[k];
+  out.kind = 'quit';
+  if (!out.quitFrom || !YMD_RE.test(out.quitFrom)) out.quitFrom = toYmd(new Date(out.createdAt ?? Date.now()));
+  if (!(out.quitCost != null && out.quitCost > 0)) delete out.quitCost;
+  else out.quitCost = Math.min(1e9, Math.round(out.quitCost * 100) / 100);
+  // напоминание-поддержка — только своё время, и по умолчанию его нет
+  if (!out.remind || out.remindOff) delete out.remind;
+  delete out.remindOff;
+  if (!out.icon) delete out.icon;
+  if (!out.archived) delete out.archived;
+  return out;
+}
+
 /** Порядок внутри части дня: по времени, без времени — в конце (порядок списка сохраняется) */
 export function compareByTime(a: Habit, b: Habit): number {
   if (a.time && b.time) return a.time < b.time ? -1 : a.time > b.time ? 1 : compareByOrder(a, b);
@@ -662,7 +695,7 @@ export const byOrder = (list: Habit[]) => [...list].sort(compareByOrder);
 
 /** Сдвинуть привычку в ручном порядке на dir (−1 — выше): у всех активных — свой номер. Возвращает изменённые */
 export function moveHabitOrder(list: Habit[], id: string, dir: -1 | 1): Habit[] {
-  const ordered = byOrder(activeHabits(list));
+  const ordered = byOrder(allActiveHabits(list));
   const i = ordered.findIndex((h) => h.id === id);
   const j = i + dir;
   if (i < 0 || j < 0 || j >= ordered.length) return [];

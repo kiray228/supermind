@@ -25,6 +25,9 @@ import { t } from '../i18n/index';
 import { toast } from '../store/appStore';
 import { haptic } from '../editor/touch';
 import { CalendarCard } from './today/CalendarCard';
+import { RitualCard } from '../ritual/RitualCard';
+import { WeekPlanCard } from '../ritual/WeekPlan';
+import { OnThisDayCard } from '../journal/OnThisDay';
 import './today.css';
 import './finance.css';
 
@@ -93,6 +96,7 @@ export default function Today() {
       </div>
       <div className="page-body">
         <div className="td-wrap" ref={wrap}>
+          {!newcomer && <RitualCard planner={planner} today={today} />}
           <CalendarCard
             around={wrap}
             today={today}
@@ -102,7 +106,9 @@ export default function Today() {
           />
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
+          {!newcomer && <WeekPlanCard planner={planner} today={today} />}
           {habits.length > 0 && <HabitsRow habits={habits} planner={planner} today={today} />}
+          {!newcomer && <OnThisDayCard />}
           <button className="td-money" onClick={() => go('finance')}>
             <span className="td-money-ico">
               <Wallet size={20} weight="fill" />

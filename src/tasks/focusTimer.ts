@@ -59,6 +59,8 @@ export interface FocusState {
   /** начало текущей сессии; null — таймер не запущен */
   sessionStart: number | null;
   taskId?: string;
+  /** метка сессии без задачи (запоминается до смены) */
+  label?: string;
   /** выполнено помодоро в текущем цикле (до длинного перерыва) */
   completedPomos: number;
   noise: NoiseKind;
@@ -114,6 +116,7 @@ export function saneState(raw: Partial<FocusState>): Partial<FocusState> {
   if (s.noise !== undefined && s.noise !== 'none' && !isSoundKind(s.noise)) s.noise = 'none';
   if (s.lastNoise !== undefined && !isSoundKind(s.lastNoise)) delete s.lastNoise;
   if (s.endSound !== undefined && !isEndSound(s.endSound)) delete s.endSound;
+  if (s.label !== undefined && (typeof s.label !== 'string' || !s.label.trim())) delete s.label;
   if (typeof s.volume !== 'number' || !Number.isFinite(s.volume)) delete s.volume;
   const r = s.result;
   if (r && !((r.kind === 'done' || r.kind === 'broken') && num(r.start, r.at, r.endAt, r.total, r.minutes, r.shownAt) && planetType(r.planet))) s.result = null;
@@ -292,7 +295,13 @@ export function formatMs(ms: number): string {
 
 export const PHASE_LABEL: Record<FocusPhase, string> = { work: t('Фокус'), short: t('Короткий перерыв'), long: t('Длинный перерыв') };
 
-type Extra = Pick<FocusSession, 'planet' | 'broken' | 'planned'>;
+type Extra = Pick<FocusSession, 'planet' | 'broken' | 'planned' | 'label'>;
+
+/** Метка нужна только сессии без задачи: у задачи срез даёт её список */
+const labelOf = (taskId: string | undefined): Pick<Extra, 'label'> => {
+  const l = g().label?.trim();
+  return !taskId && l ? { label: l } : {};
+};
 
 function record(start: number, minutes: number, taskId: string | undefined, kind: FocusSession['kind'], extra: Extra = {}) {
   if (minutes < 1) return;
@@ -311,7 +320,7 @@ function recordWork(s: FocusState, minutes: number, at: number, full: boolean): 
   const kind = s.mode === 'stopwatch' ? 'stopwatch' : 'pomo';
   const grown = minutes >= (full ? MIN_FULL_MIN : MIN_PLANET_MIN);
   const planet = planetType(s.planet)?.id ?? choosePlanet(start);
-  record(start, minutes, s.taskId, kind, { ...(grown ? { planet } : {}), ...(kind === 'pomo' ? { planned: Math.round(s.total / 60000) } : {}) });
+  record(start, minutes, s.taskId, kind, { ...(grown ? { planet } : {}), ...(kind === 'pomo' ? { planned: Math.round(s.total / 60000) } : {}), ...labelOf(s.taskId) });
   if (!grown) return null;
   return { kind: 'done', start, at, endAt: at, total: s.total, minutes, planet, ...(s.taskId ? { taskId: s.taskId } : {}), shownAt: Date.now() };
 }
@@ -324,7 +333,7 @@ function reveal(r: FocusResult | null) {
 }
 
 const saveBroken = (r: FocusResult) =>
-  record(r.start, r.minutes, r.taskId, 'pomo', { planet: r.planet, broken: true, planned: Math.round(r.total / 60000) });
+  record(r.start, r.minutes, r.taskId, 'pomo', { planet: r.planet, broken: true, planned: Math.round(r.total / 60000), ...labelOf(r.taskId) });
 
 /** Закрыть итог. Если «Щит» не понадобился — записать рассыпавшуюся сессию */
 export function dropResult() {
@@ -437,6 +446,15 @@ export function startPlain() {
   begin(false);
 }
 
+/** Старт по расписанию (уведомление «Время фокуса»): помодоро нужной длины, без строгости; идущий таймер не трогаем */
+export function startScheduled(minutes: number) {
+  if (isFocusActive(g())) return;
+  const total = Math.max(1, Math.round(minutes)) * 60000;
+  dropResult();
+  put({ mode: 'pomo', phase: 'work', total, remaining: null, endAt: null, acc: 0, startedAt: null, strict: false });
+  begin(false, total);
+}
+
 /** Ещё одна рабочая сессия (перерыв, если он был, пропускается) */
 export function startAnother() {
   dropResult();
@@ -444,7 +462,7 @@ export function startAnother() {
   start();
 }
 
-function begin(byHand: boolean) {
+function begin(byHand: boolean, workMs?: number) {
   const s = g();
   if (isFocusActive(s)) {
     if (!s.running) resume();
@@ -458,8 +476,8 @@ function begin(byHand: boolean) {
     put({ running: true, startedAt: now, acc: 0, sessionStart: now, strict: false, planet: choosePlanet(now), small: false, now });
     return;
   }
-  const total = phaseMs(s.phase);
   const work = s.phase === 'work';
+  const total = work && workMs ? workMs : phaseMs(s.phase);
   const strict = work && byHand && onScreen() && strictWanted(s);
   if (strict) armStrict(now);
   put({ running: true, endAt: now + total, total, remaining: null, sessionStart: now, now, strict, forgiven: undefined, graceAt: undefined, ...(work ? { planet: choosePlanet(now), small: false } : {}) });
@@ -552,6 +570,12 @@ export function skip() {
 
 export function setTask(id: string | undefined) {
   put({ taskId: id });
+}
+
+/** Метка сессии без задачи; пусто — без метки */
+export function setLabel(label: string | undefined) {
+  const l = label?.replace(/\s+/g, ' ').trim().slice(0, 24);
+  put({ label: l || undefined });
 }
 
 export function setMode(m: FocusMode) {

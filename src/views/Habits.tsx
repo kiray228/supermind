@@ -20,8 +20,10 @@ import {
   Pause,
   Plant,
   Plus,
+  Prohibit,
   SlidersHorizontal,
   Snowflake,
+  SquaresFour,
   Sparkle,
   Sun,
   SunHorizon,
@@ -37,6 +39,7 @@ import { celebrate } from '../ui/celebrate';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import {
   activeHabits,
+  activeQuitHabits,
   cleanHabit,
   compareByTime,
   countOn,
@@ -69,11 +72,21 @@ import { noteHabitDone } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
 import { FreezeSheet } from '../habits/freeze';
+import { QuitCard } from '../habits/quitUi';
+import { useMainCurrency } from '../habits/quitText';
+import { slipFlow } from '../habits/quitActions';
+import { canMarkDay, toggleHeatDay } from '../habits/quit';
 import { freezeHandlers, freezeStatus, hasPauseAhead } from '../habits/freezeActions';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../ui/gestures';
 import { SwipeBg } from '../ui/SwipeBg';
 import { ListMotion } from '../ui/motion/ListMotion';
 import { hapticSelect, hapticSuccess } from '../ui/haptics';
+import { MOODS } from '../journal/moods';
+import { PromptChips } from '../journal/PromptChips';
+import { focusAt } from '../journal/focus';
+import type { Inserted } from '../journal/prompts';
+import { YearAgoLink } from '../journal/OnThisDay';
+import { openYearPixels } from '../journal/openers';
 import './habits-page.css';
 
 type Days = PlannerData['days'];
@@ -84,16 +97,6 @@ const WEEKDAYS = [t('воскресенье'), t('понедельник'), t('�
 const WD_SHORT = [t('Вс'), t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб')];
 const MONTHS_GEN = [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')];
 const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
-const MOODS: { e: string; name: string }[] = [
-  { e: '🤩', name: t('Восторг') },
-  { e: '😄', name: t('Отлично') },
-  { e: '🙂', name: t('Хорошо') },
-  { e: '😐', name: t('Нормально') },
-  { e: '😕', name: t('Так себе') },
-  { e: '😴', name: t('Устал') },
-  { e: '😢', name: t('Грустно') },
-  { e: '😡', name: t('Злость') },
-];
 const PART_ICONS: Record<HabitPart, Icon> = { morning: SunHorizon, day: Sun, evening: MoonStars, any: Clock };
 /** быстрый старт в пустом разделе: названия из библиотеки привычек (сравниваются с ней — по-русски и в переводе) */
 const QUICK = ['Пить воду', 'Зарядка', 'Чтение', 'Медитация', 'Прогулка', 'Лечь спать до 23:00'];
@@ -308,6 +311,9 @@ export default function Habits() {
   useEffect(() => () => clearTimeout(burstTimer.current), []);
 
   const habits = useMemo(() => activeHabits(data?.habits), [data]);
+  /** «бросить»: отдельная группа «Бросаю»; в план дня, кольцо и «X из Y» не входят */
+  const quitList = useMemo(() => activeQuitHabits(data?.habits), [data]);
+  const cur = useMainCurrency(quitList.some((h) => !!h.quitCost));
   const days = useMemo(() => data?.days ?? {}, [data]);
 
   const pick = (ymd: string) => {
@@ -390,8 +396,8 @@ export default function Habits() {
   };
   /** отметка дня из карточки привычки (тепловая карта) */
   const toggleHabitDay = (h: Habit, ymd: string) => {
-    if (ymd > today) return;
-    updateDay(ymd, (d) => withDone(d, h, !doneOn({ [ymd]: d }, h, ymd)));
+    if (!canMarkDay(h, ymd, today)) return;
+    updateDay(ymd, (d) => toggleHeatDay(d, h, ymd));
     if (ymd === today) syncSoon(1500);
   };
   const saveHabit = (h: Habit) => {
@@ -431,7 +437,7 @@ export default function Habits() {
     const touched: Record<string, PlannerDay> = {};
     const nextDays = { ...p.days };
     for (const [k, d] of Object.entries(p.days)) {
-      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
+      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && !d.slips?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
       touched[k] = d;
       nextDays[k] = withoutHabit(d, h.id);
     }
@@ -516,7 +522,7 @@ export default function Habits() {
             </div>
           </header>
 
-          {habits.length === 0 ? (
+          {habits.length === 0 && quitList.length === 0 ? (
             <EmptyState
               names={new Set(data.habits.filter((h) => !h.deleted && !h.archived).map((h) => h.name.toLowerCase()))}
               onLibrary={() => setManager('library')}
@@ -526,6 +532,7 @@ export default function Habits() {
           ) : (
             <>
               {/* ----- сводка дня и неделя — одна компактная карточка ----- */}
+              {habits.length > 0 && (
               <section className={`hp-sum${due.length > 0 && doneCount === due.length ? ' full' : ''}`}>
                 <div className="hp-sum-row">
                   <BigRing done={doneCount} total={due.length} size={58} />
@@ -597,12 +604,13 @@ export default function Habits() {
                   onShift={shiftWeek}
                 />
               </section>
+              )}
 
               <div className="hp-layout">
                 <main className="hp-main" ref={list}>
                   <ListMotion root={list} scope={date} />
                   {future && <div className="hp-note">{t('Это будущий день — здесь видно, что запланировано. Отмечать можно в сам день.')}</div>}
-                  {due.length === 0 && frozen.length === 0 && (
+                  {habits.length > 0 && due.length === 0 && frozen.length === 0 && (
                     <div className="hp-free">
                       <span className="hp-free-ic">
                         <Sun size={30} weight="duotone" />
@@ -634,6 +642,22 @@ export default function Habits() {
                       </section>
                     );
                   })}
+                  {quitList.length > 0 && (
+                    <section className="hp-group hq-group" data-lm="">
+                      <div className="hp-group-head">
+                        <span className="hp-part-ic">
+                          <Prohibit size={22} weight="duotone" />
+                        </span>
+                        <h2>{t('Бросаю')}</h2>
+                        <span className="hp-count">{quitList.length}</span>
+                      </div>
+                      <div className="hp-list" data-lm="">
+                        {quitList.map((h) => (
+                          <QuitCard key={h.id} h={h} days={days} date={date} today={today} cur={cur} onSlip={() => void slipFlow(h, date, today, days[date], updateDay)} onOpen={() => setDetailId(h.id)} />
+                        ))}
+                      </div>
+                    </section>
+                  )}
                   {frozen.length > 0 && (
                     <section className="hp-group hp-frozen" data-lm="">
                       <div className="hp-group-head">
@@ -704,6 +728,7 @@ export default function Habits() {
           onArchive={(a) => archiveHabit(detail, a)}
           onDelete={() => deleteHabit(detail)}
           onToggleDay={(ymd) => toggleHabitDay(detail, ymd)}
+          onSlipToday={() => void slipFlow(detail, today, today, data.days[today], updateDay)}
           freeze={{
             onSkip: (on) => freeze.skip(detail, today, on),
             onPause: () => setSheet({ id: detail.id, stage: 'pause' }),
@@ -769,6 +794,7 @@ function withHabitMarks(cur: PlannerDay, old: PlannerDay, id: string): PlannerDa
   const out: PlannerDay = { ...cur };
   if (old.habits?.includes(id)) out.habits = [...new Set([...(cur.habits ?? []), id])];
   if (old.skipped?.includes(id)) out.skipped = [...new Set([...(cur.skipped ?? []), id])];
+  if (old.slips?.includes(id)) out.slips = [...new Set([...(cur.slips ?? []), id])];
   const n = old.habitCounts?.[id];
   if (n != null) out.habitCounts = { ...cur.habitCounts, [id]: n };
   return out;
@@ -1145,7 +1171,12 @@ function DayCard({
           </button>
         ))}
       </div>
+      <YearAgoLink date={date} />
       <Journal date={date} initial={day.journal} onSave={onJournal} />
+      <button type="button" className="jr-pixels-btn" onClick={() => void openYearPixels(Number(date.slice(0, 4)))}>
+        <SquaresFour size={20} weight="duotone" />
+        {t('Год в пикселях')}
+      </button>
     </section>
   );
 }
@@ -1188,10 +1219,16 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     pending.current = { timer, text: v };
   };
 
+  const insert = (r: Inserted) => {
+    change(r.text);
+    focusAt(ref.current, r.caret);
+  };
+
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   return (
     <div className="hp-journal">
       <textarea ref={ref} className="hp-journal-text" placeholder={t('Мысли, победы дня, за что благодарны…')} value={text} onChange={(e) => change(e.target.value)} />
+      <PromptChips date={date} text={text} onInsert={insert} />
       {words > 0 && (
         <div className="hp-journal-count">
           {words} {tn(words, 'слово', 'слова', 'слов')}

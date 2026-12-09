@@ -14,6 +14,7 @@ import { computeWeek, dayShort, journalText, lines, minutesLabel, moodForScore, 
 import { appendJournal, markSaved, readDraft, savedWeek, writeDraft } from './state';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Field } from '../ui/kit/Field';
+import { WeekPlanReview } from '../ritual/WeekPlan';
 import './weekly.css';
 
 const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
@@ -132,6 +133,7 @@ export function WeeklyReview({ monday: start, onClose }: { monday: string; onClo
       ) : (
         <>
           <Stats s={s} />
+          {!s.future && <WeekPlanReview planner={planner} monday={monday} />}
           <ReviewForm s={s} a={a} onChange={change} />
         </>
       )}

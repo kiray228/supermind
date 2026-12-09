@@ -3,7 +3,7 @@
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { isEn, isKk, LOCALE, t } from '../i18n/index';
+import { isEn, isKk, LOCALE, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
@@ -120,6 +120,10 @@ export interface FinancePrefs {
   /** когда курсы последний раз обновлены автоматически */
   ratesAt?: number;
   lastAccountId?: string;
+  /** о каких бюджетах уже предупредили в этом месяце: id бюджета → месяц «2026-12» (время настроек не трогает) */
+  budgetWarned?: Record<string, string>;
+  /** «Не подписка»: ключи повторяющихся платежей, которые не предлагать как подписку (subsDetect.ts) */
+  subsDismissed?: string[];
   updatedAt: number;
 }
 
@@ -597,6 +601,63 @@ export function perDayLeft(limit: number, spent: number, today: string, month: s
   if (monthKey(today) !== monthKey(month)) return null;
   const left = daysInMonth(today) - fromYmd(today).getDate() + 1;
   return r2(Math.max(0, limit - spent) / Math.max(1, left));
+}
+
+/**
+ * Предупреждение «потрачено 82% бюджета»: сколько осталось и сколько в день.
+ * name — категория (null — общий бюджет). Остаток на день — только если месяц операции текущий
+ */
+export function budgetWarnText(name: string | null, spent: number, limit: number, today: string, month: string, cur: string): string {
+  const pct = limit > 0 ? Math.min(100, Math.floor((spent / limit) * 100)) : 100;
+  const left = fmtMoney(Math.max(0, limit - spent), cur);
+  const perDay = perDayLeft(limit, spent, today, month);
+  const who = name ?? t('Бюджет на месяц');
+  if (perDay === null) return t('{name}: потрачено {pct}% бюджета — осталось {left}', { name: who, pct, left });
+  const n = daysInMonth(today) - fromYmd(today).getDate() + 1;
+  return t('{name}: потрачено {pct}% бюджета — осталось {left} на {n} {days} (≈{perDay} в день)', {
+    name: who,
+    pct,
+    left,
+    n,
+    days: tn(n, 'день', 'дня', 'дней'),
+    perDay: fmtMoney(Math.round(perDay), cur),
+  });
+}
+
+/**
+ * Что сказать после новой траты: превышение бюджета (как раньше) и «потрачено 80%» — один раз на бюджет за месяц.
+ * warned — новое значение prefs.budgetWarned, если оно изменилось
+ */
+export function budgetAlerts(d: FinanceData, tx: Transaction, today: string): { text: string | null; warned?: Record<string, string> } {
+  if (!d.budgets.length) return { text: null };
+  const r = { from: monthStart(tx.date), to: monthEnd(tx.date) };
+  const before = summarize(d, r);
+  const after = summarize({ ...d, transactions: [...d.transactions, tx] }, r);
+  const main = d.prefs.mainCurrency;
+  const month = monthKey(tx.date);
+  const done = d.prefs.budgetWarned ?? {};
+  const warned = { ...done };
+  const over: string[] = [];
+  const warn: string[] = [];
+  const cats = categoryMap(d);
+  for (const b of d.budgets) {
+    const was = b.categoryId ? (before.byCat.get(b.categoryId) ?? 0) : before.expense;
+    const now = b.categoryId ? (after.byCat.get(b.categoryId) ?? 0) : after.expense;
+    if (now <= was) continue;
+    const name = b.categoryId ? (cats.get(b.categoryId)?.name ?? t('Категория')) : null;
+    const lvl = budgetLevel(now, b.limit);
+    if (lvl === 'over') {
+      const amount = fmtMoney(now - b.limit, main);
+      over.push(name ? t('бюджет «{name}» превышен на {amount}', { name, amount }) : t('бюджет на месяц превышен на {amount}', { amount }));
+      warned[b.id] = month;
+    } else if (lvl === 'warn' && done[b.id] !== month) {
+      warn.push(budgetWarnText(name, now, b.limit, today, month, main));
+      warned[b.id] = month;
+    }
+  }
+  const parts = [...(over.length ? [t('Внимание: {list}', { list: over.join('; ') })] : []), ...warn];
+  const changed = Object.keys(warned).some((k) => warned[k] !== done[k]);
+  return { text: parts.length ? parts.join(' ') : null, ...(changed ? { warned } : {}) };
 }
 
 // ---------- Подписки ----------

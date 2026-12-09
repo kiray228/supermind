@@ -4,7 +4,7 @@ import { uid } from '../utils/tree';
 import { cleanHabit } from './model';
 import { t } from '../i18n/index';
 
-export type HabitCategory = 'health' | 'sport' | 'mind' | 'work' | 'people' | 'money' | 'calm';
+export type HabitCategory = 'health' | 'sport' | 'mind' | 'work' | 'people' | 'money' | 'calm' | 'quit';
 
 export const HABIT_CATEGORIES: { id: HabitCategory; label: string; icon: string; color: string }[] = [
   { id: 'health', label: t('Здоровье'), icon: '❤️', color: '#ef4444' },
@@ -14,6 +14,7 @@ export const HABIT_CATEGORIES: { id: HabitCategory; label: string; icon: string;
   { id: 'people', label: t('Отношения'), icon: '🤝', color: '#ec4899' },
   { id: 'money', label: t('Финансы'), icon: '💰', color: '#22c55e' },
   { id: 'calm', label: t('Осознанность'), icon: '🧘', color: '#14b8a6' },
+  { id: 'quit', label: t('Бросить'), icon: '🚫', color: '#64748b' },
 ];
 
 export interface HabitPreset extends Omit<Habit, 'id' | 'color'> {
@@ -67,6 +68,13 @@ export const HABIT_LIBRARY: HabitPreset[] = [
   { cat: 'calm', name: t('Без экранов перед сном'), icon: '🌙', time: '22:00', part: 'evening', why: t('Час до сна — без гаджетов') },
   { cat: 'calm', name: t('Дыхательная практика'), icon: '🌬️', duration: 5, part: 'day', why: t('5 минут, чтобы снять напряжение') },
   { cat: 'calm', name: t('Рефлексия дня'), icon: '✍️', time: '22:15', duration: 10, part: 'evening', why: t('Что получилось, что улучшить') },
+  // Бросить: счётчик дней без срыва
+  { cat: 'quit', kind: 'quit', name: t('Не курить'), icon: '🚭', color: '#ef4444', why: t('Считаем дни без сигарет — каждый день легче дышать') },
+  { cat: 'quit', kind: 'quit', name: t('Без сахара'), icon: '🍬', color: '#ec4899', why: t('Дни без сладкого и сладких напитков') },
+  { cat: 'quit', kind: 'quit', name: t('Меньше соцсетей'), icon: '📵', color: '#6366f1', why: t('Срыв — когда залипли в ленте дольше задуманного') },
+  { cat: 'quit', kind: 'quit', name: t('Без алкоголя'), icon: '🍷', color: '#a855f7', why: t('Ясная голова и крепкий сон') },
+  { cat: 'quit', kind: 'quit', name: t('Без фастфуда'), icon: '🍔', color: '#f97316', why: t('Дни без бургеров и быстрой еды') },
+  { cat: 'quit', kind: 'quit', name: t('Не грызть ногти'), icon: '💅', color: '#14b8a6', why: t('Отмечайте срыв — счётчик покажет, как далеко вы ушли') },
 ];
 
 /** Привычка из шаблона библиотеки */

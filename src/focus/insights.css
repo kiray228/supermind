@@ -1,0 +1,81 @@
+/* Фокус: метки, «Куда ушло время», оценка дня, расписание, дыхание (префикс fi-) */
+
+/* метка сессии */
+.fi-label { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 14px; background: var(--surface); border-radius: var(--radius-group); }
+.fi-label-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+.fi-label-head svg { align-self: center; color: var(--accent); }
+.fi-label-head .tiny { font-weight: 400; }
+.fi-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fi-chips .chip { height: 32px; padding: 0 13px; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.fi-own { display: inline-flex; }
+.fi-own .input { height: 32px; width: 132px; min-width: 0; padding: 0 12px; font-size: 14px; }
+
+/* «Куда ушло время» */
+.fi-total { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fi-total b { font-size: 24px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.fi-rows { display: flex; flex-direction: column; gap: 11px; }
+.fi-row { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fi-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.fi-row-name { flex: 1 1 auto; min-width: 0; font-size: 15px; }
+.fi-row-val { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.fi-row-val b { color: var(--text); font-weight: 600; }
+.fi-row-track { display: block; height: 8px; border-radius: 999px; background: var(--fill-3); overflow: hidden; }
+.fi-row-fill { display: block; height: 100%; border-radius: 999px; }
+
+/* оценка дня */
+.fi-score { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; margin: 0 0 8px; background: var(--surface); border-radius: var(--radius-group); }
+.fi-score-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.fi-ring { position: relative; flex: none; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.fi-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fi-ring-bg { fill: none; stroke: var(--fill-3); stroke-width: 6; }
+.fi-ring-fg { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .6s var(--ease-out, ease); }
+.fi-ring b { position: relative; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.fi-score-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fi-score-title { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.fi-hist { display: flex; align-items: flex-end; gap: 4px; height: 56px; }
+.fi-hist-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; border-radius: 4px; background: var(--fill-4); overflow: hidden; }
+.fi-hist-col i { display: block; width: 100%; border-radius: 4px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.fi-hist-col.is-today i { background: var(--accent); }
+.fi-how { line-height: 1.4; }
+
+/* расписание и дыхание: строки как у выбора планеты (fp-row) */
+.fi-extras { margin-top: 0; }
+.fi-ico { width: 38px; height: 38px; flex-shrink: 0; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.fi-extra-main { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.fi-extra-main .small { max-width: 100%; }
+.fp-row.fi-row-top { border-top: var(--hairline) solid var(--separator); }
+.fi-note { margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.fi-slot { display: flex; flex-direction: column; gap: 4px; padding: 12px 0 8px; }
+.fi-slot + .fi-slot { border-top: 1px solid var(--well); }
+.fi-slot.is-off .fi-days, .fi-slot.is-off .fx-set-row { opacity: .5; }
+.fi-days { display: flex; gap: 4px; }
+.fi-day { flex: 1 1 0; min-width: 0; height: 38px; padding: 0; border: none; border-radius: 10px; background: var(--fill-3); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.fi-day.active { background: var(--accent); color: #fff; font-weight: 600; }
+.fi-slot-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fi-slot-foot .hgf-sw { flex: 1; min-width: 0; }
+.fi-add { margin-top: 10px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* дыхание: тёмный экран поверх всего, как в слое фокуса */
+.fi-br {
+  position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 40%, #16224f, #070920 75%); color: #f5f6ff; color-scheme: dark;
+}
+.fi-br-x { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: rgba(255,255,255,.1); color: inherit; cursor: pointer; }
+.fi-br-kinds { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.1); max-width: 100%; }
+.fi-br-kinds button { min-height: 36px; padding: 0 14px; border: none; border-radius: 999px; background: none; color: rgba(245,246,255,.78); font: inherit; font-size: 14px; cursor: pointer; }
+.fi-br-kinds button.active { background: rgba(255,255,255,.2); color: #fff; font-weight: 600; }
+.fi-br-stage { position: relative; width: min(260px, 70vw); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.fi-br-orb { position: absolute; inset: 0; border-radius: 50%; transform: scale(.5); will-change: transform; background: radial-gradient(circle at 50% 38%, #8fb4ff, #3b62d6 70%); box-shadow: 0 0 60px rgba(90,130,255,.45); }
+.fi-br-orb.is-calm { transform: none; box-shadow: none; background: none; border: 2px solid rgba(143,180,255,.7); }
+.fi-br-center { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.fi-br-word { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.fi-br-num { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.fi-br-info { font-size: 14px; color: rgba(245,246,255,.72); text-align: center; }
+.fi-br-done { min-height: 48px; padding: 0 28px; border: none; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.fi-br-done:focus-visible, .fi-br-x:focus-visible, .fi-br-kinds button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-height: 540px) { .fi-br { gap: 8px; } .fi-br-stage { width: min(150px, 40vh); } .fi-br-num { font-size: 28px; } }
+
+/* кнопка «Подышать 1 мин» на экране «Фокус» (перерыв) и в слое фокуса */
+.fi-br-btn { align-self: center; display: inline-flex; align-items: center; gap: 8px; }
+.fi-br-lay { flex: none; align-self: center; margin-top: 4px; min-height: 44px; padding: 0 18px; }

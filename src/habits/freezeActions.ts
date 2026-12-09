@@ -8,7 +8,7 @@ import { syncSoon } from '../tasks/sync';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isRu, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
-import { cleanHabit, frozenOn, pauseUntilLabel, WD_SHORT_BY_DAY, withPause, withResume, withSkip } from './model';
+import { cleanHabit, frozenOn, isQuit, pauseUntilLabel, WD_SHORT_BY_DAY, withPause, withResume, withSkip } from './model';
 
 type Days = PlannerData['days'];
 
@@ -47,7 +47,7 @@ export function freezeHandlers(opts: () => FreezeOpts): FreezeHandlers {
     pause: (target, from, to) => {
       const o = opts();
       // «для всех» — все активные привычки
-      const hit = (x: Habit) => (target === 'all' ? !x.deleted && !x.archived : x.id === target.id);
+      const hit = (x: Habit) => (target === 'all' ? !x.deleted && !x.archived && !isQuit(x) : x.id === target.id);
       o.updateHabits((list) => list.map((x) => (hit(x) ? cleanHabit(withPause(x, from, to)) : x)));
       syncSoon(300);
       o.feedback?.();

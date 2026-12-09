@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones } from 'lucide-react';
+import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -17,6 +17,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   // 1.50 и новее — с переводом (t), старые записи остаются по-русски
+  {
+    version: '1.60',
+    title: t('Ритуал дня и привычки «бросить»'),
+    items: [
+      { icon: Sunrise, title: t('«Спланировать день» и «Закрыть день»'), text: t('Утром на «Сегодня» — 2 минуты: хвосты с прошлых дней, помещается ли день и настрой. Вечером — итоги, несделанное на завтра, привычки и настроение. Выключается в настройках: «Ритуал дня».') },
+      { icon: Gauge, title: t('День, который не помещается'), text: t('Если дел больше, чем времени до конца дня, «Сегодня» предупредит и подскажет, что перенести на завтра.') },
+      { icon: Flag, title: t('План недели'), text: t('Три главных результата к воскресенью — на «Сегодня» и в итогах недели.') },
+      { icon: LayoutTemplate, title: t('Шаблоны целей и готовые системы'), text: t('12 шаблонов целей с этапами. «Готовые системы» — учёба, спорт, свой бизнес, финансы, сон — создают цель, привычки, задачи и карту одним касанием.') },
+      { icon: Ban, title: t('Привычки «бросить»'), text: t('Не курить, без сахара, меньше соцсетей: счётчик дней без срыва, рекорд, вехи и сколько удалось сэкономить. Срыв отмечается одним касанием.') },
+      { icon: Activity, title: t('Сила привычки и карта за год'), text: t('Один пропуск больше не перечёркивает месяц: сила растёт с каждой отметкой и падает плавно. В карточке привычки — карта за год и процент по месяцам.') },
+      { icon: History, title: t('«В этот день» и год в пикселях'), text: t('Записи, настроение и дела того же дня год назад. Весь год одной картинкой по цвету настроения — можно поделиться. Под дневником — вопросы для записи и «3 благодарности».') },
+      { icon: Timer, title: t('Фокус: метки, оценка и расписание'), text: t('Отмечайте, на что ушло время, и смотрите отчёт за неделю или месяц. Оценка фокуса за день, расписание с напоминанием «Начать» и минута дыхания на перерыве.') },
+      { icon: Wallet, title: t('Бюджет и подписки'), text: t('При 80% бюджета придёт предупреждение с остатком на день, а регулярные траты подскажут: «Похоже на подписку».') },
+    ],
+  },
   {
     version: '1.59',
     title: t('Звуки фокуса и задачи в картах'),

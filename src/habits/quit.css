@@ -1,0 +1,80 @@
+/* Привычки «бросить», сила привычки, годовая карта и месяцы (префикс hq-) */
+
+/* ---------- строка в Ежедневнике ---------- */
+.hq-row .pl-habit-toggle { color: var(--hc); }
+.hq-row.slipped { background: color-mix(in srgb, var(--danger) 10%, var(--surface-2)); }
+.hq-row.slipped .pl-habit-toggle { background: var(--danger); border-color: var(--danger); color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--danger) 35%, transparent); }
+.hq-days {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 4px 8px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: var(--text-3); background: var(--surface); font-variant-numeric: tabular-nums;
+}
+.hq-days small { font-size: 10px; font-weight: 650; margin-left: 1px; }
+.hq-days.active { color: var(--ok); }
+
+/* ---------- карточка на странице «Привычки» ---------- */
+.hp-group.hq-group { --pc: var(--danger); }
+.hq-card.slipped { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); }
+.hq-big { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+.hq-slip-note { font-weight: 700; color: var(--danger); }
+.hq-check-ic { color: color-mix(in srgb, var(--hc) 60%, var(--text-3)); transition: color 0.2s; }
+.hq-card.slipped .hq-check { border-color: transparent; background: var(--danger); box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--danger) 70%, transparent); }
+.hq-card.slipped .hq-check-ic { color: #fff; }
+
+/* ---------- цифры карточки ---------- */
+.hq-ic-slip { color: var(--danger); }
+.hq-bar { height: 8px; margin: 10px 0 0; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.hq-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 0.4s ease; }
+.hq-saved {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface-2)); color: var(--text); font-size: 14px; font-weight: 650; overflow-wrap: anywhere;
+}
+.hq-saved svg { flex-shrink: 0; color: var(--ok); }
+
+/* ---------- сила привычки ---------- */
+.hq-strength { margin-top: 12px; padding: 12px 14px 10px; border-radius: 14px; background: var(--surface-2); }
+.hq-str-head { display: flex; align-items: center; gap: 6px; }
+.hq-str-ic { flex-shrink: 0; color: var(--hc); }
+.hq-str-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.hq-str-val { font-size: 22px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.hq-str-track { height: 6px; margin: 8px 0 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.hq-str-track span { display: block; height: 100%; border-radius: inherit; background: var(--hc); transition: width 0.4s ease; }
+.hq-str-chart { display: block; width: 100%; height: 56px; overflow: visible; }
+.hq-str-grid { stroke: var(--surface-3); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.hq-str-line { fill: none; stroke: var(--hc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.hq-str-area { fill: color-mix(in srgb, var(--hc) 16%, transparent); stroke: none; }
+.hq-str-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--text-3); }
+.hq-str-note { margin-top: 6px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+
+/* ---------- переключатель карты и год ---------- */
+.hq-range { margin: 16px 0 8px; }
+.hq-range .kt-seg { width: 100%; }
+.hq-year { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+.hq-year-grid { display: grid; gap: 3px; align-items: center; width: max-content; }
+.hq-year-month { overflow: visible; }
+.hb-cell.hq-cell { width: 12px; height: 12px; max-height: none; aspect-ratio: auto; border-radius: 3px; }
+.hb-cell.hq-clean-cell, .hb-legend i.hq-clean-cell { background: color-mix(in srgb, var(--ok) 70%, var(--surface-2)); }
+.hb-cell.hq-slip-cell, .hb-legend i.hq-slip-cell { background: var(--danger); }
+.hb-legend i.hq-clean-cell, .hb-legend i.hq-slip-cell { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+
+/* ---------- проценты по месяцам ---------- */
+.hq-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; align-items: end; }
+.hq-month { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.hq-month-pct { height: 12px; font-size: 10px; line-height: 12px; font-weight: 650; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hq-month-bar { position: relative; display: flex; align-items: flex-end; width: 100%; height: 56px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.hq-month-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--hc) 80%, var(--surface-2)); }
+.hq-month.cur .hq-month-bar i { background: var(--hc); }
+.hq-month-name { max-width: 100%; font-size: 10px; line-height: 1.1; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hq-month.cur .hq-month-name { font-weight: 800; color: var(--text); }
+
+/* ---------- редактор «бросить» ---------- */
+.hq-kind { margin: 0 0 14px; }
+.hq-kind .kt-seg { width: 100%; }
+.hq-cost { max-width: 220px; }
+
+:root[data-theme='dark'] .hq-saved { background: color-mix(in srgb, var(--ok) 14%, var(--surface-2)); }
+
+@media (max-width: 400px) {
+  .hq-months { gap: 2px; }
+  .hq-month-pct { font-size: 9px; }
+  .hq-month-name { font-size: 9px; }
+}

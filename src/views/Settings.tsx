@@ -619,6 +619,25 @@ function TaskSettings() {
       </ListSection>
 
       <ListSection
+        header={t('Ритуал дня')}
+        footer={t('Утром на «Сегодня» — разобрать хвосты, проверить, помещается ли день, и задать настрой. Вечером — итоги, несделанное на завтра, привычки и настроение. «Конец дня» нужен, чтобы предупредить о перегрузке: дел больше, чем времени.')}
+      >
+        <SwitchRow
+          icon={<IconTile icon={SunHorizon} tone="orange" size="list" />}
+          title={t('Утром и вечером')}
+          subtitle={t('Карточка «Спланировать день» и «Закрыть день»')}
+          checked={p.ritual !== false}
+          onChange={(v) => setPrefs({ ritual: v })}
+        />
+        <SelectRow
+          title={t('Конец дня')}
+          value={p.dayEnd ?? '22:00'}
+          options={['19:00', '20:00', '21:00', '22:00', '23:00', '24:00'].map((hm) => ({ value: hm, label: t('В {time}', { time: hm }) }))}
+          onChange={(v) => setPrefs({ dayEnd: v })}
+        />
+      </ListSection>
+
+      <ListSection
         header={t('Календарь телефона')}
         footer={
           android

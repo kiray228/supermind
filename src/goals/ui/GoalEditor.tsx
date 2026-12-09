@@ -24,7 +24,8 @@ import { addGoal, openGoal, updateGoal } from '../store';
 import { Sheet } from './parts';
 import { SavingsFields } from './Savings';
 import { LOCALE, t } from '../../i18n/index';
-import { Chip } from '../../ui/kit/Chip';
+import { Chip, ChipRow } from '../../ui/kit/Chip';
+import { GOAL_TEMPLATES, presetFromTemplate, type GoalTemplate } from '../templates';
 import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
 import { Tiles } from '../../ui/kit/Tiles';
@@ -55,6 +56,9 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
   const [deadline, setDeadline] = useState(init.deadline ?? (init.period === 'custom' ? '' : firstRange.end));
   const [priority, setPriority] = useState<GoalPriority>(init.priority ?? 0);
   const [mode, setMode] = useState<ProgressMode>(init.mode ?? 'stages');
+  // этапы из шаблона (их правят потом, в карточке цели)
+  const [tplStages, setTplStages] = useState<Goal['stages'] | null>(null);
+  const [tplId, setTplId] = useState<string | null>(null);
   const t0: GoalTarget = init.target ?? { start: 0, target: 12, current: 0, unit: '', step: 1 };
   // числа редактируем строками: иначе нельзя ввести «-» или «1,»
   const [tf, setTf] = useState({ start: String(t0.start), target: String(t0.target), current: String(t0.current), step: String(t0.step), unit: t0.unit });
@@ -119,6 +123,20 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
     } else if (!goal) setStart(today);
   };
 
+  /** Заполнить форму шаблоном (название, «зачем», сфера, период, способ счёта, этапы) */
+  const applyTemplate = (tpl: GoalTemplate) => {
+    const p = presetFromTemplate(tpl, data.areas.map((a) => a.id));
+    setTplId(tpl.id);
+    setTitle(p.title ?? '');
+    setEmoji(p.emoji ?? '🎯');
+    setWhy(p.why ?? '');
+    setAreaId(p.areaId);
+    pickPeriod(p.period ?? 'year', 0);
+    setMode(p.mode ?? 'stages');
+    if (p.target) setTf({ start: String(p.target.start), target: String(p.target.target), current: String(p.target.start), step: String(p.target.step), unit: p.target.unit });
+    setTplStages(p.stages ?? null);
+  };
+
   const num = (v: string, def = 0) => {
     // «10 000» и «4,5»: пробелы — разделители разрядов, запятая — дробь
     const t = v.replace(/\s/g, '').replace(',', '.').replace(/^[−–]/, '-');
@@ -150,7 +168,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
       updateGoal(goal.id, patch);
       onClose();
     } else {
-      const g = addGoal({ ...preset, ...patch, ...(mode === 'target' ? { target: { ...target, current: target.start } } : {}) });
+      const g = addGoal({ ...preset, ...(tplStages && mode === 'stages' ? { stages: tplStages } : {}), ...patch, ...(mode === 'target' ? { target: { ...target, current: target.start } } : {}) });
       onClose();
       if (g) openGoal(g.id);
     }
@@ -169,6 +187,15 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
       onSave={save}
       primary={{ label: goal ? t('Сохранить') : t('Создать цель'), onClick: save, disabled: !title.trim() }}
     >
+      {!goal && !preset?.title && (
+        <ChipRow label={t('Шаблоны целей')}>
+          {GOAL_TEMPLATES.map((tpl) => (
+            <Chip key={tpl.id} selected={tplId === tpl.id} icon={<span aria-hidden>{tpl.emoji}</span>} onClick={() => applyTemplate(tpl)}>
+              {tpl.title}
+            </Chip>
+          ))}
+        </ChipRow>
+      )}
       <div className="gl-title-row">
         <span className="gl-emoji-big" aria-hidden>
           {emoji || '🎯'}
@@ -255,6 +282,9 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
           <Field label={t('Шаг кнопок ±')} inputMode="decimal" value={tf.step} onChange={tfSet('step')} />
           {goal && <Field label={t('Сейчас@@value')} inputMode="decimal" value={tf.current} onChange={tfSet('current')} />}
         </div>
+      )}
+      {mode === 'stages' && tplStages && tplStages.length > 0 && (
+        <div className="hgf-hint gl-tpl-stages">{t('Этапы из шаблона: {list}. Шаги и сроки можно поменять в карточке цели.', { list: tplStages.map((s) => s.title).join(' → ') })}</div>
       )}
       {mode === 'savings' && <SavingsFields draft={sv} onChange={setSv} prev={sv0} deadline={deadline} title={title} />}
     </Sheet>

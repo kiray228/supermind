@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus } from '@phosphor-icons/react';
+import { Plus, Repeat } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { toast } from '../../store/appStore';
@@ -22,14 +22,15 @@ import {
   type Subscription,
   fmtInputNum
 } from '../model';
-import { deleteSubscription, paySubscription, saveSubscription, skipSubscription } from '../store';
+import { addDetectedSubscription, deleteSubscription, dismissDetectedSubscription, paySubscription, saveSubscription, skipSubscription } from '../store';
+import { detectSubscriptions } from '../subsDetect';
 import { CatIcon, CurTotals, DangerLine, Money, MoneyField, Sheet, SwitchLine, useToday } from './common';
 import { Choice } from '../../ui/kit/Choice';
 import { DateField } from '../../ui/kit/date/DateField';
 import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
 import { Stepper } from '../../ui/kit/Stepper';
-import { LOCALE, t } from '../../i18n/index';
+import { LOCALE, t, tn } from '../../i18n/index';
 
 // ================= Подписки и регулярные платежи =================
 
@@ -82,6 +83,7 @@ export function SubscriptionsSection({ data }: { data: FinanceData }) {
           </span>
         )}
       </div>
+      <DetectedSubs data={data} today={today} />
       <div className="card fn-list">
         {list.map((s) => {
           const a = accs.get(s.accountId);
@@ -117,6 +119,48 @@ export function SubscriptionsSection({ data }: { data: FinanceData }) {
         <Plus size={16} /> {t('Новый платёж')}
       </button>
       {edit && <SubSheet data={data} sub={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+const DETECT_SHOWN = 3;
+
+/** «Похоже на подписку»: повторяющиеся расходы, которых ещё нет в регулярных платежах */
+function DetectedSubs({ data, today }: { data: FinanceData; today: string }) {
+  const [all, setAll] = useState(false);
+  const found = useMemo(() => detectSubscriptions(data, today), [data, today]);
+  if (!found.length) return null;
+  const shown = all ? found : found.slice(0, DETECT_SHOWN);
+  return (
+    <div className="card fn-panel fn-detect">
+      <div className="fn-panel-head">
+        <h3>
+          <Repeat size={16} /> {t('Похоже на подписку')}
+        </h3>
+      </div>
+      {shown.map((c) => (
+        <div key={c.key} className="fn-detect-item">
+          <span className="fn-detect-text">
+            <span className="fn-tx-title ellipsis">{c.name}</span>
+            <span className="fn-tx-sub fn-detect-sub">
+              {fmtMoney(c.amount, c.currency)} {c.period === 'year' ? t('в год') : t('в месяц')} · {t('{n} {times}', { n: c.count, times: tn(c.count, 'платёж', 'платежа', 'платежей') })}
+            </span>
+          </span>
+          <span className="fn-detect-actions">
+            <button className="btn btn-sm btn-primary" onClick={() => addDetectedSubscription(c)}>
+              {t('Добавить')}
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => dismissDetectedSubscription(c.key)}>
+              {t('Не подписка')}
+            </button>
+          </span>
+        </div>
+      ))}
+      {!all && found.length > DETECT_SHOWN && (
+        <button className="btn btn-sm btn-ghost fn-self-start" onClick={() => setAll(true)}>
+          {t('ещё {n}', { n: found.length - DETECT_SHOWN })}
+        </button>
+      )}
     </div>
   );
 }
