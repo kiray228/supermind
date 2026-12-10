@@ -39,7 +39,7 @@ const d: Record<string, string> = {
   'Отметить срыв': 'Mark a slip',
   '«{name}»: срыв отмечен. Начнём заново — вы справитесь': '“{name}”: slip marked. Let’s start again — you can do it',
   '{n} {days} без': '{n} {days} clean',
-  'до {at} {days} — {left}': '{left} to {at} {days}',
+  'до {at} {days} — {left}': '{left} more to {at} {days}',
   'дня|дней|дней': 'day|days',
   'рекорд {n}': 'record {n}',
   'сэкономлено ≈ {amount}': 'saved ≈ {amount}',

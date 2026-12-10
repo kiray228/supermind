@@ -35,6 +35,12 @@ interface Txt {
     designer: string; flowers: string; interview: string; insurance: string; dentist: string; photos: string; course: string; taxes: string; plan: string;
   };
   habits: [string, string, string?][];
+  /** привычки «бросить» (1.60): без сахара — со срывом и «сэкономлено», соцсети — без */
+  quit: [string, string][];
+  /** план недели (1.60): три результата, второй — уже получилось */
+  week: string[];
+  /** «В этот день» (1.60): запись ровно год назад */
+  yearAgo: string;
   unit: string;
   fin: {
     cur: string; k: number; accounts: [string, string, string, number][];
@@ -87,7 +93,10 @@ const RU: Txt = {
     taxes: 'Подать налоговую декларацию',
     plan: 'Составить план на неделю',
   },
-  habits: [['Выпить 8 стаканов воды', '💧'], ['Зарядка', '🤸'], ['Медитация', '🧘'], ['Читать 20 минут', '📖'], ['10 000 шагов', '👟'], ['Без сладкого', '🍎']],
+  habits: [['Выпить 8 стаканов воды', '💧'], ['Зарядка', '🤸'], ['Медитация', '🧘'], ['Читать 20 минут', '📖'], ['10 000 шагов', '👟']],
+  quit: [['Без сахара', '🍬'], ['Меньше соцсетей', '📵']],
+  week: ['Отправить презентацию в банк', 'Три тренировки', 'Нанять бариста'],
+  yearAgo: 'Первый день на курсах бариста. Мечта — своя кофейня с большим столом у окна.',
   unit: 'стакан',
   fin: {
     cur: 'KZT',
@@ -161,7 +170,10 @@ const EN: Txt = {
     taxes: 'File the tax return',
     plan: 'Plan the week',
   },
-  habits: [['Drink 8 glasses of water', '💧'], ['Morning exercise', '🤸'], ['Meditate', '🧘'], ['Read for 20 minutes', '📖'], ['10,000 steps', '👟'], ['No sweets', '🍎']],
+  habits: [['Drink 8 glasses of water', '💧'], ['Morning exercise', '🤸'], ['Meditate', '🧘'], ['Read for 20 minutes', '📖'], ['10,000 steps', '👟']],
+  quit: [['No sugar', '🍬'], ['Less social media', '📵']],
+  week: ['Send the pitch deck to the bank', 'Three workouts', 'Hire a barista'],
+  yearAgo: 'First day of the barista course. The dream: my own coffee shop with a big table by the window.',
   unit: 'glass',
   fin: {
     cur: 'USD',
@@ -235,7 +247,10 @@ const KK: Txt = {
     taxes: 'Салық декларациясын тапсыру',
     plan: 'Аптаның жоспарын құру',
   },
-  habits: [['8 стақан су ішу', '💧'], ['Жаттығу', '🤸'], ['Медитация', '🧘'], ['20 минут кітап оқу', '📖'], ['10 000 қадам', '👟'], ['Тәттісіз', '🍎']],
+  habits: [['8 стақан су ішу', '💧'], ['Жаттығу', '🤸'], ['Медитация', '🧘'], ['20 минут кітап оқу', '📖'], ['10 000 қадам', '👟']],
+  quit: [['Қантсыз', '🍬'], ['Әлеуметтік желі аз', '📵']],
+  week: ['Банкке презентацияны жіберу', 'Үш жаттығу', 'Бариста жалдау'],
+  yearAgo: 'Бариста курсының алғашқы күні. Арманым — терезе жанында үлкен үстелі бар өз кофеханам.',
   unit: 'стақан',
   fin: {
     cur: 'KZT',
@@ -327,7 +342,7 @@ async function seedTasks(x: Txt): Promise<string> {
   add({ title: T.dentist, listId: personal, priority: 3 });
   add({ title: T.taxes, listId: work, priority: 1, date: day(4) });
   add({ title: T.insurance, listId: personal, priority: 2, date: day(6) });
-  add({ title: T.interview, listId: cafe, priority: 2, date: day(2), time: '14:00', duration: 60, tags: [g.cafe] });
+  add({ title: T.interview, listId: cafe, priority: 2, date: today, time: '14:30', duration: 60, tags: [g.cafe] });
   add({ title: T.flowers, listId: personal, priority: 1, date: day(1), tags: [g.shop] });
   add({ title: T.designer, listId: cafe, priority: 2, date: day(1), time: '10:00', duration: 90, tags: [g.cafe] });
   add({ title: T.plan, listId: work, priority: 3, date: day(3) });
@@ -378,7 +393,7 @@ async function seedTasks(x: Txt): Promise<string> {
 async function seedHabits(x: Txt) {
   const p = await loadPlanner();
   const now = Date.now();
-  const [water, gym, med, read, steps, sweet] = x.habits.map(([name, icon], i) => ({
+  const [water, gym, med, read, steps] = x.habits.map(([name, icon], i) => ({
     id: `demo-h${i}`,
     name,
     icon,
@@ -395,17 +410,40 @@ async function seedHabits(x: Txt) {
   read.time = '21:30';
   read.part = 'evening';
   steps.part = 'day';
-  sweet.part = 'any';
-  const habits = [gym, med, water, steps, read, sweet];
+  // «бросить»: без сахара — 41 день назад, срыв 24 дня назад (сейчас 23 дня, рекорд 23), «сэкономлено» по 1 500 ₸ в день
+  const [sugar, social] = x.quit.map(([name, icon], i) => ({
+    id: `demo-q${i}`,
+    name,
+    icon,
+    color: ['#ec4899', '#6366f1'][i],
+    kind: 'quit' as const,
+    quitFrom: day(i === 0 ? -41 : -12),
+    ...(i === 0 ? { quitCost: x.fin.k === 1 ? 1500 : Math.max(1, Math.round(1500 * x.fin.k)) } : {}),
+    createdAt: now - (i === 0 ? 41 : 12) * 86_400_000,
+    updatedAt: now,
+  })) as Habit[];
+  const regular = [gym, med, water, steps, read];
+  const habits = [...regular, sugar, social];
   const days = { ...(p.days ?? {}) };
   // пропуски выбраны вручную: серии длинные, но не идеальные
-  const miss: Record<string, number[]> = { [gym.id]: [24, 38], [med.id]: [12, 29, 41], [water.id]: [7, 21, 33], [steps.id]: [3, 15, 16, 30], [read.id]: [11, 26, 39], [sweet.id]: [5, 18, 31, 44] };
+  const miss: Record<string, number[]> = { [gym.id]: [24, 38], [med.id]: [12, 29, 41], [water.id]: [7, 21, 33], [steps.id]: [3, 15, 16, 30], [read.id]: [11, 26, 39] };
   for (let i = 1; i <= 45; i++) {
     const key = day(-i);
-    const done = habits.filter((h) => !miss[h.id].includes(i)).map((h) => h.id);
-    days[key] = { journal: '', tasks: [], habits: done, habitCounts: done.includes(water.id) ? { [water.id]: 8 } : { [water.id]: 5 }, updatedAt: now, mood: i % 5 === 0 ? '🙂' : i % 7 === 0 ? '😐' : '😄' };
+    const done = regular.filter((h) => !miss[h.id].includes(i)).map((h) => h.id);
+    days[key] = { journal: '', tasks: [], habits: done, habitCounts: done.includes(water.id) ? { [water.id]: 8 } : { [water.id]: 5 }, updatedAt: now, mood: i % 5 === 0 ? '🙂' : i % 7 === 0 ? '😐' : '😄', ...(i === 24 ? { slips: [sugar.id] } : {}) };
   }
   days[day(0)] = { journal: '', tasks: [], habits: [gym.id, med.id], habitCounts: { [water.id]: 5 }, updatedAt: now, mood: '😄' };
+  // план недели — в дне понедельника
+  const mon = new Date();
+  mon.setHours(12, 0, 0, 0);
+  mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const monKey = ymd(mon);
+  days[monKey] = { ...(days[monKey] ?? { journal: '', tasks: [], habits: [], updatedAt: now }), week: x.week.map((text, i) => ({ id: `demo-w${i}`, text, ...(i === 1 ? { done: true } : {}) })) };
+  // «В этот день»: тот же день год назад
+  const ago = new Date();
+  ago.setHours(12, 0, 0, 0);
+  ago.setFullYear(ago.getFullYear() - 1);
+  days[ymd(ago)] = { journal: x.yearAgo, tasks: [], habits: [], updatedAt: now, mood: '🤩' };
   await savePlanner({ ...p, days, habits });
 }
 

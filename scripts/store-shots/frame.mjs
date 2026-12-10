@@ -4,7 +4,7 @@
  *
  * node scripts/store-shots/frame.mjs <raw-dir> <store-out> <site-out> [ru,en,kk] [iphone,ipad,android]
  *   raw-dir   — то, что снял shots.mjs (<raw>/<lang>/<device>/NN-scene.png)
- *   store-out — store/screenshots-1.59 → <lang>/<device>/NN-scene.png в размере магазина
+ *   store-out — store/screenshots-1.60 → <lang>/<device>/NN-scene.png в размере магазина
  *   site-out  — PNG 600 px для сайта (<site>/<lang>/iphone-N.png; в WebP переводит отдельный шаг)
  */
 import { mkdirSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -28,11 +28,24 @@ const DEV = {
 };
 
 /** Номер снимка на сайте (img/iphone-N.webp, макросы <!--@shot:N--> в build.mjs) */
-export const SITE_INDEX = { map: 1, today: 2, calendar: 3, habits: 4, notes: 5, finance: 6, tasks: 7, matrix: 8, focus: 9 };
-/** Google Play принимает до 8 снимков телефона */
-const SKIP = { android: new Set(['calendar']) };
+export const SITE_INDEX = { map: 1, today: 2, calendar: 3, habits: 4, notes: 5, finance: 6, tasks: 7, matrix: 8, focus: 9, ritual: 10 };
+/** Google Play принимает до 8 снимков телефона: без матрицы и календаря (они 9-й и 10-й) */
+const SKIP = { android: new Set(['matrix', 'calendar']) };
 
-const DATE = { ru: 'Ср 9 дек.', en: 'Wed Dec 9', kk: 'Ср 9 жел.' };
+/** дата в строке состояния iPad — сегодняшняя, как на снимках (часы 09:41) */
+const DATE = (() => {
+  const d = new Date();
+  const wd = d.getDay();
+  const day = d.getDate();
+  const mo = d.getMonth();
+  const W = { ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], kk: ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб'] };
+  const MO = {
+    ru: ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    kk: ['қаң.', 'ақп.', 'нау.', 'сәу.', 'мам.', 'мау.', 'шіл.', 'там.', 'қыр.', 'қаз.', 'қар.', 'жел.'],
+  };
+  return { ru: `${W.ru[wd]} ${day} ${MO.ru[mo]}`, en: `${W.en[wd]} ${MO.en[mo]} ${day}`, kk: `${W.kk[wd]} ${day} ${MO.kk[mo]}` };
+})();
 
 const ICONS_IOS = (wifiOnly) => `
 <svg viewBox="0 0 ${wifiOnly ? 52 : 77} 13" style="height:100%;display:block" fill="currentColor">

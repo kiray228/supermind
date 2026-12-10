@@ -1,6 +1,6 @@
 """Готовые PNG магазинов → JPEG (качество 92, цвет без прореживания 4:4:4), PNG удаляются.
 
-python scripts/store-shots/to-jpeg.py store/screenshots-1.59
+python scripts/store-shots/to-jpeg.py store/screenshots-1.60
 App Store и Google Play принимают JPEG; в репозитории он вдвое-втрое легче PNG того же вида.
 """
 import sys

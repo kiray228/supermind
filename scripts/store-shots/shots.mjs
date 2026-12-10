@@ -1,11 +1,11 @@
 /**
  * Скриншоты SuperMind для App Store, Google Play и сайта (без рамок и подписей — их добавляет frame.mjs).
  *
- * 1. Запустить dev-сервер в режиме самопроверки (без входа): конфигурация «shots-159» в .claude/launch.json
+ * 1. Запустить dev-сервер в режиме самопроверки (без входа): конфигурация «shots-160» в .claude/launch.json
  *    (npm run dev -- --port 5217 с VITE_SELFTEST=1).
  * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk] [iphone,ipad,android] [сцены через запятую]
  *
- * Каждый язык и устройство — чистый профиль Edge: язык интерфейса, часы (сегодня 09:41), демо-данные (seed.ts),
+ * Каждый язык и устройство — чистый профиль Chrome: язык интерфейса, часы (сегодня 09:41), демо-данные (seed.ts),
  * затем сцены. Файлы: <out>/<lang>/<device>/<NN>-<scene>.png.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -96,7 +96,23 @@ const SCENES = {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('tasks');`,
     wait: 2000,
   },
-  habits: { run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('habits');`, wait: 2000 },
+  // 1.60: утренний ритуал «Спланировать день» — шаг «План на сегодня» с загрузкой дня
+  ritual: {
+    run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('today'); await new Promise(r => setTimeout(r, 1500));
+      const { requestRitual } = ${M('ritual/open.ts')}; requestRitual('am');`,
+    wait: 2500,
+  },
+  // 1.60: группа «Бросаю» в кадре — список прокручен так, что она над нижней панелью
+  habits: {
+    run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('habits'); await new Promise(r => setTimeout(r, 1500));
+      const g = document.querySelector('.hq-group');
+      if (g) {
+        let sc = g.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+        const over = g.getBoundingClientRect().bottom - (innerHeight - (innerWidth < 700 ? 118 : 40));
+        if (sc && over > 0) sc.scrollTop += over;
+      }`,
+    wait: 2000,
+  },
   focusplain: {
     run: `const f = ${M('tasks/focusTimer.ts')}; const demo = JSON.parse(localStorage.getItem('sm-demo')); f.setTask(demo.deckId); f.setNoise('rain'); f.stop?.(); const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('focus');
       await new Promise(r => setTimeout(r, 1200)); document.querySelector('.fx-noise')?.scrollIntoView({ block: 'center' });`,
@@ -154,7 +170,7 @@ async function shootOne(lang, device, scenes, port) {
     const go = async (url) => {
       const loaded = new Promise((r) => cdp.on('Page.loadEventFired', r));
       await send('Page.navigate', { url });
-      await loaded;
+      await Promise.race([loaded, sleep(90000).then(() => Promise.reject(new Error('страница не загрузилась за 90 с')))]);
     };
     await go(BASE + '?qa');
     await sleep(5000);
@@ -203,6 +219,16 @@ let port = Number(process.env.SHOTS_PORT ?? 9330);
 for (const lang of langs) {
   for (const device of devices) {
     console.log(`${lang} / ${device}`);
-    await shootOne(lang, device, scenes, port++);
+    // браузер иногда падает (особенно при загруженном процессоре) — до трёх попыток, каждая на своём порту
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await shootOne(lang, device, scenes, port + attempt * 50);
+        break;
+      } catch (e) {
+        if (attempt >= 3) throw e;
+        console.warn(`  ! ${lang}/${device}: ${e.message} — ещё раз`);
+      }
+    }
+    port++;
   }
 }

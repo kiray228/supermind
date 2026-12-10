@@ -1,8 +1,9 @@
-// Минимальный клиент Chrome DevTools Protocol для Edge/Chrome без зависимостей (WebSocket есть в Node 22+).
+// Минимальный клиент Chrome DevTools Protocol для Chrome без зависимостей (WebSocket есть в Node 22+).
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+// Только Google Chrome: Edge на этом компьютере не запускаем. Другой путь — через SM_EDGE.
+const EDGE = process.env.SM_EDGE || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch({ port, profile, lang }) {
@@ -28,7 +29,8 @@ export async function launch({ port, profile, lang }) {
     { stdio: 'ignore' },
   );
   let ws;
-  for (let i = 0; i < 240; i++) {
+  // при занятом процессоре браузер может стартовать дольше минуты
+  for (let i = 0; i < 600; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const page = list.find((t) => t.type === 'page');
@@ -41,7 +43,7 @@ export async function launch({ port, profile, lang }) {
     }
     await sleep(250);
   }
-  if (!ws) throw new Error('Edge не запустился');
+  if (!ws) throw new Error('Chrome не запустился');
   const cdp = await connect(ws);
   cdp.close = () => {
     try {
@@ -63,6 +65,13 @@ async function connect(url) {
   let id = 0;
   const pending = new Map();
   const handlers = new Map();
+  // браузер упал или его закрыли: ждущие ответы — с ошибкой, а не вечное ожидание
+  let closed = false;
+  socket.onclose = () => {
+    closed = true;
+    for (const { reject } of pending.values()) reject(new Error('CDP: соединение с браузером закрыто'));
+    pending.clear();
+  };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) {
@@ -76,6 +85,7 @@ async function connect(url) {
   };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (closed) return reject(new Error('CDP: соединение с браузером закрыто'));
       const n = ++id;
       pending.set(n, { resolve, reject });
       socket.send(JSON.stringify({ id: n, method, params }));
