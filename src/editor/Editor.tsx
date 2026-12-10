@@ -18,6 +18,7 @@ import { StructureIcon } from './StructureIcon';
 import { askText, confirmDialog, hasOverlay, onBack } from '../ui/dialogs';
 import { primeKeyboard } from '../ui/keyboard';
 import { Menu as PopMenu, MenuItem as PopItem, MenuSep } from '../ui/menu/Menu';
+import { closeIf, menuKey } from '../ui/menu/followUp';
 import { Sheet } from '../ui/sheet/Sheet';
 import { findInSheet, sheetRoots, shownLevel, treeDepth, walkSheet } from '../utils/tree';
 import { safeUrl } from '../utils/url';
@@ -932,7 +933,8 @@ export default function Editor() {
         )}
       </div>
 
-      {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
+      {/* «Экспорт…», «Уровни…» открывают следующее меню: закрытие старого его не стирает */}
+      {menu && <ContextMenu key={menuKey(menu)} menu={menu} onClose={() => setMenu(closeIf(menu))} />}
       {showKeys && <KeysHelp onClose={() => setShowKeys(false)} />}
       {history && (
         <Suspense fallback={null}>
