@@ -238,20 +238,25 @@ async function calendarChecks() {
 
   await check('экран: настройки календаря', async () => {
     useApp.getState().go('settings');
-    await sleep(1500);
     const find = (...names: string[]) => [...document.querySelectorAll<HTMLElement>('.ls-switch-row')].find((r) => names.some((n) => r.innerText.includes(n)));
-    const write = find('Записывать задачи в календарь', 'Add tasks to the calendar');
-    const show = find('События телефона', 'Phone events');
+    const on = (r?: HTMLElement) => r?.querySelector<HTMLInputElement>('input')?.checked ?? r?.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true';
+    // переключатели узнают о доступе у телефона: на медленном эмуляторе ответ приходит позже экрана
+    let write: HTMLElement | undefined;
+    let show: HTMLElement | undefined;
+    for (let i = 0; i < 20 && !(on(write) && on(show)); i++) {
+      await sleep(500);
+      write = find('Записывать задачи в календарь', 'Add tasks to the calendar');
+      show = find('События телефона', 'Phone events');
+    }
     assert(write && show, 'переключателей нет');
-    const on = (r: HTMLElement) => r.querySelector<HTMLInputElement>('input')?.checked ?? r.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true';
-    assert(on(write) && on(show), `включены: запись — ${on(write)}, события — ${on(show)}`);
+    assert(on(write) && on(show), `включены: запись — ${on(write)}, события — ${on(show)}; доступ: ${JSON.stringify(await sync.calendarAccess())}`);
     // раздел ещё достраивается: первая прокрутка может сброситься
     for (let i = 0; i < 3; i++) {
       write.scrollIntoView({ block: 'center', behavior: 'instant' });
       await sleep(500);
     }
     await shot('settings-calendar');
-  }, 20000);
+  }, 30000);
 }
 
 async function screens(docId: string) {
