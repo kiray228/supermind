@@ -1,11 +1,14 @@
-import { addDaysYmd, fromYmd } from '../utils/mapTasks';
+import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
 import type { RepeatRule, TaskItem } from './model';
 import { startAt } from './model';
 
 const WD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
+/** Кто читает правило: файл .ics (Google, Outlook, Календарь) или календарь самого телефона */
+export type CalendarTarget = 'ics' | 'android' | 'ios';
+
 /** RRULE (без префикса «RRULE:») для правила повтора */
-export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; done?: number } = {}): string | null {
+export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; done?: number; target?: CalendarTarget } = {}): string | null {
   if (r.fromCompletion) return null;
   const parts = [`FREQ=${r.freq.toUpperCase()}`];
   if (r.interval > 1) parts.push(`INTERVAL=${r.interval}`);
@@ -21,7 +24,13 @@ export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; d
     else {
       // «31-го числа» в коротких месяцах — последний день (как в приложении), а не пропуск месяца
       const day = r.day ?? fromYmd(date).getDate();
-      if (day > 28) parts.push(`BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`);
+      const target = opts.target ?? 'ics';
+      const own = fromYmd(date).getDate() === Math.min(day, lastOfMonth(date));
+      if (day > 30) parts.push('BYMONTHDAY=-1');
+      else if (day > 28 && (target === 'ics' || (target === 'ios' && own))) parts.push(`BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`);
+      // Android не понимает BYSETPOS с числами (ставил события 28-го, 29-го и 30-го), iPhone — когда ближайший повтор
+      // перенесён на другое число: там пишем просто число, февраль без него
+      else if (day > 28) parts.push(`BYMONTHDAY=${day}`);
       // задачу перенесли на другое число, а повтор закреплён за прежним
       else if (day !== fromYmd(date).getDate()) parts.push(`BYMONTHDAY=${day}`);
     }
@@ -30,6 +39,31 @@ export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; d
   // конец последнего дня по местному времени, переведённый в UTC: иначе в UTC+5 добавлялся лишний день
   else if (r.until) parts.push(`UNTIL=${opts.allDay ? r.until.replace(/-/g, '') : utcStamp(fromYmd(addDaysYmd(r.until, 1)).getTime() - 1000)}`);
   return parts.join(';');
+}
+
+/**
+ * Повтор для календаря: правило и даты, которых в SuperMind нет (исключения серии).
+ * Кроме пропущенных — закреплённое число того же месяца: «31-го числа» перенесли на 14-е, и следующий повтор
+ * у нас через месяц, а по правилу календаря стоял бы ещё и 31-го в этом.
+ */
+export function seriesOf(t: Pick<TaskItem, 'repeat' | 'repeatDone' | 'time' | 'done'>, date: string, target: CalendarTarget = 'ics'): { rrule: string; skip: string[] } | null {
+  const r = t.repeat;
+  if (!r || t.done) return null;
+  const ghost = pinnedLater(r, date);
+  const extra = ghost && (!r.until || ghost <= r.until) ? [ghost] : [];
+  // исключённое повторение календарь тоже считает — одним больше
+  const rrule = toRRule(r, date, { allDay: !t.time, done: (t.repeatDone ?? 0) - extra.length, target });
+  return rrule ? { rrule, skip: [...extra, ...(r.skip ?? []).filter((d) => d >= date && !extra.includes(d))] } : null;
+}
+
+const lastOfMonth = (date: string) => new Date(fromYmd(date).getFullYear(), fromYmd(date).getMonth() + 1, 0).getDate();
+
+/** Закреплённое за ежемесячным повтором число того же месяца, если оно позже даты задачи */
+function pinnedLater(r: RepeatRule, date: string): string | null {
+  if (r.freq !== 'monthly' || r.monthWeek || !(r.lastDay || r.day)) return null;
+  const at = fromYmd(date);
+  at.setDate(Math.min(lastOfMonth(date), r.lastDay ? 31 : r.day!));
+  return toYmd(at) > date ? toYmd(at) : null;
 }
 
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -93,11 +127,10 @@ export function buildIcs(tasks: TaskItem[], name = 'SuperMind'): string {
     } else {
       L.push(`DTSTART;VALUE=DATE:${t.date.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${addDaysYmd(t.date, 1).replace(/-/g, '')}`);
     }
-    const rr = t.repeat && !t.done ? toRRule(t.repeat, t.date, { allDay: !t.time, done: t.repeatDone }) : null;
-    if (rr) {
-      L.push(`RRULE:${rr}`);
-      // пропущенные повторы
-      for (const d of t.repeat?.skip ?? []) L.push(t.time ? `EXDATE:${utcStamp(startAt(t, d).getTime())}` : `EXDATE;VALUE=DATE:${d.replace(/-/g, '')}`);
+    const series = seriesOf(t, t.date);
+    if (series) {
+      L.push(`RRULE:${series.rrule}`);
+      for (const d of series.skip) L.push(t.time ? `EXDATE:${utcStamp(startAt(t, d).getTime())}` : `EXDATE;VALUE=DATE:${d.replace(/-/g, '')}`);
     }
     L.push(`DESCRIPTION:${esc(taskDescription(t))}`);
     if (t.priority) L.push(`PRIORITY:${t.priority === 1 ? 1 : t.priority === 2 ? 5 : 9}`);

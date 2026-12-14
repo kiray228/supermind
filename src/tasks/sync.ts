@@ -10,7 +10,7 @@ import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn } from '../i18n/index';
 import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
-import { buildIcs, taskDescription, toRRule, utcStamp } from './ics';
+import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
 import { primeAlarmAudio, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
 import { completeOccurrence, getTask, openTask, tasksData, useTasks } from './store';
 import * as hm from '../habits/model';
@@ -973,9 +973,10 @@ function eventFor(t: TaskItem) {
   const allDay = !t.time;
   const start = allDay ? Date.UTC(fromYmd(date).getFullYear(), fromYmd(date).getMonth(), fromYmd(date).getDate()) : startAt(t, date).getTime();
   const end = allDay ? start + 86400000 : start + (t.duration || 30) * 60000;
-  const rrule = t.repeat && !t.done ? toRRule(t.repeat, date, { allDay, done: t.repeatDone }) ?? undefined : undefined;
+  const series = seriesOf(t, date, isAndroidApp() ? 'android' : 'ios');
+  const rrule = series?.rrule;
   // пропущенные и перенесённые повторы — исключения серии (иначе в календаре телефона они остаются, а перенесённый — дважды)
-  const skip = rrule ? (t.repeat?.skip ?? []).filter((d) => d >= date) : [];
+  const skip = series?.skip ?? [];
   const exdate = skip.length ? skip.map((d) => (allDay ? d.replace(/-/g, '') + 'T000000Z' : utcStamp(startAt(t, d).getTime()))).join(',') : undefined;
   return { title: (t.done ? '✓ ' : '') + (t.title || MSG.task()), description: taskDescription(t), start, end, allDay, rrule, ...(exdate ? { exdate } : {}) };
 }

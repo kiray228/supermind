@@ -95,6 +95,8 @@ async function calendarDays(title: string, from: string, n: number): Promise<str
   return events
     .filter((e) => e.title === title)
     .map((e) => (e.allDay ? new Date(e.begin).toISOString().slice(0, 10) : toYmd(new Date(e.begin))))
+    // Android отдаёт и событие, которое начинается ровно в конце периода
+    .filter((d) => d >= from && d < addDaysYmd(from, n))
     .sort();
 }
 
@@ -144,25 +146,36 @@ async function calendarChecks() {
   // повторы календаря телефона — в те же дни, что в SuperMind
   type Rule = NonNullable<NonNullable<ReturnType<typeof getTask>>['repeat']>;
   const weekday = fromYmd(today).getDay();
-  const rules: { name: string; repeat: Rule; time?: string; move?: number; days?: number }[] = [
+  const next = (day: number) => {
+    let d = today;
+    while (fromYmd(d).getDate() !== day) d = addDaysYmd(d, 1);
+    return d;
+  };
+  const rules: { name: string; repeat: Rule; date?: string; time?: string; move?: number; days?: number }[] = [
     { name: 'раз в 2 дня', repeat: { freq: 'daily', interval: 2 }, time: '08:00', days: 60 },
     { name: 'пн, ср, пт', repeat: { freq: 'weekly', interval: 1, weekdays: [1, 3, 5] }, days: 60 },
     { name: 'раз в 2 недели', repeat: { freq: 'weekly', interval: 2, weekdays: [weekday] }, time: '09:30', days: 100 },
     { name: '31-го числа', repeat: { freq: 'monthly', interval: 1, day: 31 } },
+    { name: '30-го числа', repeat: { freq: 'monthly', interval: 1, day: 30 }, time: '11:00' },
+    { name: '30-го числа, начиная с 30-го', date: next(30), repeat: { freq: 'monthly', interval: 1, day: 30 } },
+    { name: '29-го числа, раз в 2 месяца', repeat: { freq: 'monthly', interval: 2, day: 29 }, days: 800 },
+    // Android не считает первый повтор, если он стоит на другом числе: в ограниченной серии будет на один больше
+    { name: '5-го числа', repeat: { freq: 'monthly', interval: 1, day: 5, ...(ios ? { count: 6 } : {}) }, time: '11:00' },
     { name: 'последний день месяца', repeat: { freq: 'monthly', interval: 1, lastDay: true }, time: '12:00' },
     { name: 'первый понедельник', repeat: { freq: 'monthly', interval: 1, monthWeek: { n: 1, wd: 1 } } },
     { name: 'последняя пятница', repeat: { freq: 'monthly', interval: 1, monthWeek: { n: -1, wd: 5 } }, time: '18:00' },
     { name: 'раз в год', repeat: { freq: 'yearly', interval: 1 }, days: 1200 },
     { name: 'раз в год, этот раз перенесли', repeat: { freq: 'yearly', interval: 1 }, move: 3, days: 1200 },
+    { name: 'раз в год, этот раз раньше', repeat: { freq: 'yearly', interval: 1 }, move: -3, days: 1200 },
     { name: '5 раз', repeat: { freq: 'daily', interval: 1, count: 5 }, time: '07:00', days: 60 },
     { name: 'до даты, со временем', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, time: '23:30', days: 60 },
     { name: 'до даты, весь день', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, days: 60 },
     { name: 'с пропусками', repeat: { freq: 'daily', interval: 1, count: 12, skip: [addDaysYmd(today, 3), addDaysYmd(today, 6)] }, time: '06:15', days: 60 },
     { name: 'с пропусками, весь день', repeat: { freq: 'daily', interval: 1, count: 12, skip: [addDaysYmd(today, 3), addDaysYmd(today, 6)] }, days: 60 },
   ];
-  if (ios) {
+  {
     const added = rules.map((r) => {
-      const t = addTask({ title: `${MARK}: повтор — ${r.name}`, date: today, time: r.time, repeat: r.repeat });
+      const t = addTask({ title: `${MARK}: повтор — ${r.name}`, date: r.date ?? today, time: r.time, repeat: r.repeat });
       if (t && r.move) updateTask(t.id, { date: addDaysYmd(t.date!, r.move) });
       return { r, id: t?.id ?? '' };
     });
@@ -171,7 +184,10 @@ async function calendarChecks() {
       const t = getTask(id);
       assert(t, 'задачи нет');
       const n = r.days ?? 400;
-      const want = occurrences(t, today, addDaysYmd(today, n - 1));
+      const day = t.repeat?.freq === 'monthly' ? (t.repeat.day ?? 0) : 0;
+      // 29-е и 30-е без февраля — там, где календарь не понимает точного правила (src/tasks/ics.ts)
+      const noFeb = day > 28 && day < 31 && (!ios || fromYmd(t.date!).getDate() !== day);
+      const want = occurrences(t, today, addDaysYmd(today, n - 1)).filter((d) => !noFeb || d === t.date || d.slice(5, 7) !== '02' || d.endsWith(`-${day}`));
       const got = await calendarDays(t.title, today, n);
       assert(want.length > 0 && got.join() === want.join(), `в SuperMind ${want.length}: ${want.slice(0, 14).join(' ')}; в календаре ${got.length}: ${got.slice(0, 14).join(' ')}`);
       return `${got.length} раз: ${got.slice(0, 4).join(', ')}…`;
@@ -193,6 +209,9 @@ async function calendarChecks() {
       assert(!left.length, `осталось ${left.length}: ${[...new Set(left)].join('; ')}`);
     }, 30000);
 
+  }
+
+  if (ios) {
     await check('календарь телефона: чужое событие видно и не меняется', async () => {
       const title = 'Событие из «Календаря»';
       const { id } = await sync.SmCalendar.upsertEvent({ title, description: 'без подписи', start: at(today, 15), end: at(today, 16), allDay: false });
@@ -220,10 +239,17 @@ async function calendarChecks() {
   await check('экран: настройки календаря', async () => {
     useApp.getState().go('settings');
     await sleep(1500);
-    const rows = [...document.querySelectorAll<HTMLElement>('.ls-switch-row')];
-    const row = rows.find((r) => r.innerText.includes('Записывать задачи в календарь') || r.innerText.includes('Add tasks to the calendar'));
-    assert(row, 'переключателя нет');
-    row.scrollIntoView({ block: 'center' });
+    const find = (...names: string[]) => [...document.querySelectorAll<HTMLElement>('.ls-switch-row')].find((r) => names.some((n) => r.innerText.includes(n)));
+    const write = find('Записывать задачи в календарь', 'Add tasks to the calendar');
+    const show = find('События телефона', 'Phone events');
+    assert(write && show, 'переключателей нет');
+    const on = (r: HTMLElement) => r.querySelector<HTMLInputElement>('input')?.checked ?? r.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true';
+    assert(on(write) && on(show), `включены: запись — ${on(write)}, события — ${on(show)}`);
+    // раздел ещё достраивается: первая прокрутка может сброситься
+    for (let i = 0; i < 3; i++) {
+      write.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await sleep(500);
+    }
     await shot('settings-calendar');
   }, 20000);
 }

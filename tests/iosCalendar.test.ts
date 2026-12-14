@@ -272,3 +272,29 @@ describe('события телефона', () => {
     assert.equal(own({}), false);
   });
 });
+
+describe('повторы в календаре — те же дни, что в SuperMind', () => {
+  test('«31-го» перенесли на раньше: закреплённого числа в этом месяце нет, сколько раз повторить — прежнее', async () => {
+    const { seriesOf, buildIcs } = await import('../src/tasks/ics.ts');
+    const moved = { repeat: { freq: 'monthly' as const, interval: 1, day: 31, count: 4 }, repeatDone: 1, time: undefined, done: false };
+    const s = seriesOf(moved, '2026-12-14')!;
+    assert.deepEqual(s.skip, ['2026-12-31']);
+    assert.match(s.rrule, /COUNT=4$/, 'осталось 3 и исключённое');
+    assert.deepEqual(seriesOf(moved, '2026-12-31')!.skip, [], 'не переносили — исключать нечего');
+    assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, lastDay: true } }, '2027-02-10')!.skip, ['2027-02-28']);
+    assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day: 5 } }, '2026-12-14')!.skip, [], 'число уже прошло');
+    assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'yearly', interval: 1, month: 11, day: 20 } }, '2026-12-14')!.skip, [], 'раз в год — и в SuperMind в этом же году');
+    assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day: 31, until: '2026-12-20' } }, '2026-12-14')!.skip, []);
+    // 29–31-е: каждому календарю — правило, которое он понимает (проверено на симуляторах)
+    const rule = (day: number, date: string, target: 'ics' | 'android' | 'ios') => seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day } }, date, target)!.rrule;
+    for (const target of ['ics', 'android', 'ios'] as const) assert.equal(rule(31, '2026-12-14', target), 'FREQ=MONTHLY;BYMONTHDAY=-1');
+    assert.equal(rule(30, '2026-12-30', 'ios'), 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1');
+    assert.equal(rule(30, '2027-02-28', 'ios'), 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1');
+    assert.equal(rule(30, '2026-12-14', 'ios'), 'FREQ=MONTHLY;BYMONTHDAY=30');
+    assert.equal(rule(30, '2026-12-30', 'android'), 'FREQ=MONTHLY;BYMONTHDAY=30');
+    assert.equal(rule(30, '2026-12-14', 'ics'), 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1');
+    const t = tasks.addTask({ title: 'Отчёт', date: '2026-12-31', repeat: { freq: 'monthly', interval: 1, day: 31 } })!;
+    tasks.updateTask(t.id, { date: '2026-12-14' });
+    assert.match(buildIcs([tasks.getTask(t.id)!]), /EXDATE;VALUE=DATE:20261231/);
+  });
+});
