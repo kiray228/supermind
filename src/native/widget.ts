@@ -419,6 +419,11 @@ export function initWidget() {
   onDirty(() => pushSoon(1500));
   // таймер фокуса — на экран блокировки
   void import('./focusLive').then((m) => m.initFocusLive());
+  // календарь телефона изменили или только что открыли для SuperMind
+  void import('../tasks/sync').then((m) => m.onPhoneEventsChanged(() => {
+    invalidatePhoneEvents();
+    pushSoon(1500);
+  }));
   // iPhone: Siri, Spotlight и Пункт управления при открытом приложении; поиск телефона по картам, заметкам и задачам
   if (platform === 'ios') void import('./system').then((m) => m.onSystemPending(() => void applyPending()));
   if (platform === 'ios') void import('./spotlight').then((m) => m.initSpotlight());

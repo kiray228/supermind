@@ -5,8 +5,9 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, Mor
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import { dayLabel, isActive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
-import { exportTasksIcs, phoneEvents } from '../tasks/sync';
+import { exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
+import { usePhoneEvents } from '../tasks/usePhoneEvents';
 import { addDaysYmd, collectMapTasks, fromYmd, PRIORITY_META, todayYmd, toYmd } from '../utils/mapTasks';
 import type { MapTask } from '../utils/mapTasks';
 import { loadAllDocs, loadPlanner } from '../store/db';
@@ -385,7 +386,6 @@ export default function Calendar() {
     return d;
   });
   const [maps, setMaps] = useState<MapTask[]>([]);
-  const [events, setEvents] = useState<PhoneEvent[]>([]);
   const [planner, setPlanner] = useState<PlannerData | null>(null);
   /** цели (только чтение): данные и функция выборки сроков из модуля целей */
   const [goalsSrc, setGoalsSrc] = useState<{ data: GoalsData | null; due: GoalsDueFn } | null>(null);
@@ -435,18 +435,7 @@ export default function Calendar() {
   const days = useMemo(() => rangeOf(view, cursor), [view, cursor]);
   const from = days[0];
   const to = days[days.length - 1];
-  const showPhone = data?.prefs.showPhoneEvents;
-
-  // события телефона за видимый период
-  useEffect(() => {
-    let alive = true;
-    phoneEvents(fromYmd(from).getTime(), fromYmd(addDaysYmd(to, 1)).getTime())
-      .then((e) => alive && setEvents(e))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [from, to, showPhone]);
+  const events = usePhoneEvents(from, to);
 
   const goals = useMemo(() => (goalsSrc?.data ? goalsSrc.due(goalsSrc.data, from, to) : []), [goalsSrc, from, to]);
   // заметки дня: день → заметка (самая свежая, если их несколько)

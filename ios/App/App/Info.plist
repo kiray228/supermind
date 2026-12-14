@@ -73,6 +73,10 @@
 	<string>SuperMind ничего не записывает в «Здоровье»: он только читает шаги и сон, чтобы показать их и отметить ваши привычки.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID открывает SuperMind вместо кода-пароля.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>SuperMind записывает ваши задачи с датой в «Календарь» и показывает события «Календаря» рядом с задачами. События обрабатываются только на этом устройстве.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>SuperMind записывает ваши задачи с датой в «Календарь» и показывает события «Календаря» рядом с задачами. События обрабатываются только на этом устройстве.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationShortcutItems</key>

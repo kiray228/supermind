@@ -178,7 +178,7 @@ export interface TaskPrefs {
   timedReminders: number[];
   /** напоминания по умолчанию для задач на весь день */
   allDayReminders: number[];
-  /** записывать задачи в календарь телефона (Android) */
+  /** записывать задачи в календарь телефона (приложения для Android, iPhone и iPad) */
   calendarSync: boolean;
   calendarId?: string;
   /** показывать события календаря телефона в SuperMind */

@@ -99,6 +99,8 @@ Do you or your third-party partners collect data from this app? — **Yes**
 Tracking — **No**. На iPhone аккаунт не обязателен («Продолжить без аккаунта» на первом экране): без него собираются только анонимные отчёты об ошибках, и их можно выключить.
 Файл `ios/App/App/PrivacyInfo.xcprivacy` в сборке говорит то же самое.
 
+**Календарь (с 1.61) — в анкете ничего не меняется.** Apple считает «собранными» только данные, которые уходят с устройства. События календаря SuperMind читает и показывает на самом iPhone, на сервер и моделям ИИ они не отправляются; задачи, которые пишутся в календарь, уже указаны как User Content. В `PrivacyInfo.xcprivacy` EventKit отдельной причины не требует. Доступ запрашивается только по переключателю в Настройках, тексты — в `Info.plist` и `*.lproj/InfoPlist.strings` (`NSCalendarsFullAccessUsageDescription`, `NSCalendarsUsageDescription`).
+
 ## Возрастной рейтинг
 
 На все вопросы о насилии, сексуальном контенте, нецензурной лексике, азартных играх, алкоголе и наркотиках, медицинской информации — **None / No**.
@@ -120,6 +122,7 @@ An account is optional and only used to sync between the user's devices (Setting
 The built-in AI assistant (Assistant tab, ✨ button in a map) requires signing in; demo account below. Before the first AI request the app asks the user's permission to send data to the AI provider (Google Gemini / Groq, or Anthropic with the user's own Claude key). This can be changed in Settings → Artificial Intelligence.
 Account deletion: Settings → Sync → Delete account.
 Microphone and speech recognition are used only for dictation and voice commands.
+Calendar (since 1.61): full access is requested only when the user turns on a switch in Settings → Phone calendar. "Add tasks to the calendar" writes the user's dated tasks as events and updates or deletes only the events the app created; "Phone events" shows the user's events next to tasks. Events stay on the device.
 ```
 
 Sign-in required: можно ответить **No** (есть «Продолжить без аккаунта»), но всё равно впишите демо-аккаунт (email и пароль) — им проверят синхронизацию и ИИ. Создайте отдельный аккаунт и впишите сюда.

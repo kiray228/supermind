@@ -210,6 +210,8 @@ const d: Record<string, string> = {
   'Задача отмечена с будильника': 'Task checked off from the alarm',
   'Отмечено с будильника: {n}': 'Checked off from the alarm: {n}',
   'Нет доступа к календарю — разрешите его в настройках телефона': 'No calendar access. Allow it in your phone settings',
+  'Нет доступа к календарю': 'No calendar access',
+  'Нажмите «Открыть настройки», выберите «Календари» и разрешите полный доступ. Затем вернитесь сюда и включите переключатель ещё раз.': 'Tap “Open settings”, choose “Calendars” and allow full access. Then come back here and turn the switch on again.',
   'Нет задач с датой для экспорта': 'No dated tasks to export',
 
   // ---------- выбор нескольких задач ----------

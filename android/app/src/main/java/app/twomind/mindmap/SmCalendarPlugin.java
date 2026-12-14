@@ -306,6 +306,7 @@ public class SmCalendarPlugin extends Plugin {
             CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
             CalendarContract.Instances.EVENT_LOCATION,
             CalendarContract.Instances.CALENDAR_ID,
+            CalendarContract.Instances.DESCRIPTION,
         };
         JSArray out = new JSArray();
         try (Cursor c = CalendarContract.Instances.query(getContext().getContentResolver(), proj, from, to)) {
@@ -320,6 +321,9 @@ public class SmCalendarPlugin extends Plugin {
                 o.put("calendar", c.getString(6));
                 o.put("location", c.getString(7));
                 o.put("calendarId", String.valueOf(c.getLong(8)));
+                // создано SuperMind, в том числе на другом устройстве (iPad с тем же Google Календарём)
+                String desc = c.isNull(9) ? "" : c.getString(9);
+                if (desc.trim().endsWith(LEGACY_MARK)) o.put("mark", true);
                 out.put(o);
             }
         } catch (Exception e) {

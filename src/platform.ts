@@ -7,7 +7,7 @@ import { isTextField, keyboardArea, viewport } from './ui/keyboard';
 import { installPressGuard } from './ui/overlay/press';
 
 export const isNative = () => Capacitor.isNativePlatform();
-/** Приложение для Android (APK, Google Play): виджеты, будильники, календарь телефона — свои плагины на Java */
+/** Приложение для Android (APK, Google Play): виджеты, будильники — свои плагины на Java */
 export const isAndroidApp = () => isNative() && Capacitor.getPlatform() === 'android';
 /** Приложение для iPhone и iPad (App Store) */
 export const isIOSApp = () => isNative() && Capacitor.getPlatform() === 'ios';

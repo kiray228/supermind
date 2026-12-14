@@ -82,7 +82,150 @@ async function shot(name: string) {
 function expectedPlugins(): string[] {
   const common = ['App', 'Filesystem', 'LocalNotifications', 'Share', 'SplashScreen', 'SystemBars', 'SpeechRecognition', 'TextToSpeech', 'Health'];
   if (Capacitor.getPlatform() === 'android') return [...common, 'SmAlarm', 'SmCalendar', 'WidgetBridge', 'FocusGuard', 'StoreUpdate', 'StoreReview'];
-  return [...common, 'FocusGuard', 'StoreReview'];
+  return [...common, 'FocusGuard', 'StoreReview', 'SmCalendar'];
+}
+
+const CAL_TITLE = `${MARK}: в календарь`;
+
+/** События календаря телефона за n дней с даты from: дата → названия (через сам плагин, без фильтра «свои задачи») */
+async function calendarDays(title: string, from: string, n: number): Promise<string[]> {
+  const { SmCalendar } = await import('../tasks/sync');
+  const { addDaysYmd, fromYmd, toYmd } = await import('../utils/mapTasks');
+  const { events } = await SmCalendar.listEvents({ from: fromYmd(from).getTime(), to: fromYmd(addDaysYmd(from, n)).getTime() });
+  return events
+    .filter((e) => e.title === title)
+    .map((e) => (e.allDay ? new Date(e.begin).toISOString().slice(0, 10) : toYmd(new Date(e.begin))))
+    .sort();
+}
+
+/** Запись задач в календарь телефона и чтение событий — в настоящем календаре симулятора */
+async function calendarChecks() {
+  const sync = await import('../tasks/sync');
+  const { ensureTasks, addTask, updateTask, trashTask, getTask, flushTasks, tasksData } = await import('../tasks/store');
+  const { occurrences } = await import('../tasks/model');
+  const { addDaysYmd, fromYmd, todayYmd } = await import('../utils/mapTasks');
+  const ios = Capacitor.getPlatform() === 'ios';
+  const today = todayYmd();
+  const at = (d: string, h: number) => fromYmd(d).getTime() + h * 3600_000;
+  let ready = false;
+
+  await check('календарь телефона: доступ и список календарей', async () => {
+    await ensureTasks();
+    const a = await sync.SmCalendar.checkAccess();
+    assert(a.granted, `симулятору не выдан доступ: ${JSON.stringify(a)}`);
+    ready = true;
+    return (await sync.listPhoneCalendars()).map((c) => `${c.name} (${c.account}, ${c.color}${c.writable ? '' : ', только чтение'}${c.primary ? ', основной' : ''})`).join('; ') || 'календарей нет — создаст свой';
+  });
+  if (!ready) return;
+
+  await check('календарь телефона: записать, изменить, повторный проход, удалить', async () => {
+    const t = addTask({ title: CAL_TITLE, date: addDaysYmd(today, 1), time: '10:00', duration: 45 });
+    const whole = addTask({ title: `${CAL_TITLE}, весь день`, date: addDaysYmd(today, 2) });
+    assert(t && whole, 'задачи не добавились');
+    assert(await sync.enableCalendarSync(), 'запись не включилась');
+    await sync.syncCalendar();
+    assert((await sync.calendarAccess()).writing, 'переключатель не включился');
+    const days = () => calendarDays(CAL_TITLE, today, 20);
+    assert((await days()).join() === addDaysYmd(today, 1), `записано: ${await days()}`);
+    const all = await calendarDays(whole.title, today, 20);
+    assert(all.join() === whole.date, `на весь день: ${all}, нужно ${whole.date}`);
+    const shown = await sync.phoneEvents(fromYmd(today).getTime(), fromYmd(addDaysYmd(today, 20)).getTime());
+    assert(!shown.some((e) => e.title.startsWith(CAL_TITLE)), 'своя задача показана ещё раз как событие телефона');
+    updateTask(t.id, { date: addDaysYmd(today, 4) });
+    await sync.syncCalendar();
+    await sync.syncCalendar();
+    assert((await days()).join() === addDaysYmd(today, 4), `после переноса: ${await days()}`);
+    trashTask(whole.id);
+    await sync.syncCalendar();
+    assert(!(await calendarDays(whole.title, today, 20)).length, 'событие удалённой задачи осталось');
+    await flushTasks();
+  }, 30000);
+
+  // повторы календаря телефона — в те же дни, что в SuperMind
+  type Rule = NonNullable<NonNullable<ReturnType<typeof getTask>>['repeat']>;
+  const weekday = fromYmd(today).getDay();
+  const rules: { name: string; repeat: Rule; time?: string; move?: number; days?: number }[] = [
+    { name: 'раз в 2 дня', repeat: { freq: 'daily', interval: 2 }, time: '08:00', days: 60 },
+    { name: 'пн, ср, пт', repeat: { freq: 'weekly', interval: 1, weekdays: [1, 3, 5] }, days: 60 },
+    { name: 'раз в 2 недели', repeat: { freq: 'weekly', interval: 2, weekdays: [weekday] }, time: '09:30', days: 100 },
+    { name: '31-го числа', repeat: { freq: 'monthly', interval: 1, day: 31 } },
+    { name: 'последний день месяца', repeat: { freq: 'monthly', interval: 1, lastDay: true }, time: '12:00' },
+    { name: 'первый понедельник', repeat: { freq: 'monthly', interval: 1, monthWeek: { n: 1, wd: 1 } } },
+    { name: 'последняя пятница', repeat: { freq: 'monthly', interval: 1, monthWeek: { n: -1, wd: 5 } }, time: '18:00' },
+    { name: 'раз в год', repeat: { freq: 'yearly', interval: 1 }, days: 1200 },
+    { name: 'раз в год, этот раз перенесли', repeat: { freq: 'yearly', interval: 1 }, move: 3, days: 1200 },
+    { name: '5 раз', repeat: { freq: 'daily', interval: 1, count: 5 }, time: '07:00', days: 60 },
+    { name: 'до даты, со временем', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, time: '23:30', days: 60 },
+    { name: 'до даты, весь день', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, days: 60 },
+    { name: 'с пропусками', repeat: { freq: 'daily', interval: 1, count: 12, skip: [addDaysYmd(today, 3), addDaysYmd(today, 6)] }, time: '06:15', days: 60 },
+    { name: 'с пропусками, весь день', repeat: { freq: 'daily', interval: 1, count: 12, skip: [addDaysYmd(today, 3), addDaysYmd(today, 6)] }, days: 60 },
+  ];
+  if (ios) {
+    const added = rules.map((r) => {
+      const t = addTask({ title: `${MARK}: повтор — ${r.name}`, date: today, time: r.time, repeat: r.repeat });
+      if (t && r.move) updateTask(t.id, { date: addDaysYmd(t.date!, r.move) });
+      return { r, id: t?.id ?? '' };
+    });
+    await check('календарь телефона: запись повторяющихся задач', () => sync.syncCalendar(), 60000);
+    const compare = async (r: (typeof rules)[number], id: string) => {
+      const t = getTask(id);
+      assert(t, 'задачи нет');
+      const n = r.days ?? 400;
+      const want = occurrences(t, today, addDaysYmd(today, n - 1));
+      const got = await calendarDays(t.title, today, n);
+      assert(want.length > 0 && got.join() === want.join(), `в SuperMind ${want.length}: ${want.slice(0, 14).join(' ')}; в календаре ${got.length}: ${got.slice(0, 14).join(' ')}`);
+      return `${got.length} раз: ${got.slice(0, 4).join(', ')}…`;
+    };
+    for (const { r, id } of added) await check(`календарь телефона: повтор «${r.name}»`, () => compare(r, id));
+    // выполнили — серия начинается со следующей даты, прежние события не остаются
+    await check('календарь телефона: повтор после выполнения', async () => {
+      const { toggleDone } = await import('../tasks/store');
+      const { r, id } = added[added.length - 2];
+      toggleDone(id);
+      await sync.syncCalendar();
+      return compare(r, id);
+    });
+    added.forEach(({ id }) => trashTask(id));
+    await check('календарь телефона: удаление повторяющихся', async () => {
+      await sync.syncCalendar();
+      const { events } = await sync.SmCalendar.listEvents({ from: at(today, 0), to: at(addDaysYmd(today, 1200), 0) });
+      const left = events.filter((e) => e.title.includes(': повтор — ')).map((e) => e.title);
+      assert(!left.length, `осталось ${left.length}: ${[...new Set(left)].join('; ')}`);
+    }, 30000);
+
+    await check('календарь телефона: чужое событие видно и не меняется', async () => {
+      const title = 'Событие из «Календаря»';
+      const { id } = await sync.SmCalendar.upsertEvent({ title, description: 'без подписи', start: at(today, 15), end: at(today, 16), allDay: false });
+      const { deleted } = await sync.SmCalendar.deleteEvents({ ids: [id] });
+      assert(deleted === 0, 'удалили чужое событие');
+      const r = await sync.SmCalendar.upsertEvent({ id, taskId: 'нет-такой', title: 'Подмена', description: '— SuperMind', start: at(today, 1), end: at(today, 2), allDay: false });
+      assert(r.id !== id, 'изменили чужое событие');
+      await sync.SmCalendar.deleteEvents({ ids: [r.id] });
+      const shown = await sync.phoneEvents(at(today, 0), at(addDaysYmd(today, 1), 0));
+      const e = shown.find((x) => x.eventId === id);
+      assert(e && e.title === title && e.begin === at(today, 15) && e.end === at(today, 16), `в SuperMind: ${JSON.stringify(shown).slice(0, 300)}`);
+    });
+
+    await check('календарь телефона: второе устройство с тем же iCloud не создаёт копию', async () => {
+      // как другое устройство: список записанных событий пуст, а событие в календаре уже есть
+      const { set } = await import('../store/kv');
+      await set('calsync', {});
+      updateTask(tasksData()!.tasks.find((t) => t.title === CAL_TITLE)!.id, { notes: 'правка на втором устройстве' });
+      await sync.syncCalendar();
+      const got = await calendarDays(CAL_TITLE, today, 20);
+      assert(got.length === 1, `событий: ${got.length}`);
+    });
+  }
+
+  await check('экран: настройки календаря', async () => {
+    useApp.getState().go('settings');
+    await sleep(1500);
+    const rows = [...document.querySelectorAll<HTMLElement>('.ls-switch-row')];
+    const row = rows.find((r) => r.innerText.includes('Записывать задачи в календарь') || r.innerText.includes('Add tasks to the calendar'));
+    assert(row, 'переключателя нет');
+    row.scrollIntoView({ block: 'center' });
+    await shot('settings-calendar');
+  }, 20000);
 }
 
 async function screens(docId: string) {
@@ -295,6 +438,8 @@ async function firstRun() {
     });
   }
 
+  await calendarChecks();
+
   await screens(seed.docId ?? '');
 }
 
@@ -326,6 +471,14 @@ async function secondRun(seed: Seed) {
   await check('после перезапуска: трата', async () => {
     const { ensureFinance } = await import('../finance/store');
     assert((await ensureFinance()).transactions.some((t) => t.id === seed.txId), 'траты нет');
+  });
+
+  await check('после перезапуска: событие в календаре телефона одно', async () => {
+    const { syncCalendar } = await import('../tasks/sync');
+    const { todayYmd } = await import('../utils/mapTasks');
+    await syncCalendar();
+    const got = await calendarDays(CAL_TITLE, todayYmd(), 20);
+    assert(got.length === 1, `событий: ${got.length}`);
   });
 
   useApp.getState().go('today');

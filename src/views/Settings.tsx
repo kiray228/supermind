@@ -11,7 +11,10 @@ import { ensureTasks, setPrefs, useTasks } from '../tasks/store';
 import { ALLDAY_REMINDER_OPTIONS, TIMED_REMINDER_OPTIONS } from '../tasks/model';
 import {
   alarmFullScreen,
+  calendarAccess,
+  disableCalendarSync,
   enableCalendarSync,
+  enablePhoneEvents,
   exactAlarmState,
   exportTasksIcs,
   listPhoneCalendars,
@@ -27,6 +30,8 @@ import {
   phoneCalendarId,
   setPhoneCalendarId,
   type NotifyPermission,
+  onPhoneEventsChanged,
+  type CalendarAccess,
   type PhoneCalendar,
 } from '../tasks/sync';
 import { useApp, toast } from '../store/appStore';
@@ -480,8 +485,10 @@ function TaskSettings() {
   // календарь — свой у каждого телефона (номер календаря на другом устройстве означает другое)
   const [calId, setCalId] = useState(() => (data ? (phoneCalendarId(data) ?? '') : ''));
   const native = isNative();
-  // будильники и календарь телефона — свои плагины только в приложении для Android
+  // будильники — свой плагин только в приложении для Android
   const android = isAndroidApp();
+  // настройки общие для всех устройств, а доступ к календарю у каждого свой — показываем то, что работает здесь
+  const [cal, setCal] = useState<CalendarAccess>({ granted: false, writing: false, showing: false });
 
   useEffect(() => {
     void ensureTasks();
@@ -489,9 +496,13 @@ function TaskSettings() {
     void exactAlarmState().then(setExact);
     void alarmFullScreen().then(setFullScreen);
   }, []);
+  const refreshCal = () => void calendarAccess().then(setCal).catch(() => undefined);
+  useEffect(refreshCal, [data?.prefs.calendarSync, data?.prefs.showPhoneEvents]);
+  // вернулись из «Настроек» телефона
+  useEffect(() => onPhoneEventsChanged(refreshCal), []);
   useEffect(() => {
-    if (android && data?.prefs.calendarSync) void listPhoneCalendars().then((c) => setCals(c.filter((x) => x.writable)));
-  }, [android, data?.prefs.calendarSync]);
+    if (cal.writing) void listPhoneCalendars().then((c) => setCals(c.filter((x) => x.writable)));
+  }, [cal.writing]);
 
   if (!data) return null;
   const p = data.prefs;
@@ -640,29 +651,22 @@ function TaskSettings() {
       <ListSection
         header={t('Календарь телефона')}
         footer={
-          android
-            ? undefined
-            : isIOSApp()
-              ? t('Выгрузите задачи файлом .ics — Календарь iPhone добавит их вместе с напоминаниями.')
-              : t('Автоматическая запись в календарь работает в приложении для Android. Здесь можно выгрузить задачи файлом .ics — его принимают Календарь iPhone, Google Календарь и Outlook.')
+          native
+            ? isIOSApp() &&
+              t('SuperMind меняет только те события, которые создал сам. Если выключить запись, они исчезнут из календаря — на всех ваших устройствах.')
+            : t('Автоматическая запись в календарь работает в приложениях для iPhone, iPad и Android. Здесь можно выгрузить задачи файлом .ics — его принимают Календарь iPhone, Google Календарь и Outlook.')
         }
       >
-        {android && (
+        {native && (
           <>
             <SwitchRow
               icon={<IconTile icon={CalendarBlank} tone="red" size="list" />}
               title={t('Записывать задачи в календарь')}
-              subtitle={t('Задачи с датой появятся в календаре телефона')}
-              checked={p.calendarSync}
-              onChange={async (v) => {
-                if (v) await enableCalendarSync();
-                else {
-                  setPrefs({ calendarSync: false });
-                  void syncCalendar();
-                }
-              }}
+              subtitle={isIOSApp() ? t('Задачи с датой появятся в приложении «Календарь»') : t('Задачи с датой появятся в календаре телефона')}
+              checked={cal.writing}
+              onChange={(v) => void (v ? enableCalendarSync() : disableCalendarSync()).finally(refreshCal)}
             />
-            {p.calendarSync && cals.length > 0 && (
+            {cal.writing && cals.length > 0 && (
               <SelectRow
                 title={t('Календарь')}
                 value={calId}
@@ -680,9 +684,12 @@ function TaskSettings() {
             <SwitchRow
               icon={<IconTile icon={Repeat} tone="blue" size="list" />}
               title={t('События телефона')}
-              subtitle={t('Показывать в разделе «Календарь»')}
-              checked={p.showPhoneEvents}
-              onChange={(v) => setPrefs({ showPhoneEvents: v })}
+              subtitle={isIOSApp() ? t('Показывать события приложения «Календарь» рядом с задачами') : t('Показывать в разделе «Календарь»')}
+              checked={cal.showing}
+              onChange={(v) => {
+                if (v) void enablePhoneEvents().finally(refreshCal);
+                else setPrefs({ showPhoneEvents: false });
+              }}
             />
           </>
         )}

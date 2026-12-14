@@ -1,14 +1,15 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { get, set } from '../store/kv';
 import { create } from 'zustand';
 import type { PlannerData } from '../types';
-import { isAndroidApp, isNative } from '../platform';
+import { isAndroidApp, isIOSApp, isNative } from '../platform';
 import { pushActive, uploadSchedule } from '../store/push';
 import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn } from '../i18n/index';
 import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
+import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { buildIcs, taskDescription, toRRule, utcStamp } from './ics';
 import { primeAlarmAudio, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
 import { completeOccurrence, getTask, openTask, tasksData, useTasks } from './store';
@@ -30,7 +31,7 @@ const MSG = {
 const MSG_SNOOZE_HOUR = () => t('Напомню через час');
 const MSG_SNOOZE_MIN = (n: number) => t('Напомню через {n} мин', { n });
 
-// ================= Нативные модули Android =================
+// ================= Календарь телефона: плагин (Android — SmCalendarPlugin.java, iPhone и iPad — SmCalendarPlugin.swift) =================
 
 export interface PhoneCalendar {
   id: string;
@@ -51,16 +52,25 @@ export interface PhoneEvent {
   calendar: string;
   location?: string;
   calendarId: string;
+  /** событие создано из задачи SuperMind на любом устройстве: taskId — из какой (iPhone), mark — узнали по подписи */
+  taskId?: string;
+  mark?: boolean;
 }
 
 interface SmCalendarPlugin {
   checkAccess(): Promise<{ granted: boolean }>;
   requestAccess(): Promise<{ granted: boolean }>;
+  /** iPhone: страница SuperMind в «Настройках» */
+  openSettings(): Promise<void>;
   listCalendars(): Promise<{ calendars: PhoneCalendar[] }>;
   upsertEvent(o: { id?: string; taskId?: string; calendarId?: string; title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string; exdate?: string }): Promise<{ id: string }>;
   deleteEvents(o: { ids: string[] }): Promise<{ deleted: number }>;
   listEvents(o: { from: number; to: number }): Promise<{ events: PhoneEvent[] }>;
+  /** iPhone: события SuperMind во всех календарях */
+  ownEvents(o: { from: number; to: number }): Promise<{ events: OwnEvent[] }>;
   insertWithPrompt(o: { title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string }): Promise<void>;
+  /** iPhone: календарь изменился (в «Календаре», на другом устройстве) */
+  addListener(event: 'changed', fn: () => void): Promise<PluginListenerHandle>;
 }
 
 export const SmCalendar = registerPlugin<SmCalendarPlugin>('SmCalendar');
@@ -907,7 +917,7 @@ function playChime() {
   void import('../focus/audio').then((m) => m.playEnd('soft')).catch(() => {});
 }
 
-// ================= Календарь телефона (Android) =================
+// ================= Календарь телефона =================
 
 const CAL_INDEX = 'calsync';
 const CAL_LOCAL = 'sm-cal-id';
@@ -933,7 +943,30 @@ export function setPhoneCalendarId(id: string | undefined) {
     /* хранилище недоступно */
   }
 }
-type CalIndex = Record<string, { id: string; sig: string; cal?: string }>;
+
+/**
+ * iPhone и iPad: запись включили на этом устройстве. Настройка «Записывать задачи в календарь» общая для всех устройств,
+ * но сюда пишем, только когда человек включил её и здесь: иначе задачи, которые уже пишет телефон на Android,
+ * сами появились бы во втором календаре, стоило разрешить iPad показывать события.
+ */
+const CAL_WRITE = 'sm-cal-write';
+function writesHere(idx?: CalIndex): boolean {
+  if (!isIOSApp()) return true;
+  try {
+    const v = localStorage.getItem(CAL_WRITE);
+    // отметка пропала, а записанные события есть — значит, включали: не удалять их
+    return v === null ? !!idx && Object.keys(idx).length > 0 : v === '1';
+  } catch {
+    return false;
+  }
+}
+function setWritesHere(on: boolean) {
+  try {
+    localStorage.setItem(CAL_WRITE, on ? '1' : '0');
+  } catch {
+    /* хранилище недоступно */
+  }
+}
 
 function eventFor(t: TaskItem) {
   const date = t.date!;
@@ -947,72 +980,169 @@ function eventFor(t: TaskItem) {
   return { title: (t.done ? '✓ ' : '') + (t.title || MSG.task()), description: taskDescription(t), start, end, allDay, rrule, ...(exdate ? { exdate } : {}) };
 }
 
-let calRunning = false;
-let calAgain = false;
+type TasksData = NonNullable<ReturnType<typeof tasksData>>;
 
-export async function syncCalendar(): Promise<void> {
-  if (!isNative()) return;
-  if (calRunning) {
+const faceOf = (t: TaskItem): (EventFace & { repeats: boolean }) | null => {
+  if (t.deleted || !t.date || t.wontDo) return null;
+  const { title, start, allDay } = eventFor(t);
+  return { title, start, allDay, repeats: !!t.repeat };
+};
+
+/** Сверка с календарём iPhone: события этих же задач могло создать другое устройство с тем же iCloud */
+async function reconcileOwn(d: TasksData, idx: CalIndex): Promise<void> {
+  const faces = new Map(d.tasks.map((t) => [t.id, faceOf(t)]));
+  const from = addDaysYmd(todayYmd(), -90);
+  const { events } = await SmCalendar.ownEvents({ from: fromYmd(from).getTime(), to: fromYmd(addDaysYmd(todayYmd(), 730)).getTime() });
+  const extra = reconcile(idx, events, faces, phoneCalendarId(d) ?? '');
+  if (extra.length) await SmCalendar.deleteEvents({ ids: extra });
+}
+
+let calRun: Promise<void> | null = null;
+let calAgain = false;
+/** iPhone: сверить с календарём, даже если задачи не менялись (запуск, возврат в приложение) */
+let calCheck = true;
+
+/** Записать изменения задач в календарь. Пока идёт запись, новый вызов ждёт её и ещё один проход */
+export function syncCalendar(): Promise<void> {
+  if (!isNative()) return Promise.resolve();
+  if (calRun) {
     calAgain = true;
-    return;
+    return calRun;
   }
-  calRunning = true;
-  try {
-    const d = tasksData();
-    if (!d) return;
-    const idx = ((await get<CalIndex>(CAL_INDEX)) ?? {}) as CalIndex;
-    const enabled = d.prefs.calendarSync && (await SmCalendar.checkAccess().catch(() => ({ granted: false }))).granted;
-    if (!enabled && !Object.keys(idx).length) return;
-    const byId = new Map(d.tasks.map((t) => [t.id, t]));
-    const remove: [string, string][] = [];
-    for (const [taskId, e] of Object.entries(idx)) {
-      const t = byId.get(taskId);
-      // событие в другом календаре (сменили календарь) — удалить и создать заново
-      const moved = enabled && (e.cal ?? '') !== (phoneCalendarId(d) ?? '');
-      if (!enabled || !t || t.deleted || !t.date || t.wontDo || moved) remove.push([taskId, e.id]);
+  calRun = (async () => {
+    try {
+      do {
+        calAgain = false;
+        await writeCalendar();
+      } while (calAgain);
+    } finally {
+      calRun = null;
     }
-    if (remove.length) {
-      const ok = await SmCalendar.deleteEvents({ ids: remove.map((r) => r[1]) }).then(() => true).catch(() => false);
-      // при ошибке оставляем в индексе — попробуем удалить в следующий раз
-      if (ok) for (const [taskId] of remove) delete idx[taskId];
-    }
-    if (enabled) {
-      // старые выполненные задачи в календарь не пишем
-      const since = addDaysYmd(todayYmd(), -60);
-      for (const t of d.tasks) {
-        if (t.deleted || !t.date || t.wontDo || (t.done && t.date < since)) continue;
-        const ev = eventFor(t);
-        const sig = JSON.stringify([ev, phoneCalendarId(d) ?? '']);
-        const cur = idx[t.id];
-        if (cur?.sig === sig) continue;
-        try {
-          const r = await SmCalendar.upsertEvent({ ...ev, id: cur?.id, taskId: t.id, calendarId: phoneCalendarId(d) });
-          idx[t.id] = { id: r.id, sig, cal: phoneCalendarId(d) ?? '' };
-        } catch {
-          /* календарь недоступен — попробуем позже */
-        }
+  })();
+  return calRun;
+}
+
+async function writeCalendar(): Promise<void> {
+  const d = tasksData();
+  if (!d) return;
+  const idx = ((await get<CalIndex>(CAL_INDEX)) ?? {}) as CalIndex;
+  const enabled = d.prefs.calendarSync && writesHere(idx) && (await SmCalendar.checkAccess().catch(() => ({ granted: false }))).granted;
+  if (!enabled && !Object.keys(idx).length) return;
+  const byId = new Map(d.tasks.map((t) => [t.id, t]));
+  // старые выполненные задачи в календарь не пишем
+  const since = addDaysYmd(todayYmd(), -60);
+  const wanted = d.tasks.filter((t) => !t.deleted && t.date && !t.wontDo && !(t.done && t.date < since));
+  const sigOf = (t: TaskItem) => JSON.stringify([eventFor(t), phoneCalendarId(d) ?? '']);
+  if (enabled && isIOSApp() && (calCheck || wanted.some((t) => idx[t.id]?.sig !== sigOf(t)))) {
+    // календарь не ответил — запишем как есть, сверим в следующий раз
+    calCheck = !(await reconcileOwn(d, idx).then(() => true, () => false));
+  }
+  const remove: [string, string][] = [];
+  for (const [taskId, e] of Object.entries(idx)) {
+    const t = byId.get(taskId);
+    // событие в другом календаре (сменили календарь) — удалить и создать заново
+    const moved = enabled && (e.cal ?? '') !== (phoneCalendarId(d) ?? '');
+    if (!enabled || !t || t.deleted || !t.date || t.wontDo || moved) remove.push([taskId, e.id]);
+  }
+  if (remove.length) {
+    const ok = await SmCalendar.deleteEvents({ ids: remove.map((r) => r[1]) }).then(() => true).catch(() => false);
+    // при ошибке оставляем в индексе — попробуем удалить в следующий раз
+    if (ok) for (const [taskId] of remove) delete idx[taskId];
+  }
+  if (enabled) {
+    for (const t of wanted) {
+      const ev = eventFor(t);
+      const sig = sigOf(t);
+      const cur = idx[t.id];
+      if (cur?.sig === sig) continue;
+      try {
+        const r = await SmCalendar.upsertEvent({ ...ev, id: cur?.id, taskId: t.id, calendarId: phoneCalendarId(d) });
+        idx[t.id] = { id: r.id, sig, cal: phoneCalendarId(d) ?? '' };
+      } catch {
+        /* календарь недоступен — попробуем позже */
       }
     }
-    await set(CAL_INDEX, idx);
-  } finally {
-    calRunning = false;
-    if (calAgain) {
-      calAgain = false;
-      void syncCalendar();
-    }
   }
+  await set(CAL_INDEX, idx);
+}
+
+export interface CalendarAccess {
+  granted: boolean;
+  /** задачи пишутся в календарь этого устройства */
+  writing: boolean;
+  /** события этого устройства показываются в SuperMind */
+  showing: boolean;
+}
+
+/** Что включено на самом деле: настройки общие для всех устройств, а доступ к календарю — у каждого свой */
+export async function calendarAccess(): Promise<CalendarAccess> {
+  const p = tasksData()?.prefs;
+  const granted = isNative() && (await SmCalendar.checkAccess().catch(() => ({ granted: false }))).granted;
+  const idx = ((await get<CalIndex>(CAL_INDEX)) ?? {}) as CalIndex;
+  return { granted, writing: granted && !!p?.calendarSync && writesHere(idx), showing: granted && !!p?.showPhoneEvents };
+}
+
+/** Попросить доступ к календарю — только когда человек включил переключатель */
+async function askCalendarAccess(): Promise<boolean> {
+  const r = await SmCalendar.requestAccess().catch(() => ({ granted: false }));
+  if (r.granted) return true;
+  if (!isIOSApp()) {
+    toast(t('Нет доступа к календарю — разрешите его в настройках телефона'));
+    return false;
+  }
+  // iOS спрашивает один раз: дальше доступ включается только в «Настройках»
+  const { confirmDialog } = await import('../ui/dialogs');
+  const open = await confirmDialog(
+    t('Нет доступа к календарю'),
+    t('Нажмите «Открыть настройки», выберите «Календари» и разрешите полный доступ. Затем вернитесь сюда и включите переключатель ещё раз.'),
+    { okText: t('Открыть настройки'), cancelText: t('Не сейчас') },
+  );
+  if (open) await SmCalendar.openSettings().catch(() => undefined);
+  return false;
 }
 
 /** Включить запись задач в календарь телефона */
 export async function enableCalendarSync(): Promise<boolean> {
-  const r = await SmCalendar.requestAccess().catch(() => ({ granted: false }));
-  if (!r.granted) {
-    toast(t('Нет доступа к календарю — разрешите его в настройках телефона'));
-    return false;
-  }
+  if (!(await askCalendarAccess())) return false;
+  setWritesHere(true);
+  calCheck = true;
   const { setPrefs } = await import('./store');
   setPrefs({ calendarSync: true });
+  phoneEventsChanged();
+  void syncCalendar().catch(() => {});
   return true;
+}
+
+/** Выключить запись: события, созданные из задач, удаляются */
+export async function disableCalendarSync(): Promise<void> {
+  setWritesHere(false);
+  const { setPrefs } = await import('./store');
+  setPrefs({ calendarSync: false });
+  await syncCalendar();
+}
+
+/** Показывать события телефона в SuperMind */
+export async function enablePhoneEvents(): Promise<boolean> {
+  if (!(await askCalendarAccess())) return false;
+  const { setPrefs } = await import('./store');
+  setPrefs({ showPhoneEvents: true });
+  phoneEventsChanged();
+  return true;
+}
+
+const phoneListeners = new Set<() => void>();
+/** События телефона могли измениться: вернулись в приложение, дали доступ, изменили календарь */
+export function onPhoneEventsChanged(fn: () => void): () => void {
+  phoneListeners.add(fn);
+  return () => void phoneListeners.delete(fn);
+}
+let phoneTimer: ReturnType<typeof setTimeout> | null = null;
+function phoneEventsChanged(delay = 0) {
+  if (phoneTimer) clearTimeout(phoneTimer);
+  phoneTimer = setTimeout(() => {
+    phoneTimer = null;
+    phoneListeners.forEach((fn) => fn());
+  }, delay);
 }
 
 export async function listPhoneCalendars(): Promise<PhoneCalendar[]> {
@@ -1031,7 +1161,13 @@ export async function phoneEvents(fromMs: number, toMs: number): Promise<PhoneEv
   const idx = ((await get<CalIndex>(CAL_INDEX)) ?? {}) as CalIndex;
   const ours = new Set(Object.values(idx).map((e) => e.id));
   const r = await SmCalendar.listEvents({ from: fromMs, to: toMs }).catch(() => ({ events: [] as PhoneEvent[] }));
-  return r.events.filter((e) => !ours.has(e.eventId));
+  // событие могло создать другое устройство с тем же календарём — его номера в нашем списке нет
+  const face = (id: string) => {
+    const task = getTask(id);
+    return task ? faceOf(task) : null;
+  };
+  const byTitle = (title: string) => d.tasks.filter((x) => title.endsWith(x.title)).map(faceOf).filter((f) => f !== null);
+  return r.events.filter((e) => !isTaskEvent(e, ours, face, byTitle));
 }
 
 // ================= Экспорт в календарь (.ics) =================
@@ -1042,15 +1178,19 @@ export async function addTaskToCalendar(t: TaskItem) {
     toast(MSG.noDate());
     return;
   }
-  if (isAndroidApp()) {
-    const d = tasksData();
-    if (d?.prefs.calendarSync) {
+  if (isNative()) {
+    if (isAndroidApp() ? tasksData()?.prefs.calendarSync : (await calendarAccess()).writing) {
       await syncCalendar();
       toast(MSG.inPhoneCalendar());
       return;
     }
-    await SmCalendar.insertWithPrompt(eventFor(t)).catch(() => toast(MSG.calendarFailed()));
-    return;
+    const shown = await SmCalendar.insertWithPrompt(eventFor(t)).then(() => true, () => false);
+    if (shown) return;
+    if (isAndroidApp()) {
+      toast(MSG.calendarFailed());
+      return;
+    }
+    // iOS 16: окно календаря требует лишних разрешений — отдаём файлом .ics, как раньше
   }
   await openIcs(buildIcs([t], t.title), `${t.title.slice(0, 40) || MSG.taskFile()}.ics`);
 }
@@ -1132,10 +1272,14 @@ export function initTaskSync() {
     });
     void import('@capacitor/app').then(({ App }) =>
       App.addListener('resume', () => {
+        calCheck = true;
         syncSoon(300);
+        phoneEventsChanged();
         void takeAlarmActions();
       }),
     );
+    // iPad: «Календарь» рядом на экране — событие появляется в SuperMind сразу
+    if (isIOSApp()) void SmCalendar.addListener('changed', () => phoneEventsChanged(800)).catch(() => {});
     // «Готово» на будильнике: пока приложение открыто — сразу, иначе — при запуске
     void SmAlarm.addListener('actions', () => void takeAlarmActions()).catch(() => {});
     setTimeout(() => void takeAlarmActions(), 1500);

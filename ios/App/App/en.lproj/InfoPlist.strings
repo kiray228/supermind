@@ -10,3 +10,5 @@
 "Фокус" = "Focus";
 "Новая карта" = "New mind map";
 "NSFaceIDUsageDescription" = "Face ID unlocks SuperMind instead of the passcode.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind adds your dated tasks to Calendar and shows your Calendar events next to your tasks. Events are processed only on this device.";
+"NSCalendarsUsageDescription" = "SuperMind adds your dated tasks to Calendar and shows your Calendar events next to your tasks. Events are processed only on this device.";

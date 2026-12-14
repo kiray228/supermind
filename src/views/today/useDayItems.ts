@@ -4,9 +4,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTasks } from '../../tasks/store';
-import { phoneEvents } from '../../tasks/sync';
-import type { PhoneEvent } from '../../tasks/sync';
-import { addDaysYmd, collectMapTasks, fromYmd } from '../../utils/mapTasks';
+import { usePhoneEvents } from '../../tasks/usePhoneEvents';
+import { collectMapTasks } from '../../utils/mapTasks';
 import type { MapTask } from '../../utils/mapTasks';
 import { loadAllDocs } from '../../store/db';
 import type { GoalDue, GoalsData } from '../../goals/model';
@@ -19,9 +18,8 @@ const NO_NOTES = new Map<string, string>();
 export function useDayItems(from: string, to: string, today: string, now: number): ByDay {
   const data = useTasks((s) => s.data);
   const [maps, setMaps] = useState<MapTask[]>([]);
-  const [events, setEvents] = useState<PhoneEvent[]>([]);
   const [goalsSrc, setGoalsSrc] = useState<{ data: GoalsData | null; due: GoalsDueFn } | null>(null);
-  const showPhone = data?.prefs.showPhoneEvents;
+  const events = usePhoneEvents(from, to);
 
   // карты и цели — один раз, не мешая первой отрисовке
   useEffect(() => {
@@ -46,17 +44,6 @@ export function useDayItems(from: string, to: string, today: string, now: number
       unsub?.();
     };
   }, []);
-
-  // события телефона за видимый период
-  useEffect(() => {
-    let alive = true;
-    phoneEvents(fromYmd(from).getTime(), fromYmd(addDaysYmd(to, 1)).getTime())
-      .then((e) => alive && setEvents(e))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [from, to, showPhone]);
 
   const goals = useMemo(() => (goalsSrc?.data ? goalsSrc.due(goalsSrc.data, from, to) : []), [goalsSrc, from, to]);
   return useMemo(() => {

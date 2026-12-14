@@ -16,11 +16,12 @@ echo "Симулятор: $(xcrun simctl list devices | grep "$UDID" | sed 's/^ 
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 xcrun simctl install "$UDID" "$APP"
-# микрофон, распознавание речи, фото — заранее, иначе системные окна закроют экран
+# микрофон, распознавание речи, фото, календарь — заранее, иначе системные окна закроют экран
 xcrun simctl privacy "$UDID" grant all "$BUNDLE" 2>/dev/null || true
+xcrun simctl privacy "$UDID" grant calendar "$BUNDLE" || true
 # уведомления simctl не выдаёт — через applesimutils (иначе системный вопрос висит и блокирует напоминания)
 if command -v applesimutils >/dev/null; then
-  applesimutils --byId "$UDID" --bundle "$BUNDLE" --setPermissions notifications=YES,microphone=YES,speech=YES || true
+  applesimutils --byId "$UDID" --bundle "$BUNDLE" --setPermissions notifications=YES,microphone=YES,speech=YES,calendar=YES || true
 fi
 
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2"; }
