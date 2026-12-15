@@ -22,12 +22,22 @@ export function setSpeakEnabled(on: boolean) {
   void shareLocal(KEY);
 }
 
+/** «1 200 MX$» → «1 200 pesos»: символы валют Латинской Америки (finance/model.ts) — словами, только после числа */
+export const esMoneyWords = (s: string) =>
+  s
+    .replace(/(\d)\s?(?:MX|AR|COL|CLP|RD)\$|(\d)\s?\$U(?![A-Za-z])/g, '$1$2 pesos')
+    .replace(/(\d)\s?S\/(?![A-Za-z])/g, '$1 soles')
+    .replace(/(\d)\s?₲/g, '$1 guaraníes')
+    .replace(/(\d)\s?₡/g, '$1 colones')
+    .replace(/(\d)\s?Bs(?![A-Za-z])/g, '$1 bolivianos')
+    .replace(/(\d)\s?Q(?![A-Za-z])/g, '$1 quetzales');
+
 /** «12 500 ₸» → «12 500 тенге»: так синтезатор читает правильно (по-английски и по-испански $ и € он читает сам) */
 const forSpeech = (s: string) =>
   (isEn
     ? s.replace(/₸/g, ' tenge').replace(/₽/g, ' rubles')
     : isEs
-      ? s.replace(/₸/g, ' tenge').replace(/₽/g, ' rublos')
+      ? esMoneyWords(s).replace(/₸/g, ' tenge').replace(/₽/g, ' rublos')
       : isKk
       ? s.replace(/₸/g, ' теңге').replace(/₽/g, ' рубль').replace(/\$/g, ' доллар').replace(/€/g, ' еуро')
       : s.replace(/₸/g, ' тенге').replace(/₽/g, ' рублей').replace(/\$/g, ' долларов').replace(/€/g, ' евро')

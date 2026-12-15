@@ -17,10 +17,10 @@
 
 **Правила.** В App Store не упоминать Android (правило 2.3.10), в Google Play не упоминать iPhone.
 
-**Чего в текстах нет нарочно** (проверено по коду 15 декабря):
-- **Быстрый ввод.** Понимает дату «25.12», время «18:30», #метку и !приоритет в испанской фразе. Испанские слова дат («mañana», «el lunes») он не понимает, поэтому пример без них.
+**Что проверено по коду** (15 декабря):
+- **Быстрый ввод.** С тех же правок, что и песо, понимает испанские слова: «hoy», «mañana», «pasado mañana», «el viernes», «vie», «a las 18:30», «a las 5 de la tarde», «por la mañana», «esta noche», «25 de diciembre», «cada día», «todos los lunes», «de lunes a viernes», «por 1,5 horas». Пример в тексте проверен тестом `tests/parseEs.test.ts`.
 - **Голос.** Голосовые команды разбираются по-русски. Как и в английском тексте, это сказано в последней строке. «Трата голосом» не упоминается.
-- **Валюты.** В списке нет песо (MXN, ARS, COP, CLP…), есть только доллар и евро. Поэтому написано «varias monedas», без песо.
+- **Валюты.** Добавлены песо Мексики, Аргентины, Колумбии, Чили, Уругвая и Доминиканы, соль, боливиано, гуарани, кетсаль и колон. Основная валюта по умолчанию у испанского интерфейса — валюта страны из языка системы (es-MX → песо). Без страны (es-419) — доллар.
 - **Календарь телефона на iPhone** («Agrega tareas al calendario del iPhone…») — функция 1.61. Если она не войдёт в 1.61, строку убрать.
 
 **Скриншоты.** Испанских скриншотов нет. Без них магазин покажет скриншоты языка по умолчанию (в Play — русские). Пока испанских нет, лучше загрузить в испанскую страницу английские из `store/screenshots-1.60/en`. Испанские можно снять тем же `scripts/store-shots` с `sm-lang=es`.
@@ -69,7 +69,7 @@ PLANIFICA TU DÍA Y TU SEMANA
 • Plan semanal: tres resultados clave para el domingo
 
 LISTA DE TAREAS, AGENDA Y CALENDARIO
-• Entrada rápida: “pagar la luz 25.12 18:30 #casa !1”: la fecha, la hora, la etiqueta y la prioridad se reconocen solas
+• Entrada rápida: “llamar a mamá mañana a las 18:30 #familia”: la fecha, la hora y la etiqueta se reconocen solas
 • Repeticiones de todo tipo, subtareas, etiquetas, prioridades y plantillas
 • Recordatorios con “Hecho” y “Posponer”, y recordatorios tipo alarma
 • Tablero Kanban, matriz de Eisenhower y calendario de mes, semana, 3 días y día
@@ -96,7 +96,7 @@ ENFOQUE Y POMODORO
 FINANZAS PERSONALES
 • Registro de gastos e ingresos, cuentas, presupuestos, deudas y suscripciones
 • Aviso al llegar al 80% del presupuesto; detecta gastos que parecen una suscripción
-• Varias monedas con tipos de cambio e importación de estados de cuenta en CSV
+• Varias monedas con tipos de cambio (pesos, dólares, euros y más) e importación de estados de cuenta en CSV
 
 NOTAS
 • Carpetas, plantillas, [[enlaces wiki]] y nota del día
@@ -150,7 +150,7 @@ PLANIFICA TU DÍA Y TU SEMANA
 • Plan semanal: tres resultados clave para el domingo
 
 LISTA DE TAREAS, AGENDA Y CALENDARIO
-• Entrada rápida: “pagar la luz 25.12 18:30 #casa !1”: la fecha, la hora, la etiqueta y la prioridad se reconocen solas
+• Entrada rápida: “llamar a mamá mañana a las 18:30 #familia”: la fecha, la hora y la etiqueta se reconocen solas
 • Repeticiones de todo tipo, subtareas, etiquetas, prioridades y plantillas
 • Recordatorios con “Hecho” y “Posponer”, y recordatorios tipo alarma
 • Tablero Kanban, matriz de Eisenhower y calendario de mes, semana, 3 días y día
@@ -176,7 +176,7 @@ ENFOQUE Y POMODORO
 FINANZAS PERSONALES
 • Registro de gastos e ingresos, cuentas, presupuestos, deudas y suscripciones
 • Aviso al llegar al 80% del presupuesto; detecta gastos que parecen una suscripción
-• Varias monedas con tipos de cambio e importación de estados de cuenta en CSV
+• Varias monedas con tipos de cambio (pesos, dólares, euros y más) e importación de estados de cuenta en CSV
 
 NOTAS
 • Carpetas, plantillas, [[enlaces wiki]] y nota del día

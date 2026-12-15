@@ -162,7 +162,31 @@ export const CURRENCIES: { code: string; symbol: string; name: string }[] = [
   { code: 'GBP', symbol: '£', name: t('Фунт стерлингов') },
   { code: 'AED', symbol: 'AED', name: t('Дирхам ОАЭ') },
   { code: 'THB', symbol: '฿', name: t('Бат') },
+  // Латинская Америка (испанский интерфейс)
+  { code: 'MXN', symbol: 'MX$', name: t('Мексиканское песо') },
+  { code: 'ARS', symbol: 'AR$', name: t('Аргентинское песо') },
+  { code: 'COP', symbol: 'COL$', name: t('Колумбийское песо') },
+  { code: 'CLP', symbol: 'CLP$', name: t('Чилийское песо') },
+  { code: 'PEN', symbol: 'S/', name: t('Перуанский соль') },
+  { code: 'UYU', symbol: '$U', name: t('Уругвайское песо') },
+  { code: 'BOB', symbol: 'Bs', name: t('Боливиано') },
+  { code: 'PYG', symbol: '₲', name: t('Гуарани') },
+  { code: 'GTQ', symbol: 'Q', name: t('Кетсаль') },
+  { code: 'CRC', symbol: '₡', name: t('Костариканский колон') },
+  { code: 'DOP', symbol: 'RD$', name: t('Доминиканское песо') },
 ];
+
+/** Валюта страны из языка системы для испанского интерфейса: es-MX → MXN, es-ES → EUR; без страны (es-419) — доллар */
+const ES_REGION_CUR: Record<string, string> = {
+  MX: 'MXN', AR: 'ARS', CO: 'COP', CL: 'CLP', PE: 'PEN', UY: 'UYU', BO: 'BOB', PY: 'PYG', GT: 'GTQ', CR: 'CRC', DO: 'DOP',
+  ES: 'EUR', US: 'USD', EC: 'USD', SV: 'USD', PA: 'USD', PR: 'USD',
+};
+export function esCurrency(locale: string): string {
+  const region = /^es[-_]([A-Za-z]{2})(?![A-Za-z])/.exec(locale)?.[1]?.toUpperCase();
+  return (region && ES_REGION_CUR[region]) || 'USD';
+}
+/** Основная валюта новых данных: по-испански — валюта страны, иначе тенге (как было) */
+export const DEFAULT_CUR = isEs ? esCurrency(LOCALE) : 'KZT';
 
 export function curSymbol(code: string): string {
   return CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
@@ -301,14 +325,14 @@ export function defaultCategories(): Category[] {
   return DEFAULT_CATS.map(([id, name, emoji, color, kind], i) => ({ id, name, emoji, color, kind, order: i, updatedAt: 1 }));
 }
 
-export function defaultAccounts(cur = 'KZT'): Account[] {
+export function defaultAccounts(cur = DEFAULT_CUR): Account[] {
   return [
     { id: 'a-cash', name: t('Наличные'), emoji: '💵', color: '#22c55e', currency: cur, initial: 0, order: 0, updatedAt: 1 },
     { id: 'a-card', name: t('Карта@@bank'), emoji: '💳', color: '#3b82f6', currency: cur, initial: 0, order: 1, updatedAt: 1 },
   ];
 }
 
-export const DEFAULT_PREFS: FinancePrefs = { mainCurrency: 'KZT', rates: {}, updatedAt: 1 };
+export const DEFAULT_PREFS: FinancePrefs = { mainCurrency: DEFAULT_CUR, rates: {}, updatedAt: 1 };
 
 export function emptyFinance(): FinanceData {
   return {

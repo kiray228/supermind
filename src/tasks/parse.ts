@@ -116,12 +116,19 @@ const WD_EN_N: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4
 const WD_KK = '(дүйсенбіде|дүйсенбі|сейсенбіде|сейсенбі|сәрсенбіде|сәрсенбі|бейсенбіде|бейсенбі|жұмада|жұма|жм|сенбіде|сенбі|жексенбіде|жексенбі)';
 const WD_KK_N: [string, number][] = [['дүй', 1], ['сей', 2], ['сәр', 3], ['бей', 4], ['жұ', 5], ['жм', 5], ['сен', 6], ['жек', 0]];
 const wdKk = (s: string) => WD_KK_N.find(([p]) => s.toLowerCase().startsWith(p))?.[1] ?? 1;
+/** Дни недели по-испански: «el lunes», «los sábados», «vie»; сокращения «mar» нет — это «море» */
+const WD_ES = '(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|lun|mi[eé]|jue|vie|s[aá]b|dom)';
+const WD_ES_N: [string, number][] = [['lu', 1], ['ma', 2], ['mi', 3], ['ju', 4], ['vi', 5], ['sa', 6], ['sá', 6], ['do', 0]];
+const wdEs = (s: string) => WD_ES_N.find(([p]) => s.toLowerCase().startsWith(p))?.[1] ?? 1;
+const MONTH_ES = '(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)';
+const MONTH_ES_N: Record<string, number> = { ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5, jul: 6, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dic: 11 };
 
 /** Длительность словами: «на 1,5 часа», «for 90 minutes», «1,5 сағатқа» */
 const DUR_N: Record<string, number> = {
   один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, десять: 10, полтора: 1.5, полторы: 1.5,
   a: 1, an: 1, one: 1, two: 2, three: 3, 'half a': 0.5, 'half an': 0.5,
   бір: 1, екі: 2, үш: 3, жарты: 0.5, 'бір жарым': 1.5,
+  un: 1, una: 1, dos: 2, tres: 3, media: 0.5,
 };
 const DUR_NUM_RU = '(\\d+(?:[.,]\\d+)?|одну|один|две|два|три|четыре|пять|шесть|семь|десять|полтора|полторы)';
 /** после «на 2 часа» — время суток или «раньше»: это не длительность */
@@ -222,6 +229,13 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
   take('repeat', new RegExp(`${B}every\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)${E}`, 'i'), (m) => ({
     repeat: { freq: 'weekly', interval: 1, weekdays: [WD_EN_N[m[1].slice(0, 3).toLowerCase()]] },
   }));
+  // по-испански: «cada día», «todos los días», «de lunes a viernes», «cada semana», «todos los lunes»
+  take('repeat', new RegExp(`${B}(?:diariamente|cada\\s+d[ií]a|todos\\s+los\\s+d[ií]as)${E}`, 'i'), R({ freq: 'daily', interval: 1 }));
+  take('repeat', new RegExp(`${B}de\\s+lunes\\s+a\\s+viernes${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
+  take('repeat', new RegExp(`${B}(?:semanalmente|cada\\s+semana|todas\\s+las\\s+semanas)${E}`, 'i'), R({ freq: 'weekly', interval: 1 }));
+  take('repeat', new RegExp(`${B}(?:mensualmente|cada\\s+mes|todos\\s+los\\s+meses)${E}`, 'i'), R({ freq: 'monthly', interval: 1 }));
+  take('repeat', new RegExp(`${B}(?:anualmente|cada\\s+a[ñn]o|todos\\s+los\\s+a[ñn]os)${E}`, 'i'), R({ freq: 'yearly', interval: 1 }));
+  take('repeat', new RegExp(`${B}(?:cada|todos\\s+los)\\s+${WD_ES}${E}`, 'i'), (m) => ({ repeat: { freq: 'weekly', interval: 1, weekdays: [wdEs(m[1])] } }));
 
   // ---------- «20 числа», «к 5-му числу», «каждое 20 число» ----------
   // до разбора времени: иначе «к 20 числу» при повторе стало бы временем 20:00
@@ -300,6 +314,21 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
     });
   }
   if (!out.time) {
+    // «a las 18:30», «a las 6 de la tarde», «a la 1», «a las 9 h»
+    take('time', new RegExp(`${B}a\\s+las?\\s+${T}(?:\\s*(?:h|hs|hrs)\\.?)?(?:\\s+(?:de|en|por)\\s+la\\s+(ma[ñn]ana|tarde|noche|madrugada))?${E}`, 'i'), (m) => {
+      let h = +m[1];
+      const mi = +(m[2] ?? 0);
+      const part = m[3]?.toLowerCase();
+      if (h > 23 || mi > 59) return false;
+      if (part === 'tarde' && h < 12) h += 12;
+      // «a las 12 de la noche» — 00:00, «a las 10 de la noche» — 22:00, «a las 2 de la noche» — 02:00
+      if (part === 'noche') h = h === 12 ? 0 : h >= 6 && h < 12 ? h + 12 : h;
+      // «a las 3» — скорее днём, чем ночью (как «в 3»)
+      if (!m[2] && !part && h >= 1 && h <= 5) h += 12;
+      return { time: `${pad2(h)}:${pad2(mi)}` };
+    });
+  }
+  if (!out.time) {
     // «at 18:30», «сағат 18:30» — слово уходит вместе со временем
     take('time', new RegExp(`${B}(?:(?:at|сағат)\\s+)?(\\d{1,2})[:](\\d{2})${E}`, 'i'), (m) => {
       if (+m[1] > 23 || +m[2] > 59) return false;
@@ -312,6 +341,16 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
       const time = w.includes('утр') ? '09:00' : w.includes('полдень') ? '12:00' : w.includes('обед') ? '13:00' : w.startsWith('дн') ? '14:00' : w.startsWith('веч') ? '19:00' : w.includes('полночь') ? '00:00' : '22:00';
       return { time };
     });
+  }
+  if (!out.time) {
+    // «por la mañana» — утро 9:00 (а не «завтра»), «en la tarde» — 15:00, «por la noche» — 20:00, «al mediodía», «a medianoche»
+    const esPart = (w: string) => (w.startsWith('ma') ? '09:00' : w === 'tarde' ? '15:00' : '20:00');
+    take('time', new RegExp(`${B}(?:(?:por|en|de)\\s+la\\s+(ma[ñn]ana|tarde|noche)|al?\\s+mediod[ií]a|a\\s+(?:la\\s+)?medianoche)${E}`, 'i'), (m) => {
+      const w = m[0].toLowerCase();
+      return { time: w.includes('medianoche') ? '00:00' : w.includes('mediod') ? '12:00' : esPart(m[1].toLowerCase()) };
+    });
+    // «esta tarde», «esta noche» — сегодня в это время
+    take('time', new RegExp(`${B}esta\\s+(ma[ñn]ana|tarde|noche)${E}`, 'i'), (m) => ({ date: today, time: esPart(m[1].toLowerCase()) }));
   }
 
   // ---------- длительность: «на 1,5 часа», «на полтора часа», «на 90 минут», «на час», «for an hour», «1,5 сағатқа» ----------
@@ -330,6 +369,13 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
     // «for an hour and a half»
     return hours ? { duration: d.duration! + 30 } : false;
   });
+  // «por 1,5 horas», «durante 90 minutos», «por una hora y media», «por media hora»
+  take('duration', new RegExp(`${B}(?:por|durante)\\s+(\\d+(?:[.,]\\d+)?|una?|dos|tres|media)\\s*(horas?|hrs?|h|minutos?|mins?|min)(\\s+y\\s+media)?(?:\\s+y\\s+(\\d{1,2})\\s*(?:minutos?|mins?|min))?${E}`, 'i'), (m) => {
+    const hours = m[2].toLowerCase().startsWith('h');
+    const d = durOf(m[1], hours, m[4] ? +m[4] : 0);
+    if (!d || !m[3]) return d;
+    return hours ? { duration: d.duration! + 30 } : false;
+  });
   take('duration', new RegExp(`${B}(\\d+(?:[.,]\\d+)?|бір\\s+жарым|бір|екі|үш|жарты)\\s*(?:сағат\\s+(\\d{1,2})\\s*минутқа|(сағатқа|минутқа))${E}`, 'i'), (m) =>
     m[2] ? durOf(m[1], true, +m[2]) : durOf(m[1], m[3].toLowerCase().startsWith('с')),
   );
@@ -344,6 +390,10 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
   take('date', new RegExp(`${B}(?:(?:the\\s+)?day\\s+after\\s+tomorrow|бүрсігүні)${E}`, 'i'), D(addDaysYmd(today, 2)));
   take('date', new RegExp(`${B}(?:tomorrow|ертең)${E}`, 'i'), D(addDaysYmd(today, 1)));
   take('date', new RegExp(`${B}(?:today|бүгін)${E}`, 'i'), D(today));
+  // по-испански — тоже три дня, с «para»; «por la mañana» и «esta mañana» — утро, а не завтра
+  take('date', new RegExp(`${B}(?:para\\s+)?pasado\\s+ma[ñn]ana${E}`, 'i'), D(addDaysYmd(today, 2)));
+  take('date', new RegExp(`${B}(?:para\\s+)?(?<!(?:la|esta)\\s+)ma[ñn]ana${E}`, 'i'), D(addDaysYmd(today, 1)));
+  take('date', new RegExp(`${B}(?:para\\s+)?hoy${E}`, 'i'), D(today));
   take('date', new RegExp(`${B}через\\s+${NUM_RE}?\\s*(полчаса|${U_MIN}|${U_HOUR}|${U_DAY}|${U_WEEK}|${U_MONTH}|${U_YEAR})${E}`, 'i'), (m) => {
     const n = numOf(m[1]?.toLowerCase());
     const u = m[2].toLowerCase();
@@ -382,6 +432,21 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
   take('date', new RegExp(`${B}(келесі\\s+)?${WD_KK}${E}`, 'i'), (m) => {
     const date = nextWeekday(today, wdKk(m[2]), !!m[1]);
     return { date: m[1] && daysBetweenSimple(today, date) < 7 ? addDaysYmd(date, 7) : date };
+  });
+  // «el viernes», «para el lunes», «el próximo lunes», «el lunes que viene», «vie» — ближайший такой день;
+  // «los lunes» без «todos» — не дата
+  take('date', new RegExp(`${B}(?:(?:para\\s+)?el\\s+)?(?:(pr[oó]ximo)\\s+)?(?<!los\\s+)${WD_ES}(\\s+(?:que\\s+viene|pr[oó]ximo))?${E}`, 'i'), (m) => ({
+    date: nextWeekday(today, wdEs(m[2]), !!(m[1] || m[3])),
+  }));
+  // «25 de diciembre», «el 3 de enero de 2027»
+  take('date', new RegExp(`${B}(?:(?:para\\s+)?el\\s+)?(\\d{1,2})\\s+de\\s+${MONTH_ES}(?:\\s+(?:de\\s+)?(\\d{4}))?${E}`, 'i'), (m) => {
+    const day = +m[1];
+    const mon = MONTH_ES_N[m[2].toLowerCase().slice(0, 3)];
+    let year = m[3] ? +m[3] : fromYmd(today).getFullYear();
+    let d = new Date(year, mon, day);
+    if (d.getMonth() !== mon) return false;
+    if (!m[3] && toYmd(d) < today) d = new Date(++year, mon, day);
+    return { date: toYmd(d) };
   });
   take('date', new RegExp(`${B}(?:(?:до|к|на)\\s+)?(\\d{1,2})\\s+${MONTH_RE}\\.?(?:\\s+(\\d{4}))?${E}`, 'i'), (m) => {
     const day = +m[1];
