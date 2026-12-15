@@ -26,5 +26,22 @@ const d: Record<string, string> = {
   'Бюджет и подписки': 'Presupuesto y suscripciones',
   'При 80% бюджета придёт предупреждение с остатком на день, а регулярные траты подскажут: «Похоже на подписку».':
     'Al llegar al 80% del presupuesto recibes un aviso con lo que te queda por día, y los gastos recurrentes se marcan con “Parece una suscripción”.',
+  // 1.61
+  "Испанский язык и календарь iPhone":
+    "Español y el calendario del iPhone",
+  "Календарь на iPhone и iPad":
+    "Calendario en iPhone y iPad",
+  "Задачи с датой попадают в приложение «Календарь», а события календаря видны в SuperMind. Включается в настройках: «Календарь телефона».":
+    "Las tareas con fecha se guardan en la app Calendario y los eventos del calendario aparecen en SuperMind. Se activa en Configuración: «Calendario del teléfono».",
+  "Испанский язык":
+    "Español",
+  "Интерфейс на испанском: настройки → «Оформление» → «Язык». Включается сам, если в системе испанский стоит выше английского. Быстрый ввод понимает «mañana a las 15:00», «el viernes» и «cada lunes».":
+    "La interfaz en español: Configuración → «Apariencia» → «Idioma». Se activa sola si el español está antes que el inglés en los idiomas del sistema. La entrada rápida entiende «mañana a las 15:00», «el viernes» y «cada lunes».",
+  "Песо и валюты Латинской Америки":
+    "Pesos y monedas de América Latina",
+  "В «Финансах» — песо Мексики, Аргентины, Колумбии, Чили, Уругвая и Доминиканы, перуанский соль, боливиано, гуарани, кетсаль и колон, с курсами для пересчёта.":
+    "En Finanzas: pesos de México, Argentina, Colombia, Chile, Uruguay y República Dominicana, además del sol peruano, el boliviano, el guaraní, el quetzal y el colón, con tipos de cambio.",
+  "Подключение данных о здоровье больше не зависает. В редакторе карты «⋯ → Экспорт…» и «Уровни…» снова открывают своё меню.":
+    "Conectar los datos de salud ya no se queda colgado. En el editor de mapas, «⋯ → Exportar…» y «Niveles…» vuelven a abrir su menú.",
 };
 export default d;

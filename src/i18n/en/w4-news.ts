@@ -26,5 +26,22 @@ const d: Record<string, string> = {
   'Бюджет и подписки': 'Budget and subscriptions',
   'При 80% бюджета придёт предупреждение с остатком на день, а регулярные траты подскажут: «Похоже на подписку».':
     'At 80% of your budget you get a warning with what’s left per day, and recurring spending is flagged: “Looks like a subscription”.',
+  // 1.61
+  "Испанский язык и календарь iPhone":
+    "Spanish and the iPhone calendar",
+  "Календарь на iPhone и iPad":
+    "Calendar on iPhone and iPad",
+  "Задачи с датой попадают в приложение «Календарь», а события календаря видны в SuperMind. Включается в настройках: «Календарь телефона».":
+    "Tasks with a date go to the Calendar app, and calendar events show up in SuperMind. Turn it on in Settings: “Phone calendar”.",
+  "Испанский язык":
+    "Spanish",
+  "Интерфейс на испанском: настройки → «Оформление» → «Язык». Включается сам, если в системе испанский стоит выше английского. Быстрый ввод понимает «mañana a las 15:00», «el viernes» и «cada lunes».":
+    "The interface in Spanish: Settings → “Appearance” → “Language”. It turns on by itself if Spanish comes before English in your system languages. Quick add understands “mañana a las 15:00”, “el viernes” and “cada lunes”.",
+  "Песо и валюты Латинской Америки":
+    "Pesos and Latin American currencies",
+  "В «Финансах» — песо Мексики, Аргентины, Колумбии, Чили, Уругвая и Доминиканы, перуанский соль, боливиано, гуарани, кетсаль и колон, с курсами для пересчёта.":
+    "Finance now has the pesos of Mexico, Argentina, Colombia, Chile, Uruguay and the Dominican Republic, plus the Peruvian sol, boliviano, guaraní, quetzal and colón, with exchange rates.",
+  "Подключение данных о здоровье больше не зависает. В редакторе карты «⋯ → Экспорт…» и «Уровни…» снова открывают своё меню.":
+    "Connecting health data no longer hangs. In the map editor, “⋯ → Export…” and “Levels…” open their menus again.",
 };
 export default d;
