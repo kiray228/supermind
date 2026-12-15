@@ -48,14 +48,18 @@ export interface HealthState extends HealthDay {
   at: number;
 }
 
-const plugin = () => import('@capgo/capacitor-health').then((m) => m.Health);
+/**
+ * Весь модуль, а не сам Health: плагин Capacitor — прокси, у которого «есть» и then.
+ * Если вернуть его из промиса, await вызовет Health.then() и зависнет навсегда.
+ */
+const plugin = () => import('@capgo/capacitor-health');
 
 export type LinkResult = 'ok' | 'denied' | 'unavailable' | 'install';
 
 /** Попросить доступ к шагам и сну */
 export async function linkHealth(): Promise<LinkResult> {
   if (!healthSource()) return 'unavailable';
-  const Health = await plugin();
+  const { Health } = await plugin();
   const av = await Health.isAvailable().catch(() => ({ available: false, reason: '' }));
   if (!av.available) return /install|update|not installed|provider/i.test(av.reason ?? '') ? 'install' : 'unavailable';
   const st = await Health.requestAuthorization({ read: ['steps', 'sleep'] }).catch(() => null);
@@ -80,7 +84,7 @@ export function unlinkHealth() {
 /** Открыть системные настройки доступа (Health Connect) */
 export async function openHealthSettings() {
   if (Capacitor.getPlatform() !== 'android') return;
-  const Health = await plugin();
+  const { Health } = await plugin();
   await Health.openHealthConnectSettings().catch(() => undefined);
 }
 
@@ -92,7 +96,7 @@ const startOf = (ymd: string) => {
 /** Прочитать шаги за неделю и сон за две последние ночи */
 export async function readHealth(): Promise<HealthState | null> {
   if (!healthSource() || !isLinked()) return null;
-  const Health = await plugin();
+  const { Health } = await plugin();
   const today = todayYmd();
   const first = addDaysYmd(today, -(DAYS - 1));
   const now = new Date();
