@@ -10,7 +10,7 @@ import { Field } from '../../ui/kit/Field';
 import { Switch } from '../../ui/kit/Switch';
 import { openTxSheet } from './state';
 import { removeTx } from './txUndo';
-import { isEn, t } from '../../i18n/index';
+import { isEn, isEs, t } from '../../i18n/index';
 import {
   budgetLevel,
   COLORS,
@@ -93,7 +93,7 @@ export function dayTitle(ymd: string): string {
   if (ymd === today) return t('Сегодня');
   if (ymd === addDaysYmd(today, -1)) return t('Вчера');
   const wd = WD_SHORT[fromYmd(ymd).getDay()];
-  return isEn ? `${wd}, ${dateLong(ymd)}` : `${dateLong(ymd)}, ${wd}`;
+  return isEn || isEs ? `${wd}, ${dateLong(ymd)}` : `${dateLong(ymd)}, ${wd}`;
 }
 
 /** Действия со строкой (долгое нажатие / правая кнопка): меню у пальца, на телефоне при множестве пунктов — лист */

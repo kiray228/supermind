@@ -5,7 +5,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import en from '../src/i18n/en/index.ts';
 import kk from '../src/i18n/kk/index.ts';
-import { langFromSystem, lookup, stripCtx, t, tn } from '../src/i18n/index.ts';
+import es from '../src/i18n/es/index.ts';
+import { esLocale, langFromSystem, lookup, stripCtx, t, tn } from '../src/i18n/index.ts';
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
@@ -53,6 +54,15 @@ test('язык: русский для русскоязычных систем, �
   assert.equal(langFromSystem(['en-US', 'kk']), 'kk');
   assert.equal(langFromSystem(['en-BE']), 'en');
   assert.equal(langFromSystem(['de-DE', 'en']), 'en');
+  // испанский — если стоит раньше английского
+  assert.equal(langFromSystem(['es-419']), 'es');
+  assert.equal(langFromSystem(['es-MX', 'en-US']), 'es');
+  assert.equal(langFromSystem(['es_ES']), 'es');
+  assert.equal(langFromSystem(['de-DE', 'es']), 'es');
+  assert.equal(langFromSystem(['en-US', 'es-US']), 'en');
+  assert.equal(langFromSystem(['es-AR', 'ru-RU']), 'es');
+  assert.equal(langFromSystem(['en-GB', 'es-ES', 'kk']), 'kk');
+  assert.equal(langFromSystem(['est-EE']), 'en', 'эстонский (est) — не испанский');
   assert.equal(t('Добавлено: {name}', { name: 'Вода' }), 'Добавлено: Вода');
   assert.equal(`${tn(1, 'задача', 'задачи', 'задач')} ${tn(3, 'задача', 'задачи', 'задач')} ${tn(11, 'задача', 'задачи', 'задач')}`, 'задача задачи задач');
 });
@@ -69,13 +79,37 @@ test('казахский словарь полный', { skip: Object.keys(kk).l
   assert.deepEqual(missing.slice(0, 40), [], `нет казахского перевода: ${missing.length}`);
 });
 
+test('испанская локаль: вариант из системы, иначе латиноамериканский', () => {
+  assert.equal(esLocale(['es-419']), 'es-419');
+  assert.equal(esLocale(['es-MX', 'en-US']), 'es-MX');
+  assert.equal(esLocale(['en-US', 'es-AR']), 'es-AR');
+  assert.equal(esLocale(['es_CO']), 'es-CO');
+  assert.equal(esLocale(['es']), 'es-419');
+  assert.equal(esLocale(['en-US']), 'es-419', 'испанский выбран вручную');
+  assert.equal(esLocale(['es-ES-u-ca-gregory']), 'es-419', 'необычный тег — общий вариант');
+});
+
+// Испанский: перевод для каждой строки английского словаря, те же подстановки, формы чисел — «одна|много», без кириллицы
+test('испанский словарь полный', () => {
+  const missing = Object.keys(en).filter((k) => !(k in es));
+  assert.deepEqual(missing.slice(0, 40), [], `нет испанского перевода: ${missing.length}`);
+});
+
+test('испанский словарь: подстановки те же, нет лишних ключей, нет кириллицы, формы чисел', () => {
+  const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+  const bad = Object.entries(es)
+    .filter(([ru, v]) => !(ru in en) || vars(ru) !== vars(v) || !v.trim() || /[А-Яа-яЁё]/.test(v) || (ru.split('|').length === 3) !== (v.split('|').length === 2))
+    .map(([ru, v]) => `${ru} → ${v}`);
+  assert.deepEqual(bad, []);
+});
+
 // Один и тот же русский ключ в разных словарях одного языка — один и тот же перевод.
 // Словари сливаются по порядку, побеждает последний: расхождение молча подменяет перевод в чужом разделе.
 // Разный смысл у одного слова — пометка «@@»: t('День@@daypart').
 const PARTS = readdirSync('src/i18n/en').filter((f) => f !== 'index.ts').map((f) => f.replace('.ts', ''));
 test('один ключ в разных словарях не имеет разных переводов', async () => {
   const bad: string[] = [];
-  for (const l of ['en', 'kk']) {
+  for (const l of ['en', 'kk', 'es']) {
     const seen = new Map<string, [string, string]>();
     for (const p of PARTS) {
       const d = (await import(`../src/i18n/${l}/${p}.ts`)).default as Record<string, string>;
@@ -100,13 +134,15 @@ test('пометка смысла «@@»: на экран не попадает,
   assert.equal(lookup(en, 'День'), 'Day');
   assert.equal(lookup(en, 'День@@daypart'), 'Afternoon');
   assert.equal(lookup(kk, 'День@@daypart'), 'Күндіз');
+  assert.equal(lookup(es, 'День@@daypart'), 'Tarde');
+  assert.equal(lookup(es, 'Карта@@bank'), 'Tarjeta');
   assert.equal(lookup({ Слово: 'Word' }, 'Слово@@x'), 'Word', 'нет полного ключа — базовый');
   assert.equal(lookup({}, 'Слово@@x'), 'Слово', 'нет перевода — русский без пометки');
   assert.equal(lookup({ 'Слово@@x': 'Special', Слово: 'Word' }, 'Слово@@x'), 'Special');
   assert.equal(lookup({ Слово: 'Word' }, 'Слово'), 'Word');
   assert.equal(lookup({}, 'Слово'), 'Слово');
   // словари: «@@» нет в значениях; пометка — только в конце ключа, базовый ключ переведён, перевод с пометкой есть и в en
-  for (const [name, d] of [['en', en], ['kk', kk]] as const) {
+  for (const [name, d] of [['en', en], ['kk', kk], ['es', es]] as const) {
     const inValue = Object.entries(d).filter(([, v]) => v.includes('@@')).map(([k, v]) => `${name}: ${k} → ${v}`);
     assert.deepEqual(inValue, [], 'в значении словаря нет «@@»');
     const badKey = Object.keys(d).filter((k) => k.includes('@@') && !/^[^@]+@@[A-Za-z0-9-]+$/.test(k));

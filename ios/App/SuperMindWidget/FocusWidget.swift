@@ -75,7 +75,7 @@ struct FocusWidgetView: View {
                 Image(systemName: s.stopwatch ? "stopwatch" : "timer").foregroundStyle(tint)
                 Text(s.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             }
-            Text(s.running ? (s.task ?? "") : L(l, "На паузе", "Paused", "Кідіртілді"))
+            Text(s.running ? (s.task ?? "") : L(l, "На паузе", "Paused", "Кідіртілді", "En pausa"))
                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 0)
             FocusClock(s: s)
@@ -93,7 +93,7 @@ struct FocusWidgetView: View {
                             .background(Capsule().fill(tint.opacity(0.22)))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(s.running ? L(l, "Пауза", "Pause", "Кідірту") : L(l, "Продолжить", "Resume", "Жалғастыру"))
+                    .accessibilityLabel(s.running ? L(l, "Пауза", "Pause", "Кідірту", "Pausa") : L(l, "Продолжить", "Resume", "Жалғастыру", "Reanudar"))
                     Button(intent: FocusControlIntent(action: "stop")) {
                         Image(systemName: "stop.fill")
                             .font(.system(size: 15, weight: .semibold))
@@ -101,7 +101,7 @@ struct FocusWidgetView: View {
                             .background(Capsule().fill(Color.secondary.opacity(0.2)))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(L(l, "Стоп", "Stop", "Тоқтату"))
+                    .accessibilityLabel(L(l, "Стоп", "Stop", "Тоқтату", "Detener"))
                 }
             }
         }
@@ -113,7 +113,7 @@ struct FocusWidgetView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: sw ? "stopwatch" : "timer").foregroundStyle(sw ? Color.orange : Color.purple)
-                Text(sw ? L(l, "Секундомер", "Stopwatch", "Секундомер") : L(l, "Фокус", "Focus", "Фокус"))
+                Text(sw ? L(l, "Секундомер", "Stopwatch", "Секундомер", "Cronómetro") : L(l, "Фокус", "Focus", "Фокус", "Enfoque"))
                     .font(.system(size: 13, weight: .semibold))
             }
             Spacer(minLength: 0)
@@ -121,10 +121,10 @@ struct FocusWidgetView: View {
                 .font(.system(size: 32, weight: .semibold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-            Text(sw ? L(l, "Секундомер", "Stopwatch", "Секундомер") : L(l, "Фокус \(min) мин", "Focus \(min) min", "Фокус \(min) мин"))
+            Text(sw ? L(l, "Секундомер", "Stopwatch", "Секундомер", "Cronómetro") : L(l, "Фокус \(min) мин", "Focus \(min) min", "Фокус \(min) мин", "Enfoque \(min) min"))
                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 0)
-            Label(L(l, "Начать", "Start", "Бастау"), systemImage: "play.fill")
+            Label(L(l, "Начать", "Start", "Бастау", "Iniciar"), systemImage: "play.fill")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 32)
@@ -141,8 +141,8 @@ struct FocusWidget: Widget {
                 // в покое касание сразу запускает фокус, иначе — открывает таймер
                 .widgetURL(entry.active ? link("open_view", ["view": "focus"]) : link("focus", ["action": "start"]))
         }
-        .configurationDisplayName(L(WidgetLang.system, "Фокус", "Focus", "Фокус"))
-        .description(L(WidgetLang.system, "Таймер фокуса: старт, пауза и стоп прямо с экрана «Домой».", "Focus timer: start, pause and stop right from your Home Screen.", "Фокус таймері: «Үй» экранынан бастау, кідірту және тоқтату."))
+        .configurationDisplayName(L(WidgetLang.system, "Фокус", "Focus", "Фокус", "Enfoque"))
+        .description(L(WidgetLang.system, "Таймер фокуса: старт, пауза и стоп прямо с экрана «Домой».", "Focus timer: start, pause and stop right from your Home Screen.", "Фокус таймері: «Үй» экранынан бастау, кідірту және тоқтату.", "Temporizador de enfoque: inicia, pausa y detén desde tu pantalla de inicio."))
         .supportedFamilies([.systemSmall])
     }
 }

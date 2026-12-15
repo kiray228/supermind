@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { autoMarks, bedtimeGoal, fmtSleep, sleepGoal, sleepMinutes, stepsGoal, fellAsleepAt, type HealthDay } from '../src/health/healthCore.ts';
 import en from '../src/i18n/en/index.ts';
 import kk from '../src/i18n/kk/index.ts';
+import es from '../src/i18n/es/index.ts';
 import './tsResolve.ts';
 import type { Habit } from '../src/types.ts';
 
@@ -185,14 +186,15 @@ test('казахские названия: похожее, но не про св
   }
 });
 
-test('библиотека привычек: на трёх языках отмечаются одни и те же', () => {
+test('библиотека привычек: на всех языках отмечаются одни и те же', () => {
   const goals = (name: string) => [stepsGoal(habit(name)), bedtimeGoal(habit(name)), sleepGoal(habit(name))];
   const auto: string[] = [];
   for (const { name } of HABIT_LIBRARY) {
     const ru = goals(name);
-    assert.ok(en[name] && kk[name], name);
+    assert.ok(en[name] && kk[name] && es[name], name);
     assert.deepEqual(goals(en[name]), ru, en[name]);
     assert.deepEqual(goals(kk[name]), ru, kk[name]);
+    assert.deepEqual(goals(es[name]), ru, es[name]);
     if (ru.some((x) => x != null)) auto.push(name);
   }
   assert.deepEqual(auto, ['Лечь спать до 23:00', '10 000 шагов']);
@@ -211,6 +213,33 @@ test('примеры из подсказки «Здоровья» на каза�
   assert.deepEqual(autoMarks(hs, data, '2026-11-19', prev).map(([h]) => h.name).sort(), [...names].sort());
   const bad: HealthDay = { steps: { '2026-11-19': 9000 }, sleep: { '2026-11-19': 7 * 60 }, asleepAt: { '2026-11-19': new Date(2026, 10, 18, 23, 40).getTime() } };
   assert.deepEqual(autoMarks(hs, bad, '2026-11-19', prev), []);
+});
+
+test('примеры из подсказки «Здоровья» на испанском отмечаются сами', () => {
+  const hint = Object.entries(es).find(([k]) => k.startsWith('Шаги и сон читаются из {name}'))![1];
+  const names = [...hint.matchAll(/“([^”]+)”/g)].map((m) => m[1]);
+  const hs = names.map((n) => habit(n));
+  assert.equal(hs.length, 3);
+  const data: HealthDay = {
+    steps: { '2026-11-19': 12000 },
+    sleep: { '2026-11-19': 8 * 60 + 5 },
+    asleepAt: { '2026-11-19': new Date(2026, 10, 18, 22, 50).getTime() },
+  };
+  assert.deepEqual(autoMarks(hs, data, '2026-11-19', prev).map(([h]) => h.name).sort(), [...names].sort());
+});
+
+test('испанские названия: шаги, сон и «лечь до…»', () => {
+  const list: [string, number | null, number | null, number | null][] = [
+    ['10 000 pasos', 10000, null, null],
+    ['8k pasos al día', 8000, null, null],
+    ['Dormir 8 horas', null, null, 480],
+    ['Dormir bien', null, null, 420],
+    ['Dormir antes de las 23:00', null, 23 * 60, null],
+    ['Acostarse a las 23:30', null, 23 * 60 + 30, null],
+    ['Leer antes de dormir', null, null, null],
+    ['Pasear al perro', null, null, null],
+  ];
+  for (const [name, steps, bed, sleep] of list) assert.deepEqual([stepsGoal(habit(name)), bedtimeGoal(habit(name)), sleepGoal(habit(name))], [steps, bed, sleep], name);
 });
 
 test('русские и английские названия — по прежним правилам, украинское «і» им не мешает', () => {

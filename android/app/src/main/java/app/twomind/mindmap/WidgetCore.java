@@ -103,15 +103,17 @@ final class WidgetCore {
 
     private static final String[] MONTHS_RU = { "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек" };
     private static final String[] MONTHS_EN = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    private static final String[] MONTHS_ES = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic" };
     /** Сокращения — как в приложении: с точкой */
     static final String[] MONTHS_KK = { "қаң.", "ақп.", "нау.", "сәу.", "мам.", "мау.", "шіл.", "там.", "қыр.", "қаз.", "қар.", "жел." };
 
-    /** Короткая дата строки: «27 ноя», «Nov 27», «27 қар.» */
+    /** Короткая дата строки: «27 ноя», «Nov 27», «27 қар.», «27 nov» */
     static String shortDate(String ymd, String lang) {
         if (!isDate(ymd)) return ymd == null ? "" : ymd;
         int m = Integer.parseInt(ymd.substring(5, 7)) - 1;
         String day = String.valueOf(Integer.parseInt(ymd.substring(8, 10)));
         if ("en".equals(lang)) return MONTHS_EN[m] + " " + day;
+        if ("es".equals(lang)) return day + " " + MONTHS_ES[m];
         return day + " " + ("kk".equals(lang) ? MONTHS_KK : MONTHS_RU)[m];
     }
 

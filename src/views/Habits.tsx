@@ -4,7 +4,7 @@
  * серии, и внизу «Как прошёл день» (настроение + дневник).
  * Данные — те же, что у Ежедневника (IDB 'planner').
  */
-import { isKk, t, tn } from '../i18n/index';
+import { isEs, isKk, t, tn } from '../i18n/index';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
 import {
@@ -107,7 +107,7 @@ function dateLine(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
-  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : y);
+  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }
 
 function relLabel(ymd: string, today: string): string {

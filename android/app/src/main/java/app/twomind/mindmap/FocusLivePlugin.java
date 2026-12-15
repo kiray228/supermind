@@ -66,14 +66,14 @@ public class FocusLivePlugin extends Plugin {
     static void show(Context ctx, JSONObject s) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        channel(ctx, nm, s.optString("channel", Lang.t(ctx, "Фокус", "Focus", "Фокус")));
+        channel(ctx, nm, s.optString("channel", Lang.t(ctx, "Фокус", "Focus", "Фокус", "Enfoque")));
         boolean running = s.optBoolean("running");
         boolean stopwatch = s.optBoolean("stopwatch");
         long now = System.currentTimeMillis();
 
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, CHANNEL) : new Notification.Builder(ctx);
         b.setSmallIcon(R.drawable.ic_stat_supermind)
-            .setContentTitle(s.optString("title", Lang.t(ctx, "Фокус", "Focus", "Фокус")))
+            .setContentTitle(s.optString("title", Lang.t(ctx, "Фокус", "Focus", "Фокус", "Enfoque")))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -91,7 +91,7 @@ public class FocusLivePlugin extends Plugin {
         } else {
             b.setShowWhen(false);
             long ms = stopwatch ? s.optLong("elapsed", 0) : s.optLong("left", 0);
-            String text = s.optString("pausedLabel", Lang.t(ctx, "На паузе", "Paused", "Кідіртілді")) + " · " + clock(ms);
+            String text = s.optString("pausedLabel", Lang.t(ctx, "На паузе", "Paused", "Кідіртілді", "En pausa")) + " · " + clock(ms);
             b.setContentText(task.isEmpty() ? text : text + " · " + task);
         }
         if (!stopwatch && s.optLong("total", 0) > 0) {
@@ -119,9 +119,9 @@ public class FocusLivePlugin extends Plugin {
     }
 
     private static void addButtons(Context ctx, Notification.Builder b, JSONObject s, boolean running) {
-        b.addAction(new Notification.Action.Builder(null, running ? s.optString("pauseLabel", Lang.t(ctx, "Пауза", "Pause", "Кідірту")) : s.optString("resumeLabel", Lang.t(ctx, "Продолжить", "Resume", "Жалғастыру")),
+        b.addAction(new Notification.Action.Builder(null, running ? s.optString("pauseLabel", Lang.t(ctx, "Пауза", "Pause", "Кідірту", "Pausa")) : s.optString("resumeLabel", Lang.t(ctx, "Продолжить", "Resume", "Жалғастыру", "Reanudar")),
             actionIntent(ctx, running ? "pause" : "resume")).build());
-        b.addAction(new Notification.Action.Builder(null, s.optString("stopLabel", Lang.t(ctx, "Стоп", "Stop", "Тоқтату")), actionIntent(ctx, "stop")).build());
+        b.addAction(new Notification.Action.Builder(null, s.optString("stopLabel", Lang.t(ctx, "Стоп", "Stop", "Тоқтату", "Detener")), actionIntent(ctx, "stop")).build());
     }
 
     private static String clock(long ms) {

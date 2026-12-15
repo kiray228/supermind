@@ -66,6 +66,10 @@ final class SmWidgets {
             // точка в сокращении месяца остаётся, как в приложении: «27 қар.»
             return new SimpleDateFormat(ruPattern.replace('L', 'M'), kkSymbols()).format(c.getTime());
         }
+        if ("es".equals(lang)) {
+            // порядок «день месяц», как по-русски; полный месяц — «15 de diciembre», сокращённый — «15 dic» (без точки)
+            return new SimpleDateFormat(ruPattern.replace("d MMMM", "d 'de' MMMM"), Lang.locale(ctx)).format(c.getTime()).replace(".", "");
+        }
         return new SimpleDateFormat("en".equals(lang) ? enPattern : ruPattern, Lang.locale(ctx)).format(c.getTime()).replace(".", "");
     }
 
@@ -96,9 +100,19 @@ final class SmWidgets {
         }
     }
 
-    /** Сумма по образцу из данных («0 ₸»); дробная часть — как в приложении: по-английски через точку */
+    /** Сумма по образцу из данных («0 ₸»); дробная часть — как в приложении: по-английски через точку, по-испански — как принято в системе */
     static String money(Context ctx, double v, String zs) {
-        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, Lang.en(ctx) ? '.' : ',');
+        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, decimalPoint(ctx));
+    }
+
+    /** Десятичный разделитель: «.» по-английски, «,» по-русски и по-казахски; по-испански — системный (в Латинской Америке «.», в Испании «,») */
+    static char decimalPoint(Context ctx) {
+        if (Lang.en(ctx)) return '.';
+        if (Lang.es(ctx)) {
+            if ("es".equals(Locale.getDefault().getLanguage())) return java.text.DecimalFormatSymbols.getInstance(Locale.getDefault()).getDecimalSeparator();
+            return '.';
+        }
+        return ',';
     }
 
     static int parseColor(String c, int fallback) {

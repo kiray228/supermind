@@ -30,10 +30,10 @@ app.build_configurations.each do |c|
 end
 app.add_system_framework('HealthKit') unless app.frameworks_build_phase.files_references.any? { |r| r && r.path.to_s.end_with?('HealthKit.framework') }
 
-# 2б. Переводы системных текстов (разрешения, быстрые действия): App/en.lproj, App/ru.lproj, App/kk.lproj
+# 2б. Переводы системных текстов (разрешения, быстрые действия): App/en.lproj, App/ru.lproj, App/kk.lproj, App/es.lproj
 strings = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == 'InfoPlist.strings' } ||
           app_group.new_variant_group('InfoPlist.strings')
-%w[en ru kk].each do |l|
+%w[en ru kk es].each do |l|
   path = "#{l}.lproj/InfoPlist.strings"
   next if strings.children.any? { |f| f.path == path }
   ref = strings.new_reference(path)
@@ -41,10 +41,10 @@ strings = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == 
 end
 app.resources_build_phase.add_file_reference(strings, true)
 regions = project.root_object.known_regions
-%w[en ru kk Base].each { |r| regions << r unless regions.include?(r) }
+%w[en ru kk es Base].each { |r| regions << r unless regions.include?(r) }
 
 # 2в. Siri и «Быстрые команды»: фразы (AppShortcuts.strings) и названия действий (Localizable.strings) — если файл есть
-{ 'Localizable.strings' => %w[en ru kk], 'AppShortcuts.strings' => %w[en ru kk] }.each do |file, langs|
+{ 'Localizable.strings' => %w[en ru kk es], 'AppShortcuts.strings' => %w[en ru kk es] }.each do |file, langs|
   present = langs.select { |l| File.exist?(File.join(ROOT, 'App', "#{l}.lproj", file)) }
   next if present.empty?
   vg = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == file } || app_group.new_variant_group(file)

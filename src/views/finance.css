@@ -390,6 +390,8 @@
   .fn-modal input, .fn-modal select, .fn-modal textarea { font-size: 16px; }
   .fn-modal .fn-emoji-input.input { font-size: 20px; }
   .fn-tabs button { padding: 0 4px; }
+  /* по-испански подписи длиннее («Movimientos», «Presupuesto»): ширина вкладки — по тексту, а не поровну */
+  html[lang='es'] .page-header:not(.cv-header) > .segmented.fn-tabs > button { flex: 1 1 auto; }
   .fn-body { padding-bottom: calc(170px + var(--safe-bottom)); }
   .fn-fab { position: fixed; right: 18px; bottom: calc(96px + var(--safe-bottom)); }
   .fn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -677,3 +679,8 @@
 .fn-detect-text { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 160px; min-width: 0; }
 .fn-detect-sub { white-space: normal; }
 .fn-detect-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* узкий телефон (iPhone SE и меньше): испанские вкладки чуть мельче, чтобы все четыре поместились */
+@media (max-width: 360px) {
+  html[lang='es'] .page-header:not(.cv-header) > .segmented.fn-tabs > button { font-size: 13px; padding: 0 4px; }
+}

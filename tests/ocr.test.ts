@@ -82,6 +82,7 @@ test('языки Vision: язык интерфейса первым, казах�
   assert.deepEqual(visionLanguages('ru'), ['ru-RU', 'en-US']);
   assert.deepEqual(visionLanguages('en'), ['en-US', 'ru-RU']);
   assert.deepEqual(visionLanguages('kk'), ['kk-KZ', 'ru-RU', 'en-US']);
+  assert.deepEqual(visionLanguages('es'), ['es-ES', 'en-US', 'ru-RU']);
 });
 
 test('ответ модели (свой ключ Claude): ограждения, «нет текста»', () => {
@@ -104,5 +105,5 @@ test('iPhone: плагин TextScan зарегистрирован, камера
   assert.match(read('MainViewController.swift'), /registerPluginInstance\(TextScanPlugin\(\)\)/);
   assert.match(read('TextScanPlugin.swift'), /jsName = "TextScan"/);
   assert.match(read('Info.plist'), /NSCameraUsageDescription/);
-  for (const l of ['en', 'ru', 'kk']) assert.match(read(`${l}.lproj/InfoPlist.strings`), /"NSCameraUsageDescription"/);
+  for (const l of ['en', 'ru', 'kk', 'es']) assert.match(read(`${l}.lproj/InfoPlist.strings`), /"NSCameraUsageDescription"/);
 });

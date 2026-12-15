@@ -30,7 +30,7 @@ import { runFinanceAi } from '../ai';
 import { IconTile } from '../../ui/icons';
 import { ReportAI } from '../../ui/ReportAI';
 import { dayTitle, Money, Sheet, Stepper, TxRow, useToday } from './common';
-import { isEn, t } from '../../i18n/index';
+import { DEC, isEn, t } from '../../i18n/index';
 import { openTxSheet, showOps } from './state';
 import { RateWarning } from './RateWarning';
 
@@ -334,7 +334,7 @@ function Heatmap({ data, initial }: { data: FinanceData; initial: string }) {
 
 /** Коротко для ячейки календаря: 850 / 12к / 1,2м */
 function shortNum(v: number): string {
-  const dec = (x: number) => (isEn ? String(x) : String(x).replace('.', ','));
+  const dec = (x: number) => String(x).replace('.', DEC);
   if (v >= 1e6) return t('{n}м@@million', { n: dec(Math.round(v / 1e5) / 10) });
   if (v >= 1000) return t('{n}к', { n: dec(v >= 1e4 ? Math.round(v / 1000) : Math.round(v / 100) / 10) });
   return String(Math.round(v));

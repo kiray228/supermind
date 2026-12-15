@@ -224,6 +224,7 @@ export default function Settings() {
                 { value: 'ru', label: 'Русский' },
                 { value: 'en', label: 'English' },
                 { value: 'kk', label: 'Қазақша' },
+                { value: 'es', label: 'Español' },
               ]}
               onChange={(v) => setLangPref(v as LangPref)}
             />

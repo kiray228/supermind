@@ -1,0 +1,17 @@
+/* Siri y Atajos: títulos de acciones, parámetros y preguntas (SiriShortcuts.swift) */
+"Add Task" = "Agregar tarea";
+"Adds a task to SuperMind." = "Agrega una tarea a SuperMind.";
+"Task" = "Tarea";
+"What's the task?" = "¿Cuál es la tarea?";
+"Add Note" = "Agregar nota";
+"Saves a note to SuperMind." = "Guarda una nota en SuperMind.";
+"Note" = "Nota";
+"What should I write down?" = "¿Qué quieres anotar?";
+"Start Focus" = "Iniciar enfoque";
+"Opens SuperMind and starts the focus timer." = "Abre SuperMind e inicia el temporizador de enfoque.";
+"Open Today" = "Abrir Hoy";
+"Opens today's tasks and habits in SuperMind." = "Abre las tareas y los hábitos de hoy en SuperMind.";
+"Today's Agenda" = "Agenda de hoy";
+"Tells you what's due today in SuperMind." = "Te dice qué tienes para hoy en SuperMind.";
+"Open SuperMind" = "Abrir SuperMind";
+"Action" = "Acción";

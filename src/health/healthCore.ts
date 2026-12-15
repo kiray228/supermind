@@ -86,10 +86,13 @@ function numberIn(name: string): number | null {
   return m[2] ? n * 1000 : n;
 }
 
+/** Испанские «лечь спать до…»: «Acostarse antes de las 23:00», «Dormir antes de las 23:00», «A la cama a las 23:00» */
+const ES_BED = /acost|a la cama|dormir(se|me)?\s+antes/;
+
 /** Привычка про шаги → сколько шагов нужно (по умолчанию 10 000) */
 export function stepsGoal(h: Pick<Habit, 'name'>): number | null {
   const name = lower(h);
-  if (KK.test(name) || !/(^|[^а-яё])шаг|steps/.test(name)) return kkSteps(name);
+  if (KK.test(name) || !/(^|[^а-яё])шаг|steps|pasos/.test(name)) return kkSteps(name);
   const n = numberIn(name);
   return n && n >= 100 ? Math.round(n) : 10_000;
 }
@@ -98,9 +101,9 @@ export function stepsGoal(h: Pick<Habit, 'name'>): number | null {
 export function sleepGoal(h: Pick<Habit, 'name'>): number | null {
   const name = lower(h);
   if (KK.test(name)) return kkSleep(name);
-  if (/лечь|ложиться|отбой|(^|[^a-z])bed([^a-z]|$)/.test(name)) return null;
-  if (!/(^|[^а-яё])(сон|сна|спать|высып)|sleep/.test(name)) return kkSleep(name);
-  if (/перед сном|без экран|без телефон/.test(name)) return null;
+  if (/лечь|ложиться|отбой|(^|[^a-z])bed([^a-z]|$)/.test(name) || ES_BED.test(name)) return null;
+  if (!/(^|[^а-яё])(сон|сна|спать|высып)|sleep|dormir|sueño|duerm/.test(name)) return kkSleep(name);
+  if (/перед сном|без экран|без телефон|antes de dormir|sin pantalla|sin (teléfono|celular)/.test(name)) return null;
   const n = numberIn(name);
   return Math.round((n && n >= 3 && n <= 14 ? n : 7) * 60);
 }
@@ -108,8 +111,8 @@ export function sleepGoal(h: Pick<Habit, 'name'>): number | null {
 /** Привычка «лечь спать до 23:00» → крайний срок в минутах от полуночи (после полуночи — +24 ч) */
 export function bedtimeGoal(h: Pick<Habit, 'name' | 'time'>): number | null {
   const name = lower(h);
-  if (KK.test(name) || !/(лечь|ложиться|отбой|уснуть|заснуть|(^|[^a-z])bed([^a-z]|$)|asleep)/.test(name)) return kkBedtime(name);
-  const m = name.match(/(\d{1,2})[:.](\d{2})/) ?? name.match(/(?:до|by|before)\s+(\d{1,2})(?!\d)/);
+  if (KK.test(name) || !(/(лечь|ложиться|отбой|уснуть|заснуть|(^|[^a-z])bed([^a-z]|$)|asleep)/.test(name) || ES_BED.test(name))) return kkBedtime(name);
+  const m = name.match(/(\d{1,2})[:.](\d{2})/) ?? name.match(/(?:до|by|before|antes de las?)\s+(\d{1,2})(?!\d)/);
   if (!m) return null;
   const hh = +m[1];
   const mm = m[2] ? +m[2] : 0;

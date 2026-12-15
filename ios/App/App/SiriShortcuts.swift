@@ -24,7 +24,7 @@ struct SmAddTaskIntent: AppIntent {
         let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw $text.needsValueError() }
         SmPending.push(["type": "add_task", "title": String(title.prefix(500)), "at": nowMs()])
-        return .result(dialog: say(SmPending.tr("Добавил задачу «\(title)»", "Added the task “\(title)”", "«\(title)» тапсырмасы қосылды")))
+        return .result(dialog: say(SmPending.tr("Добавил задачу «\(title)»", "Added the task “\(title)”", "«\(title)» тапсырмасы қосылды", es: "Agregué la tarea «\(title)»")))
     }
 }
 
@@ -41,7 +41,7 @@ struct SmAddNoteIntent: AppIntent {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { throw $text.needsValueError() }
         SmPending.push(["type": "add_note", "text": String(body.prefix(20000)), "at": nowMs()])
-        return .result(dialog: say(SmPending.tr("Записал в SuperMind", "Saved to SuperMind", "SuperMind-қа жазылды")))
+        return .result(dialog: say(SmPending.tr("Записал в SuperMind", "Saved to SuperMind", "SuperMind-қа жазылды", es: "Guardado en SuperMind")))
     }
 }
 
@@ -90,9 +90,9 @@ enum SmAgenda {
     }
 
     static func text(_ data: [String: Any]?, lang: String, now: Date = Date()) -> String {
-        func tr(_ ru: String, _ en: String, _ kk: String) -> String { lang == "en" ? en : lang == "kk" ? kk : ru }
+        func tr(_ ru: String, _ en: String, _ kk: String, _ es: String? = nil) -> String { lang == "en" ? en : lang == "kk" ? kk : lang == "es" ? (es ?? en) : ru }
         guard let data else {
-            return tr("Откройте SuperMind один раз — и я смогу рассказать о ваших задачах.", "Open SuperMind once so I can tell you about your tasks.", "SuperMind-ты бір рет ашыңыз — сонда тапсырмаларыңызды айта аламын.")
+            return tr("Откройте SuperMind один раз — и я смогу рассказать о ваших задачах.", "Open SuperMind once so I can tell you about your tasks.", "SuperMind-ты бір рет ашыңыз — сонда тапсырмаларыңызды айта аламын.", "Abre SuperMind una vez y podré contarte sobre tus tareas.")
         }
         let day = ymd(now)
         let tasks = ((data["tasks"] as? [[String: Any]]) ?? [])
@@ -103,27 +103,27 @@ enum SmAgenda {
 
         var parts: [String] = []
         if today.isEmpty {
-            parts.append(tr("На сегодня задач нет.", "Nothing is due today.", "Бүгінге тапсырма жоқ."))
+            parts.append(tr("На сегодня задач нет.", "Nothing is due today.", "Бүгінге тапсырма жоқ.", "No hay tareas para hoy."))
         } else {
             let names = today.prefix(5).map { t -> String in
                 let title = (t["t"] as? String) ?? ""
-                if let tm = t["tm"] as? String { return tr("\(title) в \(tm)", "\(title) at \(tm)", "\(title), \(tm)") }
+                if let tm = t["tm"] as? String { return tr("\(title) в \(tm)", "\(title) at \(tm)", "\(title), \(tm)", "\(title) a las \(tm)") }
                 return title
             }
             let more = today.count - names.count
-            let count = tr(ruCount(today.count, "задача", "задачи", "задач"), "\(today.count) " + (today.count == 1 ? "task" : "tasks"), "\(today.count) тапсырма")
-            var s = tr("Сегодня \(count): ", "Today you have \(count): ", "Бүгін \(count): ") + names.joined(separator: "; ")
-            if more > 0 { s += tr(" и ещё \(more)", " and \(more) more", " және тағы \(more)") }
+            let count = tr(ruCount(today.count, "задача", "задачи", "задач"), "\(today.count) " + (today.count == 1 ? "task" : "tasks"), "\(today.count) тапсырма", "\(today.count) " + (today.count == 1 ? "tarea" : "tareas"))
+            var s = tr("Сегодня \(count): ", "Today you have \(count): ", "Бүгін \(count): ", "Hoy tienes \(count): ") + names.joined(separator: "; ")
+            if more > 0 { s += tr(" и ещё \(more)", " and \(more) more", " және тағы \(more)", " y \(more) más") }
             parts.append(s + ".")
         }
         if overdue > 0 {
-            parts.append(tr("Просрочено: \(overdue).", "Overdue: \(overdue).", "Мерзімі өткен: \(overdue)."))
+            parts.append(tr("Просрочено: \(overdue).", "Overdue: \(overdue).", "Мерзімі өткен: \(overdue).", "Vencidas: \(overdue)."))
         }
         if let h = (data["habits"] as? [String: Any])?[day] as? [Any], h.count >= 2,
            let done = (h[0] as? NSNumber)?.intValue, let total = (h[1] as? NSNumber)?.intValue, total > 0 {
             parts.append(done >= total
-                ? tr("Все привычки выполнены.", "All habits are done.", "Барлық әдет орындалды.")
-                : tr("Привычки: \(done) из \(total).", "Habits: \(done) of \(total) done.", "Әдеттер: \(total) ішінен \(done)."))
+                ? tr("Все привычки выполнены.", "All habits are done.", "Барлық әдет орындалды.", "Todos los hábitos están hechos.")
+                : tr("Привычки: \(done) из \(total).", "Habits: \(done) of \(total) done.", "Әдеттер: \(total) ішінен \(done).", "Hábitos: \(done) de \(total) hechos."))
         }
         return parts.joined(separator: " ")
     }

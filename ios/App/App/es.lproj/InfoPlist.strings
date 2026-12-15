@@ -1,0 +1,14 @@
+/* Textos en español para los permisos del sistema y las acciones rápidas de la pantalla de inicio (claves: valores de Info.plist) */
+"NSMicrophoneUsageDescription" = "El micrófono se usa para dictar notas y dar comandos de voz.";
+"NSSpeechRecognitionUsageDescription" = "El reconocimiento de voz convierte tu dictado en notas y tareas.";
+"NSCameraUsageDescription" = "La cámara se usa para fotografiar páginas, pizarras y recibos y convertir su texto en notas, y para añadir fotos a las notas.";
+"NSPhotoLibraryAddUsageDescription" = "Para guardar en Fotos imágenes de tus mapas y notas.";
+"NSHealthShareUsageDescription" = "SuperMind muestra tus pasos y tu sueño de Salud y marca automáticamente tus hábitos de pasos y sueño. Los datos se quedan en tu teléfono.";
+"NSHealthUpdateUsageDescription" = "SuperMind nunca escribe en Salud: solo lee pasos y sueño para mostrarlos y marcar tus hábitos.";
+"Новая задача" = "Nueva tarea";
+"Голосом" = "Por voz";
+"Фокус" = "Enfoque";
+"Новая карта" = "Nuevo mapa";
+"NSFaceIDUsageDescription" = "Face ID desbloquea SuperMind en lugar del código.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind añade tus tareas con fecha a Calendario y muestra los eventos de Calendario junto a tus tareas. Los eventos se procesan solo en este dispositivo.";
+"NSCalendarsUsageDescription" = "SuperMind añade tus tareas con fecha a Calendario y muestra los eventos de Calendario junto a tus tareas. Los eventos se procesan solo en este dispositivo.";

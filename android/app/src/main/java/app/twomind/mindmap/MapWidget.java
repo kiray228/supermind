@@ -82,19 +82,19 @@ public class MapWidget extends AppWidgetProvider {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(at);
         Calendar now = Calendar.getInstance();
-        if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена сегодня в ", "edited today at ", "бүгін өзгертілді, ") + SmWidgets.fmt(ctx, "HH:mm", "HH:mm", c);
+        if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена сегодня в ", "edited today at ", "бүгін өзгертілді, ", "editado hoy a las ") + SmWidgets.fmt(ctx, "HH:mm", "HH:mm", c);
         now.add(Calendar.DAY_OF_MONTH, -1);
-        if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена вчера", "edited yesterday", "кеше өзгертілді");
+        if (SmWidgets.ymd(c).equals(SmWidgets.ymd(now))) return Lang.t(ctx, "изменена вчера", "edited yesterday", "кеше өзгертілді", "editado ayer");
         // по-казахски глагол в конце: «19 қар. өзгертілді»
         if (Lang.kk(ctx)) return SmWidgets.fmt(ctx, "d MMM", "MMM d", c) + " өзгертілді";
-        return Lang.t(ctx, "изменена ", "edited ") + SmWidgets.fmt(ctx, "d MMM", "MMM d", c);
+        return Lang.t(ctx, "изменена ", "edited ", "изменена ", "editado el ") + SmWidgets.fmt(ctx, "d MMM", "MMM d", c);
     }
 
     static String subtitle(Context ctx, JSONObject map) {
         JSONArray b = map.optJSONArray("b");
         int n = b != null ? b.length() : 0;
-        String s = n == 0 ? Lang.t(ctx, "без ветвей", "no branches", "тармақсыз")
-            : n + " " + Lang.plural(ctx, n, "ветвь", "ветви", "ветвей", "branch", "branches", "тармақ");
+        String s = n == 0 ? Lang.t(ctx, "без ветвей", "no branches", "тармақсыз", "sin ramas")
+            : n + " " + Lang.plural(ctx, n, "ветвь", "ветви", "ветвей", "branch", "branches", "тармақ", "rama", "ramas");
         String u = updatedLabel(ctx, map.optLong("u"));
         return u.isEmpty() ? s : s + " · " + u;
     }
@@ -109,8 +109,8 @@ public class MapWidget extends AppWidgetProvider {
             rv.setTextViewText(R.id.w_map_sub, "SuperMind");
             rv.setViewVisibility(R.id.w_map_img, View.GONE);
             rv.setViewVisibility(R.id.w_map_empty, View.VISIBLE);
-            rv.setTextViewText(R.id.w_map_empty, data == null ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть карты", "Open SuperMind to see your maps", "Карталарды көру үшін SuperMind-ты ашыңыз")
-                : Lang.t(ctx, "Пока нет карт — создайте первую", "No maps yet — create your first one", "Әзірге карта жоқ — алғашқысын жасаңыз"));
+            rv.setTextViewText(R.id.w_map_empty, data == null ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть карты", "Open SuperMind to see your maps", "Карталарды көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus mapas")
+                : Lang.t(ctx, "Пока нет карт — создайте первую", "No maps yet — create your first one", "Әзірге карта жоқ — алғашқысын жасаңыз", "Aún no hay mapas: crea el primero"));
             rv.setOnClickPendingIntent(android.R.id.background, SmWidgets.activityIntent(ctx, 50, "open_view", null, "home"));
             m.updateAppWidget(wid, rv);
             return;
@@ -133,7 +133,7 @@ public class MapWidget extends AppWidgetProvider {
         } catch (Throwable t) {
             rv.setViewVisibility(R.id.w_map_img, View.GONE);
         }
-        rv.setContentDescription(R.id.w_map_img, Lang.en(ctx) ? "Map “" + map.optString("t") + "”" : Lang.kk(ctx) ? "«" + map.optString("t") + "» картасы" : "Карта «" + map.optString("t") + "»");
+        rv.setContentDescription(R.id.w_map_img, Lang.en(ctx) ? "Map “" + map.optString("t") + "”" : Lang.es(ctx) ? "Mapa «" + map.optString("t") + "»" : Lang.kk(ctx) ? "«" + map.optString("t") + "» картасы" : "Карта «" + map.optString("t") + "»");
         rv.setOnClickPendingIntent(android.R.id.background, SmWidgets.activityIntent(ctx, 5000 + wid, "open_map", map.optString("id"), null));
         m.updateAppWidget(wid, rv);
     }

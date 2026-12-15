@@ -15,7 +15,7 @@ import { SubscriptionsSection } from './Recurring';
 import { ImportCsvSheet } from './ImportCsv';
 import { AmountInput, CurrencySelect } from './common';
 import { setFinTab, useFinUi } from './state';
-import { isEn, LOCALE, t, tn } from '../../i18n/index';
+import { DEC, LOCALE, t, tn } from '../../i18n/index';
 
 const SECTIONS: Record<string, string> = {
   accounts: t('Счета'),
@@ -163,7 +163,7 @@ function SettingsSection({ data }: { data: FinanceData }) {
           auto ? (
             <div key={c + main} className="row fn-rate">
               <span className="fn-rate-label">1 {curSymbol(c)} =</span>
-              <span className="fn-rate-auto">{data.prefs.rates[c] ? (isEn ? String(data.prefs.rates[c]) : String(data.prefs.rates[c]).replace('.', ',')) : '—'}</span>
+              <span className="fn-rate-auto">{data.prefs.rates[c] ? String(data.prefs.rates[c]).replace('.', DEC) : '—'}</span>
               <span className="fn-rate-label">{curSymbol(main)}</span>
             </div>
           ) : (
@@ -187,7 +187,7 @@ function ratesTime(at: number): string {
 }
 
 function RateRow({ code, main, value }: { code: string; main: string; value?: number }) {
-  const [v, setV] = useState(value ? (isEn ? String(value) : String(value).replace('.', ',')) : '');
+  const [v, setV] = useState(value ? String(value).replace('.', DEC) : '');
   const commit = () => {
     const n = v.trim() ? parseMoneyInput(v) : 0;
     if (v.trim() && !(n > 0)) return toast(t('Проверьте курс'));

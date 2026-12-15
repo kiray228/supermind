@@ -62,7 +62,7 @@ enum StringOrInt: Codable, Hashable {
 struct Payload: Codable {
     var tasks: [WTask]?
     var hab: WHabits?
-    /// язык приложения: "ru" / "en" / "kk"
+    /// язык приложения: "ru" / "en" / "kk" / "es"
     var lang: String?
     /// чьи данные (метка без личных данных); после выхода из аккаунта её нет
     var own: String?
@@ -83,10 +83,18 @@ let systemEn: Bool = {
     return !Locale.preferredLanguages.contains { ruLike.contains(String($0.prefix(2)).lowercased()) }
 }()
 
-/// Подпись на языке приложения: английский, русский или казахский (казахский — по словарю ниже, язык из данных виджетов)
+/// Подпись на языке приложения: английский, русский, казахский или испанский (казахский и испанский — по словарям ниже, язык из данных виджетов)
 func L(_ en: Bool, _ ru: String, _ eng: String) -> String {
+    // испанский — по языку из данных виджетов (до первого запуска — по системе), прежде флага en:
+    // на испанской системе systemEn тоже true
+    let wl = widgetLang()
+    if wl == .es {
+        if let s = esWidget[ru] { return s }
+        if ru.hasPrefix("ещё ") { return "y " + String(ru.dropFirst(4)) + " más" }
+        return eng
+    }
     if en { return eng }
-    guard widgetLang() == .kk else { return ru }
+    guard wl == .kk else { return ru }
     if let k = kkWidget[ru] { return k }
     if ru.hasPrefix("ещё ") { return "тағы " + ru.dropFirst(4) }
     return ru
@@ -108,6 +116,23 @@ let kkWidget: [String: String] = [
     "Сегодня": "Бүгін",
     "задачи": "тапсырма",
     "задача": "тапсырма",
+]
+/// Испанские подписи прежних виджетов (те же русские ключи, что у kkWidget)
+let esWidget: [String: String] = [
+    "Голосовая команда: задача, трата, заметка.": "Comando de voz: una tarea, un gasto o una nota.",
+    "Голосом": "Por voz",
+    "Добавить задачу с экрана блокировки.": "Agrega una tarea desde la pantalla de bloqueo.",
+    "Задач нет 🎉": "Sin tareas 🎉",
+    "Задач нет": "Sin tareas",
+    "Задачи и привычки на сегодня: отмечайте и добавляйте прямо на экране «Домой».": "Tareas y hábitos de hoy: márcalos y agrega nuevos desde tu pantalla de inicio.",
+    "На сегодня привычек нет": "Sin hábitos para hoy",
+    "Новая задача": "Nueva tarea",
+    "Откройте SuperMind": "Abre SuperMind",
+    "Привычки на сегодня: касание — отметка.": "Hábitos de hoy: toca para marcar.",
+    "Привычки": "Hábitos",
+    "Сегодня": "Hoy",
+    "задачи": "tareas",
+    "задача": "tarea",
 ]
 func isEn(_ p: Payload?) -> Bool { p?.lang.map { $0 == "en" } ?? systemEn }
 
@@ -256,7 +281,7 @@ struct HabitButton: View {
     private func texts(_ align: HorizontalAlignment) -> some View {
         let font: Double = ring >= 40 ? 16 : 13
         let unit = d.h.u.map { " " + $0 } ?? ""
-        let amount = "\(d.count) \(L(l, "из", "of", "/")) \(d.target)\(unit)"
+        let amount = "\(d.count) \(L(l, "из", "of", "/", "de")) \(d.target)\(unit)"
         return VStack(alignment: align, spacing: 1) {
             Text(d.h.n).font(.system(size: font * scale, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .strikethrough(d.done && d.target == 1, color: .secondary)
@@ -367,7 +392,7 @@ struct HabitsHome: View {
         let shown = habits.count - g.more
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                Text(L(l, "Привычки", "Habits", "Әдеттер")).font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(L(l, "Привычки", "Habits", "Әдеттер", "Hábitos")).font(.system(size: 15 * k, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
                 if !habits.isEmpty {
                     Text("\(habits.filter(\.done).count)/\(habits.count)").font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(.secondary)
@@ -378,8 +403,8 @@ struct HabitsHome: View {
                 VStack(spacing: 6) {
                     Image(systemName: "flame.fill").font(.system(size: size == .large ? 40 : 24)).foregroundStyle(Color.orange).widgetAccentable()
                     Text(entry.payload?.hasData != true
-                        ? L(l, "Откройте SuperMind, чтобы виджет показал привычки", "Open SuperMind to see your habits here", "Виджет әдеттерді көрсетуі үшін SuperMind-ты ашыңыз")
-                        : L(l, "На сегодня привычек нет", "No habits today", "Бүгінге әдет жоқ"))
+                        ? L(l, "Откройте SuperMind, чтобы виджет показал привычки", "Open SuperMind to see your habits here", "Виджет әдеттерді көрсетуі үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus hábitos aquí")
+                        : L(l, "На сегодня привычек нет", "No habits today", "Бүгінге әдет жоқ", "Sin hábitos para hoy"))
                         .font(.system(size: 12 * k)).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.7)
                 }
@@ -399,7 +424,7 @@ struct HabitsHome: View {
                     .frame(height: g.row)
                 }
                 if g.more > 0 {
-                    Text(L(l, "Ещё \(g.more)", "\(g.more) more", "Тағы \(g.more)"))
+                    Text(L(l, "Ещё \(g.more)", "\(g.more) more", "Тағы \(g.more)", "\(g.more) más"))
                         .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(.secondary)
                         .frame(height: SmHabitGrid.moreHeight(k))
                 }

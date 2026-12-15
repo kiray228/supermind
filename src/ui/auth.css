@@ -245,6 +245,14 @@
   .auth-hero { padding-top: 6px; }
 }
 
+/* узкий телефон (320 px): вкладки «Создать аккаунт / Войти» помещаются в панель на любом языке */
+@media (max-width: 359px) {
+  .auth-form-head { gap: 6px; }
+  .auth-back { width: 36px; height: 36px; }
+  .auth-seg { min-width: 0; }
+  .auth-seg button { min-width: 0; padding: 0 6px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-loading .auth-logo,
   .auth-glow,

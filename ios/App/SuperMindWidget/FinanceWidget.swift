@@ -134,9 +134,9 @@ struct FinanceHome: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(L(l, "Сегодня", "Today", "Бүгін")).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(L(l, "Сегодня", "Today", "Бүгін", "Hoy")).font(.system(size: 11)).foregroundStyle(.secondary)
             amount(today, 22)
-            Text(L(l, "Месяц", "Month", "Ай") + ": " + month)
+            Text(L(l, "Месяц", "Month", "Ай", "Mes") + ": " + month)
                 .font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
             if fin?.lim != nil {
                 budget(compact: true)
@@ -149,21 +149,21 @@ struct FinanceHome: View {
             VStack(alignment: .leading, spacing: 3) {
                 header
                 Spacer(minLength: 0)
-                Text(L(l, "Сегодня", "Today", "Бүгін")).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(L(l, "Сегодня", "Today", "Бүгін", "Hoy")).font(.system(size: 12)).foregroundStyle(.secondary)
                 amount(today, 26)
-                Text(L(l, "Этот месяц", "This month", "Осы ай") + ": " + month)
+                Text(L(l, "Этот месяц", "This month", "Осы ай", "Este mes") + ": " + month)
                     .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 if let done {
-                    Label(L(l, "Записано", "Saved", "Жазылды"), systemImage: "checkmark.circle.fill")
+                    Label(L(l, "Записано", "Saved", "Жазылды", "Guardado"), systemImage: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.green).lineLimit(1)
                     Text(done.text).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     HStack(spacing: 6) {
                         Button(intent: UndoIntent(kind: SmKind.finance, uid: done.uid)) {
-                            Text(L(l, "Отменить", "Undo", "Болдырмау"))
+                            Text(L(l, "Отменить", "Undo", "Болдырмау", "Deshacer"))
                                 .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                                 .padding(.horizontal, 6)
                                 .frame(maxWidth: .infinity, minHeight: 38)
@@ -192,12 +192,12 @@ struct FinanceHome: View {
             Spacer(minLength: 4)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L(l, "Сегодня", "Today", "Бүгін")).font(.system(size: 13)).foregroundStyle(.secondary)
+                    Text(L(l, "Сегодня", "Today", "Бүгін", "Hoy")).font(.system(size: 13)).foregroundStyle(.secondary)
                     amount(today, add == nil ? 44 : 32)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L(l, "Этот месяц", "This month", "Осы ай")).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(L(l, "Этот месяц", "This month", "Осы ай", "Este mes")).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
                     amount(month, add == nil ? 26 : 22)
                 }
                 .frame(maxWidth: width * 0.42, alignment: .leading)
@@ -206,14 +206,14 @@ struct FinanceHome: View {
             budget()
             Spacer(minLength: 6)
             if let add {
-                Text(L(l, "Быстрая трата", "Quick expense", "Жылдам шығын"))
+                Text(L(l, "Быстрая трата", "Quick expense", "Жылдам шығын", "Gasto rápido"))
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
                     .padding(.bottom, 6)
                 CatGrid(cats: add.cats, cols: 4, rows: 2, cell: height > 320 ? 54 : 38, selected: "") { "open:" + $0 }
                     .padding(.bottom, 8)
             }
             if let done {
-                UndoBar(title: L(l, "Записано", "Saved", "Жазылды") + " " + done.text, kind: SmKind.finance, uid: done.uid, l: l, height: height > 320 ? 44 : 40)
+                UndoBar(title: L(l, "Записано", "Saved", "Жазылды", "Guardado") + " " + done.text, kind: SmKind.finance, uid: done.uid, l: l, height: height > 320 ? 44 : 40)
             } else {
                 addButton(height: height > 320 ? 44 : 40)
             }
@@ -223,7 +223,7 @@ struct FinanceHome: View {
     // MARK: Части
 
     private var header: some View {
-        Label(L(l, "Финансы", "Finance", "Қаржы"), systemImage: "creditcard.fill")
+        Label(L(l, "Финансы", "Finance", "Қаржы", "Finanzas"), systemImage: "creditcard.fill")
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -241,12 +241,12 @@ struct FinanceHome: View {
     private func addButton(short: Bool = false, height: CGFloat) -> some View {
         let label = HStack(spacing: 5) {
             Image(systemName: "plus").font(.system(size: 14, weight: .bold))
-            if !short { Text(L(l, "Трата", "Expense", "Шығын")).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
+            if !short { Text(L(l, "Трата", "Expense", "Шығын", "Gasto")).font(.system(size: 14, weight: .semibold)).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, minHeight: height)
         .plate(on: true, radius: 12)
         .widgetAccentable()
-        .accessibilityLabel(L(l, "Новая трата", "New expense", "Жаңа шығын"))
+        .accessibilityLabel(L(l, "Новая трата", "New expense", "Жаңа шығын", "Nuevo gasto"))
         if add != nil {
             Button(intent: KeypadIntent("open")) { label }.buttonStyle(.plain)
         } else if entry.payload?.hasData == true {
@@ -263,17 +263,17 @@ struct FinanceHome: View {
             let left = sameMonth ? (fin.lfs ?? lims) : lims
             VStack(alignment: .leading, spacing: 3) {
                 if !compact {
-                    Text(L(l, "Бюджет", "Budget", "Бюджет") + " · " + lims).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(L(l, "Бюджет", "Budget", "Бюджет", "Presupuesto") + " · " + lims).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Bar(value: p, tint: tint).frame(height: size == .large ? 8 : 5)
-                Text(over ? L(l, "Перерасход \(left)", "\(left) over budget", "Бюджеттен \(left) асып кетті") : L(l, "Осталось \(left)", "\(left) left", "\(left) қалды"))
+                Text(over ? L(l, "Перерасход \(left)", "\(left) over budget", "Бюджеттен \(left) асып кетті", "Excedido en \(left)") : L(l, "Осталось \(left)", "\(left) left", "\(left) қалды", "Quedan \(left)"))
                     .font(.system(size: compact ? 10 : 11, weight: .medium))
                     .foregroundStyle(over ? Color.red : Color.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
         } else if !compact {
-            Text(fin == nil ? L(l, "Откройте SuperMind, чтобы увидеть траты", "Open SuperMind to see your spending", "Шығындарды көру үшін SuperMind-ты ашыңыз") : L(l, "Бюджет на месяц не задан", "No monthly budget", "Айлық бюджет белгіленбеген"))
+            Text(fin == nil ? L(l, "Откройте SuperMind, чтобы увидеть траты", "Open SuperMind to see your spending", "Шығындарды көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus gastos") : L(l, "Бюджет на месяц не задан", "No monthly budget", "Айлық бюджет белгіленбеген", "Sin presupuesto mensual"))
                 .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
         }
     }
@@ -408,7 +408,7 @@ struct FinKeypad: View {
     }
 
     private func account(_ font: CGFloat) -> some View {
-        Text(L(l, "Счёт", "Account", "Шот") + ": " + (add.an ?? ""))
+        Text(L(l, "Счёт", "Account", "Шот", "Cuenta") + ": " + (add.an ?? ""))
             .font(.system(size: font)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
     }
 
@@ -440,7 +440,7 @@ struct FinKeypad: View {
     @ViewBuilder
     private func keyLabel(_ key: String, _ font: CGFloat) -> some View {
         if key == "del" {
-            Image(systemName: "delete.left").font(.system(size: font - 3, weight: .medium)).accessibilityLabel(L(l, "Стереть", "Delete", "Өшіру"))
+            Image(systemName: "delete.left").font(.system(size: font - 3, weight: .medium)).accessibilityLabel(L(l, "Стереть", "Delete", "Өшіру", "Borrar"))
         } else {
             Text(key == "," ? SmAmount.point(l.code) : key).font(.system(size: font, weight: .medium))
         }
@@ -451,7 +451,7 @@ struct FinKeypad: View {
     private func save(height: CGFloat, font: CGFloat) -> some View {
         if ready {
             Button(intent: KeypadIntent("save", uid: ui.uid)) {
-                Text(L(l, "Записать", "Save", "Жазу"))
+                Text(L(l, "Записать", "Save", "Жазу", "Guardar"))
                     .font(.system(size: font, weight: .semibold)).lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                     .plate(on: true, radius: 11)
@@ -460,8 +460,8 @@ struct FinKeypad: View {
             .buttonStyle(.plain)
         } else {
             Text(SmAmount.value(ui.input, dec: dec) == nil
-                ? L(l, "Введите сумму", "Enter an amount", "Соманы енгізіңіз")
-                : L(l, "Выберите категорию", "Choose a category", "Санатты таңдаңыз"))
+                ? L(l, "Введите сумму", "Enter an amount", "Соманы енгізіңіз", "Escribe un monto")
+                : L(l, "Выберите категорию", "Choose a category", "Санатты таңдаңыз", "Elige una categoría"))
                 .font(.system(size: font - 1, weight: .medium)).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
@@ -474,8 +474,8 @@ struct FinanceWidget: Widget {
         StaticConfiguration(kind: SmKind.finance, provider: FinProvider()) { entry in
             FinanceViewHost(entry: entry)
         }
-        .configurationDisplayName(L(WidgetLang.system, "Финансы", "Finance", "Қаржы"))
-        .description(L(WidgetLang.system, "Траты за сегодня и месяц, бюджет и новая трата прямо в виджете (средний и большой размер).", "Today's and this month's spending, your budget, and new expenses right in the widget (medium and large).", "Бүгінгі және осы айғы шығындар, бюджет және виджеттің өзінде жаңа шығын (орташа және үлкен өлшем)."))
+        .configurationDisplayName(L(WidgetLang.system, "Финансы", "Finance", "Қаржы", "Finanzas"))
+        .description(L(WidgetLang.system, "Траты за сегодня и месяц, бюджет и новая трата прямо в виджете (средний и большой размер).", "Today's and this month's spending, your budget, and new expenses right in the widget (medium and large).", "Бүгінгі және осы айғы шығындар, бюджет және виджеттің өзінде жаңа шығын (орташа және үлкен өлшем).", "Gastos de hoy y del mes, tu presupuesto y nuevos gastos directo en el widget (tamaño mediano y grande)."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

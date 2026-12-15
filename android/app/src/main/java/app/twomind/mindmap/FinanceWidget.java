@@ -57,11 +57,11 @@ public class FinanceWidget extends AppWidgetProvider {
         double monthSum = (sameMonth ? num(fin, "mo") : 0) + addMonth.doubleValue();
 
         rv.setTextViewText(R.id.w_fin_title, Lang.str(ctx, R.string.w_fin_title));
-        rv.setTextViewText(R.id.w_fin_today_label, Lang.t(ctx, "Сегодня", "Today", "Бүгін"));
+        rv.setTextViewText(R.id.w_fin_today_label, Lang.t(ctx, "Сегодня", "Today", "Бүгін", "Hoy"));
         rv.setTextViewText(R.id.w_fin_today, addDay.signum() > 0 ? SmWidgets.money(ctx, (sameDay ? num(fin, "td") : 0) + addDay.doubleValue(), zero)
             : sameDay ? fin.optString("tds", zero) : zero);
         String month = added ? SmWidgets.money(ctx, monthSum, zero) : sameMonth ? fin.optString("mos", zero) : zero;
-        rv.setTextViewText(R.id.w_fin_month, Lang.t(ctx, "Этот месяц: ", "This month: ", "Осы ай: ") + month);
+        rv.setTextViewText(R.id.w_fin_month, Lang.t(ctx, "Этот месяц: ", "This month: ", "Осы ай: ", "Este mes: ") + month);
         rv.setTextViewText(R.id.w_fin_add_text, Lang.str(ctx, R.string.w_add_expense));
         rv.setContentDescription(R.id.w_fin_add, Lang.str(ctx, R.string.w_add_expense));
 
@@ -81,20 +81,20 @@ public class FinanceWidget extends AppWidgetProvider {
             }
             rv.setProgressBar(R.id.w_fin_bar, 1000, (int) Math.round(Math.min(1, Math.max(0, p)) * 1000), false);
             rv.setTextViewText(R.id.w_fin_left, over
-                ? Lang.t(ctx, "Перерасход " + left, left + " over budget", "Бюджеттен " + left + " асып кетті")
-                : Lang.t(ctx, "Осталось " + left, left + " left", left + " қалды"));
-            rv.setTextViewText(R.id.w_fin_limit, Lang.t(ctx, "из ", "of ", "/ ") + lims);
+                ? Lang.t(ctx, "Перерасход " + left, left + " over budget", "Бюджеттен " + left + " асып кетті", "Excedido en " + left)
+                : Lang.t(ctx, "Осталось " + left, left + " left", left + " қалды", "Quedan " + left));
+            rv.setTextViewText(R.id.w_fin_limit, Lang.t(ctx, "из ", "of ", "/ ", "de ") + lims);
             SmWidgets.textColor(ctx, rv, R.id.w_fin_left, over ? R.color.widget_danger : R.color.widget_text2);
         }
         rv.setViewVisibility(R.id.w_fin_hint, fin == null ? View.VISIBLE : View.GONE);
-        if (fin == null) rv.setTextViewText(R.id.w_fin_hint, Lang.t(ctx, "Откройте SuperMind, чтобы увидеть траты", "Open SuperMind to see your spending", "Шығындарды көру үшін SuperMind-ты ашыңыз"));
+        if (fin == null) rv.setTextViewText(R.id.w_fin_hint, Lang.t(ctx, "Откройте SuperMind, чтобы увидеть траты", "Open SuperMind to see your spending", "Шығындарды көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus gastos"));
 
         rv.setOnClickPendingIntent(R.id.w_fin_add, QuickEntryActivity.canAddExpense(data)
             ? QuickEntryActivity.intent(ctx, QuickEntryActivity.EXPENSE) : SmWidgets.activityIntent(ctx, 4100, "add_expense", null, null));
         rv.setOnClickPendingIntent(R.id.w_fin_body, SmWidgets.activityIntent(ctx, 4101, "open_view", null, "finance"));
         // только что записанная трата: «✓ Записано 4 500 ₸ · Кафе  Отменить»
         WidgetCore.Bar bar = fin != null ? TodayWidget.visibleBar(ctx, TodayWidget.KIND_FINANCE, data) : null;
-        TodayWidget.fillUndo(ctx, rv, TodayWidget.KIND_FINANCE, bar, bar == null ? "" : Lang.t(ctx, "Записано ", "Saved ", "Жазылды ") + bar.text);
+        TodayWidget.fillUndo(ctx, rv, TodayWidget.KIND_FINANCE, bar, bar == null ? "" : Lang.t(ctx, "Записано ", "Saved ", "Жазылды ", "Guardado ") + bar.text);
         m.updateAppWidget(wid, rv);
     }
 

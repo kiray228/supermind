@@ -1,4 +1,4 @@
-import { isEn, isKk, t, tn } from '../i18n/index';
+import { isEn, isEs, isKk, t, tn } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -76,7 +76,7 @@ function longTitle(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
-  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : y);
+  return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }
 
 function relativeLabel(ymd: string, today: string): string {
@@ -932,7 +932,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
         onChange={(e) => change(e.target.value)}
       />
       <PromptChips date={date} text={text} onInsert={insert} />
-      {words > 0 && <div className="tiny faint pl-journal-count">{isEn ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
+      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
     </div>
   );
 }

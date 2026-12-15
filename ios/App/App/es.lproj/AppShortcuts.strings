@@ -1,0 +1,17 @@
+/* Frases de Siri (claves: frases de SiriShortcuts.swift) */
+"Add a task in ${applicationName}" = "Agrega una tarea en ${applicationName}";
+"Add a task to ${applicationName}" = "Añade una tarea a ${applicationName}";
+"New task in ${applicationName}" = "Nueva tarea en ${applicationName}";
+"Create a task in ${applicationName}" = "Crea una tarea en ${applicationName}";
+"What's on my agenda in ${applicationName}" = "Qué tengo hoy en ${applicationName}";
+"What's my agenda in ${applicationName}" = "Cuál es mi agenda en ${applicationName}";
+"What do I have today in ${applicationName}" = "Qué tengo para hoy en ${applicationName}";
+"What are my tasks in ${applicationName}" = "Cuáles son mis tareas en ${applicationName}";
+"Start focus in ${applicationName}" = "Inicia el enfoque en ${applicationName}";
+"Start a focus session in ${applicationName}" = "Inicia una sesión de enfoque en ${applicationName}";
+"Start a pomodoro in ${applicationName}" = "Inicia un pomodoro en ${applicationName}";
+"Open Today in ${applicationName}" = "Abre Hoy en ${applicationName}";
+"Show my day in ${applicationName}" = "Muestra mi día en ${applicationName}";
+"Add a note in ${applicationName}" = "Agrega una nota en ${applicationName}";
+"New note in ${applicationName}" = "Nueva nota en ${applicationName}";
+"Take a note in ${applicationName}" = "Anota una nota en ${applicationName}";

@@ -1,7 +1,7 @@
 import type { Sheet, Topic } from '../types';
 import { useApp } from '../store/appStore';
 import { sheetToMarkdown } from '../io/markdown';
-import { isEn, isKk, t } from '../i18n/index';
+import { isEn, isEs, isKk, t } from '../i18n/index';
 
 export const AI_MODELS = [
   { id: 'claude-opus-5-5', name: t('Claude Opus 5.5 — самый умный') },
@@ -59,15 +59,16 @@ async function serverText({ system, messages, onText, signal }: StreamOpts): Pro
   }
 }
 
-/** Английский/казахский интерфейс: подсказки ИИ написаны по-русски, поэтому язык ответа задаётся отдельным правилом в конце */
+/** Английский/казахский/испанский интерфейс: подсказки ИИ написаны по-русски, поэтому язык ответа задаётся отдельным правилом в конце */
 const langRule = (name: string) =>
   `\n\nIMPORTANT: the user's app is in ${name}. Write all human-readable text of your answer (titles, steps, explanations, headings) in ${name}, unless the user explicitly writes in another language. Keep the requested output format exactly: JSON keys, field names, line prefixes and markers must stay character-for-character as specified above, even if they are in Russian.`;
 export const EN_RULE = langRule('English');
 export const KK_RULE = langRule('Kazakh');
+export const ES_RULE = langRule('Spanish');
 
 /** Потоковый запрос к Claude, возвращает итоговый текст */
 export async function streamText(opts: StreamOpts): Promise<string> {
-  if (isEn || isKk) opts = { ...opts, system: opts.system + (isEn ? EN_RULE : KK_RULE) };
+  if (isEn || isKk || isEs) opts = { ...opts, system: opts.system + (isEn ? EN_RULE : isKk ? KK_RULE : ES_RULE) };
   if (!hasOwnKey()) return serverText(opts);
   const { system, messages, onText, signal, effort = 'medium' } = opts;
   const { c, Anthropic } = await client();

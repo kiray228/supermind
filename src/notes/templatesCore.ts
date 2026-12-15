@@ -4,7 +4,7 @@
  * Шаблон «Заметка дня» оформляет заметку дня. Модуль чистый — тесты гоняют его в Node; хранение и окна — templates.ts.
  */
 import { type Block, newBlock, stripInline } from './model';
-import { isEn, isKk, isRu, t } from '../i18n/index';
+import { isEn, isEs, isKk, isRu, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { uid } from '../utils/tree';
 
@@ -22,12 +22,14 @@ const WEEKDAYS = ['воскресенье', 'понедельник', 'втор�
 const monthName = (d: Date) =>
   isRu ? MONTHS_GEN[d.getMonth()] : fmtDate(d, { month: 'long' });
 const weekdayName = (d: Date) => (!isRu ? fmtDate(d, { weekday: 'long' }) : WEEKDAYS[d.getDay()]);
-/** {{дата}} без формата: «16 октября 2026», по-английски — «October 16, 2026», по-казахски — «2026 ж. 16 қазан» */
-const DATE_FMT = isEn ? 'MMMM D, YYYY' : isKk ? 'YYYY ж. D MMMM' : 'D MMMM YYYY';
-/** Казахские имена подстановок (парсер понимает и русские, и английские, и казахские) */
+/** {{дата}} без формата: «16 октября 2026», по-английски — «October 16, 2026», по-казахски — «2026 ж. 16 қазан», по-испански — «16 de octubre de 2026» */
+const DATE_FMT = isEn ? 'MMMM D, YYYY' : isKk ? 'YYYY ж. D MMMM' : isEs ? 'D de MMMM de YYYY' : 'D MMMM YYYY';
+/** Казахские имена подстановок (парсер понимает и русские, и английские, и казахские, и испанские) */
 const KK_VARS: Record<string, string> = { дата: 'күні', время: 'уақыт', 'день недели': 'апта күні', название: 'атауы', задачи: 'тапсырмалар', цели: 'мақсаттар', вчера: 'кеше' };
+/** Испанские имена подстановок */
+const ES_VARS: Record<string, string> = { дата: 'fecha', время: 'hora', 'день недели': 'día de la semana', название: 'título', задачи: 'tareas', цели: 'metas', вчера: 'ayer' };
 /** Имя подстановки на языке интерфейса */
-const varName = (ru: string, en: string) => (isEn ? en : isKk ? KK_VARS[ru] : ru);
+const varName = (ru: string, en: string) => (isEn ? en : isKk ? KK_VARS[ru] : isEs ? ES_VARS[ru] : ru);
 
 export interface TemplateVars {
   /** день заметки (YYYY-MM-DD) */
@@ -121,6 +123,15 @@ const ALIASES: Record<string, VarKind> = {
   тапсырмалар: 'tasks',
   мақсаттар: 'goals',
   кеше: 'prev',
+  fecha: 'date',
+  hora: 'time',
+  'día de la semana': 'weekday',
+  'dia de la semana': 'weekday',
+  título: 'title',
+  titulo: 'title',
+  tareas: 'tasks',
+  metas: 'goals',
+  ayer: 'prev',
 };
 
 /** Имя подстановки → вид и формат («дата:DD.MM» → date + «DD.MM»). null — не подстановка (оставить как есть) */

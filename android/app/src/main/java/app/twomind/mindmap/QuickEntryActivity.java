@@ -125,15 +125,15 @@ public class QuickEntryActivity extends AppCompatActivity {
         error = findViewById(R.id.q_error);
         input.setVisibility(View.VISIBLE);
         TextView title = findViewById(R.id.q_heading);
-        String heading = expense ? Lang.t(this, "Новая трата", "New expense", "Жаңа шығын") : Lang.t(this, "Новая задача", "New task", "Жаңа тапсырма");
+        String heading = expense ? Lang.t(this, "Новая трата", "New expense", "Жаңа шығын", "Nuevo gasto") : Lang.t(this, "Новая задача", "New task", "Жаңа тапсырма", "Nueva tarea");
         title.setText(heading);
         setTitle(heading);
         ViewCompat.setAccessibilityHeading(title, true);
         Button open = findViewById(R.id.q_open);
-        open.setText(Lang.t(this, "Открыть приложение", "Open the app", "Қолданбаны ашу"));
+        open.setText(Lang.t(this, "Открыть приложение", "Open the app", "Қолданбаны ашу", "Abrir la app"));
         open.setOnClickListener(v -> openApp());
         View close = findViewById(R.id.q_close);
-        close.setContentDescription(Lang.t(this, "Закрыть", "Close", "Жабу"));
+        close.setContentDescription(Lang.t(this, "Закрыть", "Close", "Жабу", "Cerrar"));
         close.setOnClickListener(v -> close());
         save.setOnClickListener(v -> save());
         if (expense) buildExpense(addData(data), data.optJSONObject("fin"));
@@ -219,16 +219,16 @@ public class QuickEntryActivity extends AppCompatActivity {
     }
 
     private void buildTask(JSONObject data) {
-        input.setHint(Lang.t(this, "Что нужно сделать?", "What needs to be done?", "Не істеу керек?"));
+        input.setHint(Lang.t(this, "Что нужно сделать?", "What needs to be done?", "Не істеу керек?", "¿Qué hay que hacer?"));
         input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(WidgetCore.MAX_TITLE) });
         submitOnDone(input);
         String[] names = {
-            Lang.t(this, "Сегодня", "Today", "Бүгін"),
-            Lang.t(this, "Завтра", "Tomorrow", "Ертең"),
-            Lang.t(this, "Без даты", "No date", "Күнсіз"),
+            Lang.t(this, "Сегодня", "Today", "Бүгін", "Hoy"),
+            Lang.t(this, "Завтра", "Tomorrow", "Ертең", "Mañana"),
+            Lang.t(this, "Без даты", "No date", "Күнсіз", "Sin fecha"),
         };
         RadioGroup group = findViewById(R.id.q_choices);
-        group.setContentDescription(Lang.t(this, "Когда", "When", "Қашан"));
+        group.setContentDescription(Lang.t(this, "Когда", "When", "Қашан", "Cuándo"));
         for (int i = 0; i < names.length; i++) addChoice(group, i, names[i], DATE_KEYS[i]);
 
         // частые названия подставляются в поле одним нажатием
@@ -257,12 +257,12 @@ public class QuickEntryActivity extends AppCompatActivity {
         input.setRawInputType(InputType.TYPE_CLASS_NUMBER | (dec > 0 ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0));
         input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(24) });
         note.setVisibility(View.VISIBLE);
-        note.setHint(Lang.t(this, "Комментарий", "Note", "Түсініктеме"));
+        note.setHint(Lang.t(this, "Комментарий", "Note", "Түсініктеме", "Nota"));
         note.setFilters(new InputFilter[] { new InputFilter.LengthFilter(WidgetCore.MAX_NOTE) });
         submitOnDone(note);
         TextView label = findViewById(R.id.q_label);
         label.setVisibility(View.VISIBLE);
-        label.setText(Lang.t(this, "Сумма", "Amount", "Сома"));
+        label.setText(Lang.t(this, "Сумма", "Amount", "Сома", "Monto"));
         label.setLabelFor(R.id.q_amount);
 
         acc = add.optString("acc");
@@ -270,10 +270,10 @@ public class QuickEntryActivity extends AppCompatActivity {
         if (!name.isEmpty()) {
             TextView account = findViewById(R.id.q_account);
             account.setVisibility(View.VISIBLE);
-            account.setText(Lang.t(this, "Счёт: ", "Account: ", "Шот: ") + name);
+            account.setText(Lang.t(this, "Счёт: ", "Account: ", "Шот: ", "Cuenta: ") + name);
         }
         RadioGroup group = findViewById(R.id.q_choices);
-        group.setContentDescription(Lang.t(this, "Категория", "Category", "Санат"));
+        group.setContentDescription(Lang.t(this, "Категория", "Category", "Санат", "Categoría"));
         JSONArray cats = add.optJSONArray("cats");
         for (int i = 0; cats != null && i < cats.length(); i++) {
             JSONObject c = cats.optJSONObject(i);
@@ -313,11 +313,11 @@ public class QuickEntryActivity extends AppCompatActivity {
     /** На кнопке — сумма, как её поняло окно: «12,500» не станет неожиданностью */
     private void updateSave() {
         if (!expense) {
-            save.setText(Lang.t(this, "Сохранить", "Save", "Сақтау"));
+            save.setText(Lang.t(this, "Сохранить", "Save", "Сақтау", "Guardar"));
             return;
         }
         BigDecimal v = WidgetCore.parseAmount(input.getText().toString(), dec);
-        save.setText(Lang.t(this, "Записать", "Save", "Жазу") + (v == null ? "" : " · " + money(v)));
+        save.setText(Lang.t(this, "Записать", "Save", "Жазу", "Guardar") + (v == null ? "" : " · " + money(v)));
     }
 
     private String money(BigDecimal v) {
@@ -335,7 +335,7 @@ public class QuickEntryActivity extends AppCompatActivity {
         if (saved || isFinishing()) return;
         JSONObject data = SmWidgets.data(this);
         if (!canAddTask(data) || !own.equals(TodayWidget.owner(data))) {
-            fail(Lang.t(this, "Аккаунт сменился. Откройте приложение", "The account has changed. Open the app", "Аккаунт ауысты. Қолданбаны ашыңыз"));
+            fail(Lang.t(this, "Аккаунт сменился. Откройте приложение", "The account has changed. Open the app", "Аккаунт ауысты. Қолданбаны ашыңыз", "La cuenta cambió. Abre la app"));
             return;
         }
         Calendar now = Calendar.getInstance();
@@ -345,13 +345,13 @@ public class QuickEntryActivity extends AppCompatActivity {
             if (expense) {
                 BigDecimal amount = WidgetCore.parseAmount(input.getText().toString(), dec);
                 if (amount == null) {
-                    fail(Lang.t(this, "Введите сумму больше нуля", "Enter an amount above zero", "Нөлден үлкен сома енгізіңіз"));
+                    fail(Lang.t(this, "Введите сумму больше нуля", "Enter an amount above zero", "Нөлден үлкен сома енгізіңіз", "Ingresa un monto mayor que cero"));
                     input.requestFocus();
                     return;
                 }
                 View chosen = chosen();
                 if (chosen == null) {
-                    fail(Lang.t(this, "Выберите категорию", "Choose a category", "Санатты таңдаңыз"));
+                    fail(Lang.t(this, "Выберите категорию", "Choose a category", "Санатты таңдаңыз", "Elige una categoría"));
                     // категории под клавиатурой — показать их
                     if (low()) WindowCompat.getInsetsController(getWindow(), input).hide(WindowInsetsCompat.Type.ime());
                     return;
@@ -364,13 +364,13 @@ public class QuickEntryActivity extends AppCompatActivity {
                     .put("time", String.format(Locale.US, "%02d:%02d", now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
                 String text = WidgetCore.clean(note.getText().toString(), WidgetCore.MAX_NOTE);
                 if (!text.isEmpty()) action.put("note", text);
-                message = Lang.t(this, "Записано ", "Saved ", "Жазылды: ") + money(amount) + " · " + ((RadioButton) chosen).getText();
+                message = Lang.t(this, "Записано ", "Saved ", "Жазылды: ", "Guardado ") + money(amount) + " · " + ((RadioButton) chosen).getText();
                 String cat = catNames.get(choice);
                 barText = money(amount) + (cat == null || cat.isEmpty() ? "" : " · " + cat);
             } else {
                 String title = WidgetCore.clean(input.getText().toString(), WidgetCore.MAX_TITLE);
                 if (title.isEmpty()) {
-                    fail(Lang.t(this, "Напишите, что нужно сделать", "Enter what needs to be done", "Не істеу керегін жазыңыз"));
+                    fail(Lang.t(this, "Напишите, что нужно сделать", "Enter what needs to be done", "Не істеу керегін жазыңыз", "Escribe qué hay que hacer"));
                     input.requestFocus();
                     return;
                 }
@@ -378,18 +378,18 @@ public class QuickEntryActivity extends AppCompatActivity {
                 barText = title;
                 if (DATE_KEYS[0].equals(choice)) {
                     action.put("date", today);
-                    message = Lang.t(this, "Задача добавлена на сегодня", "Task added for today", "Тапсырма бүгінге қосылды");
+                    message = Lang.t(this, "Задача добавлена на сегодня", "Task added for today", "Тапсырма бүгінге қосылды", "Tarea agregada para hoy");
                 } else if (DATE_KEYS[1].equals(choice)) {
                     action.put("date", SmWidgets.addDays(today, 1));
-                    message = Lang.t(this, "Задача добавлена на завтра", "Task added for tomorrow", "Тапсырма ертеңге қосылды");
-                } else message = Lang.t(this, "Задача добавлена", "Task added", "Тапсырма қосылды");
+                    message = Lang.t(this, "Задача добавлена на завтра", "Task added for tomorrow", "Тапсырма ертеңге қосылды", "Tarea agregada para mañana");
+                } else message = Lang.t(this, "Задача добавлена", "Task added", "Тапсырма қосылды", "Tarea agregada");
             }
             action.put("own", own);
         } catch (JSONException e) {
             return;
         }
         if (!TodayWidget.queue(this, action)) {
-            fail(Lang.t(this, "Не удалось сохранить. Проверьте свободное место", "Couldn't save. Check your free storage", "Сақтау мүмкін болмады. Бос орынды тексеріңіз"));
+            fail(Lang.t(this, "Не удалось сохранить. Проверьте свободное место", "Couldn't save. Check your free storage", "Сақтау мүмкін болмады. Бос орынды тексеріңіз", "No se pudo guardar. Revisa el espacio libre"));
             return;
         }
         saved = true;

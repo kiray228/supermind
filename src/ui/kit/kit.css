@@ -169,6 +169,8 @@ html .kt-field.is-error .kt-input { box-shadow: inset 0 0 0 2px var(--danger-ink
 .kt-tile-bar { width: 4px; height: 26px; border-radius: 2px; background: var(--kt-c, var(--ink-3)); }
 .kt-tile-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kt-tile-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* по-испански «Bandeja de entrada» не помещается в строку плитки — до двух строк */
+html[lang='es'] .kt-tile-name > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
 .kt-tile-name svg { width: 20px; height: 20px; flex: none; }
 .kt-tile-count { color: var(--ink-2); font-size: 14px; font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; }
 .kt-tile.is-on { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--mark); }

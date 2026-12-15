@@ -52,6 +52,10 @@ enum SmDates {
     private static let longRu = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
     private static let longEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     private static let longKk = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"]
+    private static let shortEs = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+    private static let longEs = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+    private static let weekEs = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+    private static let wdEs = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
     private static let weekRu = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
     private static let weekEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     private static let weekKk = ["Жексенбі", "Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма", "Сенбі"]
@@ -60,37 +64,38 @@ enum SmDates {
     private static let wdEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     private static let wdKk = ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сн"]
 
-    private static func pick<T>(_ lang: String, _ ru: T, _ en: T, _ kk: T) -> T {
-        lang == "en" ? en : lang == "kk" ? kk : ru
+    private static func pick<T>(_ lang: String, _ ru: T, _ en: T, _ kk: T, _ es: T) -> T {
+        lang == "en" ? en : lang == "kk" ? kk : lang == "es" ? es : ru
     }
 
-    /// «27 ноя», «Nov 27», «27 қар.»; другой год — «27.11.25»
+    /// «27 ноя», «Nov 27», «27 қар.», «27 nov»; другой год — «27.11.25»
     static func short(_ day: String, lang: String, today: String) -> String {
         guard let p = parts(day) else { return day }
         if day.prefix(4) != today.prefix(4) { return String(format: "%02d.%02d.%02d", p.d, p.m, p.y % 100) }
-        let m = pick(lang, shortRu, shortEn, shortKk)[p.m - 1]
+        let m = pick(lang, shortRu, shortEn, shortKk, shortEs)[p.m - 1]
         return lang == "en" ? "\(m) \(p.d)" : "\(p.d) \(m)"
     }
 
-    /// «30 ноября», «November 30», «30 қараша»
+    /// «30 ноября», «November 30», «30 қараша», «30 de noviembre»
     static func long(_ day: String, lang: String) -> String {
         guard let p = parts(day) else { return day }
         let m = month(day, lang: lang)
+        if lang == "es" { return "\(p.d) de \(m)" }
         return lang == "en" ? "\(m) \(p.d)" : "\(p.d) \(m)"
     }
 
     static func month(_ day: String, lang: String) -> String {
         guard let p = parts(day) else { return "" }
-        return pick(lang, longRu, longEn, longKk)[p.m - 1]
+        return pick(lang, longRu, longEn, longKk, longEs)[p.m - 1]
     }
 
     /// Число месяца: «30»
     static func number(_ day: String) -> String { parts(day).map { "\($0.d)" } ?? "" }
 
-    static func weekday(_ day: String, lang: String) -> String { name(day, pick(lang, weekRu, weekEn, weekKk)) }
+    static func weekday(_ day: String, lang: String) -> String { name(day, pick(lang, weekRu, weekEn, weekKk, weekEs)) }
 
     /// «Пн», «Mon», «Дс»
-    static func weekdayShort(_ day: String, lang: String) -> String { name(day, pick(lang, wdRu, wdEn, wdKk)) }
+    static func weekdayShort(_ day: String, lang: String) -> String { name(day, pick(lang, wdRu, wdEn, wdKk, wdEs)) }
 
     private static func name(_ day: String, _ names: [String]) -> String {
         guard let p = parts(day), let date = cal.date(from: DateComponents(year: p.y, month: p.m, day: p.d, hour: 12)) else { return "" }

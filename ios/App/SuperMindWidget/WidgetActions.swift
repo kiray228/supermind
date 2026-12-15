@@ -178,6 +178,7 @@ extension WidgetLang {
         case .ru: return "ru"
         case .en: return "en"
         case .kk: return "kk"
+        case .es: return "es"
         }
     }
 }
@@ -254,7 +255,7 @@ struct UndoBar: View {
     }
 
     private func bar(word: Bool, font: Double, lines: Int) -> some View {
-        let undo = L(l, "Отменить", "Undo", "Болдырмау")
+        let undo = L(l, "Отменить", "Undo", "Болдырмау", "Deshacer")
         return HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(Color.green)
             Text(title).font(.system(size: font, weight: .medium)).lineLimit(lines).minimumScaleFactor(0.75)
@@ -304,6 +305,6 @@ struct CloseLabel: View {
             .font(.system(size: 12, weight: .bold))
             .frame(width: size, height: size)
             .plate(radius: size / 2)
-            .accessibilityLabel(L(l, "Закрыть", "Close", "Жабу"))
+            .accessibilityLabel(L(l, "Закрыть", "Close", "Жабу", "Cerrar"))
     }
 }

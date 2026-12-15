@@ -95,6 +95,9 @@ public class WidgetCoreTest {
         assertEquals("Nov 7", WidgetCore.shortDate("2026-11-07", "en"));
         assertEquals("27 қар.", WidgetCore.shortDate("2026-11-27", "kk"));
         assertEquals("1 мам.", WidgetCore.shortDate("2026-05-01", "kk"));
+        assertEquals("27 nov", WidgetCore.shortDate("2026-11-27", "es"));
+        assertEquals("1 may", WidgetCore.shortDate("2026-05-01", "es"));
+        assertEquals("15 dic", WidgetCore.shortDate("2026-12-15", "es"));
         assertEquals("2026-13-01", WidgetCore.shortDate("2026-13-01", "ru"));
     }
 

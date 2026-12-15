@@ -3,7 +3,7 @@
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { isEn, isKk, LOCALE, t, tn } from '../i18n/index';
+import { DEC, isEn, isEs, isKk, LOCALE, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
@@ -182,8 +182,11 @@ function nf(frac: boolean): Intl.NumberFormat {
 }
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-/** По-английски разряды тоже пробелами («12 500.50»): запятая сбила бы разбор суммы в поле ввода («12,500» → 12,5) */
-const spaced = (s: string) => (isEn ? s.replace(/,/g, '\u00a0') : s);
+/**
+ * Разряды — всегда пробелами («12 500.50», «12 500,50»): запятая или точка между разрядами сбила бы разбор суммы в поле ввода
+ * («12,500» → 12,5). Десятичный разделитель — как в локали (в испанском зависит от страны)
+ */
+const spaced = (s: string) => (DEC === '.' ? s.replace(/,/g, '\u00a0') : s.replace(/\./g, '\u00a0'));
 
 /** Число без валюты: «12 500» / «12 500,50» */
 export function fmtNum(x: number): string {
@@ -375,14 +378,14 @@ export function monthTitle(ymd: string): string {
 export function dateLong(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  if (isKk) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
+  if (isKk || isEs) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_GEN[d.getMonth()]} ${d.getDate()}${y && ',' + y}`;
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${y}`;
 }
 export function dateShort(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : '';
-  if (isKk) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
+  if (isKk || isEs) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${y && ` '${y.trim()}`}`;
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${y}`;
 }

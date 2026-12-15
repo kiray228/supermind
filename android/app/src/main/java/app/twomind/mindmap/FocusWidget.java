@@ -68,8 +68,8 @@ public class FocusWidget extends AppWidgetProvider {
             JSONObject idle = data != null ? data.optJSONObject("focus") : null;
             boolean sw = idle != null && idle.optInt("sw", 0) == 1;
             int min = idle != null ? Math.max(1, idle.optInt("min", 25)) : 25;
-            rv.setTextViewText(R.id.w_fc_title, sw ? Lang.t(ctx, "Секундомер", "Stopwatch", "Секундомер") : Lang.str(ctx, R.string.w_focus_title));
-            rv.setTextViewText(R.id.w_fc_sub, sw ? "" : Lang.t(ctx, "Фокус " + min + " мин", "Focus " + min + " min", "Фокус " + min + " мин"));
+            rv.setTextViewText(R.id.w_fc_title, sw ? Lang.t(ctx, "Секундомер", "Stopwatch", "Секундомер", "Cronómetro") : Lang.str(ctx, R.string.w_focus_title));
+            rv.setTextViewText(R.id.w_fc_sub, sw ? "" : Lang.t(ctx, "Фокус " + min + " мин", "Focus " + min + " min", "Фокус " + min + " мин", "Enfoque " + min + " min"));
             rv.setViewVisibility(R.id.w_fc_sub, sw ? View.GONE : View.VISIBLE);
             rv.setViewVisibility(R.id.w_fc_chrono, View.GONE);
             rv.setViewVisibility(R.id.w_fc_clock, View.VISIBLE);
@@ -85,7 +85,7 @@ public class FocusWidget extends AppWidgetProvider {
             boolean sw = s.optBoolean("stopwatch");
             rv.setTextViewText(R.id.w_fc_title, s.optString("title", Lang.str(ctx, R.string.w_focus_title)));
             String task = s.optString("task", "");
-            String sub = running ? task : Lang.t(ctx, "На паузе", "Paused", "Кідіртілді");
+            String sub = running ? task : Lang.t(ctx, "На паузе", "Paused", "Кідіртілді", "En pausa");
             rv.setTextViewText(R.id.w_fc_sub, sub);
             rv.setViewVisibility(R.id.w_fc_sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
             if (running) {

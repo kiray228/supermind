@@ -435,7 +435,7 @@ public class TodayWidget extends AppWidgetProvider {
     static void fillUndo(Context ctx, RemoteViews rv, String kind, WidgetCore.Bar bar, String title) {
         rv.setViewVisibility(R.id.w_undo, bar == null ? View.GONE : View.VISIBLE);
         if (bar == null) return;
-        String undo = Lang.t(ctx, "Отменить", "Undo", "Болдырмау");
+        String undo = Lang.t(ctx, "Отменить", "Undo", "Болдырмау", "Deshacer");
         rv.setTextViewText(R.id.w_undo_text, title);
         rv.setTextViewText(R.id.w_undo_btn, undo);
         rv.setContentDescription(R.id.w_undo_btn, undo + ": " + title);
@@ -447,10 +447,10 @@ public class TodayWidget extends AppWidgetProvider {
         String x = b.text;
         if (narrow && !b.tomorrow) {
             // места мало: галочка слева уже говорит, что готово
-            return "move_overdue".equals(b.what) ? Lang.t(ctx, "Перенесено: " + x, "Moved: " + x, "Ауыстырылды: " + x) : x;
+            return "move_overdue".equals(b.what) ? Lang.t(ctx, "Перенесено: " + x, "Moved: " + x, "Ауыстырылды: " + x, "Movida: " + x) : x;
         }
-        if ("move_overdue".equals(b.what)) return Lang.t(ctx, "Перенесено на сегодня: " + x, "Moved to today: " + x, "Бүгінге ауыстырылды: " + x);
-        return b.tomorrow ? Lang.t(ctx, "На завтра: " + x, "Tomorrow: " + x, "Ертеңге: " + x) : Lang.t(ctx, "Добавлено: " + x, "Added: " + x, "Қосылды: " + x);
+        if ("move_overdue".equals(b.what)) return Lang.t(ctx, "Перенесено на сегодня: " + x, "Moved to today: " + x, "Бүгінге ауыстырылды: " + x, "Movida a hoy: " + x);
+        return b.tomorrow ? Lang.t(ctx, "На завтра: " + x, "Tomorrow: " + x, "Ертеңге: " + x, "Para mañana: " + x) : Lang.t(ctx, "Добавлено: " + x, "Added: " + x, "Қосылды: " + x, "Agregada: " + x);
     }
 
     /** Общие поля нового действия */
@@ -832,13 +832,13 @@ public class TodayWidget extends AppWidgetProvider {
         rv.setTextViewText(R.id.w_date, SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", mo.now)));
         rv.setViewVisibility(R.id.w_date, p.date ? View.VISIBLE : View.GONE);
         rv.setTextViewText(R.id.w_count, total == 0 ? "" : String.valueOf(total));
-        rv.setContentDescription(R.id.w_count, total == 0 ? "" : Lang.t(ctx, "Задач: ", "Tasks: ", "Тапсырмалар: ") + total);
+        rv.setContentDescription(R.id.w_count, total == 0 ? "" : Lang.t(ctx, "Задач: ", "Tasks: ", "Тапсырмалар: ", "Tareas: ") + total);
         rv.setViewVisibility(R.id.w_count, total == 0 ? View.GONE : View.VISIBLE);
         rv.setContentDescription(R.id.w_mic, Lang.str(ctx, R.string.sc_voice_long));
         rv.setContentDescription(R.id.w_add, Lang.str(ctx, R.string.w_add_task));
 
         // полоска привычек; если под задачами есть место — сами привычки, а полоска — их заголовок
-        String habitsText = Lang.t(ctx, "Привычки ", "Habits ", "Әдеттер ") + mo.habitsDone + "/" + mo.habitsTotal;
+        String habitsText = Lang.t(ctx, "Привычки ", "Habits ", "Әдеттер ", "Hábitos ") + mo.habitsDone + "/" + mo.habitsTotal;
         rv.setViewVisibility(R.id.w_habits, p.habitsBar && p.habits == 0 ? View.VISIBLE : View.GONE);
         rv.setTextViewText(R.id.w_habits_text, habitsText);
         rv.setProgressBar(R.id.w_habits_bar, Math.max(1, mo.habitsTotal), Math.min(mo.habitsDone, mo.habitsTotal), false);
@@ -853,13 +853,13 @@ public class TodayWidget extends AppWidgetProvider {
         PendingIntent openHabits = activityIntent(ctx, 3, "open_view", null, "habits");
         boolean empty = nOver + nToday == 0;
         // данных нет или человек вышел из аккаунта (нет метки владельца)
-        String none = mo.data == null || (total == 0 && owner(mo.data).isEmpty()) ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть задачи", "Open SuperMind to see your tasks", "Тапсырмаларды көру үшін SuperMind-ты ашыңыз")
-            : total > 0 ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть все задачи", "Open SuperMind to see all your tasks", "Барлық тапсырманы көру үшін SuperMind-ты ашыңыз")
+        String none = mo.data == null || (total == 0 && owner(mo.data).isEmpty()) ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть задачи", "Open SuperMind to see your tasks", "Тапсырмаларды көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus tareas")
+            : total > 0 ? Lang.t(ctx, "Откройте SuperMind, чтобы увидеть все задачи", "Open SuperMind to see all your tasks", "Барлық тапсырманы көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver todas tus tareas")
             : Lang.str(ctx, R.string.w_all_done);
         boolean center = empty && p.habits + p.next == 0;
         if (p.calm || (empty && !center)) {
             RemoteViews note = new RemoteViews(pkg, R.layout.widget_today_note);
-            setNote(note, R.id.w_note, empty ? none : Lang.t(ctx, "Больше дел на сегодня нет ☀️", "Nothing else today ☀️", "Бүгінге басқа тапсырма жоқ ☀️"), p.roomy);
+            setNote(note, R.id.w_note, empty ? none : Lang.t(ctx, "Больше дел на сегодня нет ☀️", "Nothing else today ☀️", "Бүгінге басқа тапсырма жоқ ☀️", "Nada más para hoy ☀️"), p.roomy);
             note.setOnClickPendingIntent(R.id.w_note, openTasks);
             rv.addView(R.id.w_list, note);
         }
@@ -877,7 +877,7 @@ public class TodayWidget extends AppWidgetProvider {
                 rv.addView(R.id.w_list, line);
             }
         }
-        if (p.next > 0) rv.addView(R.id.w_list, header(ctx, Lang.t(ctx, "Следующие дни", "Coming up", "Алдағы күндер")));
+        if (p.next > 0) rv.addView(R.id.w_list, header(ctx, Lang.t(ctx, "Следующие дни", "Coming up", "Алдағы күндер", "Próximos días")));
         for (int i = 0; i < p.next; i++) rv.addView(R.id.w_list, row(ctx, mo, mo.next.get(i), p));
 
         rv.setViewVisibility(R.id.w_list, center ? View.GONE : View.VISIBLE);
@@ -885,7 +885,7 @@ public class TodayWidget extends AppWidgetProvider {
         if (center) setNote(rv, R.id.w_empty, none, p.roomy);
 
         rv.setViewVisibility(R.id.w_more, p.more > 0 ? View.VISIBLE : View.GONE);
-        if (p.more > 0) rv.setTextViewText(R.id.w_more, Lang.t(ctx, "Ещё ", "", "Тағы ") + p.more + Lang.t(ctx, " →", " more →", " →"));
+        if (p.more > 0) rv.setTextViewText(R.id.w_more, Lang.t(ctx, "Ещё ", "", "Тағы ", "") + p.more + Lang.t(ctx, " →", " more →", " →", " más →"));
 
         rv.setOnClickPendingIntent(R.id.w_add, QuickEntryActivity.canAddTask(mo.data)
             ? QuickEntryActivity.intent(ctx, QuickEntryActivity.TASK) : activityIntent(ctx, 1, "quick_add", null, null));
@@ -923,11 +923,11 @@ public class TodayWidget extends AppWidgetProvider {
     /** «Просрочено · 7» и, если есть место, кнопка «На сегодня» */
     private static RemoteViews overdueHeader(Context ctx, int n, boolean button) {
         RemoteViews head = new RemoteViews(ctx.getPackageName(), button ? R.layout.widget_today_section_move : R.layout.widget_today_section);
-        head.setTextViewText(R.id.w_sec_title, Lang.t(ctx, "Просрочено · ", "Overdue · ", "Мерзімі өткен · ") + n);
+        head.setTextViewText(R.id.w_sec_title, Lang.t(ctx, "Просрочено · ", "Overdue · ", "Мерзімі өткен · ", "Vencidas · ") + n);
         SmWidgets.textColor(ctx, head, R.id.w_sec_title, R.color.widget_danger);
         if (button) {
-            head.setTextViewText(R.id.w_move_text, Lang.t(ctx, "На сегодня", "Move to today", "Бүгінге"));
-            head.setContentDescription(R.id.w_move, Lang.t(ctx, "Перенести просроченные на сегодня", "Move overdue tasks to today", "Мерзімі өткендерді бүгінге ауыстыру"));
+            head.setTextViewText(R.id.w_move_text, Lang.t(ctx, "На сегодня", "Move to today", "Бүгінге", "Pasar a hoy"));
+            head.setContentDescription(R.id.w_move, Lang.t(ctx, "Перенести просроченные на сегодня", "Move overdue tasks to today", "Мерзімі өткендерді бүгінге ауыстыру", "Pasar las tareas vencidas a hoy"));
             Intent i = new Intent(ctx, TodayWidget.class).setAction(ACTION_MOVE_OVERDUE);
             head.setOnClickPendingIntent(R.id.w_move, PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
@@ -939,7 +939,7 @@ public class TodayWidget extends AppWidgetProvider {
         int day = t.date.compareTo(mo.today);
         int nowMin = mo.now.get(Calendar.HOUR_OF_DAY) * 60 + mo.now.get(Calendar.MINUTE);
         boolean late = day < 0 || (day == 0 && !t.time.isEmpty() && SmWidgets.minutesOf(t.time) + t.duration < nowMin - 1);
-        String label = day == 0 ? t.time : t.date.equals(SmWidgets.addDays(mo.today, 1)) ? Lang.t(ctx, "Завтра", "Tomorrow", "Ертең")
+        String label = day == 0 ? t.time : t.date.equals(SmWidgets.addDays(mo.today, 1)) ? Lang.t(ctx, "Завтра", "Tomorrow", "Ертең", "Mañana")
             : WidgetCore.shortDate(t.date, Lang.code(ctx));
         row.setTextViewText(R.id.w_row_title, t.title);
         // в крупной строке длинному названию хватает места на две строки
@@ -954,7 +954,7 @@ public class TodayWidget extends AppWidgetProvider {
         row.setOnClickPendingIntent(R.id.w_row, activityIntent(ctx, 1000, "open_task", t.id, null));
         // день — какой знает приложение: перенос из виджета оно могло ещё не применить
         row.setOnClickPendingIntent(R.id.w_row_check, completeIntent(ctx, t.id, t.origDate));
-        row.setContentDescription(R.id.w_row_check, Lang.t(ctx, "Выполнить: ", "Complete: ", "Орындау: ") + t.title);
+        row.setContentDescription(R.id.w_row_check, Lang.t(ctx, "Выполнить: ", "Complete: ", "Орындау: ", "Completar: ") + t.title);
         return row;
     }
 

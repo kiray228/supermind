@@ -27,7 +27,7 @@ import { ProgressRing } from './parts';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { DateGrid } from '../../ui/kit/date/DateGrid';
-import { isEn, isKk, t } from '../../i18n/index';
+import { isEn, isEs, isKk, t } from '../../i18n/index';
 import { fmtDate } from '../../i18n/dates';
 
 /** Поле, которое сохраняется при потере фокуса или Enter */
@@ -116,10 +116,11 @@ export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: str
 
 /**
  * Срок этапа внутри «до …»: «до завтра», «by Monday». По-русски день недели после «до» не склоняется («до понедельник»),
- * поэтому словом — только «завтра», иначе дата; по-казахски «ертең» не склоняется — всегда дата: «27 қараша күніне дейін»
+ * поэтому словом — только «завтра», иначе дата; по-казахски «ертең» не склоняется — всегда дата: «27 қараша күніне дейін»;
+ * по-испански «para el {date}» — тоже всегда дата
  */
 function deadlineText(ymd: string): string {
-  if (isEn || (!isKk && daysBetween(todayYmd(), ymd) === 1)) return dayLabelInline(ymd);
+  if (isEn || (!isKk && !isEs && daysBetween(todayYmd(), ymd) === 1)) return dayLabelInline(ymd);
   const d = fromYmd(ymd);
   return fmtDate(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }

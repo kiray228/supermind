@@ -111,10 +111,10 @@ test('Android: виджеты и иконки в манифесте, у кажд
   for (const a of aliases) assert.ok(java.includes(a.match(/android:name="\.(\w+)"/)![1]), 'плагин знает ' + a.match(/android:name="\.(\w+)"/)![1]);
 });
 
-test('Android: казахские подписи виджетов — для всех строк', () => {
+test('Android: казахские и испанские подписи виджетов — для всех строк', () => {
   const names = (p: string) => new Set([...read(p).matchAll(/<string name="(\w+)"/g)].map((x) => x[1]));
   const ru = names('android/app/src/main/res/values/widget.xml');
-  for (const l of ['values-en', 'values-kk']) {
+  for (const l of ['values-en', 'values-kk', 'values-es']) {
     const tr = names(`android/app/src/main/res/${l}/widget.xml`);
     const missing = [...ru].filter((n) => !tr.has(n));
     assert.deepEqual(missing, [], l);

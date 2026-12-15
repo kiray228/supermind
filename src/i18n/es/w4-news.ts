@@ -1,0 +1,30 @@
+// Испанский словарь: ключ — русский текст из кода, значение — перевод (см. src/i18n/en/w4-news.ts)
+const d: Record<string, string> = {
+  'Ритуал дня и привычки «бросить»': 'Ritual del día y hábitos para dejar',
+  '«Спланировать день» и «Закрыть день»': '“Planear el día” y “Cerrar el día”',
+  'Утром на «Сегодня» — 2 минуты: хвосты с прошлых дней, помещается ли день и настрой. Вечером — итоги, несделанное на завтра, привычки и настроение. Выключается в настройках: «Ритуал дня».':
+    'Por la mañana, en Hoy: 2 minutos para los pendientes de días anteriores, ver si el día cabe y definir tu intención. Por la noche: balance, lo que no hiciste pasa a mañana, hábitos y ánimo. Se desactiva en Configuración → Ritual del día.',
+  'День, который не помещается': 'Un día que no cabe',
+  'Если дел больше, чем времени до конца дня, «Сегодня» предупредит и подскажет, что перенести на завтра.':
+    'Si tienes más pendientes que tiempo hasta el final del día, Hoy te avisa y te sugiere qué pasar a mañana.',
+  'Три главных результата к воскресенью — на «Сегодня» и в итогах недели.': 'Tres resultados clave para el domingo, en Hoy y en la revisión semanal.',
+  'Шаблоны целей и готовые системы': 'Plantillas de metas y sistemas listos',
+  '12 шаблонов целей с этапами. «Готовые системы» — учёба, спорт, свой бизнес, финансы, сон — создают цель, привычки, задачи и карту одним касанием.':
+    '12 plantillas de metas con etapas. Los sistemas listos (estudio, deporte, negocio propio, finanzas, sueño) crean una meta, hábitos, tareas y un mapa con un solo toque.',
+  'Привычки «бросить»': 'Hábitos para dejar',
+  'Не курить, без сахара, меньше соцсетей: счётчик дней без срыва, рекорд, вехи и сколько удалось сэкономить. Срыв отмечается одним касанием.':
+    'No fumar, sin azúcar, menos redes sociales: un contador de días sin recaídas, tu récord, hitos y cuánto lograste ahorrar. Marcar una recaída toma un solo toque.',
+  'Сила привычки и карта за год': 'Fuerza del hábito y mapa del año',
+  'Один пропуск больше не перечёркивает месяц: сила растёт с каждой отметкой и падает плавно. В карточке привычки — карта за год и процент по месяцам.':
+    'Una falta ya no arruina todo el mes: la fuerza crece con cada marca y baja de forma gradual. En la tarjeta del hábito verás un mapa del año y el porcentaje por mes.',
+  '«В этот день» и год в пикселях': '“En este día” y Año en píxeles',
+  'Записи, настроение и дела того же дня год назад. Весь год одной картинкой по цвету настроения — можно поделиться. Под дневником — вопросы для записи и «3 благодарности».':
+    'Entradas, ánimo y pendientes de este mismo día hace un año. Todo tu año en una imagen, con el color de tu ánimo, lista para compartir. Bajo el diario encontrarás preguntas para escribir y “3 agradecimientos”.',
+  'Фокус: метки, оценка и расписание': 'Enfoque: etiquetas, puntaje y horario',
+  'Отмечайте, на что ушло время, и смотрите отчёт за неделю или месяц. Оценка фокуса за день, расписание с напоминанием «Начать» и минута дыхания на перерыве.':
+    'Marca en qué se fue tu tiempo y consulta el informe semanal o mensual. Puntaje de enfoque del día, horario con el recordatorio “Empezar” y un minuto de respiración en el descanso.',
+  'Бюджет и подписки': 'Presupuesto y suscripciones',
+  'При 80% бюджета придёт предупреждение с остатком на день, а регулярные траты подскажут: «Похоже на подписку».':
+    'Al llegar al 80% del presupuesto recibes un aviso con lo que te queda por día, y los gastos recurrentes se marcan con “Parece una suscripción”.',
+};
+export default d;

@@ -163,8 +163,8 @@ public class CalendarWidget extends AppWidgetProvider {
     static String headerTitle(Context ctx, String day, String today) {
         Calendar c = SmWidgets.parseYmd(day);
         String shortDay = SmWidgets.fmt(ctx, "EE, d MMM", "EEE, MMM d", c);
-        if (day.equals(today)) return Lang.t(ctx, "Сегодня · ", "Today · ", "Бүгін · ") + shortDay;
-        if (day.equals(SmWidgets.addDays(today, 1))) return Lang.t(ctx, "Завтра · ", "Tomorrow · ", "Ертең · ") + shortDay;
+        if (day.equals(today)) return Lang.t(ctx, "Сегодня · ", "Today · ", "Бүгін · ", "Hoy · ") + shortDay;
+        if (day.equals(SmWidgets.addDays(today, 1))) return Lang.t(ctx, "Завтра · ", "Tomorrow · ", "Ертең · ", "Mañana · ") + shortDay;
         return SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMM", "EEEE, MMM d", c));
     }
 
@@ -179,6 +179,10 @@ public class CalendarWidget extends AppWidgetProvider {
         if (Lang.en(ctx)) {
             String s = SmWidgets.fmt(ctx, "EE", "EEE", c);
             return (s.length() > 2 ? s.substring(0, 2) : s).toUpperCase(Lang.EN);
+        }
+        if (Lang.es(ctx)) {
+            String s = SmWidgets.fmt(ctx, "EE", "EE", c);
+            return (s.length() > 2 ? s.substring(0, 2) : s).toUpperCase(Lang.ES_LOC);
         }
         return SmWidgets.fmt(ctx, "EE", "EE", c).toUpperCase(SmWidgets.RU);
     }
@@ -224,9 +228,10 @@ public class CalendarWidget extends AppWidgetProvider {
             if (it.day.equals(today)) todayCount++;
         }
         rv.setTextViewText(R.id.w_cal_sub, closed(data, items) ? SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", now))
-            : todayCount == 0 ? Lang.t(ctx, "Сегодня свободно", "Free today", "Бүгін бос")
+            : todayCount == 0 ? Lang.t(ctx, "Сегодня свободно", "Free today", "Бүгін бос", "Hoy libre")
             : Lang.en(ctx) ? todayCount + " " + (todayCount == 1 ? "item" : "items") + " today"
             : Lang.kk(ctx) ? "Бүгін " + todayCount + " іс"
+            : Lang.es(ctx) ? todayCount + " " + (todayCount == 1 ? "pendiente" : "pendientes") + " hoy"
             : "Сегодня " + todayCount + " " + Lang.ruPlural(todayCount, "дело", "дела", "дел"));
 
         // полоса недели (с понедельника); на низком виджете — скрыта
@@ -274,7 +279,7 @@ public class CalendarWidget extends AppWidgetProvider {
             rv.setRemoteAdapter(R.id.w_cal_list, svc);
         }
         rv.setEmptyView(R.id.w_cal_list, R.id.w_cal_empty);
-        rv.setTextViewText(R.id.w_cal_empty, Lang.t(ctx, "Откройте SuperMind, чтобы увидеть планы", "Open SuperMind to see your plans", "Жоспарларды көру үшін SuperMind-ты ашыңыз"));
+        rv.setTextViewText(R.id.w_cal_empty, Lang.t(ctx, "Откройте SuperMind, чтобы увидеть планы", "Open SuperMind to see your plans", "Жоспарларды көру үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tus planes"));
         rv.setContentDescription(R.id.w_cal_add, Lang.str(ctx, R.string.w_add_task));
 
         Intent tpl = new Intent(ctx, MainActivity.class);
@@ -304,7 +309,7 @@ public class CalendarWidget extends AppWidgetProvider {
         }
         if (it.type == 2) {
             RemoteViews v = new RemoteViews(pkg, R.layout.widget_cal_free);
-            v.setTextViewText(R.id.w_cf, Lang.t(ctx, "Ничего не запланировано", "Nothing planned", "Жоспар жоқ"));
+            v.setTextViewText(R.id.w_cf, Lang.t(ctx, "Ничего не запланировано", "Nothing planned", "Жоспар жоқ", "Nada planeado"));
             fill.putExtra(TodayWidget.EXTRA_ACTION, "quick_add");
             v.setOnClickFillInIntent(R.id.w_cf, fill);
             return v;
@@ -318,11 +323,11 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_ci_end, it.end);
             v.setViewVisibility(R.id.w_ci_end, it.end.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
-            v.setTextViewText(R.id.w_ci_time, Lang.t(ctx, "Весь", "All", "Барлық"));
-            v.setTextViewText(R.id.w_ci_end, Lang.t(ctx, "день", "day", "күн"));
+            v.setTextViewText(R.id.w_ci_time, Lang.t(ctx, "Весь", "All", "Барлық", "Todo"));
+            v.setTextViewText(R.id.w_ci_end, Lang.t(ctx, "день", "day", "күн", "el día"));
             v.setViewVisibility(R.id.w_ci_end, View.VISIBLE);
         }
-        String sub = "g".equals(it.kind) ? Lang.t(ctx, "Срок цели", "Goal deadline", "Мақсат мерзімі") : "e".equals(it.kind) ? Lang.t(ctx, "Календарь телефона", "Phone calendar", "Телефон күнтізбесі") : "";
+        String sub = "g".equals(it.kind) ? Lang.t(ctx, "Срок цели", "Goal deadline", "Мақсат мерзімі", "Fecha límite de la meta") : "e".equals(it.kind) ? Lang.t(ctx, "Календарь телефона", "Phone calendar", "Телефон күнтізбесі", "Calendario del teléfono") : "";
         v.setTextViewText(R.id.w_ci_sub, sub);
         v.setViewVisibility(R.id.w_ci_sub, sub.isEmpty() ? View.GONE : View.VISIBLE);
         if ("t".equals(it.kind) && it.id != null) {

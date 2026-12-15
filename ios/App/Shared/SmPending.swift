@@ -130,23 +130,27 @@ enum SmPending {
         return json(d)
     }
 
-    /// Язык приложения ("ru" | "en" | "kk"); до первого запуска — язык системы
+    /// Язык приложения ("ru" | "en" | "kk" | "es"); до первого запуска — язык системы
     static func lang() -> String {
-        if let l = data()?["lang"] as? String, ["ru", "en", "kk"].contains(l) { return l }
+        if let l = data()?["lang"] as? String, ["ru", "en", "kk", "es"].contains(l) { return l }
         let ruLike: Set<String> = ["ru", "uk", "be", "uz", "ky", "tg", "hy", "az", "ka", "tk", "mn"]
+        var sawEn = false
         for p in Locale.preferredLanguages {
             let c = String(p.prefix(2)).lowercased()
             if c == "kk" { return "kk" }
             if ruLike.contains(c) { return "ru" }
+            if c == "es" && !sawEn { return "es" }
+            if c == "en" { sawEn = true }
         }
         return "en"
     }
 
     /// Подпись на языке приложения
-    static func tr(_ ru: String, _ en: String, _ kk: String) -> String {
+    static func tr(_ ru: String, _ en: String, _ kk: String, es: String? = nil) -> String {
         switch lang() {
         case "en": return en
         case "kk": return kk
+        case "es": return es ?? en
         default: return ru
         }
     }

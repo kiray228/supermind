@@ -101,7 +101,7 @@ struct TodayHome: View {
     // MARK: Шапка
 
     private func counter(_ data: TodayData, _ k: Double) -> some View {
-        Text(data.total == 0 ? L(l, "Задач нет", "No tasks", "Тапсырма жоқ") : tasksCount(data.total, l))
+        Text(data.total == 0 ? L(l, "Задач нет", "No tasks", "Тапсырма жоқ", "Sin tareas") : tasksCount(data.total, l))
             .font(.system(size: 12 * k, weight: .medium))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -115,7 +115,7 @@ struct TodayHome: View {
             .frame(width: d, height: d)
             .plate(on: true, radius: d / 2)
             .widgetAccentable()
-            .accessibilityLabel(L(l, "Новая задача", "New task", "Жаңа тапсырма"))
+            .accessibilityLabel(L(l, "Новая задача", "New task", "Жаңа тапсырма", "Nueva tarea"))
         if hasPanel {
             Button(intent: TodayPanelIntent("open")) { icon }.buttonStyle(.plain)
         } else if hasData {
@@ -163,7 +163,7 @@ struct TodayHome: View {
             if hasData {
                 counter(data, min(k, 1.1))
                 if !habits.isEmpty, full {
-                    Text(L(l, "Привычки", "Habits", "Әдеттер") + " \(habits.filter(\.done).count)/\(habits.count)")
+                    Text(L(l, "Привычки", "Habits", "Әдеттер", "Hábitos") + " \(habits.filter(\.done).count)/\(habits.count)")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.top, 1)
                 }
@@ -192,26 +192,26 @@ struct TodayHome: View {
                 }
                 rows(data.overdue.prefix(lay.overdue), lay.row, k, headed: headers)
                 if headers, lay.today > 0 {
-                    head(L(l, "Сегодня", "Today", "Бүгін"), data.todayTotal, k).frame(height: m.head, alignment: .bottom)
+                    head(L(l, "Сегодня", "Today", "Бүгін", "Hoy"), data.todayTotal, k).frame(height: m.head, alignment: .bottom)
                 }
                 rows(data.today.prefix(lay.today), lay.row, k)
                 if lay.more > 0 {
-                    Text(L(l, "Ещё \(lay.more)", "\(lay.more) more", "Тағы \(lay.more)"))
+                    Text(L(l, "Ещё \(lay.more)", "\(lay.more) more", "Тағы \(lay.more)", "\(lay.more) más"))
                         .font(.system(size: 11 * k, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
                         .frame(height: m.more)
                 }
             }
             if lay.habitRows > 0 {
-                head(L(l, "Привычки", "Habits", "Әдеттер") + " · \(habits.filter(\.done).count)/\(habits.count)", 0, k)
+                head(L(l, "Привычки", "Habits", "Әдеттер", "Hábitos") + " · \(habits.filter(\.done).count)/\(habits.count)", 0, k)
                     .frame(height: m.head, alignment: .bottom)
                 habitList(Array(habits.prefix(lay.habitRows * 2)), m.habit, k, w)
             }
             if lay.later > 0 {
-                head(L(l, "Следующие дни", "Coming up", "Алдағы күндер"), 0, k).frame(height: m.head, alignment: .bottom)
+                head(L(l, "Следующие дни", "Coming up", "Алдағы күндер", "Próximos días"), 0, k).frame(height: m.head, alignment: .bottom)
                 rows(data.later.prefix(lay.later), lay.row, k)
             }
             if lay.chipRows > 0 {
-                head(L(l, "Добавить на сегодня", "Add for today", "Бүгінге қосу"), 0, k).frame(height: m.head, alignment: .bottom)
+                head(L(l, "Добавить на сегодня", "Add for today", "Бүгінге қосу", "Agregar para hoy"), 0, k).frame(height: m.head, alignment: .bottom)
                 QuickGrid(titles: data.quick, uids: entry.uids, cols: lay.chipCols, rows: lay.chipRows, height: lay.chip * Double(lay.chipRows), gap: 5, font: 13 * k, tomorrow: false)
             }
             if lay.calm {
@@ -235,14 +235,14 @@ struct TodayHome: View {
     private func doneTitle(_ ui: SmUi) -> String {
         if size == .medium, !ui.tomorrow {
             // места мало: галочка слева уже говорит, что готово
-            return ui.what == "move_overdue" ? L(l, "Перенесено: \(ui.text)", "Moved: \(ui.text)", "Ауыстырылды: \(ui.text)") : ui.text
+            return ui.what == "move_overdue" ? L(l, "Перенесено: \(ui.text)", "Moved: \(ui.text)", "Ауыстырылды: \(ui.text)", "Movida: \(ui.text)") : ui.text
         }
         if ui.what == "move_overdue" {
-            return L(l, "Перенесено на сегодня: \(ui.text)", "Moved to today: \(ui.text)", "Бүгінге ауыстырылды: \(ui.text)")
+            return L(l, "Перенесено на сегодня: \(ui.text)", "Moved to today: \(ui.text)", "Бүгінге ауыстырылды: \(ui.text)", "Movida a hoy: \(ui.text)")
         }
         return ui.tomorrow
-            ? L(l, "На завтра: \(ui.text)", "Tomorrow: \(ui.text)", "Ертеңге: \(ui.text)")
-            : L(l, "Добавлено: \(ui.text)", "Added: \(ui.text)", "Қосылды: \(ui.text)")
+            ? L(l, "На завтра: \(ui.text)", "Tomorrow: \(ui.text)", "Ертеңге: \(ui.text)", "Para mañana: \(ui.text)")
+            : L(l, "Добавлено: \(ui.text)", "Added: \(ui.text)", "Қосылды: \(ui.text)", "Agregada: \(ui.text)")
     }
 
     private func head(_ title: String, _ n: Int, _ k: Double) -> some View {
@@ -256,7 +256,7 @@ struct TodayHome: View {
 
     private func overdueHead(_ data: TodayData, _ k: Double) -> some View {
         HStack(spacing: 6) {
-            Text(L(l, "Просрочено", "Overdue", "Мерзімі өткен") + " · \(data.overdueTotal)")
+            Text(L(l, "Просрочено", "Overdue", "Мерзімі өткен", "Vencidas") + " · \(data.overdueTotal)")
                 .font(.system(size: headFont * k, weight: .semibold))
                 .foregroundStyle(Color.red)
                 .lineLimit(1)
@@ -264,7 +264,7 @@ struct TodayHome: View {
             Spacer(minLength: 0)
             if size == .large, let uid = entry.uids.last {
                 Button(intent: MoveOverdueIntent(uid: uid, day: day)) {
-                    Text(L(l, "На сегодня", "Move to today", "Бүгінге"))
+                    Text(L(l, "На сегодня", "Move to today", "Бүгінге", "Para hoy"))
                         .font(.system(size: 12 * k, weight: .semibold))
                         .lineLimit(1)
                         .padding(.horizontal, 10)
@@ -292,15 +292,15 @@ struct TodayHome: View {
         let title: Double = big ? 16 : 13
         let small: Double = big ? 13 : 11
         let sub = !hasData
-            ? L(l, "Откройте SuperMind, чтобы виджет показал ваш день", "Open SuperMind to see your day here", "Виджет күніңізді көрсетуі үшін SuperMind-ты ашыңыз")
-            : size == .small ? "" : L(l, "Нажмите +, чтобы добавить задачу", "Tap + to add a task", "Тапсырма қосу үшін + түймесін басыңыз")
+            ? L(l, "Откройте SuperMind, чтобы виджет показал ваш день", "Open SuperMind to see your day here", "Виджет күніңізді көрсетуі үшін SuperMind-ты ашыңыз", "Abre SuperMind para ver tu día aquí")
+            : size == .small ? "" : L(l, "Нажмите +, чтобы добавить задачу", "Tap + to add a task", "Тапсырма қосу үшін + түймесін басыңыз", "Toca + para agregar una tarea")
         return VStack(spacing: big ? 6 : 3) {
             Image(systemName: hasData ? "checkmark.circle.fill" : "sparkles")
                 .font(.system(size: icon * k))
                 .foregroundStyle(hasData ? Color.green : Color.accentColor)
                 .widgetAccentable()
             if hasData {
-                Text(L(l, "На сегодня всё", "All clear today", "Бүгінге тапсырма жоқ"))
+                Text(L(l, "На сегодня всё", "All clear today", "Бүгінге тапсырма жоқ", "Todo listo por hoy"))
                     .font(.system(size: title * k, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             }
             if !sub.isEmpty, alone || big {
@@ -316,7 +316,7 @@ struct TodayHome: View {
     private func calm(_ k: Double) -> some View {
         VStack(spacing: 6) {
             Image(systemName: "sun.max.fill").font(.system(size: size == .large ? 26 : 18)).foregroundStyle(Color.orange).widgetAccentable()
-            Text(L(l, "Больше дел на сегодня нет", "Nothing else today", "Бүгінге басқа тапсырма жоқ"))
+            Text(L(l, "Больше дел на сегодня нет", "Nothing else today", "Бүгінге басқа тапсырма жоқ", "No hay más tareas para hoy"))
                 .font(.system(size: (headFont - 1) * k)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).lineLimit(size == .small ? 2 : 1).minimumScaleFactor(0.7)
         }
@@ -366,7 +366,7 @@ func tasksCount(_ n: Int, _ l: WidgetLang) -> String {
         if b == 1 { ru = "задача" }
         if b > 1, b < 5 { ru = "задачи" }
     }
-    return L(l, "\(n) \(ru)", n == 1 ? "1 task" : "\(n) tasks", "\(n) тапсырма")
+    return L(l, "\(n) \(ru)", n == 1 ? "1 task" : "\(n) tasks", "\(n) тапсырма", "\(n) " + (n == 1 ? "tarea" : "tareas"))
 }
 
 struct TaskRow: View {
@@ -397,7 +397,7 @@ struct TaskRow: View {
                     .foregroundStyle(priorityColor(t.p))
                     .frame(width: zone, height: height, alignment: .leading)
                     .contentShape(Rectangle())
-                    .accessibilityLabel(L(l, "Выполнить", "Complete", "Орындау") + ": " + t.t)
+                    .accessibilityLabel(L(l, "Выполнить", "Complete", "Орындау", "Completar") + ": " + t.t)
             }
             .buttonStyle(.plain)
             Link(destination: link("open_task", ["id": t.id])) {
@@ -513,10 +513,10 @@ struct TodayPanel: View {
                 HStack(spacing: 6) {
                     grid(titles, g.size.height, 36, tomorrow)
                     VStack(spacing: 6) {
-                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…"), "quick_add")
-                        app("mic.fill", L(l, "Голосом", "By voice", "Дауыспен"), "voice")
+                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…", "Escribir…"), "quick_add")
+                        app("mic.fill", L(l, "Голосом", "By voice", "Дауыспен", "Por voz"), "voice")
                         Button(intent: TodayPanelIntent("close")) {
-                            Label(L(l, "Закрыть", "Close", "Жабу"), systemImage: "xmark")
+                            Label(L(l, "Закрыть", "Close", "Жабу", "Cerrar"), systemImage: "xmark")
                                 .font(.system(size: 12, weight: .semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -531,23 +531,23 @@ struct TodayPanel: View {
             } else {
                 VStack(spacing: 8) {
                     HStack {
-                        Text(L(l, "Новая задача", "New task", "Жаңа тапсырма"))
+                        Text(L(l, "Новая задача", "New task", "Жаңа тапсырма", "Nueva tarea"))
                             .font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 4)
                         Button(intent: TodayPanelIntent("close")) { CloseLabel(l: l, size: 34) }.buttonStyle(.plain)
                     }
                     .frame(height: 34)
                     HStack(spacing: 6) {
-                        choice("today", L(l, "Сегодня", "Today", "Бүгін"), on: !tomorrow)
-                        choice("tomorrow", L(l, "Завтра", "Tomorrow", "Ертең"), on: tomorrow)
+                        choice("today", L(l, "Сегодня", "Today", "Бүгін", "Hoy"), on: !tomorrow)
+                        choice("tomorrow", L(l, "Завтра", "Tomorrow", "Ертең", "Mañana"), on: tomorrow)
                     }
                     .frame(height: 36)
                     grid(titles, rest, 36, tomorrow)
                         .frame(height: rest, alignment: .top)
                     HStack(spacing: 6) {
-                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…"), "quick_add",
+                        app("square.and.pencil", L(l, "Написать…", "Type…", "Мәтінмен…", "Escribir…"), "quick_add",
                             tomorrow ? ["date": SmDates.ymd(SmDates.plus(1, entry.date))] : [:])
-                        app("mic.fill", L(l, "Голосом", "By voice", "Дауыспен"), "voice")
+                        app("mic.fill", L(l, "Голосом", "By voice", "Дауыспен", "Por voz"), "voice")
                     }
                     .frame(height: 46)
                 }
@@ -560,7 +560,7 @@ struct TodayPanel: View {
         let gap = 6.0
         let uids = Array(entry.uids.dropLast())
         if titles.isEmpty {
-            Text(L(l, "Частые задачи уже добавлены", "Your frequent tasks are already added", "Жиі тапсырмалар қосылып қойған"))
+            Text(L(l, "Частые задачи уже добавлены", "Your frequent tasks are already added", "Жиі тапсырмалар қосылып қойған", "Tus tareas frecuentes ya están agregadas"))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -590,7 +590,7 @@ struct TodayPanel: View {
                 Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(L(l, "в приложении", "in the app", "қолданбада")).font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(L(l, "в приложении", "in the app", "қолданбада", "en la app")).font(.system(size: 9.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
             .padding(.horizontal, 6)

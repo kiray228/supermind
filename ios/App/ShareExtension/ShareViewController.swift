@@ -9,24 +9,28 @@ class ShareViewController: SLComposeServiceViewController {
     static let group = "group.app.twomind.mindmap"
     static let pendingKey = "widget-pending"
 
-    /// Язык приложения ('ru' | 'en' | 'kk') — из данных виджетов; до первого запуска — по языкам системы
+    /// Язык приложения ('ru' | 'en' | 'kk' | 'es') — из данных виджетов; до первого запуска — по языкам системы
     private var lang: String {
         if let l = UserDefaults(suiteName: Self.group)?.string(forKey: "widget-json").flatMap({ raw -> String? in
             guard let o = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] else { return nil }
             return o["lang"] as? String
         }) { return l }
         let ruLike: Set<String> = ["ru", "uk", "be", "uz", "ky", "tg", "hy", "az", "ka", "tk", "mn"]
+        var sawEn = false
         for code in Locale.preferredLanguages.map({ String($0.prefix(2)).lowercased() }) {
             if code == "kk" { return "kk" }
             if ruLike.contains(code) { return "ru" }
+            if code == "es" && !sawEn { return "es" }
+            if code == "en" { sawEn = true }
         }
         return "en"
     }
 
-    private func L(_ ru: String, _ en: String, _ kk: String) -> String {
+    private func L(_ ru: String, _ en: String, _ kk: String, _ es: String? = nil) -> String {
         switch lang {
         case "en": return en
         case "kk": return kk
+        case "es": return es ?? en
         default: return ru
         }
     }
@@ -34,8 +38,8 @@ class ShareViewController: SLComposeServiceViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "SuperMind"
-        placeholder = L("Комментарий (необязательно)", "Comment (optional)", "Түсініктеме (міндетті емес)")
-        navigationController?.navigationBar.topItem?.rightBarButtonItem?.title = L("Сохранить", "Save", "Сақтау")
+        placeholder = L("Комментарий (необязательно)", "Comment (optional)", "Түсініктеме (міндетті емес)", "Comentario (opcional)")
+        navigationController?.navigationBar.topItem?.rightBarButtonItem?.title = L("Сохранить", "Save", "Сақтау", "Guardar")
     }
 
     override func isContentValid() -> Bool { true }
@@ -76,7 +80,7 @@ class ShareViewController: SLComposeServiceViewController {
 
     override func configurationItems() -> [Any]! {
         let item = SLComposeSheetConfigurationItem()
-        item?.title = L("Куда сохранить — выберете в SuperMind", "Choose where to save when you open SuperMind", "Қайда сақтауды SuperMind-та таңдайсыз")
+        item?.title = L("Куда сохранить — выберете в SuperMind", "Choose where to save when you open SuperMind", "Қайда сақтауды SuperMind-та таңдайсыз", "Elige dónde guardarlo al abrir SuperMind")
         return item.map { [$0] } ?? []
     }
 

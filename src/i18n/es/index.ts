@@ -1,0 +1,34 @@
+// Испанский словарь целиком: грузится отдельным файлом и только при испанском интерфейсе
+import common from './common.ts';
+import views from './views.ts';
+import notes from './notes.ts';
+import finance from './finance.ts';
+import tasks from './tasks.ts';
+import editor from './editor.ts';
+import ui from './ui.ts';
+import focus from './focus.ts';
+import maps from './maps.ts';
+import daily from './daily.ts';
+import money from './money.ts';
+import motion from './motion.ts';
+import widgets from './widgets.ts';
+import kit from './kit.ts';
+import kitDate from './kit-date.ts';
+import kitCore from './kit-core.ts';
+import kitDock from './kit-dock.ts';
+import kitTime from './kit-time.ts';
+import w3Detail from './w3-detail.ts';
+import w3Quick from './w3-quick.ts';
+import w3Cal from './w3-cal.ts';
+import w3Rest from './w3-rest.ts';
+import w3Finance from './w3-finance.ts';
+import w3Hgf from './w3-hgf.ts';
+import w4Day from './w4-day.ts';
+import w4News from './w4-news.ts';
+import w4Money from './w4-money.ts';
+import w4Focus from './w4-focus.ts';
+import w4Journal from './w4-journal.ts';
+import w4Habits from './w4-habits.ts';
+
+const es: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits };
+export default es;

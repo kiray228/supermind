@@ -76,7 +76,7 @@ final class MapPreview {
         cv.scale(scale, scale);
 
         int rootColor = SmWidgets.parseColor(map.optString("rc"), 0xFF6366F1);
-        String rootText = map.optString("r", "en".equals(lang) ? "Map" : "Карта");
+        String rootText = map.optString("r", "en".equals(lang) ? "Map" : "es".equals(lang) ? "Mapa" : "Карта");
         List<Branch> all = new ArrayList<>();
         JSONArray b = map.optJSONArray("b");
         if (b != null) {
@@ -157,7 +157,7 @@ final class MapPreview {
 
         if (all.isEmpty()) {
             smallPaint.setColor(rootColor);
-            String hint = "en".equals(lang) ? "No branches yet" : "kk".equals(lang) ? "Әзірге тармақ жоқ" : "Пока без ветвей";
+            String hint = "en".equals(lang) ? "No branches yet" : "es".equals(lang) ? "Aún sin ramas" : "kk".equals(lang) ? "Әзірге тармақ жоқ" : "Пока без ветвей";
             cv.drawText(hint, cx - smallPaint.measureText(hint) / 2, cy + rootH / 2 + 16, smallPaint);
         }
         return bmp;

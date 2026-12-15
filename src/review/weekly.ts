@@ -3,7 +3,7 @@
  * настроение, деньги, опыт — и несколько простых наблюдений. Работает офлайн, без ИИ.
  */
 import type { Habit, PlannerData, WeekGoal } from '../types';
-import { isEn, isKk, isRu, t, tn } from '../i18n/index';
+import { DEC, isEn, isKk, isRu, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import type { TasksData } from '../tasks/model';
 import type { FinanceData } from '../finance/model';
@@ -43,7 +43,7 @@ export const WD_SHORT = isEn
 const WD_ACC = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу'];
 const monShort = (d: Date) => (!isRu ? fmtDate(d, { month: 'short' }) : MONTHS_SHORT[d.getMonth()]);
 /** «3,5» — по-английски «3.5» */
-const dec = (v: string | number) => (isEn ? String(v) : String(v).replace('.', ','));
+const dec = (v: string | number) => String(v).replace('.', DEC);
 
 /** «6–12 окт», «29 сен – 5 окт» */
 export function weekLabel(monday: string): string {

@@ -1,5 +1,5 @@
 /** Слова для страницы «Время» и полок: короткие подписи напоминаний и повтора, итог повтора в две строки */
-import { isEn, t, tn } from '../../../i18n/index';
+import { DEC, t, tn } from '../../../i18n/index';
 import { hm } from '../../../ui/kit/time/tape';
 import { durationLabel, occurrences, reminderLabel, repeatLabel, shortDate, type RepeatRule, type TaskItem } from '../../model';
 
@@ -56,7 +56,7 @@ export function remsShort(list: readonly number[], timed: boolean): string {
 
 /** Длительность для чипа: «15 мин», «1 ч», «1,5 ч» */
 export function durChip(min: number): string {
-  if (min % 60 === 30 && min > 60) return t('{h} ч', { h: `${Math.floor(min / 60)}${isEn ? '.' : ','}5` });
+  if (min % 60 === 30 && min > 60) return t('{h} ч', { h: `${Math.floor(min / 60)}${DEC}5` });
   return durationLabel(min);
 }
 
