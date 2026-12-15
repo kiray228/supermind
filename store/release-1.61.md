@@ -1,11 +1,11 @@
 # 1.61 — «Что нового» для магазинов
 
-App Store: поле «Что нового в этой версии» (ru, en-US и новые es-MX, es-ES). Google Play: «Примечания к выпуску» (`<ru-RU>`, `<en-US>`, `<kk>`, `<es-419>`, `<es-ES>`).
+App Store: поле «Что нового в этой версии» (ru, en-US и новые es-MX, es-ES). Google Play: «Примечания к выпуску» (`<ru-RU>`, `<en-US>`, `<kk>`, `<es-419>`, `<es-ES>`, `<es-US>`).
 В App Store не упоминать Android (правило 2.3.10); в Google Play — не упоминать iPhone.
 
 С этой версией:
 - App Store, ru: новое название «SuperMind: планер и карты» (см. память supermind-store-name; меняется только с новой версией).
-- Испанские страницы: App Store es-MX и es-ES, Google Play es-419 и es-ES — тексты из store/listing-es.md, скриншоты английские (store/screenshots-1.60/en).
+- Испанские страницы: App Store es-MX и es-ES, Google Play es-419, es-ES и es-US — тексты из store/listing-es.md, скриншоты английские (store/screenshots-1.60/en).
 - App Store: скриншоты 1.60 (store/screenshots-1.60/ru и en) — в 1.60 их не загрузили, потому что версия была на проверке.
 
 ## App Store — ru (≤4000)
@@ -68,7 +68,7 @@ App Store: поле «Что нового в этой версии» (ru, en-US 
 </kk>
 ```
 
-## Google Play — es-419 и es-ES (≤500)
+## Google Play — es-419, es-ES и es-US (≤500)
 ```
 <es-419>
 • SuperMind ahora está en español
@@ -84,4 +84,11 @@ App Store: поле «Что нового в этой версии» (ru, en-US 
 • Conectar Health Connect ya no se queda colgado
 • Editor de mapas: «⋯ → Exportar…» y «Niveles…» vuelven a abrir su menú
 </es-ES>
+<es-US>
+• SuperMind ahora está en español
+• La entrada rápida entiende «mañana a las 15:00», «el viernes» y «cada lunes»
+• Finanzas: pesos de México, Argentina, Colombia, Chile y otras monedas de América Latina
+• Conectar Health Connect ya no se queda colgado
+• Editor de mapas: «⋯ → Exportar…» y «Niveles…» vuelven a abrir su menú
+</es-US>
 ```
