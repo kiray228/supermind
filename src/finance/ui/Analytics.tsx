@@ -25,6 +25,7 @@ import {
   type FinanceData,
   type PeriodKind,
   type Range,
+  type TxType,
 } from '../model';
 import { runFinanceAi } from '../ai';
 import { IconTile } from '../../ui/icons';
@@ -39,7 +40,8 @@ export function Analytics({ data }: { data: FinanceData }) {
   const [kind, setKind] = useState<PeriodKind>('month');
   const [anchor, setAnchor] = useState(today);
   const [custom, setCustom] = useState<Range>({ from: monthStart(today), to: today });
-  const [donutKind, setDonutKind] = useState<CatKind>('expense');
+  // круг: расходы или доходы по категориям, либо «Оба» — доходы против расходов и итог со знаком
+  const [donutKind, setDonutKind] = useState<CatKind | 'both'>('expense');
   const [ai, setAi] = useState(false);
   const main = data.prefs.mainCurrency;
   const range = kind === 'custom' ? { from: custom.from <= custom.to ? custom.from : custom.to, to: custom.to >= custom.from ? custom.to : custom.from } : periodRange(kind, anchor);
@@ -51,8 +53,10 @@ export function Analytics({ data }: { data: FinanceData }) {
   const days = Math.max(1, daysBetweenYmd(range.from, lastDay) + 1);
   const savings = s.income > 0 ? Math.round(((s.income - s.expense) / s.income) * 100) : null;
 
-  const byCat = donutKind === 'expense' ? s.byCat : s.incByCat;
-  const total = donutKind === 'expense' ? s.expense : s.income;
+  const both = donutKind === 'both';
+  const net = s.income - s.expense;
+  const byCat = donutKind === 'income' ? s.incByCat : s.byCat;
+  const total = both ? s.income + s.expense : donutKind === 'expense' ? s.expense : s.income;
   const slices = [...byCat]
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1])
@@ -60,6 +64,12 @@ export function Analytics({ data }: { data: FinanceData }) {
       const c = id ? cats.get(id) : undefined;
       return { id, v, name: c?.name ?? t('Без категории'), emoji: c?.emoji ?? '❔', color: c?.color ?? '#94a3b8' };
     });
+  // «Оба»: два куска — доходы (зелёный) и расходы (цвет столбиков расходов)
+  const flows: { id: TxType; v: number; name: string; color: string }[] = [
+    { id: 'income', v: s.income, name: t('Доходы'), color: 'var(--ok)' },
+    { id: 'expense', v: s.expense, name: t('Расходы'), color: 'var(--accent)' },
+  ];
+  const empty = both ? total <= 0 : slices.length === 0;
 
   const heatMonth = kind === 'month' ? monthStart(anchor) : monthStart(range.to < today ? range.to : today);
 
@@ -116,13 +126,42 @@ export function Analytics({ data }: { data: FinanceData }) {
             <button className={donutKind === 'income' ? 'active' : ''} onClick={() => setDonutKind('income')}>
               {t('Доходы')}
             </button>
+            <button className={both ? 'active' : ''} onClick={() => setDonutKind('both')}>
+              {t('Оба')}
+            </button>
           </div>
         </div>
-        {slices.length === 0 ? (
-          <p className="small muted fn-m0">{donutKind === 'expense' ? t('За этот период расходов нет.') : t('За этот период доходов нет.')}</p>
+        {empty ? (
+          <p className="small muted fn-m0">
+            {both ? t('За этот период операций нет.') : donutKind === 'expense' ? t('За этот период расходов нет.') : t('За этот период доходов нет.')}
+          </p>
+        ) : both ? (
+          <div className="fn-donut-wrap">
+            <Donut
+              slices={flows.filter((x) => x.v > 0)}
+              total={total}
+              cur={main}
+              label={t('Доходы и расходы')}
+              center={
+                <>
+                  <span className="tiny faint">{t('Итого')}</span>
+                  <b className={net < 0 ? 'fn-neg' : net > 0 ? 'fn-pos' : undefined}>{fmtMoney(net, main, { sign: true, compact: true })}</b>
+                </>
+              }
+            />
+            <div className="fn-top-cats">
+              {flows.map((x) => (
+                <button key={x.id} className="fn-top-cat" onClick={() => showOps({ type: x.id, period: 'custom', from: range.from, to: range.to })}>
+                  <span className="fn-dot" style={{ background: x.color }} />
+                  <span className="grow ellipsis">{x.name}</span>
+                  <Money v={x.v} cur={main} className="small" />
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="fn-donut-wrap">
-            <Donut slices={slices} total={total} cur={main} />
+            <Donut slices={slices} total={total} cur={main} label={donutKind === 'expense' ? t('Расходы по категориям') : t('Доходы по категориям')} />
             <div className="fn-top-cats">
               {slices.slice(0, 8).map((x) => (
                 <button key={x.id || '-'} className="fn-top-cat" onClick={() => showOps({ type: donutKind, categoryId: x.id || '-', period: 'custom', from: range.from, to: range.to })}>
@@ -173,7 +212,20 @@ function Stat({ icon, label, value, tone }: { icon: ReactNode; label: string; va
 
 // ---------- Кольцевая диаграмма ----------
 
-function Donut({ slices, total, cur }: { slices: { id: string; v: number; color: string; name: string }[]; total: number; cur: string }) {
+function Donut({
+  slices,
+  total,
+  cur,
+  label,
+  center,
+}: {
+  slices: { id: string; v: number; color: string; name: string }[];
+  total: number;
+  cur: string;
+  label: string;
+  /** подпись в середине; по умолчанию — «Всего» и сумма */
+  center?: ReactNode;
+}) {
   const R = 70;
   const C = 2 * Math.PI * R;
   // мелкие категории — в «Остальное»
@@ -184,7 +236,7 @@ function Donut({ slices, total, cur }: { slices: { id: string; v: number; color:
   let off = 0;
   return (
     <div className="fn-donut">
-      <svg viewBox="0 0 180 180" role="img" aria-label={t('Расходы по категориям')}>
+      <svg viewBox="0 0 180 180" role="img" aria-label={label}>
         <circle cx="90" cy="90" r={R} className="fn-donut-bg" />
         {parts.map((p) => {
           const len = (p.v / total) * C;
@@ -208,8 +260,12 @@ function Donut({ slices, total, cur }: { slices: { id: string; v: number; color:
         })}
       </svg>
       <div className="fn-donut-center">
-        <span className="tiny faint">{t('Всего')}</span>
-        <b>{fmtMoney(total, cur, { compact: true })}</b>
+        {center ?? (
+          <>
+            <span className="tiny faint">{t('Всего')}</span>
+            <b>{fmtMoney(total, cur, { compact: true })}</b>
+          </>
+        )}
       </div>
     </div>
   );
