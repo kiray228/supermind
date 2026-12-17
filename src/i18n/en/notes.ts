@@ -30,6 +30,8 @@ const d: Record<string, string> = {
   'Задача': 'Task',
   'Цель': 'Goal',
   'Раздел': 'Section',
+  'Свернуть панель': 'Collapse panel',
+  'Развернуть панель': 'Expand panel',
   'Разделы': 'Sections',
   'Заметка не найдена': 'Note not found',
   'В заметке мало текста — запоминать пока нечего.': 'This note doesn’t have enough text to make flashcards from yet.',

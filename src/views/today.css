@@ -180,3 +180,26 @@
 .uls-sum.fits svg { color: var(--ok); }
 .uls-sheet .kt-chiprow { margin-top: 10px; }
 .ovs-text small.uls-meta { color: var(--ink-2); }
+
+/* карточка денег: доступно + сводка месяца */
+.td-fin { display: flex; flex-direction: column; gap: 8px; padding: 11px 14px 12px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); color: var(--text); text-align: left; cursor: pointer; }
+.td-fin-t { display: inline-flex; align-items: center; gap: 6px; color: #0b8f86; }
+.td-fin-acts { display: inline-flex; align-items: center; gap: 8px; }
+.td-fin-acts .td-money-add { padding: 6px 11px; font-size: 13px; }
+.td-fin-all { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 14px; font-weight: 500; min-height: 32px; }
+.td-fin-av { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.td-fin-av small, .td-fin-row small { font-size: 12px; color: var(--text-2); }
+.td-fin-av b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.td-fin-av b.td-fin-multi { font-size: 16px; line-height: 1.3; }
+.td-fin-bar { height: 5px; border-radius: 3px; background: var(--accent); overflow: hidden; }
+.td-fin-bar i { display: block; height: 100%; background: var(--ok); }
+.td-fin-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.td-fin-row span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.td-fin-row b { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-fin-exp { color: var(--accent); }
+.td-fin-foot { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); }
+.td-fin-foot .fn-neg { color: var(--danger); }
+
+/* привычки: пустое состояние */
+.td-habits-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.td-habits-empty p { margin: 0; font-size: 14px; color: var(--text-2); }

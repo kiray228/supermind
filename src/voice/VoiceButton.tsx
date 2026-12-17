@@ -11,7 +11,7 @@ import './button.css';
 
 export function VoiceNavButton() {
   return (
-    <button className="nav-item vc-nav" onClick={openVoice} title={t('Голосовая команда')}>
+    <button className="nav-item vc-nav" onClick={openVoice} title={t('Голосовая команда')} aria-label={t('Голосом')}>
       <span className="nav-ico">
         <Orb size={22} />
       </span>
