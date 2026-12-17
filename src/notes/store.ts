@@ -21,6 +21,7 @@ import {
   type NotesData,
   normalizeBody,
 } from './model';
+import { canNest, childFolders, parentOf } from './folderTree';
 
 const KEY = 'notes';
 export const noteBodyKey = (id: ID) => 'note:' + id;
@@ -477,18 +478,21 @@ export async function searchNotes(query: string, notes: NoteMeta[], alive: () =>
 
 // ---------- Папки ----------
 
-export function addFolder(name: string, emoji?: string, color?: string): Folder | null {
+export function addFolder(name: string, emoji?: string, color?: string, parentId?: ID): Folder | null {
   const d = useNotes.getState().data;
   if (!d) return null;
   const now = Date.now();
+  const parent = parentId ? d.folders.find((x) => x.id === parentId) : undefined;
   const f: Folder = {
     id: uid(),
     name: name.trim() || t('Папка'),
-    color: color ?? FOLDER_COLORS[d.folders.length % FOLDER_COLORS.length],
+    // вложенная папка — цвета родителя, если свой не выбран
+    color: color ?? parent?.color ?? FOLDER_COLORS[d.folders.length % FOLDER_COLORS.length],
     order: Math.max(0, ...d.folders.map((x) => x.order + 1)),
     createdAt: now,
     updatedAt: now,
     ...(emoji ? { emoji } : {}),
+    ...(parent ? { parentId: parent.id } : {}),
   };
   mutateNotes((x) => void x.folders.push(f));
   return f;
@@ -503,32 +507,58 @@ export function updateFolder(id: ID, patch: Partial<Pick<Folder, 'name' | 'emoji
   });
 }
 
-/** Удалить папку; её заметки остаются во «Всех заметках» */
+/** Переложить папку в другую (undefined — на верхний уровень). В себя и в свою вложенную нельзя — вернёт false */
+export function nestFolder(id: ID, parentId: ID | undefined): boolean {
+  const d = useNotes.getState().data;
+  if (!d || !d.folders.some((f) => f.id === id) || !canNest(d.folders, id, parentId)) return false;
+  mutateNotes((x) => {
+    const f = x.folders.find((y) => y.id === id);
+    if (!f) return;
+    if (parentId) f.parentId = parentId;
+    else delete f.parentId;
+    // в конец нового уровня
+    f.order = Math.max(0, ...x.folders.map((y) => y.order + 1));
+    f.updatedAt = Date.now();
+  });
+  return true;
+}
+
+/** Удалить папку: её заметки и вложенные папки переходят на уровень выше (в родительскую папку или во «Все заметки») */
 export function deleteFolder(id: ID) {
   mutateNotes((d) => {
     const now = Date.now();
+    const up = parentOf(d.folders, id);
+    for (const f of d.folders)
+      if (f.id !== id && f.parentId === id) {
+        if (up) f.parentId = up;
+        else delete f.parentId;
+        f.updatedAt = now;
+      }
     d.folders = d.folders.filter((f) => f.id !== id);
     (d.gone ??= {})[id] = now;
     for (const n of d.notes)
       if (n.folderId === id) {
-        delete n.folderId;
+        if (up) n.folderId = up;
+        else delete n.folderId;
         n.updatedAt = now;
       }
   });
 }
 
-/** Сдвинуть папку вверх (-1) или вниз (1) */
+/** Сдвинуть папку вверх (-1) или вниз (1) среди папок того же уровня */
 export function moveFolder(id: ID, dir: -1 | 1) {
   mutateNotes((d) => {
-    const list = [...d.folders].sort((a, b) => a.order - b.order);
+    const list = childFolders(d.folders, parentOf(d.folders, id));
     const i = list.findIndex((f) => f.id === id);
     const j = i + dir;
     if (i < 0 || j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
+    // порядок — по всем папкам уровня: соседние уровни не мешают (order сравнивается только среди своих)
+    const base = Math.min(...list.map((f) => f.order));
     const now = Date.now();
     list.forEach((f, k) => {
-      if (f.order !== k) {
-        f.order = k;
+      if (f.order !== base + k) {
+        f.order = base + k;
         f.updatedAt = now;
       }
     });

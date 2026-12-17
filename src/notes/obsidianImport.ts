@@ -12,6 +12,8 @@ export interface ImportedNote {
   title: string;
   /** папка: подпапки через « / » */
   folder?: string;
+  /** та же папка путём: каталоги от корня хранилища (папки внутри папок) */
+  dirs?: string[];
   blocks: Block[];
   createdAt?: number;
   updatedAt?: number;
@@ -255,7 +257,7 @@ export function parseVault(files: VaultInput[], imagePaths: string[] = []): Impo
     return {
       path: x.p,
       title: x.title,
-      ...(dir ? { folder: dir.split('/').join(' / ') } : {}),
+      ...(dir ? { folder: dir.split('/').join(' / '), dirs: dir.split('/').filter(Boolean) } : {}),
       blocks: obsidianToBlocks(x.body, { path: x.f.path, image, titleOf }),
       ...(x.front.created ? { createdAt: x.front.created } : {}),
       ...((x.front.updated ?? x.f.date) ? { updatedAt: x.front.updated ?? x.f.date } : {}),

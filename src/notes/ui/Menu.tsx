@@ -16,11 +16,11 @@ export function NtMenu({ anchor, onClose, children, keepFocus, className = '' }:
   );
 }
 
-/** active — текущий вариант (папка заметки, выбранная подсказка при вводе) */
-export function MenuItem({ icon, label, onClick, danger, active, hint }: { icon?: ReactNode; label: string; onClick: () => void; danger?: boolean; active?: boolean; hint?: string }) {
+/** active — текущий вариант (папка заметки, выбранная подсказка при вводе); indent — уровень вложенности (папки внутри папок) */
+export function MenuItem({ icon, label, onClick, danger, active, hint, indent = 0 }: { icon?: ReactNode; label: string; onClick: () => void; danger?: boolean; active?: boolean; hint?: string; indent?: number }) {
   return (
-    <Item icon={icon ?? null} onClick={onClick} danger={danger} hint={hint && <span className="nt-mi-hint">{hint}</span>} className={active ? 'is-current' : undefined}>
-      {label}
+    <Item icon={icon ?? null} onClick={onClick} danger={danger} hint={hint && <span className="nt-mi-hint">{hint}</span>} className={[active ? 'is-current' : '', indent ? 'nt-mi-indent' : ''].filter(Boolean).join(' ') || undefined}>
+      {indent ? <span style={{ paddingInlineStart: Math.min(indent, 6) * 14 }}>{label}</span> : label}
     </Item>
   );
 }

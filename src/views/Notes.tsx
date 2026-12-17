@@ -1,6 +1,6 @@
 import { LOCALE, t } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
@@ -14,11 +14,11 @@ import {
   flushNotes,
   moveFolder,
   moveNote,
+  nestFolder,
   openNote,
   purgeNote,
   restoreNote,
   searchNotes,
-  sortedFolders,
   togglePin,
   trashNote,
   useNotes,
@@ -26,14 +26,15 @@ import {
 import { NoteEditor } from '../notes/ui/NoteEditor';
 import { TemplatesLayer } from '../notes/ui/TemplatesSheet';
 import { isTemplateNote, listTemplates, openTemplates, templateFolderIds } from '../notes/templates';
-import { FolderDialog, NoteCard } from '../notes/ui/ListParts';
+import { FolderDialog, FolderPickItems, NoteCard } from '../notes/ui/ListParts';
+import { childFolders, folderPath, folderRows, parentOf, subtreeIds } from '../notes/folderTree';
 import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
 import './notes.css';
 import { IconTile } from '../ui/icons';
 
 type Sel = { k: 'all' } | { k: 'pinned' } | { k: 'trash' } | { k: 'folder'; id: ID };
-type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page'; anchor: MenuAnchor } | { kind: 'folder'; id: ID; anchor: MenuAnchor } | null;
+type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page'; anchor: MenuAnchor } | { kind: 'folder' | 'nest'; id: ID; anchor: MenuAnchor } | null;
 
 const TRASH_DAYS = 30;
 const SORTS: [NotesSort, string][] = [
@@ -101,6 +102,18 @@ export default function Notes() {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState<MenuState>(null);
   const [folderDlg, setFolderDlg] = useState<{ id?: ID } | null>(null);
+  // свёрнутые папки (их вложенные не видны в списке папок)
+  const [folds, setFoldsState] = useState<Set<ID>>(() => new Set(readLS<ID[]>('sm-notes-folds', [])));
+  const setFolds = (next: Set<ID>) => {
+    setFoldsState(next);
+    writeLS('sm-notes-folds', [...next]);
+  };
+  const toggleFold = (id: ID) => {
+    const next = new Set(folds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setFolds(next);
+  };
 
   useEffect(() => {
     void ensureNotes().then((d) => {
@@ -121,18 +134,28 @@ export default function Notes() {
     writeLS('sm-notes-sel', s);
     setDrawer(false);
     setQuery(null);
+    // открыли вложенную папку — её родители в списке раскрываются
+    const fs = useNotes.getState().data?.folders;
+    if (s.k === 'folder' && fs) {
+      const up = folderPath(fs, s.id).slice(0, -1).filter((f) => folds.has(f.id));
+      if (up.length) setFolds(new Set([...folds].filter((id) => !up.some((f) => f.id === id))));
+    }
   };
   /** Новая папка из листа «Папки»: имя вопросом, без второго листа поверх (цвет — по порядку, значок — потом в «Изменить») */
-  const askNewFolder = async () => {
-    const name = (await askText(t('Новая папка'), { placeholder: t('Например, Идеи'), okText: t('Создать') }))?.trim();
+  const askNewFolder = async (parentId?: ID) => {
+    const parent = parentId ? useNotes.getState().data?.folders.find((f) => f.id === parentId) : undefined;
+    const name = (await askText(parent ? t('Новая папка в «{name}»', { name: parent.name }) : t('Новая папка'), { placeholder: t('Например, Идеи'), okText: t('Создать') }))?.trim();
     if (!name) return;
-    const f = addFolder(name);
+    const f = addFolder(name, undefined, undefined, parent?.id);
     if (f) setSel({ k: 'folder', id: f.id });
   };
   const setSort = (s: NotesSort) => (setSortState(s), writeLS('sm-notes-sort', s));
   // папку удалили — назад ко всем заметкам
   useEffect(() => {
-    if (data && sel.k === 'folder' && !data.folders.some((f) => f.id === sel.id)) setSel({ k: 'all' });
+    if (data && sel.k === 'folder' && !data.folders.some((f) => f.id === sel.id)) {
+      setSelState({ k: 'all' });
+      writeLS('sm-notes-sel', { k: 'all' });
+    }
   }, [data, sel]);
 
   // поиск с задержкой (тела заметок читаются лениво)
@@ -198,8 +221,13 @@ export default function Notes() {
     );
   }
 
-  const folders = sortedFolders(data);
+  const rows = folderRows(data.folders, folds);
+  // есть ли вложенные папки вообще: нет — список папок как раньше, без места под стрелки
+  const tree = rows.some((r) => r.hasKids);
   const curFolder = sel.k === 'folder' ? data.folders.find((f) => f.id === sel.id) : undefined;
+  // открытая папка: путь к ней и её вложенные папки (плитками над заметками)
+  const curPath = curFolder ? folderPath(data.folders, curFolder.id) : [];
+  const subs = curFolder ? childFolders(data.folders, curFolder.id) : [];
   const isTrash = sel.k === 'trash' && !q;
   const title = q ? t('Поиск') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : curFolder ? (curFolder.emoji ? curFolder.emoji + ' ' : '') + curFolder.name : t('Заметки');
 
@@ -259,20 +287,30 @@ export default function Notes() {
           <Plus />
         </button>
       </div>
-      {folders.length === 0 && <div className="nt-nav-hint tiny faint">{t('Раскладывайте заметки по папкам: идеи, учёба, работа…')}</div>}
-      {folders.map((f) =>
-        navItem(
-          'f:' + f.id,
-          { k: 'folder', id: f.id },
-          f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />,
-          f.name,
-          counts['f:' + f.id] ?? 0,
-          f.color,
-          <button className="nt-nav-more" onClick={(e) => setMenu({ kind: 'folder', id: f.id, anchor: e.currentTarget })} aria-label={t('Действия с папкой')}>
-            <MoreHorizontal size={16} />
-          </button>,
-        ),
-      )}
+      {rows.length === 0 && <div className="nt-nav-hint tiny faint">{t('Раскладывайте заметки по папкам: идеи, учёба, работа…')}</div>}
+      {rows.map(({ folder: f, depth, hasKids }) => {
+        const on = !q && sel.k === 'folder' && sel.id === f.id;
+        const shut = folds.has(f.id);
+        return (
+          <div key={'f:' + f.id} className={`nt-nav-item nt-nav-folder${on ? ' active' : ''}`} style={{ '--nc': f.color, '--depth': depth } as CSSProperties}>
+            {!tree ? null : hasKids ? (
+              <button className={`nt-nav-fold${shut ? '' : ' open'}`} onClick={() => toggleFold(f.id)} aria-expanded={!shut} aria-label={shut ? t('Показать вложенные папки') : t('Скрыть вложенные папки')}>
+                <ChevronRight size={14} />
+              </button>
+            ) : (
+              <span className="nt-nav-fold" aria-hidden="true" />
+            )}
+            <button className="nt-nav-btn" onClick={() => setSel({ k: 'folder', id: f.id })}>
+              <span className="nt-nav-ico">{f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />}</span>
+              <span className="grow ellipsis">{f.name}</span>
+              {!!counts['f:' + f.id] && <span className="nt-nav-count">{counts['f:' + f.id]}</span>}
+            </button>
+            <button className="nt-nav-more" onClick={(e) => setMenu({ kind: 'folder', id: f.id, anchor: e.currentTarget })} aria-label={t('Действия с папкой')}>
+              <MoreHorizontal size={16} />
+            </button>
+          </div>
+        );
+      })}
       <div className="nt-nav-sep" />
       {navItem('trash', { k: 'trash' }, <Trash2 size={18} />, t('Корзина'), counts.trash, '#94a3b8')}
     </div>
@@ -291,6 +329,8 @@ export default function Notes() {
 
   const menuNote = menu && (menu.kind === 'note' || menu.kind === 'move') ? data.notes.find((n) => n.id === menu.id) : undefined;
   const menuFolder = menu?.kind === 'folder' ? data.folders.find((f) => f.id === menu.id) : undefined;
+  const menuSibs = menuFolder ? childFolders(data.folders, parentOf(data.folders, menuFolder.id)) : [];
+  const nestFolderItem = menu?.kind === 'nest' ? data.folders.find((f) => f.id === menu.id) : undefined;
 
   return (
     <div className="page nt-page">
@@ -326,6 +366,38 @@ export default function Notes() {
         <aside className="nt-nav">{nav}</aside>
         <div className={`nt-main${openId ? ' has-editor' : ''}`}>
           <div className="page-body nt-list">
+            {curFolder && !q && (curPath.length > 1 || subs.length > 0) && (
+              <div className="nt-subs">
+                {curPath.length > 1 && (
+                  <nav className="nt-crumbs small" aria-label={t('Путь к папке')}>
+                    {curPath.slice(0, -1).map((p) => (
+                      <span key={p.id} className="nt-crumb">
+                        <button onClick={() => setSel({ k: 'folder', id: p.id })}>{(p.emoji ? p.emoji + ' ' : '') + p.name}</button>
+                        <ChevronRight size={13} aria-hidden="true" />
+                      </span>
+                    ))}
+                    <span className="nt-crumb-cur">{curFolder.name}</span>
+                  </nav>
+                )}
+                {subs.length > 0 && (
+                  <div className="nt-subfolders">
+                    {subs.map((f) => (
+                      <button key={f.id} className="nt-subfolder" style={{ '--fc': f.color } as CSSProperties} onClick={() => setSel({ k: 'folder', id: f.id })}>
+                        <span className="nt-fdot" style={{ background: f.color }}>
+                          {f.emoji}
+                        </span>
+                        <span className="grow ellipsis">{f.name}</span>
+                        {!!counts['f:' + f.id] && <span className="nt-nav-count">{counts['f:' + f.id]}</span>}
+                      </button>
+                    ))}
+                    <button className="nt-subfolder nt-subfolder-add" onClick={() => void askNewFolder(curFolder.id)}>
+                      <FolderPlus size={16} />
+                      <span>{t('Папка')}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             {isTrash && list.length > 0 && <div className="nt-trash-hint small faint">{t('Заметки в корзине удаляются навсегда через {n} дней.', { n: TRASH_DAYS })}</div>}
             {list.length === 0 ? (
               <div className="empty">
@@ -408,6 +480,7 @@ export default function Notes() {
             label={t('Импорт из Obsidian')}
             onClick={() => void importObsidianFiles()}
           />
+          {curFolder && <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка внутри')} onClick={() => void askNewFolder(curFolder.id)} />}
           {curFolder && <MenuItem icon={<Pencil size={17} />} label={t('Изменить папку')} onClick={() => setFolderDlg({ id: curFolder.id })} />}
           {sel.k === 'trash' && counts.trash > 0 && (
             <MenuItem
@@ -425,8 +498,27 @@ export default function Notes() {
       {menu?.kind === 'folder' && menuFolder && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon={<Pencil size={17} />} label={t('Изменить')} onClick={() => setFolderDlg({ id: menuFolder.id })} />
-          {folders[0]?.id !== menuFolder.id && <MenuItem icon={<ArrowUp size={17} />} label={t('Выше')} onClick={() => moveFolder(menuFolder.id, -1)} />}
-          {folders[folders.length - 1]?.id !== menuFolder.id && <MenuItem icon={<ArrowDown size={17} />} label={t('Ниже')} onClick={() => moveFolder(menuFolder.id, 1)} />}
+          <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка внутри')} onClick={() => void askNewFolder(menuFolder.id)} />
+          <MenuItem icon={<FolderTree size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'nest', id: menuFolder.id, anchor: menu.anchor }), 0)} />
+          {menuSibs[0]?.id !== menuFolder.id && <MenuItem icon={<ArrowUp size={17} />} label={t('Выше')} onClick={() => moveFolder(menuFolder.id, -1)} />}
+          {menuSibs[menuSibs.length - 1]?.id !== menuFolder.id && <MenuItem icon={<ArrowDown size={17} />} label={t('Ниже')} onClick={() => moveFolder(menuFolder.id, 1)} />}
+        </NtMenu>
+      )}
+
+      {menu?.kind === 'nest' && nestFolderItem && (
+        <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuLabel>{t('Переместить «{name}» в…', { name: nestFolderItem.name })}</MenuLabel>
+          <FolderPickItems
+            folders={data.folders}
+            current={parentOf(data.folders, nestFolderItem.id)}
+            noneLabel={t('Верхний уровень')}
+            exclude={subtreeIds(data.folders, nestFolderItem.id)}
+            onPick={(to) => {
+              if (nestFolder(nestFolderItem.id, to)) {
+                if (to && folds.has(to)) toggleFold(to);
+              } else toast(t('Папку нельзя положить в саму себя'));
+            }}
+          />
         </NtMenu>
       )}
 
@@ -458,20 +550,7 @@ export default function Notes() {
       {menu?.kind === 'move' && menuNote && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuLabel>{t('Переместить в папку')}</MenuLabel>
-          <MenuItem icon={<FolderInput size={17} />} label={t('Без папки')} active={!menuNote.folderId} onClick={() => moveNote(menuNote.id, undefined)} />
-          {folders.map((f) => (
-            <MenuItem
-              key={f.id}
-              icon={
-                <span className="nt-fdot" style={{ background: f.color }}>
-                  {f.emoji}
-                </span>
-              }
-              label={f.name}
-              active={menuNote.folderId === f.id}
-              onClick={() => moveNote(menuNote.id, f.id)}
-            />
-          ))}
+          <FolderPickItems folders={data.folders} current={menuNote.folderId} onPick={(id) => moveNote(menuNote.id, id)} />
           <MenuSep />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка…')} onClick={() => setFolderDlg({})} />
         </NtMenu>

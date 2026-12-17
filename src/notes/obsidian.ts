@@ -11,8 +11,8 @@ import { type Block, type NoteBody, noteToMarkdown } from './model';
 export interface VaultNote {
   id: string;
   title: string;
-  /** название папки (подпапка в хранилище) */
-  folder?: string;
+  /** название папки (подпапка в хранилище); папки внутри папок — путём от верхней */
+  folder?: string | string[];
   body: NoteBody;
   createdAt: number;
   updatedAt: number;
@@ -80,7 +80,8 @@ export function buildVault(notes: VaultNote[], opts: VaultOpts = {}): VaultFile[
   const files: VaultFile[] = [];
   for (const n of notes) {
     const name = nameOf.get(n.id)!;
-    const dir = n.folder ? safeFilename(n.folder) + '/' : '';
+    const segs = (Array.isArray(n.folder) ? n.folder : n.folder ? [n.folder] : []).map(safeFilename).filter(Boolean);
+    const dir = segs.length ? segs.join('/') + '/' : '';
     // картинки — отдельными файлами в attachments, в тексте — ![[…]]
     let img = 0;
     const blocks: Block[] = n.body.blocks.map((b) => {

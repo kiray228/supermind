@@ -43,6 +43,32 @@
 .nt-nav-sec .icon-btn svg { width: 16px; height: 16px; }
 .nt-nav-hint { padding: 0 10px 4px; }
 .nt-nav-sep { height: 1px; background: var(--border); margin: 10px 8px; }
+/* папки внутри папок: отступ по глубине и стрелка «показать/скрыть вложенные» */
+.nt-nav-fold {
+  flex-shrink: 0; width: 20px; height: 30px; margin-inline-start: calc(var(--depth, 0) * 14px); margin-inline-end: -8px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: none; background: none; border-radius: 6px; color: var(--text-3);
+}
+button.nt-nav-fold svg { transition: transform .18s var(--ease-out); }
+button.nt-nav-fold.open svg { transform: rotate(90deg); }
+@media (hover: hover) { button.nt-nav-fold:hover { color: var(--text); background: var(--fill-4); } }
+.nt-drawer .nt-nav-fold { width: 32px; height: 44px; margin-inline-end: -10px; }
+/* открытая папка: путь к ней и вложенные папки плитками над заметками */
+.nt-subs { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.nt-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--text-3); }
+.nt-crumb { display: inline-flex; align-items: center; gap: 2px; }
+.nt-crumb button { border: none; background: none; padding: 4px 6px; border-radius: 8px; color: var(--accent); font: inherit; }
+@media (hover: hover) { .nt-crumb button:hover { background: var(--fill-4); } }
+.nt-crumb-cur { padding: 4px 6px; color: var(--text-2); font-weight: 600; }
+.nt-subfolders { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.nt-subfolder {
+  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; border-radius: 14px; text-align: left;
+  background: var(--surface); border: var(--hairline) solid var(--separator); color: var(--text); font: inherit; font-size: 14px; font-weight: 500;
+  box-shadow: inset 3px 0 0 var(--fc, var(--accent));
+}
+@media (hover: hover) { .nt-subfolder:hover { border-color: color-mix(in srgb, var(--fc, var(--accent)) 40%, var(--border)); } }
+.nt-subfolder:active { transform: scale(.98); }
+.nt-subfolder .nt-fdot:not(:empty) { background: none !important; width: 20px; font-size: 16px; }
+.nt-subfolder-add { box-shadow: none; border-style: dashed; color: var(--text-2); justify-content: center; }
 .nt-emoji-ic { font-size: 16px; line-height: 1; }
 .nt-fdot {
   display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 50%;

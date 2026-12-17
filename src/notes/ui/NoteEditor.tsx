@@ -35,12 +35,14 @@ import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
 import { addTask, ensureTasks, openTask } from '../../tasks/store';
 import { type Block, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isTextBlock, LIST_TYPES, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
-import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, sortedFolders, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
+import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
 import { cloneBlocks, convertBlock, detectShortcut, listNumbers, nextTypeAfter, wrapSelection } from './editorOps';
 import { BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
+import { FolderPickItems } from './ListParts';
+import { folderPath } from '../folderTree';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from './Menu';
 import { KIND_ICON } from './kindIcons';
 import { KIND_LABEL } from '../brainDocs';
@@ -1009,7 +1011,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <span className="nt-back-text">{hasNoteTrail() ? t('Назад') : t('Заметки')}</span>
         </button>
         <button className="nt-folder-chip" onClick={(e) => setMenu({ kind: 'folder', anchor: e.currentTarget })} style={folder ? ({ '--fc': folder.color } as CSSProperties) : undefined}>
-          {folder ? (folder.emoji ? folder.emoji + ' ' : '') + folder.name : t('Без папки')}
+          {folder ? (folder.emoji ? folder.emoji + ' ' : '') + (data ? folderPath(data.folders, folder.id).map((f) => f.name).join(' › ') : folder.name) : t('Без папки')}
           <ChevronDown size={14} />
         </button>
         <div className="grow" />
@@ -1204,10 +1206,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       {menu?.kind === 'folder' && data && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuLabel>{t('Папка')}</MenuLabel>
-          <MenuItem icon={<FolderInput size={17} />} label={t('Без папки')} active={!meta.folderId} onClick={() => moveNote(meta.id, undefined)} />
-          {sortedFolders(data).map((f) => (
-            <MenuItem key={f.id} icon={<span className="nt-fdot" style={{ background: f.color }}>{f.emoji}</span>} label={f.name} active={meta.folderId === f.id} onClick={() => moveNote(meta.id, f.id)} />
-          ))}
+          <FolderPickItems folders={data.folders} current={meta.folderId} onPick={(id) => moveNote(meta.id, id)} />
           <MenuSep />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка…')} onClick={() => void newFolderAndMove()} />
         </NtMenu>

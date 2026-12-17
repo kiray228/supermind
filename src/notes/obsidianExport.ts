@@ -7,12 +7,14 @@ import { keywordsOf, relatedTo } from './links';
 import { buildVault, type VaultNote } from './obsidian';
 import { ensureLinkIndex } from './related';
 import { ensureNotes, flushNotes, loadNoteBody } from './store';
+import { folderPath } from './folderTree';
 
 /** Сохранить архив хранилища Obsidian. Возвращает число заметок */
 export async function exportObsidianVault(onProgress?: (done: number, total: number) => void): Promise<number> {
   await flushNotes();
   const d = await ensureNotes();
-  const folders = new Map(d.folders.map((f) => [f.id, f.name]));
+  // папки внутри папок — вложенными каталогами хранилища
+  const folders = new Map(d.folders.map((f) => [f.id, folderPath(d.folders, f.id).map((x) => x.name)]));
   const alive = d.notes.filter((n) => !n.trashed);
   const ix = await ensureLinkIndex().catch(() => null);
   const ids = new Set(alive.map((n) => n.id));
