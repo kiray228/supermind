@@ -801,6 +801,8 @@ const d: Record<string, string> = {
   'Сегодня трат нет': "Hoy no hay gastos",
   'Больше всего: {cat}': "Más gastado: {cat}",
   '{amount} в день': "{amount} al día",
+  'Здесь будут ваши привычки — отмечайте их одним касанием': "Aquí estarán tus hábitos: márcalos con un toque",
+  'На сегодня привычек нет': "Hoy no hay hábitos",
   'Трат нет': "Sin gastos",
   '+ трата': "+ gasto",
   'Сейчас': "Ahora",

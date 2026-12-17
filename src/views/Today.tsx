@@ -104,12 +104,12 @@ export default function Today() {
             today={today}
             tasks={tasks}
             onEmpty={setDayEmpty}
-            starter={newcomer && !(card && stepsOpen) ? <Starter today={today} withHabit={noHabits} /> : undefined}
+            starter={newcomer && !(card && stepsOpen) ? <Starter today={today} /> : undefined}
           />
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
           {!newcomer && <WeekPlanCard planner={planner} today={today} />}
-          {habits.length > 0 && <HabitsRow habits={habits} planner={planner} today={today} />}
+          {planner && (habits.length > 0 ? <HabitsRow habits={habits} planner={planner} today={today} /> : <HabitsEmpty none={noHabits} />)}
           {!newcomer && <OnThisDayCard />}
           {fin && money?.used ? (
             <MoneyCard m={money} />
@@ -155,18 +155,13 @@ export default function Today() {
 }
 
 /** Пустой день новичка: с чего начать */
-function Starter({ today, withHabit }: { today: string; withHabit: boolean }) {
+function Starter({ today }: { today: string }) {
   return (
     <div className="td-start">
       <p>{t('На сегодня задач нет. С чего начнём?')}</p>
       <button className="btn btn-primary" onClick={() => openQuickAdd({ hintDate: today })}>
         <CheckCircle size={19} weight="bold" /> {t('Добавить задачу')}
       </button>
-      {withHabit && (
-        <button className="btn btn-tinted" onClick={() => void createThing('habit')}>
-          <Plant size={19} weight="bold" /> {t('Завести привычку')}
-        </button>
-      )}
       <button className="btn btn-tinted" onClick={openVoice}>
         <Microphone size={19} weight="bold" /> {t('Сказать голосом')}
       </button>
@@ -351,5 +346,28 @@ function MoneyCard({ m }: { m: TodayMoney }) {
         {m.topCategory && <span>{t('Больше всего: {cat}', { cat: `${m.topCategory.emoji} ${m.topCategory.name}` })}</span>}
       </div>
     </div>
+  );
+}
+
+/** Привычек нет совсем или на сегодня ни одной: подсказка и кнопка завести */
+function HabitsEmpty({ none }: { none: boolean }) {
+  const go = useApp((s) => s.go);
+  return (
+    <section className="td-card">
+      <div className="td-card-h">
+        <span>{t('Привычки')}</span>
+        {!none && (
+          <button className="td-link" onClick={() => go('habits')}>
+            {t('Все')}
+          </button>
+        )}
+      </div>
+      <div className="td-habits-empty">
+        <p>{none ? t('Здесь будут ваши привычки — отмечайте их одним касанием') : t('На сегодня привычек нет')}</p>
+        <button className="btn btn-tinted" onClick={() => void createThing('habit')}>
+          <Plant size={19} weight="bold" /> {t('Завести привычку')}
+        </button>
+      </div>
+    </section>
   );
 }

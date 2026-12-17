@@ -802,6 +802,8 @@ const d: Record<string, string> = {
   'Сегодня трат нет': 'No spending today',
   'Больше всего: {cat}': 'Top category: {cat}',
   '{amount} в день': '{amount} a day',
+  'Здесь будут ваши привычки — отмечайте их одним касанием': 'Your habits will live here — tick them off with one tap',
+  'На сегодня привычек нет': 'No habits for today',
   'Трат нет': 'No expenses',
   '+ трата': '+ expense',
   'Сейчас': 'Now',
