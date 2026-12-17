@@ -55,8 +55,11 @@ html:root .modal.sh-panel:is(.sh-tall, .sh-full) { height: min(100%, 820px); }
   overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 /* низ ещё не доехал до места (--sh-tail): содержимое продолжается до него, а высота окна та же — отступ снизу
-   уравновешен. Не через padding: окна разделов меняют его своим классом, и окно сжималось бы само по себе */
-.sh-panel[data-tail] > .sh-body::after { content: ''; display: block; height: var(--sh-tail, 0px); pointer-events: none; }
+   уравновешен. Не через padding: окна разделов меняют его своим классом, и окно сжималось бы само по себе.
+   И не отдельным блоком в конце: в окне, где содержимое — flex или grid с gap (голос, «Поделиться», ПИН, поддержка),
+   у блока свой зазор — окно вырастало на него, лист снова пересчитывал низ, хвост пропадал, окно сжималось, и так
+   по кругу: окно мелко тряслось без конца. Нижнее поле последнего элемента зазора не добавляет */
+.sh-panel[data-tail] > .sh-body > .sh-end { margin-bottom: var(--sh-tail, 0px); }
 .sh-panel:not(.has-foot) > .sh-body {
   --sh-end: 20px; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
 }

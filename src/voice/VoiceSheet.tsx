@@ -3,9 +3,10 @@
  * Всё сохраняется сразу: окно так и говорит «Сохранено», сохранённое можно отменить крестиком или открыть.
  * Конец фразы приложение ловит само по паузе — кнопки «закончить» нет, но сфера по нажатию тоже заканчивает.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CaretRight, ChatCircleText, Check, CheckCircle, CheckSquare, Microphone, NotePencil, Plant, SpeakerHigh, SpeakerSlash, Wallet, X } from '@phosphor-icons/react';
 import { canListen, listen, type Listening } from './listen';
+import { levelMeter } from './level';
 import { execute, interpret, type Done, type VoiceAction } from './run';
 import { haptic } from '../editor/touch';
 import { isIOS } from '../io/download';
@@ -32,7 +33,8 @@ const KIND_ICON = { add_task: CheckSquare, add_transaction: Wallet, add_habit: P
 const EXAMPLES = [t('Купить хлеб завтра в 9'), t('Каждый день выпивать 2 л воды'), t('Потратил 2000 на такси и 3500 на обед'), t('Выпил стакан воды'), t('Выполнил задачу купить хлеб'), t('Что у меня сегодня?'), t('Сколько я потратил за месяц?'), t('Новая привычка — читать 20 минут'), t('Запиши в дневник: сегодня пробежал 10 км')];
 
 function VoiceSheet() {
-  const [phase, setPhase] = useState<Phase>('idle');
+  // с микрофоном окно сразу открывается слушающим: без промежуточного вида, который тут же сменился бы другой высотой
+  const [phase, setPhase] = useState<Phase>(() => (canListen() ? 'listening' : 'idle'));
   const [heard, setHeard] = useState('');
   const [typed, setTyped] = useState('');
   const [cards, setCards] = useState<Card[]>([]);
@@ -50,9 +52,16 @@ function VoiceSheet() {
   const alive = useRef(true);
   const seq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  /** сфера в окне: громкость голоса — CSS-переменной, без перерисовки React */
-  const orbRef = useRef<HTMLButtonElement>(null);
-  const setLevel = (l: number) => orbRef.current?.style.setProperty('--lvl', l.toFixed(2));
+  /** сфера в окне: громкость голоса — масштабом одного её слоя, не чаще кадра и без перерисовки React (level.ts) */
+  const lvlRef = useRef<HTMLSpanElement>(null);
+  const [meter] = useState(() =>
+    levelMeter((s) => {
+      const el = lvlRef.current;
+      if (el) el.style.transform = s === 1 ? '' : `scale(${s})`;
+    }),
+  );
+  /** услышанное, пока слушаем и разбираем: место ровно под две строки, видны последние слова */
+  const liveRef = useRef<HTMLDivElement>(null);
   const voiceOk = canListen();
 
   /** byVoice — фраза сказана голосом: тогда и ответ проговариваем */
@@ -99,7 +108,7 @@ function VoiceSheet() {
     setPhase('listening');
     haptic();
     const r = await listen({
-      onLevel: (l) => mine() && setLevel(l),
+      onLevel: (l) => mine() && meter.set(l),
       onText: (s) => {
         if (!mine()) return;
         heardNow.current = s;
@@ -150,6 +159,9 @@ function VoiceSheet() {
 
   useEffect(() => {
     alive.current = true;
+    // сферы и фон под окном стоят, пока оно открыто (voice.css): кадр достаётся сфере в окне
+    const root = document.documentElement;
+    root.toggleAttribute('data-voice', true);
     if (voiceOk) void start();
     else setTimeout(() => inputRef.current?.focus(), 50);
     return () => {
@@ -157,6 +169,7 @@ function VoiceSheet() {
       listenSeq.current++;
       rec.current?.abort();
       rec.current = null;
+      root.removeAttribute('data-voice');
       void stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,6 +193,23 @@ function VoiceSheet() {
   };
 
   const listening = phase === 'listening';
+  /**
+   * Пока слушаем и разбираем, высота окна не меняется: лист на каждую смену высоты переезжает пружиной,
+   * и с каждым новым словом (строка, пропавшие примеры) экран «трясло». Под услышанное — место на две строки,
+   * примеры гаснут, но место держат; окно меняется один раз — когда готов результат.
+   */
+  const holding = listening || phase === 'thinking';
+  const quietExamples = (listening && !!heard) || phase === 'thinking';
+
+  useEffect(() => {
+    if (!listening) meter.reset();
+  }, [listening, meter]);
+
+  // длинная фраза уходит вверх: видны последние слова
+  useLayoutEffect(() => {
+    const el = liveRef.current;
+    if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
+  }, [heard, holding]);
   const status =
     phase === 'listening'
       ? heard
@@ -272,22 +302,29 @@ function VoiceSheet() {
         <div className="vc-top">
           {voiceOk && (
             <button
-              ref={orbRef}
               className={`vc-orb${listening ? ' on' : ''}${phase === 'thinking' ? ' busy' : ''}`}
               onClick={() => (listening ? stop() : phase !== 'thinking' && void start())}
               aria-label={listening ? t('Закончить') : t('Сказать команду')}
             >
               <span className="vc-ring" />
               <span className="vc-ring r2" />
-              <Orb size={92} state={listening ? 'listening' : phase === 'thinking' ? 'thinking' : speaking ? 'speaking' : 'idle'} />
+              <span ref={lvlRef} className="vc-lvl">
+                <Orb size={92} state={listening ? 'listening' : phase === 'thinking' ? 'thinking' : speaking ? 'speaking' : 'idle'} />
+              </span>
             </button>
           )}
           <div className={`vc-status${phase === 'unknown' || (phase === 'done' && outcome === 'failed') ? ' warn' : ''}${phase === 'done' && outcome === 'saved' ? ' ok' : ''}`}>
             {phase === 'done' && outcome === 'saved' && <CheckCircle size={22} weight="fill" />}
             {status}
           </div>
-          {heard ? <div className={`vc-heard${listening ? ' live' : ''}`}>«{heard}»</div> : null}
-          {listening && <div className="vc-hint">{t('Закончу сам, когда вы замолчите')}</div>}
+          {holding ? (
+            <div ref={liveRef} className="vc-live">
+              {heard && <div className={`vc-heard${listening ? ' live' : ''}`}>«{heard}»</div>}
+            </div>
+          ) : heard ? (
+            <div className="vc-heard">«{heard}»</div>
+          ) : null}
+          {holding && <div className={`vc-hint${listening ? '' : ' gone'}`}>{t('Закончу сам, когда вы замолчите')}</div>}
           {phase === 'done' && outcome === 'saved' && <div className="vc-hint">{t('Подтверждать не нужно — всё уже сохранено. Передумали — нажмите ✕.')}</div>}
           {error && <div className="vc-error">{error}</div>}
         </div>
@@ -319,8 +356,8 @@ function VoiceSheet() {
           </div>
         )}
 
-        {(phase === 'idle' || phase === 'unknown' || (listening && !heard)) && !cards.length && (
-          <div className="vc-examples">
+        {phase !== 'done' && !cards.length && (
+          <div className={`vc-examples${quietExamples ? ' quiet' : ''}`} inert={quietExamples}>
             <div className="vc-ex-title">{t('Например')}</div>
             {EXAMPLES.map((x) => (
               <button key={x} className="vc-ex" onClick={() => (setTyped(x), inputRef.current?.focus())}>
