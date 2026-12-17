@@ -338,7 +338,9 @@ function MoneyCard({ m }: { m: TodayMoney }) {
       <div className="td-fin-foot">
         {m.budget && (
           <span className={m.budget.left < 0 ? 'fn-neg' : undefined}>
-            {t('Бюджет')}: {t('Осталось {amount}', { amount: fmtMoney(m.budget.left, main, { compact: true }) })}
+            {m.budget.left < 0
+              ? t('Бюджет на месяц превышен на {amount}', { amount: fmtMoney(-m.budget.left, main, { compact: true }) })
+              : t('Бюджет: осталось {amount}', { amount: fmtMoney(m.budget.left, main, { compact: true }) })}
             {m.budget.perDay !== null && m.budget.left > 0 && ` · ${t('{amount} в день', { amount: fmtMoney(m.budget.perDay, main, { compact: true }) })}`}
           </span>
         )}

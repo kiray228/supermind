@@ -69,6 +69,13 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 .nt-subfolder:active { transform: scale(.98); }
 .nt-subfolder .nt-fdot:not(:empty) { background: none !important; width: 20px; font-size: 16px; }
 .nt-subfolder-add { box-shadow: none; border-style: dashed; color: var(--text-2); justify-content: center; }
+/* меню «в какую папку»: вложенные — с отступом */
+.mn-item.nt-mi-d1 .mn-ic { margin-inline-start: 16px; }
+.mn-item.nt-mi-d2 .mn-ic { margin-inline-start: 32px; }
+.mn-item.nt-mi-d3 .mn-ic { margin-inline-start: 48px; }
+.mn-item.nt-mi-d4 .mn-ic { margin-inline-start: 64px; }
+.mn-item.nt-mi-d5 .mn-ic { margin-inline-start: 80px; }
+.mn-item.nt-mi-d6 .mn-ic { margin-inline-start: 96px; }
 .nt-emoji-ic { font-size: 16px; line-height: 1; }
 .nt-fdot {
   display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 50%;

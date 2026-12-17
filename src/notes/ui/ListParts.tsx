@@ -231,11 +231,7 @@ export function FolderPickItems({ folders, current, onPick, noneLabel = t('Бе�
           <MenuItem
             key={f.id}
             indent={depth}
-            icon={
-              <span className="nt-fdot" style={{ background: f.color }}>
-                {f.emoji}
-              </span>
-            }
+            icon={f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />}
             label={f.name}
             active={current === f.id}
             onClick={() => onPick(f.id)}

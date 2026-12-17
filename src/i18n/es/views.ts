@@ -797,6 +797,8 @@ const d: Record<string, string> = {
   'Звания': "Rangos",
   'Деньги · сегодня': "Dinero · hoy",
   'Доступно': "Disponible",
+  'Бюджет: осталось {amount}': 'Presupuesto: quedan {amount}',
+  'Бюджет на месяц превышен на {amount}': 'El presupuesto del mes se superó en {amount}',
   'Сегодня потрачено {amount}': "Gastado hoy: {amount}",
   'Сегодня трат нет': "Hoy no hay gastos",
   'Больше всего: {cat}': "Más gastado: {cat}",
