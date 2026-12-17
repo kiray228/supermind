@@ -69,7 +69,7 @@ export function SyncNavButton() {
   const { kind, count, syncing } = useSyncAlert();
   if (!kind) return null;
   return (
-    <button className={`nav-item nav-desk nav-sync ${kind}`} onClick={openSyncSettings} title={hint(kind, count)}>
+    <button className={`nav-item nav-desk nav-sync ${kind}`} onClick={openSyncSettings} title={hint(kind, count)} aria-label={label(kind)}>
       <span className="nav-ico">
         <Ico kind={kind} syncing={syncing} size={22} />
       </span>
