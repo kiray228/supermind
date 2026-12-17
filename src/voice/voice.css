@@ -14,7 +14,9 @@
   transition: transform .25s var(--ease-spring);
 }
 .vc-orb:active { transform: scale(.92); }
-.vc-orb .orb { position: relative; z-index: 1; }
+/* слой громкости: масштаб пишет level.ts, двигает композитор — на время записи свой слой, окно не перерисовывается */
+.vc-lvl { position: relative; z-index: 1; display: block; border-radius: 50%; transition: transform var(--dur-1) ease-out; }
+.vc-orb.on .vc-lvl { will-change: transform; }
 .vc-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--orb-a); opacity: 0; pointer-events: none; }
 .vc-orb.on .vc-ring { animation: vc-ring 1.6s cubic-bezier(.2, .6, .3, 1) infinite; }
 .vc-orb.on .vc-ring.r2 { animation-delay: .8s; }
@@ -26,9 +28,14 @@
 .vc-status { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
 .vc-status.ok { color: var(--ios-green, #34c759); font-size: 19px; }
 .vc-hint { font-size: 13px; line-height: 1.35; color: var(--text-2); max-width: 300px; }
+/* подсказка «закончу сам» уже не нужна, но пока разбираем команду, держит своё место */
+.vc-hint.gone { visibility: hidden; }
 .vc-status.warn { color: var(--ios-orange, #ff9500); }
 .vc-heard { font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
 .vc-heard.live { color: var(--text-2); }
+/* пока слушаем и разбираем — место ровно на две строки (em: и при крупном шрифте системы): окно не растёт
+   с каждым словом, длинная фраза уходит вверх (VoiceSheet прокручивает к последним словам) */
+.vc-live { align-self: stretch; font-size: 20px; line-height: 1.3; height: 2.6em; overflow: hidden; }
 .vc-error { font-size: 14px; color: var(--ios-red); }
 
 /* результаты */
@@ -62,8 +69,9 @@
 }
 .vc-caret { color: var(--text-3, var(--text-2)); flex-shrink: 0; margin-right: 4px; }
 
-/* подсказки */
-.vc-examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* подсказки; пока говорят — гаснут, но место держат */
+.vc-examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; transition: opacity var(--dur-2) ease-out; }
+.vc-examples.quiet { opacity: .3; }
 .vc-ex-title { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--text-2); }
 .vc-ex {
   min-height: 44px; border: 0; border-radius: 12px; padding: 8px 14px; background: var(--fill-4, var(--surface-2)); color: var(--text);
@@ -94,6 +102,7 @@
   .vc-orb.on .vc-ring { animation: none; opacity: .6; transform: scale(1.1); }
 }
 
-/* громкость голоса (Android): сфера пульсирует в такт речи */
-.vc-orb .orb { transition: transform var(--dur-1) ease-out; }
-.vc-orb.on .orb { transform: scale(calc(1 + var(--lvl, 0) * .14)); }
+/* окно открыто (data-voice): сферы под ним (панель вкладок, быстрый ввод) и фон «Сияние» стоят — за затемнением
+   их почти не видно, а их размытые слои телефон считал бы каждый кадр вместе со сферой в окне */
+:root[data-voice] .orb > span, :root[data-voice][data-backdrop='aurora'] body::before { animation-play-state: paused; }
+:root[data-voice] .vc-sheet .orb > span { animation-play-state: running; }
