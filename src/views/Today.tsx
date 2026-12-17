@@ -19,6 +19,7 @@ import { habitsForDay, type BriefHabit } from '../assistant/briefing';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
 import { ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney, summarize } from '../finance/model';
+import { todayMoney, type TodayMoney } from '../finance/todayMoney';
 import { openTxSheet } from '../finance/ui/state';
 import { openSearch } from '../search/state';
 import { t } from '../i18n/index';
@@ -78,6 +79,7 @@ export default function Today() {
   const allDay = useMemo(() => todays.filter((t) => !t.time).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.order - b.order), [todays]);
   const now = useMemo(() => pickNow(timed, allDay, overdue), [timed, allDay, overdue]);
   const habits = useMemo(() => habitsForDay(planner, today), [planner, today]);
+  const money = useMemo(() => (fin ? todayMoney(fin, today) : null), [fin, today]);
   const spent = useMemo(() => (fin ? summarize(fin, { from: today, to: today }).expense : 0), [fin, today]);
   // новичку в пустой день — кнопки; карточка «Первые шаги» тогда свёрнута, чтобы не повторять их
   const { newcomer, card } = useFirstSteps();
@@ -109,34 +111,38 @@ export default function Today() {
           {!newcomer && <WeekPlanCard planner={planner} today={today} />}
           {habits.length > 0 && <HabitsRow habits={habits} planner={planner} today={today} />}
           {!newcomer && <OnThisDayCard />}
-          <button className="td-money" onClick={() => go('finance')}>
-            <span className="td-money-ico">
-              <Wallet size={20} weight="fill" />
-            </span>
-            <span className="td-money-x">
-              <small>{t('Деньги · сегодня')}</small>
-              <b>{fin ? (spent ? '−' + fmtMoney(spent, fin.prefs.mainCurrency) : t('Трат нет')) : '…'}</b>
-            </span>
-            <span
-              className="td-money-add"
-              role="button"
-              tabIndex={0}
-              onClick={(e) => {
-                e.stopPropagation();
-                openTxSheet({ preset: { type: 'expense' } });
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
+          {fin && money?.used ? (
+            <MoneyCard m={money} />
+          ) : (
+            <button className="td-money" onClick={() => go('finance')}>
+              <span className="td-money-ico">
+                <Wallet size={20} weight="fill" />
+              </span>
+              <span className="td-money-x">
+                <small>{t('Деньги · сегодня')}</small>
+                <b>{fin ? (spent ? '−' + fmtMoney(spent, fin.prefs.mainCurrency) : t('Трат нет')) : '…'}</b>
+              </span>
+              <span
+                className="td-money-add"
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
                   e.stopPropagation();
                   openTxSheet({ preset: { type: 'expense' } });
-                }
-              }}
-            >
-              {t('+ трата')}
-            </span>
-            <CaretRight size={16} weight="bold" className="td-chev" />
-          </button>
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openTxSheet({ preset: { type: 'expense' } });
+                  }
+                }}
+              >
+                {t('+ трата')}
+              </span>
+              <CaretRight size={16} weight="bold" className="td-chev" />
+            </button>
+          )}
         </div>
       </div>
       {fin && (
@@ -253,5 +259,97 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
         })}
       </div>
     </section>
+  );
+}
+
+const openExpense = () => openTxSheet({ preset: { type: 'expense' } });
+
+/** Карточка денег: доступно на счетах, сводка месяца, бюджет; вся карточка открывает «Финансы» */
+function MoneyCard({ m }: { m: TodayMoney }) {
+  const go = useApp((s) => s.go);
+  const { main } = m;
+  const bar = m.income + m.expense;
+  const inShare = bar > 0 ? Math.max(4, Math.min(96, (m.income / bar) * 100)) : 50;
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const act = (fn: () => void) => ({
+    onClick: (e: React.MouseEvent) => {
+      stop(e);
+      fn();
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        stop(e);
+        fn();
+      }
+    },
+  });
+  return (
+    <div
+      className="td-card td-fin"
+      role="button"
+      tabIndex={0}
+      onClick={() => go('finance')}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          go('finance');
+        }
+      }}
+    >
+      <div className="td-card-h">
+        <span className="td-fin-t">
+          <Wallet size={16} weight="fill" /> {t('Деньги')}
+        </span>
+        <span className="td-fin-acts">
+          <span className="td-money-add" role="button" tabIndex={0} {...act(openExpense)}>
+            {t('+ трата')}
+          </span>
+          <span className="td-fin-all" role="button" tabIndex={0} {...act(() => go('finance'))}>
+            {t('Все')}
+            <CaretRight size={13} weight="bold" />
+          </span>
+        </span>
+      </div>
+      <div className="td-fin-av">
+        <small>{t('Доступно')}</small>
+        {'total' in m.available ? (
+          <b className={m.available.total < 0 ? 'fn-neg' : undefined}>{fmtMoney(m.available.total, m.available.cur, { compact: true })}</b>
+        ) : (
+          <b className="td-fin-multi">
+            {Object.entries(m.available.totals)
+              .map(([cur, v]) => fmtMoney(v, cur, { compact: true }))
+              .join(' · ')}
+          </b>
+        )}
+      </div>
+      <div className="td-fin-bar" aria-hidden="true">
+        <i style={{ width: inShare + '%' }} />
+      </div>
+      <div className="td-fin-row">
+        <span>
+          <small>{t('Доходы')}</small>
+          <b className="fn-pos">{fmtMoney(m.income, main, { compact: true })}</b>
+        </span>
+        <span>
+          <small>{t('Расходы')}</small>
+          <b className="td-fin-exp">{fmtMoney(m.expense, main, { compact: true })}</b>
+        </span>
+        <span>
+          <small>{t('Итого')}</small>
+          <b className={m.net < 0 ? 'fn-neg' : 'fn-pos'}>{fmtMoney(m.net, main, { sign: true, compact: true })}</b>
+        </span>
+      </div>
+      <div className="td-fin-foot">
+        {m.budget && (
+          <span className={m.budget.left < 0 ? 'fn-neg' : undefined}>
+            {t('Бюджет')}: {t('Осталось {amount}', { amount: fmtMoney(m.budget.left, main, { compact: true }) })}
+            {m.budget.perDay !== null && m.budget.left > 0 && ` · ${t('{amount} в день', { amount: fmtMoney(m.budget.perDay, main, { compact: true }) })}`}
+          </span>
+        )}
+        <span>{m.spentToday ? t('Сегодня потрачено {amount}', { amount: fmtMoney(m.spentToday, main, { compact: true }) }) : t('Сегодня трат нет')}</span>
+        {m.topCategory && <span>{t('Больше всего: {cat}', { cat: `${m.topCategory.emoji} ${m.topCategory.name}` })}</span>}
+      </div>
+    </div>
   );
 }
