@@ -362,7 +362,7 @@ export default function Settings() {
           >
             <ListRow icon={<IconTile icon={Bug} tone="red" size="list" />} title={t('Сообщить о проблеме')} chevron onClick={() => openSupport('problem')} />
             <ListRow icon={<IconTile icon={Lightbulb} tone="yellow" size="list" />} title={t('Предложить идею')} chevron onClick={() => openSupport('idea')} />
-            <ListRow icon={<IconTile icon={Question} tone="blue" size="list" />} title={t('Задать вопрос')} subtitle={t('На частые вопросы ИИ ответит сразу')} chevron onClick={() => openSupport('question')} />
+            <ListRow icon={<IconTile icon={Question} tone="blue" size="list" />} title={t('Задать вопрос')} subtitle={t('Как пользоваться приложением')} chevron onClick={() => openSupport('question')} />
             <ListRow
               icon={<IconTile icon={Flag} tone="orange" size="list" />}
               title={t('Пожаловаться на ответ ИИ')}

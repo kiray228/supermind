@@ -79,3 +79,11 @@ html label.sp-check:has(> .kt-sw) { flex-direction: row; justify-content: flex-s
 .sp-status.ignored { opacity: 0.7; }
 details > summary.sp-link { list-style: none; }
 details > summary.sp-link::-webkit-details-marker { display: none; }
+
+/* «Задать вопрос»: просьбы к ИИ — в «Ассистент» (форму читают разработчики) */
+.sp-ai-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px 10px 14px; border-radius: 14px; background: color-mix(in srgb, #7c3aed 12%, var(--surface-2)); }
+.sp-ai-hint p { flex: 1 1 220px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.sp-ai-hint p svg { color: #7c3aed; vertical-align: -3px; margin-right: 6px; }
+.sp-ai-hint .btn { flex: none; margin-left: auto; }
+.sp-done .sp-to-ai { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0; }
+.sp-done .sp-to-ai svg { color: inherit; }

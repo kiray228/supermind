@@ -504,9 +504,15 @@ test('поддержка: автоответ ИИ на вопрос, переп�
     push: async (_sub, payload) => (pushed.push((payload as { title: string }).title), { status: 201, gone: false }),
     ai: async (system, user) => {
       assert.match(system, /СПРАВКА/);
-      return typeof user === 'string' && user.includes('погод') ? 'НЕ_ЗНАЮ' : 'Откройте Задачи и нажмите «+».';
+      prompts.push(system);
+      const q = typeof user === 'string' ? user : '';
+      // просьба к ИИ: модель пишет метку и свой короткий ответ — или одну метку
+      if (q.includes('цілі')) return 'АССИСТЕНТ\nЦю форму читають розробники SuperMind. Скласти план допоможе ІІ-асистент: «Ещё» → «Ассистент».';
+      if (q.includes('грамотн')) return 'АССИСТЕНТ';
+      return q.includes('погод') ? 'НЕ_ЗНАЮ' : 'Откройте Задачи и нажмите «+».';
     },
   });
+  const prompts: string[] = [];
   const req = async <T = Record<string, unknown>>(method: string, path: string, body?: unknown, token?: string) => {
     const r = await supApp.fetch(
       new Request('http://x' + path, {
@@ -523,9 +529,10 @@ test('поддержка: автоответ ИИ на вопрос, переп�
   await req('POST', '/devices', { subscription: { endpoint: 'https://push.example/chief', keys: { p256dh: 'p', auth: 'a' } } }, chief);
 
   // вопрос из справки — ответ сразу, статус «Есть ответ»
-  const q = await req<{ id: string; answer?: string }>('POST', '/feedback', { kind: 'question', text: 'Как добавить задачу?', diag: { errors: [{ message: 'boom' }] } }, user);
+  const q = await req<{ id: string; answer?: string; assistant?: boolean }>('POST', '/feedback', { kind: 'question', text: 'Как добавить задачу?', diag: { errors: [{ message: 'boom' }] } }, user);
   assert.equal(q.status, 201);
   assert.equal(q.data.answer, 'Откройте Задачи и нажмите «+».');
+  assert.equal(q.data.assistant, undefined, 'вопрос о приложении — без кнопки «Спросить Ассистента»');
   assert.match(pushed.at(-1)!, /вопрос №\d+ · ИИ ответил/);
   // вне справки — без автоответа, ждёт человека
   const q2 = await req<{ id: string; answer?: string }>('POST', '/feedback', { kind: 'question', text: 'Какая завтра погода?' }, user);
@@ -560,6 +567,31 @@ test('поддержка: автоответ ИИ на вопрос, переп�
   inbox = await req<Inbox>('GET', '/admin/feedback', undefined, chief);
   it = inbox.data.items.find((x) => x.id === q.data.id)!;
   assert.equal(it.status, 'answered');
+
+  // просьба к ИИ (настоящее обращение 16 декабря) — ответ, где «Ассистент», а не тишина
+  const asker = (await req<{ token: string }>('POST', '/auth/register', { email: 'q3@b.cd', password: '12345678' })).data.token;
+  type Sent = { id: string; answer?: string; assistant?: boolean };
+  const a1 = await req<Sent>('POST', '/feedback', { kind: 'question', text: 'Структуруй мені будь ласка цілі на рік', lang: 'ru' }, asker);
+  assert.equal(a1.status, 201);
+  assert.equal(a1.data.assistant, true);
+  assert.match(a1.data.answer!, /^Цю форму читають розробники/);
+  assert.match(pushed.at(-1)!, /вопрос №\d+ · ИИ направил в Ассистент/);
+  assert.match(prompts.at(-1)!, /«Ещё» → «Ассистент»/);
+  assert.doesNotMatch(prompts.at(-1)!, /«Тағы»/, 'интерфейс русский — путь только по-русски');
+  // модель прислала одну метку — готовый ответ на языке интерфейса (казахский)
+  const a2 = await req<Sent>('POST', '/feedback', { kind: 'question', text: 'Як добитися фінансової грамотності', lang: 'kk' }, asker);
+  assert.equal(a2.data.assistant, true);
+  assert.match(a2.data.answer!, /«Тағы» → «Көмекші»/);
+  assert.match(prompts.at(-1)!, /Интерфейс у пользователя на казахском/);
+  // старое приложение без lang — язык по тексту вопроса (украинский → русский интерфейс)
+  const a3 = await req<Sent>('POST', '/feedback', { kind: 'question', text: 'Досягти фінансової грамотності за рік' }, asker);
+  assert.match(a3.data.answer!, /^Эту форму читают разработчики SuperMind.*«Ещё» → «Ассистент»/);
+  const asked = await req<Mine>('GET', '/feedback', undefined, asker);
+  for (const x of asked.data.items) {
+    assert.equal(x.status, 'answered');
+    assert.deepEqual(x.messages.map((m) => m.author), ['ai']);
+  }
+  assert.equal(asked.data.items.find((x) => x.id === a1.data.id)!.messages[0].text, a1.data.answer);
 });
 
 test('отчёты об ошибках: без входа, одинаковые ошибки — одна строка, владелец разбирает', async () => {

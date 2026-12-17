@@ -45,7 +45,7 @@ const d: Record<string, string> = {
   'Сообщить о проблеме': 'Report a problem',
   'Предложить идею': 'Suggest an idea',
   'Задать вопрос': 'Ask a question',
-  'На частые вопросы ИИ ответит сразу': 'AI answers common questions right away',
+  'Как пользоваться приложением': 'How to use the app',
   'Оскорбительный, опасный или неверный ответ — пришлите, разберёмся': "Offensive, harmful or wrong answer — send it and we'll look into it",
   'Отправлять отчёты об ошибках': 'Send error reports',
   'Помогает находить и исправлять сбои': 'Helps us find and fix crashes',

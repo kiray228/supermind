@@ -1,0 +1,76 @@
+// «Задать вопрос»: просьба к ИИ вместо вопроса о приложении — ответ, где «Ассистент», на языке интерфейса
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ASSISTANT_REPLY, ASSISTANT_WHERE, guessLang, readSupportAnswer, readUiLang, supportPrompt, type UiLang } from '../src/support.ts';
+
+const LANGS: UiLang[] = ['ru', 'kk', 'en', 'es'];
+
+test('ответ по справке — как раньше; НЕ_ЗНАЮ и пустой — без ответа', () => {
+  assert.deepEqual(readSupportAnswer('  Откройте Задачи и нажмите «+».  ', 'ru'), { text: 'Откройте Задачи и нажмите «+».', assistant: false });
+  assert.equal(readSupportAnswer('НЕ_ЗНАЮ', 'ru'), undefined);
+  assert.equal(readSupportAnswer('НЕ_ЗНАЮ.', 'en'), undefined);
+  assert.equal(readSupportAnswer('   ', 'ru'), undefined);
+  assert.equal(readSupportAnswer('x'.repeat(5000), 'ru')!.text.length, 4000);
+  // ответ о самом ассистенте — обычный ответ, а не переадресация
+  assert.equal(readSupportAnswer('Ассистент умеет планировать день: «Ещё» → «Ассистент».', 'ru')!.assistant, false);
+});
+
+test('просьба к ИИ: свой текст модели на языке пользователя, метка убирается', () => {
+  const uk = 'Цю форму читають розробники SuperMind. Скласти план на рік допоможе ІІ-асистент у застосунку: «Ещё» → «Ассистент».';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n${uk}`, 'ru'), { text: uk, assistant: true });
+  assert.deepEqual(readSupportAnswer(`**АССИСТЕНТ**: ${uk}`, 'ru'), { text: uk, assistant: true });
+  const en = 'This form goes to the SuperMind developers. For a yearly plan, open "More" → "Assistant".';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n\n${en}`, 'en'), { text: en, assistant: true });
+});
+
+test('просьба к ИИ: без текста, без названия «Ассистента» как в интерфейсе или слишком длинно — готовый ответ', () => {
+  for (const l of LANGS) assert.deepEqual(readSupportAnswer('АССИСТЕНТ', l), { text: ASSISTANT_REPLY[l], assistant: true });
+  // перевёл название («Асистент») — в приложении такой кнопки нет
+  assert.equal(readSupportAnswer('АССИСТЕНТ\nВідкрийте «Ще» → «Асистент» і напишіть туди.', 'ru')!.text, ASSISTANT_REPLY.ru);
+  // интерфейс английский, а модель назвала по-русски
+  assert.equal(readSupportAnswer('АССИСТЕНТ\nОткройте «Ещё» → «Ассистент» и напишите туда.', 'en')!.text, ASSISTANT_REPLY.en);
+  // всё-таки начала выполнять просьбу
+  assert.equal(readSupportAnswer('АССИСТЕНТ\nОткройте «Ассистент». А вот план: ' + 'шаг; '.repeat(300), 'ru')!.text, ASSISTANT_REPLY.ru);
+  assert.equal(readSupportAnswer('АССИСТЕНТ\nНЕ_ЗНАЮ «Ассистент» и так далее', 'ru')!.text, ASSISTANT_REPLY.ru);
+});
+
+test('готовые ответы называют путь к «Ассистенту» как в интерфейсе', () => {
+  for (const l of LANGS) assert.ok(ASSISTANT_REPLY[l].includes(ASSISTANT_WHERE[l]), l);
+  assert.match(ASSISTANT_WHERE.ru, /«Ещё» → «Ассистент»/);
+  assert.match(ASSISTANT_WHERE.kk, /«Тағы» → «Көмекші»/);
+  assert.match(ASSISTANT_WHERE.en, /"More" → "Assistant"/);
+  assert.match(ASSISTANT_WHERE.es, /“Más” → “Asistente”/);
+  // русский готовый ответ не уходит в чужие языки
+  for (const l of ['kk', 'en', 'es'] as const) assert.doesNotMatch(ASSISTANT_REPLY[l], /разработчики|Ещё/);
+});
+
+test('язык интерфейса: из запроса, иначе по тексту вопроса (украинский и др. — русский интерфейс)', () => {
+  assert.equal(readUiLang('kk'), 'kk');
+  assert.equal(readUiLang('uk'), undefined);
+  assert.equal(readUiLang(5), undefined);
+  // настоящие обращения 15–16 декабря
+  assert.equal(guessLang('Структуруй мені будь ласка цілі на рік'), 'ru');
+  assert.equal(guessLang('Досягти 85000 грн в місяць'), 'ru');
+  assert.equal(guessLang('Як добитися фінансової грамотності'), 'ru');
+  assert.equal(guessLang('Ты что делаешь'), 'ru');
+  assert.equal(guessLang('Мақсаттарымды жылға жоспарлап бер'), 'kk');
+  assert.equal(guessLang('Plan my week please'), 'en');
+  assert.equal(guessLang('¿Cómo ahorro dinero?'), 'es');
+  assert.equal(guessLang('quiero ahorrar dinero'), 'es');
+  assert.equal(guessLang('85000'), 'ru');
+});
+
+test('промпт: метка АССИСТЕНТ, путь к «Ассистенту» по языку интерфейса, справка и НЕ_ЗНАЮ на месте', () => {
+  for (const l of LANGS) {
+    const p = supportPrompt(l);
+    assert.match(p, /ровно одно слово АССИСТЕНТ/);
+    assert.match(p, /НЕ_ЗНАЮ/);
+    assert.match(p, /СПРАВКА/);
+    assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
+    for (const o of LANGS) if (o !== l) assert.ok(!p.includes(ASSISTANT_WHERE[o]), `${l}: без пути на языке ${o}`);
+  }
+  // язык неизвестен (старое приложение) — модель выбирает путь по языку вопроса
+  const p = supportPrompt();
+  for (const l of LANGS) assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
+  assert.match(p, /украинский/);
+});

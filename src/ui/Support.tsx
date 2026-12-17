@@ -11,7 +11,8 @@ import { APP_VERSION } from '../store/safety';
 import { toast } from '../store/appStore';
 import { pickFile } from '../io/download';
 import { deviceInfo, diagnostics } from './errorReport';
-import { t } from '../i18n/index';
+import { lang, t } from '../i18n/index';
+import { openAssistant } from '../assistant/draft';
 import { Sheet } from './sheet/Sheet';
 import { Segmented } from './kit/Segmented';
 import { Switch } from './kit/Switch';
@@ -49,6 +50,11 @@ const useSupport = create<{ open: Kind | null; text: string }>(() => ({ open: nu
 /** Открыть окно поддержки; text — заготовка обращения (например, жалоба на ответ ИИ) */
 export const openSupport = (kind: Kind = 'problem', text = '') => useSupport.setState({ open: kind, text });
 const close = () => useSupport.setState({ open: null, text: '' });
+/** Просьба к ИИ, а не вопрос о приложении — в «Ассистент», с тем же текстом в поле ввода */
+const toAssistant = (text: string) => {
+  close();
+  openAssistant(text);
+};
 
 /** Снимок экрана → JPEG до ~1200px (base64 без префикса) */
 async function shrink(file: File): Promise<{ data: string; preview: string }> {
@@ -122,7 +128,7 @@ export function SupportHost() {
 const PLACEHOLDER: Record<Kind, string> = {
   problem: t('Что случилось? Что вы делали перед этим и что ожидали увидеть?'),
   idea: t('Что добавить или улучшить? Как бы вам было удобнее?'),
-  question: t('Что хотите узнать? Например: как поставить напоминание на каждый день'),
+  question: t('Что хотите узнать о приложении? Например: как поставить напоминание на каждый день'),
 };
 
 function SupportSheet({ initial, initialText }: { initial: Kind; initialText: string }) {
@@ -141,7 +147,8 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
   const [image, setImage] = useState<{ data: string; preview: string } | null>(null);
   const [withInfo, setWithInfo] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<{ id: string; answer?: string } | null>(null);
+  // assistant: сервер понял, что это просьба к ИИ, и ответил, где Ассистент; question — что спросили (для кнопки)
+  const [sent, setSent] = useState<{ id: string; answer?: string; assistant?: boolean; question: string } | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -167,11 +174,12 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
     setBusy(true);
     try {
       const diag = withInfo ? await diagnostics().catch(() => undefined) : undefined;
-      const r = await api<{ id: string; answer?: string }>('/feedback', {
+      // lang — язык интерфейса: ответ ИИ назовёт разделы так, как их видно в приложении
+      const r = await api<{ id: string; answer?: string; assistant?: boolean }>('/feedback', {
         method: 'POST',
-        body: JSON.stringify({ kind, text: text.trim(), meta: withInfo ? deviceInfo() : `SuperMind ${APP_VERSION}`, image: image?.data, diag }),
+        body: JSON.stringify({ kind, text: text.trim(), meta: withInfo ? deviceInfo() : `SuperMind ${APP_VERSION}`, image: image?.data, diag, lang }),
       });
-      setSent(r);
+      setSent({ ...r, question: text.trim() });
       setOpenId(r.id);
       setText('');
       setImage(null);
@@ -216,7 +224,16 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
                 <Sparkle size={48} weight="fill" />
                 <h3>{t('Ответ на вопрос №{id}', { id: sent.id })}</h3>
                 <div className="sp-answer">{sent.answer}</div>
-                <p>{t('Это автоответ ИИ по справке. Если не помогло — напишите об этом ниже в обращении, ответит человек.')}</p>
+                {sent.assistant ? (
+                  <>
+                    <button className="btn btn-primary sp-to-ai" onClick={() => toAssistant(sent.question)}>
+                      <Sparkle size={18} weight="fill" aria-hidden="true" /> {t('Спросить Ассистента')}
+                    </button>
+                    <p>{t('Если это всё же вопрос о приложении — напишите об этом ниже в обращении, ответит человек.')}</p>
+                  </>
+                ) : (
+                  <p>{t('Это автоответ ИИ по справке. Если не помогло — напишите об этом ниже в обращении, ответит человек.')}</p>
+                )}
               </>
             ) : (
               <>
@@ -244,6 +261,18 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
                 };
               })}
             />
+
+            {kind === 'question' && (
+              <div className="sp-ai-hint">
+                <p>
+                  <Sparkle size={18} weight="fill" aria-hidden="true" />
+                  {t('Хотите, чтобы ИИ спланировал день, разбил цель на шаги или посчитал траты? Это умеет Ассистент, а здесь отвечают на вопросы о работе приложения.')}
+                </p>
+                <button type="button" className="btn btn-tinted btn-sm" onClick={() => toAssistant(text)}>
+                  {text.trim() ? t('Спросить Ассистента') : t('Открыть Ассистент')}
+                </button>
+              </div>
+            )}
 
             <textarea ref={textRef} className="sp-text" autoFocus rows={6} aria-label={title} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER[kind]} />
 

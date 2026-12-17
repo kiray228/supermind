@@ -10,6 +10,7 @@ import { MessageView, StreamingView } from '../assistant/ChatParts';
 import { buildContext, systemPrompt } from '../assistant/context';
 import { describeAction, parseActions, toItems } from '../assistant/actions';
 import { addMessage, clearChat, ensureChat, removeMessage, setChatBusy, useChat, type ChatMessage } from '../assistant/history';
+import { takeAssistantDraft, useAssistantDraft } from '../assistant/draft';
 import './assistant.css';
 import { IconTile } from '../ui/icons';
 
@@ -57,7 +58,8 @@ export default function Assistant() {
   const hasKey = true;
   const messages = useChat((s) => s.messages);
   const loaded = useChat((s) => s.loaded);
-  const [input, setInput] = useState('');
+  // заготовка из формы «Задать вопрос» (просьба к ИИ) — сразу в поле ввода; отправит человек сам
+  const [input, setInput] = useState(() => useAssistantDraft.getState().text);
   const [streaming, setStreaming] = useState<string | null>(null);
   const [kb, setKb] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -71,6 +73,23 @@ export default function Assistant() {
     return () => {
       abortRef.current?.abort();
     };
+  }, []);
+
+  // заготовку забрать (при следующем открытии поле пустое) и поставить курсор в конец;
+  // раздел уже открыт (жалоба на ответ → «Вопрос» → «Спросить Ассистента») — заготовка приходит подпиской
+  useEffect(() => {
+    const focusEnd = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+    };
+    if (takeAssistantDraft()) focusEnd();
+    return useAssistantDraft.subscribe((s) => {
+      if (!s.text) return;
+      setInput(takeAssistantDraft());
+      focusEnd();
+    });
   }, []);
 
   // экранная клавиатура: страница занимает только видимую часть экрана
