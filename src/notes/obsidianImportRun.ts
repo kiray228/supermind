@@ -11,6 +11,7 @@ import { bodyPlainText, type Block, newBlock } from './model';
 import { IMG_REF, isImagePath, parseVault, type VaultInput } from './obsidianImport';
 import { ensureLinkIndex } from './related';
 import { addFolder, createNote, ensureNotes, flushNotes, loadNoteBody, mutateNotes, useNotes } from './store';
+import { parentOf } from './folderTree';
 
 export interface ImportResult {
   created: number;
@@ -110,7 +111,8 @@ export async function importObsidian(files: File[], onProgress?: (done: number, 
     return false;
   };
 
-  const folderIds = new Map(d.folders.map((f) => [f.name.trim().toLowerCase(), f.id]));
+  // папка по пути каталогов: «Работа/Проекты» — папка «Проекты» внутри «Работа» (есть с таким именем на этом уровне — она)
+  const folderIds = new Map(d.folders.map((f) => [(parentOf(d.folders, f.id) ?? '') + '|' + f.name.trim().toLowerCase(), f.id]));
   const res: ImportResult = { created: 0, skipped: 0, folders: 0, images: 0 };
   const dates: { id: ID; createdAt?: number; updatedAt?: number }[] = [];
   const cache = new Map<string, string | null>();
@@ -142,17 +144,17 @@ export async function importObsidian(files: File[], onProgress?: (done: number, 
     if (!blocks.length) blocks.push(newBlock('p'));
 
     let folderId: ID | undefined;
-    if (n.folder) {
-      const k = n.folder.trim().toLowerCase();
-      folderId = folderIds.get(k);
-      if (!folderId) {
-        const f = addFolder(n.folder);
-        if (f) {
-          folderId = f.id;
-          folderIds.set(k, f.id);
-          res.folders++;
-        }
+    for (const name of n.dirs ?? (n.folder ? [n.folder] : [])) {
+      const k = (folderId ?? '') + '|' + name.trim().toLowerCase();
+      let id = folderIds.get(k);
+      if (!id) {
+        const f = addFolder(name, undefined, undefined, folderId);
+        if (!f) break;
+        id = f.id;
+        folderIds.set(k, id);
+        res.folders++;
       }
+      folderId = id;
     }
     const meta = createNote({ title: n.title, blocks, folderId });
     if (!meta) continue;

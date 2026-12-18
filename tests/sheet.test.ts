@@ -342,4 +342,9 @@ describe('окно: то, что легко сломать', () => {
   test('нажатия мимо окон ловим один раз при запуске', () => {
     assert.match(read('platform.ts'), /installPressGuard\(\)/);
   });
+  test('запас под уезжающим низом — полем последнего элемента, а не блоком: в окне с gap блок добавлял зазор и окно тряслось', () => {
+    assert.match(css, /\.sh-panel\[data-tail\] > \.sh-body > \.sh-end \{ margin-bottom: var\(--sh-tail, 0px\); \}/);
+    assert.doesNotMatch(css, /\.sh-body::after[^}]*--sh-tail/);
+    assert.match(read('ui/sheet/Sheet.tsx'), /\{children\}\s*<i className="sh-end" aria-hidden="true" \/>\s*<\/div>/, 'метка конца — последняя в содержимом');
+  });
 });

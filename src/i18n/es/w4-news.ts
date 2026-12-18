@@ -26,6 +26,45 @@ const d: Record<string, string> = {
   'Бюджет и подписки': 'Presupuesto y suscripciones',
   'При 80% бюджета придёт предупреждение с остатком на день, а регулярные траты подскажут: «Похоже на подписку».':
     'Al llegar al 80% del presupuesto recibes un aviso con lo que te queda por día, y los gastos recurrentes se marcan con “Parece una suscripción”.',
+  // 1.62
+  "Тетради, свой порядок задач и деньги на «Сегодня»":
+    "Cuadernos, tu propio orden de tareas y dinero en «Hoy»",
+  "Тетради в заметках":
+    "Cuadernos en Notas",
+  "Любую папку можно сделать тетрадью, как в OneNote: вложенные папки — разделы-вкладки, заметки — страницы рядом с открытой страницей. Меню папки → «Сделать тетрадью».":
+    "Convierte cualquier carpeta en un cuaderno, como en OneNote: las subcarpetas son secciones en pestañas y las notas, páginas junto a la página abierta. Menú de la carpeta → «Convertir en cuaderno».",
+  "Папки внутри папок":
+    "Carpetas dentro de carpetas",
+  "Вложенные папки на любую глубину: «Новая папка внутри», путь к папке сверху и перенос папки в другую.":
+    "Anida carpetas a cualquier profundidad: «Nueva subcarpeta», la ruta de la carpeta arriba y mover una carpeta a otra.",
+  "Пишите как в документе":
+    "Escribe como en un documento",
+  "На компьютере и планшете над заметкой — панель оформления: стиль абзаца, жирный, курсив, списки, выделение цветом и ссылки. Горячие клавиши и «Вид листа».":
+    "En computador y tablet hay una barra de formato sobre la nota: estilo de párrafo, negrita, cursiva, listas, resaltado y enlaces. Atajos de teclado y «Vista de página».",
+  "Узкая боковая панель":
+    "Barra lateral compacta",
+  "На компьютере и планшете панель слева сворачивается до значков — больше места для работы. Кнопка вверху панели или Ctrl+\\.":
+    "En computador y tablet la barra lateral se contrae a íconos y deja más espacio para trabajar. Usa el botón de arriba de la barra o Ctrl+\\.",
+  "Деньги на «Сегодня»":
+    "Dinero en «Hoy»",
+  "Сколько денег доступно, доходы и расходы за месяц и остаток бюджета на день — прямо на главном экране.":
+    "Cuánto dinero tienes disponible, los ingresos y gastos del mes y lo que queda del presupuesto por día, directo en la pantalla principal.",
+  "Доходы и расходы вместе":
+    "Ingresos y gastos juntos",
+  "В аналитике «По категориям» — круг «Оба»: доходы и расходы разными цветами, в центре итог со знаком.":
+    "En el análisis «Por categoría» hay un círculo «Ambos»: ingresos y gastos en colores distintos y el neto con signo en el centro.",
+  "Свой порядок задач":
+    "Tu propio orden de tareas",
+  "Сортировка «Вручную»: перетаскивайте задачи мышью или пальцем, а в меню задачи — «Выше» и «Ниже».":
+    "Orden «Manual»: arrastra las tareas con el mouse o con el dedo, o usa «Subir» y «Bajar» en el menú de la tarea.",
+  "Описание привычки":
+    "Descripción del hábito",
+  "Упражнения, подходы, дозировка — в поле «Описание». Первая строка видна в списке, полностью — в карточке привычки и на «Сегодня».":
+    "Ejercicios, series, dosis: escríbelos en el campo «Descripción». La primera línea se ve en la lista y el texto completo, en la tarjeta del hábito y en «Hoy».",
+  "Исправления":
+    "Correcciones",
+  "Привычки на «Сегодня» видны, даже пока их нет, — с кнопкой «Завести привычку». Голосовая сфера больше не тормозит, а окно не дёргается во время речи.":
+    "Los hábitos aparecen en «Hoy» aunque todavía no tengas ninguno, con el botón «Crear un hábito». La esfera de voz ya no se traba y la ventana no tiembla mientras hablas.",
   // 1.61
   "Испанский язык и календарь iPhone":
     "Español y el calendario del iPhone",

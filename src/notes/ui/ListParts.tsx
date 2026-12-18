@@ -5,7 +5,10 @@ import type { ID } from '../../types';
 import { confirmDialog } from '../../ui/dialogs';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { type Folder, FOLDER_COLORS, FOLDER_EMOJIS, type NoteMeta, noteDate } from '../model';
-import { addFolder, deleteFolder, restoreNote, trashNote, updateFolder } from '../store';
+import { addFolder, deleteFolder, restoreNote, trashNote, updateFolder, useNotes } from '../store';
+import { childFolders, folderRows, parentOf } from '../folderTree';
+import { MenuItem } from './Menu';
+import { FolderInput } from 'lucide-react';
 import { mergeHandlers, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
 import { hapticSelect } from '../../ui/haptics';
@@ -139,9 +142,20 @@ export function FolderDialog({ folder, count, onClose, onSaved }: { folder?: Fol
   };
 
   const dirty = name.trim() !== (folder?.name ?? '') || emoji !== (folder?.emoji ?? '') || color !== (folder?.color ?? FOLDER_COLORS[0]);
+  const folders = useNotes((s) => s.data?.folders);
   const remove = async () => {
     if (!folder) return;
-    const ok = await confirmDialog(t('Удалить папку «{name}»?', { name: folder.name }), count ? t('Заметки ({n}) останутся во «Всех заметках».', { n: count }) : undefined, { danger: true, okText: t('Удалить') });
+    // заметки и вложенные папки — на уровень выше: в родительскую папку или во «Все заметки»
+    const up = folders && parentOf(folders, folder.id);
+    const upName = up ? folders?.find((f) => f.id === up)?.name : undefined;
+    const kids = folders ? childFolders(folders, folder.id).length : 0;
+    const what = [
+      count ? (upName ? t('Заметки ({n}) перейдут в папку «{name}».', { n: count, name: upName }) : t('Заметки ({n}) останутся во «Всех заметках».', { n: count })) : '',
+      kids ? (upName ? t('Вложенные папки тоже перейдут в «{name}».', { name: upName }) : t('Вложенные папки станут папками верхнего уровня.')) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const ok = await confirmDialog(t('Удалить папку «{name}»?', { name: folder.name }), what || undefined, { danger: true, okText: t('Удалить') });
     if (!ok) return;
     deleteFolder(folder.id);
     onClose();
@@ -200,5 +214,29 @@ export function FolderDialog({ folder, count, onClose, onSaved }: { folder?: Fol
         ))}
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Пункты меню «в какую папку»: «Без папки» и все папки деревом (вложенные — с отступом).
+ * exclude — папки, куда класть нельзя (сама папка и её вложенные, когда перекладываем папку).
+ */
+export function FolderPickItems({ folders, current, onPick, noneLabel = t('Без папки'), exclude }: { folders: Folder[]; current: ID | undefined; onPick: (id: ID | undefined) => void; noneLabel?: string; exclude?: Set<ID> }) {
+  return (
+    <>
+      <MenuItem icon={<FolderInput size={17} />} label={noneLabel} active={!current} onClick={() => onPick(undefined)} />
+      {folderRows(folders)
+        .filter((r) => !exclude?.has(r.folder.id))
+        .map(({ folder: f, depth }) => (
+          <MenuItem
+            key={f.id}
+            indent={depth}
+            icon={f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />}
+            label={f.name}
+            active={current === f.id}
+            onClick={() => onPick(f.id)}
+          />
+        ))}
+    </>
   );
 }

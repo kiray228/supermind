@@ -61,7 +61,12 @@ export interface Folder {
   name: string;
   emoji?: string;
   color: string;
+  /** порядок среди папок одного уровня */
   order: number;
+  /** папка внутри другой папки (нет — на верхнем уровне); дерево собирает folderTree.ts */
+  parentId?: ID;
+  /** тетрадь: вложенные папки — разделы-вкладки, заметки — страницы рядом со списком (notebookOf в folderTree.ts) */
+  notebook?: boolean;
   createdAt: number;
   updatedAt: number;
 }

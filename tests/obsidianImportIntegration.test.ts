@@ -76,9 +76,11 @@ describe('импорт из Obsidian', () => {
     assert.equal(body.blocks.at(-1)!.text, '#идеи');
     const plan = byTitle('План на год')!;
     const site = byTitle('Сайт')!;
-    const folders = new Map(data().folders.map((f) => [f.id, f.name]));
-    assert.equal(folders.get(plan.folderId!), 'Работа');
-    assert.equal(folders.get(site.folderId!), 'Работа / Проекты');
+    const folders = new Map(data().folders.map((f) => [f.id, f]));
+    assert.equal(folders.get(plan.folderId!)?.name, 'Работа');
+    // вложенный каталог — папка внутри папки
+    assert.equal(folders.get(site.folderId!)?.name, 'Проекты');
+    assert.equal(folders.get(site.folderId!)?.parentId, plan.folderId);
     const sb = await notes.loadNoteBody(site.id);
     assert.equal(sb.blocks.at(-1)!.text, '*[Изображение: нет такой.png]*');
     assert.ok(!byTitle('Старое'));

@@ -4,6 +4,16 @@ import {
   AudioLines,
   Bold,
   ChevronDown,
+  Code,
+  FileText,
+  Highlighter,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Minus,
+  Redo2,
+  Strikethrough,
   ChevronLeft,
   Copy,
   Download,
@@ -34,13 +44,15 @@ import { AIError } from '../../ai/claude';
 import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
 import { addTask, ensureTasks, openTask } from '../../tasks/store';
-import { type Block, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isTextBlock, LIST_TYPES, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
-import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, sortedFolders, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
+import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isTextBlock, LIST_TYPES, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
+import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
 import { cloneBlocks, convertBlock, detectShortcut, listNumbers, nextTypeAfter, wrapSelection } from './editorOps';
-import { BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
+import { BLOCK_ICONS, BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
+import { FolderPickItems } from './ListParts';
+import { folderPath } from '../folderTree';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from './Menu';
 import { KIND_ICON } from './kindIcons';
 import { KIND_LABEL } from '../brainDocs';
@@ -51,7 +63,7 @@ import { takeSection } from './wikiNav';
 import { createFromTemplate, isTemplateNote, openTemplates, templateFolderIds } from '../templates';
 import { TEMPLATE_VARS } from '../templatesCore';
 
-type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
+type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
 /** noteId — заметка, в которой начали запись (запись идёт туда, даже если открыли другую) */
 type RecState = { r: Recording; noteId: ID; after: ID | null; final: string; recog: Recognizer | null; ended?: () => void };
 
@@ -133,10 +145,33 @@ const indexOf = (id: ID) => blocksNow().findIndex((b) => b.id === id);
 const countNl = (s: string) => s.split('\n').length - 1;
 const isMedia = (b: Block) => b.type === 'image' || b.type === 'audio' || b.type === 'divider';
 
+const PAGE_VIEW_KEY = 'sm-notes-page';
+function readPageView(): boolean {
+  try {
+    return localStorage.getItem(PAGE_VIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Стили абзаца в панели оформления (компьютер): как «Обычный текст / Заголовок 1…» в текстовых редакторах */
+const STYLE_TYPES: BlockType[] = ['p', 'h1', 'h2', 'h3', 'quote', 'callout', 'code'];
+/** Горячие клавиши стиля абзаца: Ctrl+Alt+0…3 (как в Word и Google Документах) */
+const STYLE_KEYS: Record<string, BlockType> = { Digit0: 'p', Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', Numpad0: 'p', Numpad1: 'h1', Numpad2: 'h2', Numpad3: 'h3' };
+/** Ctrl+Shift+7/8/9 — нумерованный, маркированный список, чек-лист (как в Google Документах) */
+const LIST_KEYS: Record<string, BlockType> = { Digit7: 'number', Digit8: 'bullet', Digit9: 'todo' };
+/** подписи клавиш: на Mac — ⌘ и ⌥ */
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+const MOD = MAC ? '⌘' : 'Ctrl+';
+const ALT = MAC ? '⌥' : 'Alt+';
+const SHIFT = MAC ? '⇧' : 'Shift+';
+const STYLE_HINTS: Partial<Record<BlockType, string>> = { p: MOD + ALT + '0', h1: MOD + ALT + '1', h2: MOD + ALT + '2', h3: MOD + ALT + '3' };
+
 export function NoteEditor({ onClose }: { onClose: () => void }) {
   const openId = useNotes((s) => s.openId);
   const body = useNotes((s) => s.openBody);
   const canUndo = useNotes((s) => s.canUndo);
+  const canRedo = useNotes((s) => !!s.canRedo);
   const missing = useNotes((s) => !!s.openMissing);
   const meta = useNotes((s) => s.data?.notes.find((n) => n.id === s.openId));
   const data = useNotes((s) => s.data);
@@ -150,6 +185,16 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const [dict, setDict] = useState<{ interim: string } | null>(null);
   const [ai, setAi] = useState<{ kind: NoteAIKind; chars: number } | null>(null);
   const [viewer, setViewer] = useState<string | null>(null);
+  /** «Вид листа» (компьютер и планшет): заметка — страницей документа на сером фоне */
+  const [page, setPage] = useState(() => readPageView());
+  const togglePage = () => {
+    setPage(!page);
+    try {
+      localStorage.setItem(PAGE_VIEW_KEY, page ? '0' : '1');
+    } catch {
+      /* хранилище недоступно */
+    }
+  };
   /** подсказка [[ссылки]]: где началась и что уже набрано */
   const [wiki, setWiki] = useState<WikiState | null>(null);
   /** подгрузились разделы заметки — перерисовать подсказку */
@@ -412,11 +457,21 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     insertBlocks(id ?? null, [newBlock(t)], true);
   }
 
-  function toggleTodo() {
+  /** Список или чек-лист: у текущего абзаца включить, повторно — снова обычный текст; курсора в тексте нет — новый пункт */
+  function toggleType(type: BlockType) {
     const id = anchorId();
     const b = id ? blocksNow().find((x) => x.id === id) : undefined;
-    if (b && isTextBlock(b)) convert(b.id, b.type === 'todo' ? 'p' : 'todo');
-    else insertBlocks(id, [newBlock('todo')], true);
+    if (b && isTextBlock(b)) convert(b.id, b.type === type ? 'p' : type);
+    else insertBlocks(id, [newBlock(type)], true);
+  }
+  const toggleTodo = () => toggleType('todo');
+
+  /** Стиль абзаца (обычный текст, заголовки, цитата…) из панели оформления */
+  function setStyle(type: BlockType) {
+    const id = anchorId();
+    const b = id ? blocksNow().find((x) => x.id === id) : undefined;
+    if (b && isTextBlock(b)) convert(b.id, type);
+    else insertBlocks(id, [newBlock(type)], true);
   }
 
   function format(k: FormatKind) {
@@ -590,6 +645,30 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     if (mod && (key === 'k' || key === 'л')) {
       e.preventDefault();
       return format('link');
+    }
+    // как в текстовых редакторах: по коду клавиши, чтобы работало и в русской раскладке
+    if (mod && e.shiftKey && !e.altKey) {
+      if (e.code === 'KeyX') {
+        e.preventDefault();
+        return format('strike');
+      }
+      if (e.code === 'KeyH') {
+        e.preventDefault();
+        return format('mark');
+      }
+      const list = LIST_KEYS[e.code];
+      if (list) {
+        e.preventDefault();
+        return toggleType(list);
+      }
+    }
+    if (mod && !e.shiftKey && !e.altKey && e.code === 'KeyE') {
+      e.preventDefault();
+      return format('code');
+    }
+    if (mod && e.altKey && !e.shiftKey && STYLE_KEYS[e.code]) {
+      e.preventDefault();
+      return convert(b.id, STYLE_KEYS[e.code]);
     }
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     // подсказка [[ссылки]]: стрелки — выбор, Enter/Tab — вставить, Esc — закрыть
@@ -969,6 +1048,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const menuBlock = menu?.blockId ? body.blocks.find((b) => b.id === menu.blockId) : undefined;
   const menuBlockIdx = menuBlock ? body.blocks.indexOf(menuBlock) : -1;
   const focusedBlock = focusId ? body.blocks.find((b) => b.id === focusId) : undefined;
+  const curType = focusedBlock && isTextBlock(focusedBlock) ? focusedBlock.type : undefined;
   const keep = (e: { preventDefault(): void }) => e.preventDefault();
   const tb = (label: string, icon: ReactNode, onClick: (el: HTMLElement) => void, opts: { active?: boolean; disabled?: boolean; cls?: string } = {}) => (
     <button
@@ -986,7 +1066,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className={`nt-editor${kb ? ' kb-open' : ''}`}
+      className={`nt-editor${kb ? ' kb-open' : ''}${page ? ' as-page' : ''}`}
       // картинку перетащили в заметку — вставить (иначе браузер открыл бы файл и ушёл со страницы)
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
@@ -1009,19 +1089,53 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <span className="nt-back-text">{hasNoteTrail() ? t('Назад') : t('Заметки')}</span>
         </button>
         <button className="nt-folder-chip" onClick={(e) => setMenu({ kind: 'folder', anchor: e.currentTarget })} style={folder ? ({ '--fc': folder.color } as CSSProperties) : undefined}>
-          {folder ? (folder.emoji ? folder.emoji + ' ' : '') + folder.name : t('Без папки')}
+          {folder ? (folder.emoji ? folder.emoji + ' ' : '') + (data ? folderPath(data.folders, folder.id).map((f) => f.name).join(' › ') : folder.name) : t('Без папки')}
           <ChevronDown size={14} />
         </button>
         <div className="grow" />
-        <button className="icon-btn nt-desk-only" onClick={undoOpenBody} disabled={!canUndo} aria-label={t('Отменить')}>
-          <Undo2 />
-        </button>
         <button className={`icon-btn${meta.pinned ? ' active' : ''}`} onClick={() => togglePin(meta.id)} aria-label={meta.pinned ? t('Открепить') : t('Закрепить')}>
           {meta.pinned ? <PinOff /> : <Pin />}
         </button>
         <button className="icon-btn" onClick={(e) => setMenu({ kind: 'note', anchor: e.currentTarget })} aria-label={t('Ещё')}>
           <MoreHorizontal />
         </button>
+      </div>
+
+      {/* панель оформления (компьютер и планшет): всё под рукой, как в текстовом редакторе; на телефоне — нижняя панель */}
+      <div className="nt-ribbon" role="toolbar" aria-label={t('Оформление текста')}>
+        <button className="nt-style-btn" onPointerDown={keep} onMouseDown={keep} onClick={(e) => setMenu({ kind: 'style', anchor: e.currentTarget })} title={t('Стиль абзаца')} aria-label={t('Стиль абзаца')}>
+          <span className="ellipsis">{BLOCK_LABELS[curType && STYLE_TYPES.includes(curType) ? curType : 'p']}</span>
+          <ChevronDown size={14} />
+        </button>
+        <span className="nt-rb-sep" />
+        {tb(t('Жирный') + ' · ' + MOD + 'B', <Bold />, () => format('bold'))}
+        {tb(t('Курсив') + ' · ' + MOD + 'I', <Italic />, () => format('italic'))}
+        {tb(t('Зачёркнутый') + ' · ' + MOD + SHIFT + 'X', <Strikethrough />, () => format('strike'))}
+        {tb(t('Выделение цветом') + ' · ' + MOD + SHIFT + 'H', <Highlighter />, () => format('mark'))}
+        {tb(t('Код') + ' · ' + MOD + 'E', <Code />, () => format('code'))}
+        {tb(t('Ссылка') + ' · ' + MOD + 'K', <Link />, () => format('link'))}
+        <span className="nt-rb-sep" />
+        {tb(BLOCK_LABELS.bullet + ' · ' + MOD + SHIFT + '8', <List />, () => toggleType('bullet'), { active: curType === 'bullet' })}
+        {tb(BLOCK_LABELS.number + ' · ' + MOD + SHIFT + '7', <ListOrdered />, () => toggleType('number'), { active: curType === 'number' })}
+        {tb(BLOCK_LABELS.todo + ' · ' + MOD + SHIFT + '9', <SquareCheck />, () => toggleType('todo'), { active: curType === 'todo' })}
+        <span className="nt-rb-sep" />
+        {tb(t('Вставить'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
+        {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
+        {tb(BLOCK_LABELS.divider, <Minus />, () => pickType('divider', undefined))}
+        {tb(t('Ссылка на заметку'), <Link2 />, startWiki)}
+        <span className="nt-rb-sep" />
+        {tb(t('Диктовка'), <Mic />, toggleDictation, { active: !!dict })}
+        {tb(t('Голосовая запись'), <AudioLines />, () => void startRec(), { disabled: !!rec })}
+        {tb(t('Действия с блоком'), <MoreHorizontal />, (el) => {
+          const id = anchorId();
+          if (id && blocksNow().some((b) => b.id === id)) setMenu({ kind: 'block', anchor: el, blockId: id });
+          else toast(t('Выберите блок'));
+        })}
+        <span className="grow" />
+        {tb(t('Отменить') + ' · ' + MOD + 'Z', <Undo2 />, undoOpenBody, { disabled: !canUndo })}
+        {tb(t('Повторить') + ' · ' + MOD + 'Y', <Redo2 />, redoOpenBody, { disabled: !canRedo })}
+        <span className="nt-rb-sep" />
+        {tb(page ? t('Обычный вид') : t('Вид листа'), <FileText />, togglePage, { active: page })}
       </div>
 
       <div className="nt-scroll">
@@ -1183,6 +1297,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <FormatMenuItems onPick={format} />
         </NtMenu>
       )}
+      {menu?.kind === 'style' && (
+        <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)} keepFocus>
+          <MenuLabel>{t('Стиль абзаца')}</MenuLabel>
+          {STYLE_TYPES.map((st) => (
+            <MenuItem key={st} icon={BLOCK_ICONS[st]} label={BLOCK_LABELS[st]} hint={STYLE_HINTS[st]} active={(curType ?? 'p') === st} onClick={() => setStyle(st)} />
+          ))}
+        </NtMenu>
+      )}
       {menu?.kind === 'block' && menuBlock && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)} keepFocus>
           <BlockMenuItems
@@ -1204,10 +1326,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       {menu?.kind === 'folder' && data && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuLabel>{t('Папка')}</MenuLabel>
-          <MenuItem icon={<FolderInput size={17} />} label={t('Без папки')} active={!meta.folderId} onClick={() => moveNote(meta.id, undefined)} />
-          {sortedFolders(data).map((f) => (
-            <MenuItem key={f.id} icon={<span className="nt-fdot" style={{ background: f.color }}>{f.emoji}</span>} label={f.name} active={meta.folderId === f.id} onClick={() => moveNote(meta.id, f.id)} />
-          ))}
+          <FolderPickItems folders={data.folders} current={meta.folderId} onPick={(id) => moveNote(meta.id, id)} />
           <MenuSep />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка…')} onClick={() => void newFolderAndMove()} />
         </NtMenu>

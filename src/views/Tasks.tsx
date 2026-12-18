@@ -70,14 +70,17 @@ import {
   openTask,
   renameTag,
   rescheduleTasks,
+  reorderTask,
   saveFilter,
   setPrefs,
+  setSortBy,
   updateList,
   updateTask,
   useTasks,
 } from '../tasks/store';
 import { exportTasksIcs } from '../tasks/sync';
-import { TaskCheck, TaskRow } from '../tasks/ui/TaskRow';
+import { TaskCheck, TaskRow, type Reorder } from '../tasks/ui/TaskRow';
+import { stepTarget } from '../tasks/order';
 import { BulkBar } from '../tasks/ui/BulkBar';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
@@ -428,10 +431,29 @@ export default function Tasks() {
     </div>
   );
 
-  const renderRows = (ts: TaskItem[]) => (
+  const manual = data.prefs.sortBy === 'manual';
+  /** «Вручную»: «Выше»/«Ниже» в пределах группы и приём перетаскивания на строку (в другую группу — как при падении на неё) */
+  const reorderOf = (g: Group, t: TaskItem): Reorder | undefined => {
+    if (!manual || t.done || t.wontDo) return undefined;
+    const step = (dir: 'up' | 'down') => {
+      const s = stepTarget(g.tasks, t.id, dir);
+      return s ? () => reorderTask(t.id, s.targetId, s.place) : undefined;
+    };
+    return {
+      up: step('up'),
+      down: step('down'),
+      drop: (id, place) => {
+        if (id === t.id) return;
+        if (g.tasks.some((x) => x.id === id)) reorderTask(id, t.id, place);
+        else if (g.drop) reorderTask(id, t.id, place, g.drop);
+      },
+    };
+  };
+
+  const renderRows = (ts: TaskItem[], g: Group) => (
     <>
       {ts.slice(0, rowCap).map((t) => (
-        <TaskRow key={t.id} task={t} list={listById.get(t.listId)} showList={sel.k !== 'list'} tagColors={data.tagColors} draggable selectable />
+        <TaskRow key={t.id} task={t} list={listById.get(t.listId)} showList={sel.k !== 'list'} tagColors={data.tagColors} draggable selectable reorder={reorderOf(g, t)} />
       ))}
       {ts.length > rowCap && (
         <button className="tk-more-rows" onClick={() => setRowCap((n) => n + 300)}>
@@ -474,7 +496,7 @@ export default function Tasks() {
                   <span className="tk-group-title">{g.title}</span>
                   <span className="tk-group-count">{g.tasks.length}</span>
                 </header>
-                <div className="tk-kcol-body" data-lm="">{renderRows(g.tasks)}</div>
+                <div className="tk-kcol-body" data-lm="">{renderRows(g.tasks, g)}</div>
                 {g.drop && (
                   <button className="tk-kcol-add" onClick={() => openQuickAdd({ ...preset, date: undefined, hintDate: preset.date, ...g.drop })}>
                     <Plus size={15} /> {t('Добавить')}
@@ -507,7 +529,7 @@ export default function Tasks() {
                   ) : undefined
                 }
               >
-                {renderRows(g.tasks)}
+                {renderRows(g.tasks, g)}
               </Collapsible>
             ))}
             {mapList.length > 0 && (
@@ -525,7 +547,7 @@ export default function Tasks() {
                   <span className="tk-group-title">{t('Выполненные')}</span>
                   <span className="tk-group-count">{done.length}</span>
                 </button>
-                {showDone && renderRows(done.slice(0, 100))}
+                {showDone && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
               </section>
             )}
           </div>
@@ -591,9 +613,10 @@ export default function Tasks() {
                 ['priority', t('По приоритету')],
                 ['title', t('По названию')],
                 ['created', t('Сначала новые')],
+                ['manual', t('Вручную')],
               ] as const
             ).map(([k, l]) => (
-              <button key={k} className={data.prefs.sortBy === k ? 'active' : ''} onClick={() => setPrefs({ sortBy: k })}>
+              <button key={k} className={data.prefs.sortBy === k ? 'active' : ''} onClick={() => setSortBy(k)}>
                 {data.prefs.sortBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
               </button>
             ))}
@@ -837,6 +860,8 @@ function DropZone({ className, children, onDrop, enabled }: { className: string;
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
         setOver(false);
+        // уже принято строкой («Вручную», TaskRow)
+        if ((e.nativeEvent as DragEvent & { smRow?: boolean }).smRow) return;
         const id = e.dataTransfer.getData('text/sm-task');
         if (id && onDrop) {
           e.preventDefault();

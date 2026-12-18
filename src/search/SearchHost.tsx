@@ -89,7 +89,7 @@ function Shell() {
 /** Пункт «Поиск» в боковой панели (компьютер) */
 export function SearchNavButton() {
   return (
-    <button className="nav-item nav-desk sr-nav" onClick={() => openSearch()} title={t('Поиск по всему ({kbd})', { kbd: SEARCH_KBD })}>
+    <button className="nav-item nav-desk sr-nav" onClick={() => openSearch()} title={t('Поиск по всему ({kbd})', { kbd: SEARCH_KBD })} aria-label={t('Поиск')}>
       <span className="nav-ico">
         <Search size={20} />
       </span>

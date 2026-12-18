@@ -187,7 +187,7 @@ export interface TaskPrefs {
   pomo: { work: number; short: number; long: number; longEvery: number; autoNext: boolean; goal?: number };
   /** скрывать выполненные в списках */
   hideCompleted: boolean;
-  sortBy: 'date' | 'priority' | 'title' | 'created';
+  sortBy: 'date' | 'priority' | 'title' | 'created' | 'manual';
   /** дата новой задачи, если её не выбрали и не написали: без даты (по умолчанию) или сегодня */
   newTaskDate?: 'none' | 'today';
   /** «настойчивое» напоминание — повторяется каждые N минут, пока не отметите (0 — выкл) */
@@ -733,6 +733,8 @@ export function compareTasks(a: TaskItem, b: TaskItem, by: TaskPrefs['sortBy']):
       return a.title.localeCompare(b.title, LOCALE);
     case 'created':
       return b.createdAt - a.createdAt;
+    case 'manual':
+      return a.order - b.order || b.createdAt - a.createdAt;
     default:
       return dateKey(a).localeCompare(dateKey(b)) || pr(a.priority) - pr(b.priority) || a.order - b.order;
   }

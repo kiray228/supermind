@@ -12,8 +12,11 @@ import { rowsOf } from './doneMotion';
 
 interface Zone {
   el: HTMLElement;
-  onDrop: (taskId: string) => void;
+  /** pt — где отпустили (строки «Вручную» решают: выше или ниже середины) */
+  onDrop: (taskId: string, pt?: { x: number; y: number }) => void;
   setOver: (v: boolean) => void;
+  /** палец сдвинулся над приёмником (подсветка «перед / после») */
+  hover?: (x: number, y: number) => void;
 }
 
 const zones = new Set<Zone>();
@@ -183,6 +186,7 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     path.y.push({ t: e.timeStamp, p: py });
     pos.set({ x: px - dx, y: py - dy });
     setOver(zoneAt(px, py));
+    over?.hover?.(px, py);
     if (!raf) raf = setTimeout(tick, 16);
   };
   const block = (e: TouchEvent) => e.cancelable && e.preventDefault();
@@ -199,7 +203,7 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     setOver(null);
     for (const [s, v] of unsnapped) s.style.scrollSnapType = v;
     if (!drop || !z) return item.land(row.isConnected ? row : null, { x: 0, y: 0 });
-    moveAround([row], () => z.onDrop(taskId));
+    moveAround([row], () => z.onDrop(taskId, { x: px, y: py }));
     item.land(rowsOf(taskId)[0]?.querySelector<HTMLElement>(':scope > .sw-row') ?? null, {
       x: fingerVelocity(path.x, at),
       y: fingerVelocity(path.y, at),

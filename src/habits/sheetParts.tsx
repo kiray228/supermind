@@ -4,7 +4,9 @@
  */
 import type { ReactNode } from 'react';
 import { Trash } from '@phosphor-icons/react';
+import { FileText } from 'lucide-react';
 import { t } from '../i18n/index';
+import { noteFirstLine } from './note';
 import { AskTree } from '../ui/kit/AskTree';
 import { Switch } from '../ui/kit/Switch';
 import { Sheet } from '../ui/sheet/Sheet';
@@ -77,5 +79,17 @@ export function FormLabel({ children, id }: { children: ReactNode; id?: string }
     <div className="hgf-label" id={id}>
       {children}
     </div>
+  );
+}
+
+/** Первая строка описания привычки одной подписью с значком (под названием в списках) */
+export function NoteLine({ note }: { note?: string }) {
+  const line = noteFirstLine(note);
+  if (!line) return null;
+  return (
+    <span className="hb-noteline" title={t('Описание')}>
+      <FileText size={13} aria-hidden />
+      <span>{line}</span>
+    </span>
   );
 }

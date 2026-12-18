@@ -24,7 +24,7 @@ import { VoiceFab, VoiceNavButton } from './voice/VoiceButton';
 import { SyncDot, SyncNavButton } from './ui/SyncBadge';
 import { useVoice } from './voice/state';
 import { SectionIcon, type SectionId } from './ui/icons';
-import { CaretLeft, type Icon } from '@phosphor-icons/react';
+import { CaretLeft, SidebarSimple, type Icon } from '@phosphor-icons/react';
 import './ui/appearance.css';
 import './app.css';
 import './ui/devices.css';
@@ -124,6 +124,15 @@ export default function App() {
   const backdrop = useApp((s) => s.settings.backdrop);
   useEffect(() => applyAppearance({ accent, glass, backdrop }), [accent, glass, backdrop]);
   const [deferred, setDeferred] = useState(deferredStarted);
+  // боковая панель свёрнута до значков (компьютер и планшет); читаем сразу — без вспышки полной панели
+  const [mini, setMini] = useState(() => {
+    try {
+      return localStorage.getItem('sm-side-mini') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const miniLabel = mini ? t('Развернуть панель') : t('Свернуть панель');
   const wide = useSyncExternalStore(subscribeWide, isWide);
   const taskOpen = useTasks((s) => !!s.openTaskId);
   // нужен только до отложенного запуска (потом окно быстрого ввода и так в DOM): иначе каждое его открытие перерисовывало бы весь экран
@@ -250,6 +259,26 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [theme]);
 
+  // Ctrl/Cmd+\ — свернуть или развернуть боковую панель (не во время набора текста)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '\\' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.isComposing) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      setMini((m) => !m);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem('sm-side-mini', mini ? '1' : '0');
+    } catch {
+      /* хранилище недоступно */
+    }
+  }, [mini]);
+
   // кнопка «назад» на Android
   useEffect(() => {
     history.replaceState({ view }, '');
@@ -258,17 +287,20 @@ export default function App() {
   return (
     <div className="app">
       {view !== 'editor' && (
-        <nav className="sidebar">
+        <nav className={`sidebar ${mini ? 'mini' : ''}`}>
           <div className="brand">
             <img src="./icon.svg" alt="" width={30} height={30} />
             <span>SuperMind</span>
+            <button className="side-toggle" onClick={() => setMini(!mini)} title={miniLabel} aria-label={miniLabel} aria-expanded={!mini}>
+              <SidebarSimple size={20} />
+            </button>
           </div>
           <SearchNavButton />
           <VoiceNavButton />
           {/* неотправленные в облако изменения — только когда есть повод */}
           <SyncNavButton />
           {NAV.map((n) => (
-            <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={view === n.id ? 'page' : undefined}>
+            <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => go(n.id)} title={n.label} aria-label={n.label} aria-current={view === n.id ? 'page' : undefined}>
               <span className="nav-ico">
                 <SectionIcon section={n.id} size={24} weight={view === n.id ? 'fill' : 'regular'} />
                 {n.id === 'tasks' && todayCount > 0 && <i className="nav-badge">{todayCount > 99 ? '99+' : todayCount}</i>}

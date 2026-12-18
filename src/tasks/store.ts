@@ -11,6 +11,7 @@ import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
 import type { QuickPreset } from './quickResolve';
 import {
   advanceRepeatSteps,
+  compareTasks,
   pinRule,
   pruneSkip,
   snapToRule,
@@ -31,6 +32,7 @@ import {
   type TasksData,
 } from './model';
 import { planMove, undoMove, type MoveUndo } from './reschedule';
+import { endOrder, reorderTasks, seedOrder, type Place } from './order';
 import { t } from '../i18n/index';
 
 const KEY = 'tasks';
@@ -245,6 +247,8 @@ export function addTask(p: Partial<TaskItem>): TaskItem | null {
     t.date = snapToRule(t.repeat, t.date);
     t.repeat = pinRule(t.repeat, t.date);
   }
+  // «Вручную»: новая задача — в конец списка, а не наверх
+  if (!('order' in p) && d.prefs.sortBy === 'manual') t.order = endOrder(d.tasks.filter((x) => !x.deleted));
   mutateTasks((x) => void x.tasks.unshift(t));
   return t;
 }
@@ -774,6 +778,44 @@ export function deleteCountdown(id: ID) {
     d.countdowns = d.countdowns.filter((c) => c.id !== id);
     bury(d, id);
   });
+}
+
+/** Применить новые order (и, если нужно, другие поля) — каждая изменённая задача получает свежий updatedAt для слияния */
+export function applyOrder(orders: Record<string, number>) {
+  const ids = Object.keys(orders);
+  if (!ids.length) return;
+  const now = Date.now();
+  mutateTasks((d) => {
+    for (const x of d.tasks) {
+      if (x.id in orders) {
+        x.order = orders[x.id];
+        x.updatedAt = now;
+      }
+    }
+  });
+}
+
+/** Перенести задачу перед/после другой («Вручную»); patch — заодно сменить группу (дату, приоритет, список) */
+export function reorderTask(movedId: ID, targetId: ID, place: Place, patch?: Partial<TaskItem>) {
+  const d = useTasks.getState().data;
+  if (!d) return;
+  const orders = reorderTasks(d.tasks.filter((x) => !x.deleted), movedId, targetId, place);
+  if (patch) {
+    // группа и место — одним изменением задачи
+    updateTask(movedId, { ...patch, ...(orders[movedId] !== undefined ? { order: orders[movedId] } : {}) });
+    delete orders[movedId];
+  }
+  applyOrder(orders);
+}
+
+/** Выбрать порядок. При первом включении «Вручную» список остаётся таким, каким его видели (по дате) */
+export function setSortBy(by: TaskPrefs['sortBy']) {
+  const d = useTasks.getState().data;
+  if (d && by === 'manual' && d.prefs.sortBy !== 'manual') {
+    const live = d.tasks.filter((x) => !x.deleted);
+    applyOrder(seedOrder(live, [...live].sort((a, b) => compareTasks(a, b, d.prefs.sortBy))));
+  }
+  setPrefs({ sortBy: by });
 }
 
 export function setPrefs(patch: Partial<TaskPrefs>) {

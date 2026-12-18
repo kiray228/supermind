@@ -75,6 +75,9 @@
 .tk-row-wrap { position: relative; overflow: hidden; }
 /* строка внутри группы — фон свайпа без скруглений (углы обрезает группа) */
 .tk-row-wrap.sw-wrap { border-radius: 0; }
+.tk-row-wrap.drop-before::after, .tk-row-wrap.drop-after::after { content: ''; position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
+.tk-row-wrap.drop-before::after { top: 0; }
+.tk-row-wrap.drop-after::after { bottom: 0; }
 .tk-row {
   position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 16px 11px; cursor: pointer;
   background: var(--surface); transition: background .15s, opacity .25s;
