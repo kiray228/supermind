@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity } from 'lucide-react';
+import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity, NotebookTabs, FolderTree, PanelLeftClose, ChartPie } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -17,6 +17,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   // 1.50 и новее — с переводом (t), старые записи остаются по-русски
+  {
+    version: '1.62',
+    title: t("Тетради, свой порядок задач и деньги на «Сегодня»"),
+    items: [
+      { icon: NotebookTabs, title: t("Тетради в заметках"), text: t("Любую папку можно сделать тетрадью, как в OneNote: вложенные папки — разделы-вкладки, заметки — страницы рядом с открытой страницей. Меню папки → «Сделать тетрадью».") },
+      { icon: FolderTree, title: t("Папки внутри папок"), text: t("Вложенные папки на любую глубину: «Новая папка внутри», путь к папке сверху и перенос папки в другую.") },
+      { icon: Keyboard, title: t("Пишите как в документе"), text: t("На компьютере и планшете над заметкой — панель оформления: стиль абзаца, жирный, курсив, списки, выделение цветом и ссылки. Горячие клавиши и «Вид листа».") },
+      { icon: PanelLeftClose, title: t("Узкая боковая панель"), text: t("На компьютере и планшете панель слева сворачивается до значков — больше места для работы. Кнопка вверху панели или Ctrl+\\.") },
+      { icon: Wallet, title: t("Деньги на «Сегодня»"), text: t("Сколько денег доступно, доходы и расходы за месяц и остаток бюджета на день — прямо на главном экране.") },
+      { icon: ChartPie, title: t("Доходы и расходы вместе"), text: t("В аналитике «По категориям» — круг «Оба»: доходы и расходы разными цветами, в центре итог со знаком.") },
+      { icon: ArrowUpDown, title: t("Свой порядок задач"), text: t("Сортировка «Вручную»: перетаскивайте задачи мышью или пальцем, а в меню задачи — «Выше» и «Ниже».") },
+      { icon: ListChecks, title: t("Описание привычки"), text: t("Упражнения, подходы, дозировка — в поле «Описание». Первая строка видна в списке, полностью — в карточке привычки и на «Сегодня».") },
+      { icon: Wrench, title: t("Исправления"), text: t("Привычки на «Сегодня» видны, даже пока их нет, — с кнопкой «Завести привычку». Голосовая сфера больше не тормозит, а окно не дёргается во время речи.") },
+    ],
+  },
   {
     version: '1.61',
     title: t('Испанский язык и календарь iPhone'),
