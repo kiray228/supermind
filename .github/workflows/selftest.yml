@@ -23,7 +23,7 @@ jobs:
     name: iPhone и iPad (симуляторы)
     # тот же Xcode, что у сборки для App Store (.github/workflows/ios.yml): образ xcode-27, Xcode 27.2
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,13 +54,16 @@ jobs:
         # applesimutils (Wix, инструмент Detox) — в стороннем «tap»: свежий Homebrew ставит его только после brew trust
         run: |
           brew tap wix/brew && { brew trust wix/brew 2>/dev/null || true; } && brew install applesimutils             || echo "::warning::applesimutils не установился — системные окна разрешений закроют экраны"
+      # предел на шаг: зависший симулятор не съедает время задачи — отчёт, снимки и журнал остаются
       - name: Самопроверка
+        timeout-minutes: 25
         run: bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out
       - name: Отчёт
         if: always()
         run: node scripts/selftest-report.mjs ios selftest-out
       - name: Самопроверка на iPad
         if: success() || failure()
+        timeout-minutes: 25
         env:
           SIM_KIND: iPad
         # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
