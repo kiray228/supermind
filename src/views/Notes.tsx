@@ -1,4 +1,5 @@
 import { LOCALE, t } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
@@ -443,7 +444,7 @@ export default function Notes() {
                 <span className="nt-page-title ellipsis">
                   {n.pinned && <Pin size={12} aria-hidden="true" />} {n.title || t('Без названия')}
                 </span>
-                <span className="nt-page-date tiny faint">{new Date(n.createdAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}</span>
+                <span className="nt-page-date tiny faint">{fmtDate(new Date(n.createdAt), { day: 'numeric', month: 'short' })}</span>
               </button>
             ))}
           </div>

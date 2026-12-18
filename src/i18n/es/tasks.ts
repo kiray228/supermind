@@ -691,8 +691,5 @@ const d: Record<string, string> = {
   "Задача убрана из карты «{title}»": "Tarea quitada del mapa “{title}”",
   "Убрать из карты": "Quitar del mapa",
   "Задача в карте «{title}» · {branch}": "Tarea en el mapa “{title}” · {branch}",
-  'Вручную': "Manual",
-  'Выше': "Subir",
-  'Ниже': "Bajar",
 };
 export default d;
