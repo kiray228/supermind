@@ -18,6 +18,7 @@ import type { Habit, HabitFreq, HabitPart, HabitPause, PlannerData, PlannerDay }
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
 import { isRu, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
+import { cleanNote } from './note';
 
 type Days = PlannerData['days'];
 
@@ -605,6 +606,9 @@ export function heatmap(days: Days, h: Habit, today: string, weeks = 12): HeatCe
 /** Нормализовать привычку перед сохранением: лишние поля прочь, отметка времени изменения */
 export function cleanHabit(h: Habit): Habit {
   const out: Habit = { ...h, name: h.name.trim() || t('Привычка'), updatedAt: Date.now() };
+  const note = cleanNote(out.note);
+  if (note) out.note = note;
+  else delete out.note;
   if (isQuit(out)) return cleanQuit(out);
   delete out.kind;
   delete out.quitFrom;

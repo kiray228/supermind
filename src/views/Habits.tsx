@@ -71,6 +71,7 @@ import type { Streak } from '../habits/model';
 import { noteHabitDone } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
+import { NoteLine } from '../habits/sheetParts';
 import { FreezeSheet } from '../habits/freeze';
 import { QuitCard } from '../habits/quitUi';
 import { useMainCurrency } from '../habits/quitText';
@@ -1062,6 +1063,7 @@ function HabitCard({
               </span>
             )}
           </span>
+          <NoteLine note={h.note} />
         </span>
       </button>
       {counter && count > 0 && !on && !fz && (

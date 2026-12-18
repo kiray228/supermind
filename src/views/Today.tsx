@@ -3,7 +3,7 @@
  * Блоки открывают свой раздел целиком (календарь, привычки, финансы, задачи).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Plant, Play, Wallet } from '@phosphor-icons/react';
+import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Note, Plant, Play, Wallet } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
 import { openVoice } from '../voice/state';
@@ -206,7 +206,9 @@ function NowCard({ task }: { task: TaskItem }) {
 
 function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: PlannerData | null; today: string }) {
   const go = useApp((s) => s.go);
+  const [noteId, setNoteId] = useState<string | null>(null);
   const done = habits.filter((h) => h.done).length;
+  const opened = habits.slice(0, 8).find((h) => h.id === noteId && h.note);
   const tap = async (b: BriefHabit) => {
     const h = (planner?.habits as Habit[] | undefined)?.find((x) => x.id === b.id);
     if (!h) return;
@@ -235,7 +237,8 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
         {habits.slice(0, 8).map((h) => {
           const pct = h.target && h.target > 1 ? Math.min(1, (h.count ?? 0) / h.target) : h.done ? 1 : 0;
           return (
-            <button key={h.id} className={`td-habit${h.done ? ' is-done' : ''}`} onClick={() => void tap(h)} aria-pressed={h.done} aria-label={`${h.name}${h.done ? t(', выполнено') : ''}`}>
+            <div key={h.id} className="td-habit-cell">
+            <button className={`td-habit${h.done ? ' is-done' : ''}`} onClick={() => void tap(h)} aria-pressed={h.done} aria-label={`${h.name}${h.done ? t(', выполнено') : ''}`}>
               <span className="td-ring" style={{ ['--c' as string]: h.color }}>
                 <svg viewBox="0 0 44 44" aria-hidden="true">
                   <circle cx="22" cy="22" r="19" className="td-ring-track" />
@@ -250,9 +253,21 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
                 </small>
               )}
             </button>
+            {h.note && (
+              <button className={`td-habit-note${noteId === h.id ? ' on' : ''}`} onClick={() => setNoteId(noteId === h.id ? null : h.id)} aria-expanded={noteId === h.id} aria-label={t('Описание: {name}', { name: h.name })} title={t('Описание')}>
+                <Note size={12} weight="fill" aria-hidden />
+              </button>
+            )}
+            </div>
           );
         })}
       </div>
+      {opened && (
+        <div className="td-habit-notetext" style={{ ['--c' as string]: opened.color }}>
+          <b>{opened.icon ? `${opened.icon} ` : ''}{opened.name}</b>
+          {opened.note}
+        </div>
+      )}
     </section>
   );
 }
