@@ -486,8 +486,8 @@ export function addFolder(name: string, emoji?: string, color?: string, parentId
   const f: Folder = {
     id: uid(),
     name: name.trim() || t('Папка'),
-    // вложенная папка — цвета родителя, если свой не выбран
-    color: color ?? parent?.color ?? FOLDER_COLORS[d.folders.length % FOLDER_COLORS.length],
+    // вложенная папка — цвета родителя, если свой не выбран; раздел тетради — свой цвет, чтобы вкладки различались
+    color: color ?? (parent?.notebook ? sectionColor(parent, d.folders.filter((x) => x.parentId === parent.id).length) : parent?.color) ?? FOLDER_COLORS[d.folders.length % FOLDER_COLORS.length],
     order: Math.max(0, ...d.folders.map((x) => x.order + 1)),
     createdAt: now,
     updatedAt: now,
@@ -521,6 +521,29 @@ export function nestFolder(id: ID, parentId: ID | undefined): boolean {
     f.updatedAt = Date.now();
   });
   return true;
+}
+
+/** Цвет n-го раздела тетради: по кругу палитры, начиная со следующего после цвета тетради */
+function sectionColor(book: Folder, n: number): string {
+  return FOLDER_COLORS[(Math.max(0, FOLDER_COLORS.indexOf(book.color)) + 1 + n) % FOLDER_COLORS.length];
+}
+
+/** Папка как тетрадь (вложенные папки — разделы-вкладки) или обычная. Разделы цвета тетради получают свои цвета — вкладки различаются */
+export function setNotebook(id: ID, on: boolean) {
+  mutateNotes((x) => {
+    const f = x.folders.find((y) => y.id === id);
+    if (!f) return;
+    const now = Date.now();
+    if (on) {
+      f.notebook = true;
+      childFolders(x.folders, f.id).forEach((c, i) => {
+        if (c.color !== f.color) return;
+        c.color = sectionColor(f, i);
+        c.updatedAt = now;
+      });
+    } else delete f.notebook;
+    f.updatedAt = now;
+  });
 }
 
 /** Удалить папку: её заметки и вложенные папки переходят на уровень выше (в родительскую папку или во «Все заметки») */

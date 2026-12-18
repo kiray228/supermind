@@ -1,10 +1,10 @@
 import { LOCALE, t } from '../i18n/index';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
-import { isBodyEmpty, type NoteMeta, type NotesSort } from '../notes/model';
+import { isBodyEmpty, type Folder, type NoteMeta, type NotesSort } from '../notes/model';
 import {
   addFolder,
   createNote,
@@ -19,6 +19,7 @@ import {
   purgeNote,
   restoreNote,
   searchNotes,
+  setNotebook,
   togglePin,
   trashNote,
   useNotes,
@@ -27,7 +28,7 @@ import { NoteEditor } from '../notes/ui/NoteEditor';
 import { TemplatesLayer } from '../notes/ui/TemplatesSheet';
 import { isTemplateNote, listTemplates, openTemplates, templateFolderIds } from '../notes/templates';
 import { FolderDialog, FolderPickItems, NoteCard } from '../notes/ui/ListParts';
-import { childFolders, folderPath, folderRows, parentOf, subtreeIds } from '../notes/folderTree';
+import { childFolders, folderPath, folderRows, notebookOf, parentOf, subtreeIds } from '../notes/folderTree';
 import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
 import './notes.css';
@@ -65,6 +66,12 @@ function sortNotes(list: NoteMeta[], by: NotesSort): NoteMeta[] {
   else if (by === 'created') s.sort((a, b) => b.createdAt - a.createdAt);
   else s.sort((a, b) => b.updatedAt - a.updatedAt);
   return s;
+}
+
+/** Страницы тетради: закреплённые сверху, дальше — в порядке создания, как листы в тетради (или по названию, если выбрано) */
+function bookPages(list: NoteMeta[], by: NotesSort): NoteMeta[] {
+  if (by === 'title') return sortNotes(list, 'title');
+  return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.createdAt - b.createdAt);
 }
 
 /** Импорт из Obsidian: выбрать архив или файлы .md */
@@ -179,6 +186,19 @@ export default function Notes() {
     };
   }, [q, data]);
 
+  // тетрадь на широком экране: открыли раздел — сразу его первая страница (как в OneNote)
+  const selFolder = sel.k === 'folder' ? sel.id : undefined;
+  const inBook = !!(data && selFolder && notebookOf(data.folders, selFolder));
+  useEffect(() => {
+    if (!inBook || !selFolder || typeof window.matchMedia !== 'function' || !window.matchMedia('(min-width: 761px)').matches) return;
+    const st = useNotes.getState();
+    const cur = st.openId ? st.data?.notes.find((n) => n.id === st.openId) : undefined;
+    if (cur && cur.folderId === selFolder) return;
+    const first = bookPages(st.data?.notes.filter((n) => !n.trashed && n.folderId === selFolder) ?? [], sort)[0];
+    if (first) void openNote(first.id);
+    else if (st.openId) void openNote(null);
+  }, [inBook, selFolder, sort]);
+
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: 0, pinned: 0, trash: 0 };
     const tpl = templateFolderIds(data);
@@ -229,7 +249,10 @@ export default function Notes() {
   const curPath = curFolder ? folderPath(data.folders, curFolder.id) : [];
   const subs = curFolder ? childFolders(data.folders, curFolder.id) : [];
   const isTrash = sel.k === 'trash' && !q;
-  const title = q ? t('Поиск') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : curFolder ? (curFolder.emoji ? curFolder.emoji + ' ' : '') + curFolder.name : t('Заметки');
+  // тетрадь: открытая папка — её раздел (или она сама), вкладки — разделы
+  const nb = q ? undefined : notebookOf(data.folders, curFolder?.id);
+  const titleFolder = nb?.book ?? curFolder;
+  const title = q ? t('Поиск') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : titleFolder ? (titleFolder.emoji ? titleFolder.emoji + ' ' : '') + titleFolder.name : t('Заметки');
 
   const tplFolders = templateFolderIds(data);
   const inSel = (n: NoteMeta) => {
@@ -301,7 +324,7 @@ export default function Notes() {
               <span className="nt-nav-fold" aria-hidden="true" />
             )}
             <button className="nt-nav-btn" onClick={() => setSel({ k: 'folder', id: f.id })}>
-              <span className="nt-nav-ico">{f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />}</span>
+              <span className="nt-nav-ico">{f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : f.notebook ? <BookOpen size={17} style={{ color: f.color }} /> : <i className="nt-fdot" style={{ background: f.color }} />}</span>
               <span className="grow ellipsis">{f.name}</span>
               {!!counts['f:' + f.id] && <span className="nt-nav-count">{counts['f:' + f.id]}</span>}
             </button>
@@ -331,6 +354,114 @@ export default function Notes() {
   const menuFolder = menu?.kind === 'folder' ? data.folders.find((f) => f.id === menu.id) : undefined;
   const menuSibs = menuFolder ? childFolders(data.folders, parentOf(data.folders, menuFolder.id)) : [];
   const nestFolderItem = menu?.kind === 'nest' ? data.folders.find((f) => f.id === menu.id) : undefined;
+  const toggleNotebook = (f: Folder) => {
+    setNotebook(f.id, !f.notebook);
+    if (f.notebook) return;
+    setSel({ k: 'folder', id: f.id });
+    toast(t('«{name}» — теперь тетрадь: вложенные папки стали разделами, заметки — страницами', { name: f.name }));
+  };
+
+  // тетрадь: вкладки разделов, слева страницы раздела, справа открытая страница
+  const book = nb && (() => {
+    const pages = bookPages(list, sort);
+    const ownPages = counts['f:' + nb.book.id] ?? 0;
+    const tab = (f: Folder, label?: string) => {
+      const on = nb.section.id === f.id;
+      return (
+        <button
+          key={f.id}
+          role="tab"
+          aria-selected={on}
+          className={`nt-tab${on ? ' active' : ''}`}
+          style={{ '--fc': f.color } as CSSProperties}
+          onClick={() => setSel({ k: 'folder', id: f.id })}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ kind: 'folder', id: f.id, anchor: { x: e.clientX, y: e.clientY } });
+          }}
+        >
+          {f.emoji && <span aria-hidden="true">{f.emoji}</span>}
+          <span className="ellipsis">{label ?? f.name}</span>
+          {!!counts['f:' + f.id] && <span className="nt-tab-count">{counts['f:' + f.id]}</span>}
+        </button>
+      );
+    };
+    const deeper = curFolder && curFolder.id !== nb.section.id ? curPath.slice(curPath.findIndex((p) => p.id === nb.section.id)) : [];
+    // вложенные папки раздела (у самой тетради вложенные — это вкладки)
+    const kids = curFolder && curFolder.id !== nb.book.id ? childFolders(data.folders, curFolder.id) : [];
+    return (
+      <>
+        <div className="nt-tabs" role="tablist" aria-label={t('Разделы тетради')}>
+          {(ownPages > 0 || !nb.sections.length || nb.section.id === nb.book.id) && tab(nb.book, t('Общее'))}
+          {nb.sections.map((f) => tab(f))}
+          <button className="nt-tab nt-tab-add" onClick={() => void askNewFolder(nb.book.id)} title={t('Новый раздел')}>
+            <Plus size={15} />
+            <span>{t('Раздел')}</span>
+          </button>
+        </div>
+        <div className="nt-book-body">
+          <div className="page-body nt-list nt-pages" style={{ '--fc': (curFolder ?? nb.book).color } as CSSProperties}>
+            {deeper.length > 1 && (
+              <nav className="nt-crumbs small" aria-label={t('Путь к папке')}>
+                {deeper.slice(0, -1).map((p) => (
+                  <span key={p.id} className="nt-crumb">
+                    <button onClick={() => setSel({ k: 'folder', id: p.id })}>{(p.emoji ? p.emoji + ' ' : '') + p.name}</button>
+                    <ChevronRight size={13} aria-hidden="true" />
+                  </span>
+                ))}
+                <span className="nt-crumb-cur">{deeper[deeper.length - 1].name}</span>
+              </nav>
+            )}
+            {kids.length > 0 && (
+              <div className="nt-book-kids">
+                {kids.map((f) => (
+                  <button key={f.id} className="nt-subfolder" style={{ '--fc': f.color } as CSSProperties} onClick={() => setSel({ k: 'folder', id: f.id })}>
+                    <span className="nt-fdot" style={{ background: f.color }}>
+                      {f.emoji}
+                    </span>
+                    <span className="grow ellipsis">{f.name}</span>
+                    {!!counts['f:' + f.id] && <span className="nt-nav-count">{counts['f:' + f.id]}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button className="nt-page-add" onClick={create}>
+              <Plus size={16} /> {t('Страница')}
+            </button>
+            {pages.length === 0 && <div className="nt-pages-empty small faint">{t('В разделе пока нет страниц')}</div>}
+            {pages.map((n) => (
+              <button
+                key={n.id}
+                data-note={n.id}
+                className={`nt-page-item${n.id === openId ? ' active' : ''}`}
+                onClick={() => open(n.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onCardMenu(n.id, { x: e.clientX, y: e.clientY });
+                }}
+              >
+                <span className="nt-page-title ellipsis">
+                  {n.pinned && <Pin size={12} aria-hidden="true" />} {n.title || t('Без названия')}
+                </span>
+                <span className="nt-page-date tiny faint">{new Date(n.createdAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}</span>
+              </button>
+            ))}
+          </div>
+          {openId ? (
+            <NoteEditor key={openId} onClose={() => void openNote(null)} />
+          ) : (
+            <div className="nt-book-empty nt-desk-only">
+              <BookOpen size={40} />
+              <div>{pages.length ? t('Выберите страницу слева или начните новую') : t('Начните первую страницу раздела')}</div>
+              <button className="btn btn-primary" onClick={create}>
+                <Plus size={16} /> {t('Новая страница')}
+              </button>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  })();
 
   return (
     <div className="page nt-page">
@@ -364,7 +495,9 @@ export default function Notes() {
 
       <div className="nt-layout">
         <aside className="nt-nav">{nav}</aside>
-        <div className={`nt-main${openId ? ' has-editor' : ''}`}>
+        <div className={`nt-main${openId ? ' has-editor' : ''}${book ? ' nt-book' : ''}`}>
+          {book || (
+          <>
           <div className="page-body nt-list">
             {curFolder && !q && (curPath.length > 1 || subs.length > 0) && (
               <div className="nt-subs">
@@ -421,15 +554,17 @@ export default function Notes() {
             )}
           </div>
           {openId && <NoteEditor key={openId} onClose={() => void openNote(null)} />}
+          </>
+          )}
         </div>
       </div>
 
       {!openId && (
-        <button className="nt-fab" onClick={create} aria-label={t('Новая заметка')}>
+        <button className={`nt-fab${book ? ' nt-book-fab' : ''}`} onClick={create} aria-label={book ? t('Новая страница') : t('Новая заметка')}>
           <Plus size={26} />
         </button>
       )}
-      {!openId && !isTrash && hasTemplates && (
+      {!openId && !isTrash && !book && hasTemplates && (
         <button className="nt-fab nt-fab-mini nt-desk-only" onClick={fromTemplate} aria-label={t('Новая заметка по шаблону')} title={t('Новая заметка по шаблону')}>
           <LayoutTemplate size={20} />
         </button>
@@ -482,6 +617,7 @@ export default function Notes() {
           />
           {curFolder && <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка внутри')} onClick={() => void askNewFolder(curFolder.id)} />}
           {curFolder && <MenuItem icon={<Pencil size={17} />} label={t('Изменить папку')} onClick={() => setFolderDlg({ id: curFolder.id })} />}
+          {curFolder && <MenuItem icon={<BookOpen size={17} />} label={nb ? t('Тетрадь → обычная папка') : t('Сделать тетрадью')} onClick={() => toggleNotebook(nb ? nb.book : curFolder)} />}
           {sel.k === 'trash' && counts.trash > 0 && (
             <MenuItem
               icon={<Trash2 size={17} />}
@@ -500,6 +636,7 @@ export default function Notes() {
           <MenuItem icon={<Pencil size={17} />} label={t('Изменить')} onClick={() => setFolderDlg({ id: menuFolder.id })} />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка внутри')} onClick={() => void askNewFolder(menuFolder.id)} />
           <MenuItem icon={<FolderTree size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'nest', id: menuFolder.id, anchor: menu.anchor }), 0)} />
+          <MenuItem icon={<BookOpen size={17} />} label={menuFolder.notebook ? t('Тетрадь → обычная папка') : t('Сделать тетрадью')} onClick={() => toggleNotebook(menuFolder)} />
           {menuSibs[0]?.id !== menuFolder.id && <MenuItem icon={<ArrowUp size={17} />} label={t('Выше')} onClick={() => moveFolder(menuFolder.id, -1)} />}
           {menuSibs[menuSibs.length - 1]?.id !== menuFolder.id && <MenuItem icon={<ArrowDown size={17} />} label={t('Ниже')} onClick={() => moveFolder(menuFolder.id, 1)} />}
         </NtMenu>

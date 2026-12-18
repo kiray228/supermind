@@ -94,3 +94,18 @@ export function canNest<T extends F>(folders: readonly T[], id: ID, target: ID |
   if (!folders.some((f) => f.id === target)) return false;
   return !subtreeIds(folders, id).has(target);
 }
+
+/**
+ * Тетрадь (как в OneNote): папка с отметкой notebook — её вложенные папки становятся разделами-вкладками, заметки — страницами.
+ * Для открытой папки: ближайшая тетрадь среди неё самой и её родителей, раздел (прямая вложенная папка тетради на пути к открытой
+ * или сама тетрадь) и разделы-вкладки. Не в тетради — undefined.
+ */
+export function notebookOf<T extends F & { notebook?: boolean }>(folders: readonly T[], id: ID | undefined): { book: T; section: T; sections: T[] } | undefined {
+  if (!id) return undefined;
+  const path = folderPath(folders, id);
+  for (let i = path.length - 1; i >= 0; i--) {
+    if (!path[i].notebook) continue;
+    return { book: path[i], section: path[i + 1] ?? path[i], sections: childFolders(folders, path[i].id) };
+  }
+  return undefined;
+}
