@@ -13,40 +13,59 @@ export interface ChatTurn {
 /** Вызов модели: системная инструкция + текст (или диалог) → ответ; json — ответ строго JSON */
 export type Ai = (system: string, user: string | ChatTurn[], opts?: { json?: boolean; maxTokens?: number }) => Promise<string>;
 
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+/**
+ * Бесплатные модели Gemini по порядку; у каждой своя квота, поэтому при отказе пробуем следующую.
+ * Google убирает старые модели (gemini-2.5-flash отключён 1.12.2026 — отвечал 404 «no longer available to new users»):
+ * список сверять с aistudio.google.com/docs/deprecations. gemini-flash-latest — псевдоним новейшей Flash.
+ */
+export const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+
+/** Своя модель из окружения — первой, без повторов */
+export const geminiModels = (first?: string): string[] => [...new Set([first, ...GEMINI_MODELS].filter((m): m is string => !!m))];
+
+type GeminiReply = { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/**
+ * generateContent с перебором моделей: модели нет (404), перегружена (5xx) или кончилась её квота (429) — следующая.
+ * Другая ошибка (400 и т. п.) — в самом запросе, её не обходим. В лог — отказ каждой модели, а не только последней:
+ * иначе не видно, почему не ответили первые.
+ */
+export async function geminiGenerate(key: string, models: string[], body: unknown, doFetch: typeof fetch = fetch): Promise<string> {
+  const fails: string[] = [];
+  for (const model of models) {
+    const r = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.status === 404 || r.status === 429 || r.status >= 500) {
+      fails.push(`${model} ${r.status}: ${oneLine(await r.text()).slice(0, 200)}`);
+      continue;
+    }
+    if (!r.ok) throw new Error(`Gemini ${r.status} (${model}): ${oneLine(await r.text()).slice(0, 300)}`);
+    if (fails.length) console.warn(`Gemini: ответила ${model}, до неё отказали — ${fails.join(' | ')}`);
+    const d = (await r.json()) as GeminiReply;
+    return d.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
+  }
+  throw new Error(`Gemini: не ответила ни одна модель — ${fails.join(' | ')}`);
+}
 
 const turns = (user: string | ChatTurn[]): ChatTurn[] => (typeof user === 'string' ? [{ role: 'user', content: user }] : user);
 
 export function envAi(env: Record<string, string | undefined> = process.env): Ai | null {
   if (env.GEMINI_API_KEY) {
     const key = env.GEMINI_API_KEY;
-    const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL, ...GEMINI_MODELS] : GEMINI_MODELS;
-    return async (system, user, opts = {}) => {
-      let last = '';
-      // модель могут переименовать или убрать — тогда пробуем следующую
-      for (const model of models) {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: turns(user).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
-            generationConfig: opts.json
-              ? { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: opts.maxTokens ?? 1024 }
-              : { temperature: 0.7, maxOutputTokens: opts.maxTokens ?? 4096 },
-          }),
-        });
-        // модели нет (404), перегружена (503/500) или исчерпана её квота (429) — у других моделей свои лимиты
-        if (r.status === 404 || r.status === 429 || r.status >= 500) {
-          last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 160)}`;
-          continue;
-        }
-        if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-        const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-        return d.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-      }
-      throw new Error(last);
-    };
+    const models = geminiModels(env.GEMINI_MODEL);
+    return (system, user, opts = {}) =>
+      geminiGenerate(key, models, {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: turns(user).map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
+        generationConfig: opts.json
+          ? { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: opts.maxTokens ?? 1024 }
+          : { temperature: 0.7, maxOutputTokens: opts.maxTokens ?? 4096 },
+      });
   }
   if (env.GROQ_API_KEY) {
     const key = env.GROQ_API_KEY;
@@ -186,27 +205,9 @@ export function groqVisionBody(model: string, prompt: string, image: OcrImage) {
 export function envVision(env: Record<string, string | undefined> = process.env): Vision | null {
   if (env.GEMINI_API_KEY) {
     const key = env.GEMINI_API_KEY;
-    const first = env.GEMINI_VISION_MODEL || env.GEMINI_MODEL;
-    const models = first ? [first, ...GEMINI_MODELS] : GEMINI_MODELS;
-    return async (prompt, image) => {
-      let last = '';
-      for (const model of models) {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify(geminiVisionBody(prompt, image)),
-        });
-        // как в envAi: нет модели, перегружена или кончилась её квота — пробуем следующую
-        if (r.status === 404 || r.status === 429 || r.status >= 500) {
-          last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 160)}`;
-          continue;
-        }
-        if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-        const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-        return d.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-      }
-      throw new Error(last);
-    };
+    const models = geminiModels(env.GEMINI_VISION_MODEL || env.GEMINI_MODEL);
+    // как в envAi: нет модели, перегружена или кончилась её квота — пробуем следующую
+    return (prompt, image) => geminiGenerate(key, models, geminiVisionBody(prompt, image));
   }
   if (env.GROQ_API_KEY) {
     const key = env.GROQ_API_KEY;
