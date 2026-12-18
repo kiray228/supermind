@@ -24,3 +24,13 @@
 -keep class app.twomind.mindmap.** { *; }
 # номера строк в отчётах о сбоях Play Console
 -keepattributes SourceFile,LineNumberTable
+
+# Capacitor находит разрешения плагина по аннотации @CapacitorPlugin (getAnnotation) и хранит её
+# в полях PluginHandle. R8 считал, что у интерфейса аннотации нет экземпляров, и выбрасывал эти поля:
+# getPluginAnnotation() всегда null → checkPermissions() отдавал undefined, а requestPermissions()
+# ронял приложение (NPE в handleLegacyPermission) — уведомления, микрофон, календарь, файлы.
+# Ядро Capacitor небольшое — оставляем его как есть; тест: tests/androidProguard.test.ts
+-keep class com.getcapacitor.** { *; }
+-keep @interface com.getcapacitor.annotation.** { *; }
+-keep @interface com.getcapacitor.NativePlugin { *; }
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
