@@ -57,7 +57,7 @@ App Store: поле «Что нового в этой версии» (ru, en-US,
 • Финансы: круг «Оба» — доходы и расходы вместе
 • Планшет: панель оформления заметок и узкое меню слева
 • Привычки на «Сегодня» видны, даже пока их нет
-• Голосовая сфера больше не тормозит
+• Исправления: голосовая сфера не тормозит, нет вылетов при запросе разрешений
 </ru-RU>
 ```
 
@@ -71,54 +71,54 @@ App Store: поле «Что нового в этой версии» (ru, en-US,
 • Finance: the “Both” ring shows income and expenses together
 • Tablets: a formatting bar for notes and a slim sidebar
 • Habits show on “Today” even before you have any
-• The voice orb no longer lags
+• Fixes: the voice orb no longer lags, no crashes on permission requests
 </en-US>
 ```
 
 ## Google Play — kk (≤500)
 ```
 <kk>
-• Заметкалардағы дәптерлер (OneNote сияқты) және қалта ішіндегі қалталар
+• Заметкалардағы дәптерлер және қалта ішіндегі қалталар
 • Тапсырмалардың өз ретіңіз: «Қолмен», «Жоғарыға» және «Төменге»
 • Әдет сипаттамасы — тізімде, карточкада және «Бүгін» экранында
 • «Бүгін» экранындағы ақша: қолжетімді сома, ай және күнге қалғаны
 • Қаржы: «Екеуі» шеңбері — кіріс пен шығыс бірге
 • Планшет: жазбаларды безендіру тақтасы және жіңішке бүйір панелі
 • Әдеттер әлі жоқ кезде де «Бүгін» экранында көрінеді
-• Дауыс сферасы енді тежелмейді
+• Түзетулер: дауыс сферасы тежелмейді, рұқсат сұрағанда қолданба жабылмайды
 </kk>
 ```
 
 ## Google Play — es-419, es-ES и es-US (≤500)
 ```
 <es-419>
-• Cuadernos en Notas, como en OneNote, y carpetas dentro de carpetas
+• Cuadernos como en OneNote y carpetas dentro de carpetas
 • Tu propio orden de tareas: «Manual», «Subir» y «Bajar»
 • Descripción del hábito: en la lista, la tarjeta y en «Hoy»
 • Dinero en «Hoy»: disponible, el mes y lo que queda por día
-• Finanzas: el círculo «Ambos» muestra ingresos y gastos juntos
+• Finanzas: círculo «Ambos» con ingresos y gastos
 • Tablet: barra de formato para notas y barra lateral compacta
 • Los hábitos aparecen en «Hoy» aunque no tengas ninguno
-• La esfera de voz ya no se traba
+• Correcciones: la esfera de voz ya no se traba y la app no se cierra al pedir permisos
 </es-419>
 <es-ES>
-• Cuadernos en Notas, como en OneNote, y carpetas dentro de carpetas
+• Cuadernos como en OneNote y carpetas dentro de carpetas
 • Tu propio orden de tareas: «Manual», «Subir» y «Bajar»
 • Descripción del hábito: en la lista, la tarjeta y en «Hoy»
 • Dinero en «Hoy»: disponible, el mes y lo que queda por día
-• Finanzas: el círculo «Ambos» muestra ingresos y gastos juntos
+• Finanzas: círculo «Ambos» con ingresos y gastos
 • Tablet: barra de formato para notas y barra lateral compacta
 • Los hábitos aparecen en «Hoy» aunque no tengas ninguno
-• La esfera de voz ya no se traba
+• Correcciones: la esfera de voz ya no se traba y la app no se cierra al pedir permisos
 </es-ES>
 <es-US>
-• Cuadernos en Notas, como en OneNote, y carpetas dentro de carpetas
+• Cuadernos como en OneNote y carpetas dentro de carpetas
 • Tu propio orden de tareas: «Manual», «Subir» y «Bajar»
 • Descripción del hábito: en la lista, la tarjeta y en «Hoy»
 • Dinero en «Hoy»: disponible, el mes y lo que queda por día
-• Finanzas: el círculo «Ambos» muestra ingresos y gastos juntos
+• Finanzas: círculo «Ambos» con ingresos y gastos
 • Tablet: barra de formato para notas y barra lateral compacta
 • Los hábitos aparecen en «Hoy» aunque no tengas ninguno
-• La esfera de voz ya no se traba
+• Correcciones: la esfera de voz ya no se traba y la app no se cierra al pedir permisos
 </es-US>
 ```
