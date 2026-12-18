@@ -53,7 +53,12 @@
 /* привычки */
 .td-habits { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
 .td-habits::-webkit-scrollbar { display: none; }
-.td-habit { flex: 0 0 68px; display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none; padding: 2px 0; color: var(--text-2); font-size: 11.5px; }
+.td-habit-cell { position: relative; flex: 0 0 68px; }
+.td-habit { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none; padding: 2px 0; color: var(--text-2); font-size: 11.5px; }
+.td-habit-note { position: absolute; top: 0; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: none; border-radius: 50%; background: var(--surface); color: var(--text-2); box-shadow: 0 0 0 1px var(--fill-2); }
+.td-habit-note.on { background: var(--text); color: var(--surface); }
+.td-habit-notetext { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: var(--fill-3); font-size: 13.5px; line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.td-habit-notetext b { display: block; margin-bottom: 2px; font-size: 12.5px; color: var(--text-2); }
 .td-habit small { font-size: 11px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .td-habit-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-ring { position: relative; width: 48px; height: 48px; }

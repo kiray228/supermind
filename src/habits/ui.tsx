@@ -9,7 +9,8 @@ import { DateField } from '../ui/kit/date/DateField';
 import { Segmented } from '../ui/kit/Segmented';
 import { Stepper } from '../ui/kit/Stepper';
 import { TimeField } from '../ui/kit/time/TimeField';
-import { DeleteAsk, FormLabel } from './sheetParts';
+import { DeleteAsk, FormLabel, NoteLine } from './sheetParts';
+import { NOTE_MAX } from './note';
 import type { Habit, HabitFreq, HabitPart, PlannerData } from '../types';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -135,6 +136,7 @@ export function HabitRow({
       <button className="grow pl-habit-body" onClick={onOpen} title={t('Статистика и настройки')}>
         <span className="pl-habit-name ellipsis">{h.name}</span>
         {meta.length > 0 && <span className="pl-habit-meta ellipsis">{meta.join(' · ')}</span>}
+        <NoteLine note={h.note} />
         <span className="pl-habit-week" aria-hidden>
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDaysYmd(date, i - 6);
@@ -308,6 +310,7 @@ export function HabitDetail({
       <div className="grow">
         <h2 className="hb-title">{h.name}</h2>
         <div className="hb-info">{info}</div>
+        {h.note && <div className="hb-note">{h.note}</div>}
         <div className="hb-remind">
           {remind ? <Bell size={13} /> : <BellOff size={13} />}
           {remind ? t('Напоминание в {time}', { time: remind }) : t('Без напоминания')}
@@ -706,6 +709,16 @@ export function HabitEditor({
             </button>
           ))}
         </div>
+
+        <FormLabel>{t('Описание')}</FormLabel>
+        <Field
+          multiline
+          value={d.note ?? ''}
+          placeholder={quit ? t('Например: когда тянет — выпить воды и пройтись 10 минут') : t('Например: 3 подхода по 15 приседаний, планка 1 минута')}
+          aria-label={t('Описание')}
+          maxLength={NOTE_MAX}
+          onChange={(v) => up({ note: v })}
+        />
 
         {quit ? (
           <>

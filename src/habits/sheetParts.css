@@ -32,3 +32,9 @@ html label.hgf-sw:has(> .kt-sw) { flex-direction: row; justify-content: flex-sta
 /* кнопка-строка со значением справа (срок этапа и т. п.) */
 .hgf-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 380px) { .hgf-cells { grid-template-columns: 1fr; } }
+
+/* описание привычки: строка под названием и полный текст в карточке */
+.hb-noteline { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 12.5px; color: var(--text-3); }
+.hb-noteline svg { flex: none; }
+.hb-noteline span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-note { margin: 6px 0 2px; font-size: 14px; line-height: 1.4; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }

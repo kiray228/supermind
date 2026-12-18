@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
-import { Bell, CalendarDays, CalendarOff, Check, CheckSquare, Circle, CircleCheck, CornerDownRight, ListChecks, Network, Pin, PinOff, Repeat, SkipForward, Sun, Sunrise, Timer, AlignLeft, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, CalendarDays, CalendarOff, Check, CheckSquare, Circle, CircleCheck, CornerDownRight, ListChecks, Network, Pin, PinOff, Repeat, SkipForward, Sun, Sunrise, Timer, AlignLeft, Trash2, Undo2 } from 'lucide-react';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
 import { dayLabelInline, isOverdue, whenLabel, type TaskItem, type TaskList } from '../model';
 import { toast } from '../../store/appStore';
 import { moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
 import { mergeHandlers, useLongPressDrag, useSwipeActions } from '../../ui/gestures';
-import { liftRow, startTouchDrag } from './touchDrag';
+import { liftRow, registerDropZone, startTouchDrag } from './touchDrag';
 import { startSelect, toggleSelect, useBulk } from '../bulk';
 import { SwipeBg } from '../../ui/SwipeBg';
 import { WhenSheet } from './when/WhenSheet';
@@ -19,6 +19,15 @@ import './tasks.css';
 
 export { TaskCheck, Tick };
 
+/** «Вручную»: перенос внутри группы кнопками меню и перетаскиванием на строку */
+export interface Reorder {
+  /** на месте выше / ниже (нет соседа — пункта нет) */
+  up?: () => void;
+  down?: () => void;
+  /** перетащили задачу movedId на эту строку: выше или ниже её середины */
+  drop: (movedId: string, place: 'before' | 'after') => void;
+}
+
 const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
 /**
@@ -27,7 +36,7 @@ const finePointer = typeof matchMedia === 'function' && matchMedia('(pointer: fi
  * Разметка: обёртка ref={swipe.wrap} className={swipe.wrapClass}, первым — bg, строка — класс sw-row, style={swipe.style}, {...handlers}; overlays — после строки; hint (разовая подсказка о свайпах) — после обёртки.
  */
 /** dragRow — строку можно перетащить пальцем (долгое нажатие и повести) */
-export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: RefObject<HTMLElement | null>, selectable = false) {
+export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: RefObject<HTMLElement | null>, selectable = false, reorder?: Reorder) {
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
   const today = todayYmd();
@@ -157,6 +166,16 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
                   {t('Выбрать дату')}
                 </MenuItem>
               )}
+              {reorder?.up && (
+                <MenuItem icon={<ArrowUp />} onClick={reorder.up}>
+                  {t('Выше')}
+                </MenuItem>
+              )}
+              {reorder?.down && (
+                <MenuItem icon={<ArrowDown />} onClick={reorder.down}>
+                  {t('Ниже')}
+                </MenuItem>
+              )}
               <MenuItem icon={task.pinned ? <PinOff /> : <Pin />} onClick={() => updateTask(task.id, { pinned: !task.pinned })}>
                 {task.pinned ? t('Открепить') : t('Закрепить')}
               </MenuItem>
@@ -225,7 +244,10 @@ export function TaskRow({
   draggable,
   occurrence,
   selectable,
+  reorder,
 }: {
+  /** ручной порядок («Вручную»): пункты «Выше»/«Ниже» и приём перетаскивания на строку */
+  reorder?: Reorder;
   /** можно выбрать вместе с другими (раздел «Задачи») */
   selectable?: boolean;
   /** дата показанного повтора (ежедневник/календарь); если это не текущий повтор — галочка недоступна */
@@ -255,14 +277,35 @@ export function TaskRow({
   // подзадача: название родительской задачи
   const parentTitle = useTasks((s) => (task.parentId ? s.data?.tasks.find((t) => t.id === task.parentId && !t.deleted)?.title : undefined));
   const rowRef = useRef<HTMLDivElement>(null);
-  const { swipe, handlers, bg, overlays, hint, done, completing, future } = useTaskActions(task, occurrence, draggable && !finePointer ? rowRef : undefined, selectable);
+  const { swipe, handlers, bg, overlays, hint, done, completing, future } = useTaskActions(task, occurrence, draggable && !finePointer ? rowRef : undefined, selectable, reorder);
+  // место, куда ляжет перетаскиваемая задача: линия над строкой или под ней
+  const [dropAt, setDropAt] = useState<'before' | 'after' | null>(null);
+  const dropRef = useRef(reorder?.drop);
+  useEffect(() => {
+    dropRef.current = reorder?.drop;
+  });
+  const dropOn = !!reorder;
+  const halfOf = (y: number) => {
+    const r = rowRef.current?.getBoundingClientRect();
+    return r && y > r.top + r.height / 2 ? 'after' : 'before';
+  };
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!dropOn || !el || task.deleted) return;
+    return registerDropZone({
+      el,
+      onDrop: (id, pt) => dropRef.current?.(id, halfOf(pt?.y ?? 0)),
+      setOver: (v) => !v && setDropAt(null),
+      hover: (_x, y) => setDropAt(halfOf(y)),
+    });
+  }, [dropOn, task.deleted]);
   // режим выбора нескольких задач (tasks/bulk.ts): нажатие — выбрать, жесты и перетаскивание выключены
   const picking = useBulk((s) => selectable && s.ids !== null);
   const picked = useBulk((s) => !!s.ids?.includes(task.id));
 
   return (
     <>
-      <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>
+      <div ref={swipe.wrap} className={`tk-row-wrap ${swipe.wrapClass}${dropAt ? ' drop-' + dropAt : ''}`} data-flip={task.id}>
         {bg}
         <div
           ref={rowRef}
@@ -278,6 +321,29 @@ export function TaskRow({
           {...(picking ? {} : handlers)}
           // мышь — drag-and-drop браузера; палец — долгое нажатие и повести (touchDrag.ts)
           draggable={draggable && finePointer && !picking}
+          onDragOver={
+            dropOn
+              ? (e) => {
+                  if (!e.dataTransfer.types.includes('text/sm-task')) return;
+                  e.preventDefault();
+                  setDropAt(halfOf(e.clientY));
+                }
+              : undefined
+          }
+          onDragLeave={dropOn ? () => setDropAt(null) : undefined}
+          onDrop={
+            dropOn
+              ? (e) => {
+                  setDropAt(null);
+                  const id = e.dataTransfer.getData('text/sm-task');
+                  if (!id) return;
+                  e.preventDefault();
+                  // группа выше не должна принять то же перетаскивание второй раз (DropZone в Tasks.tsx)
+                  (e.nativeEvent as DragEvent & { smRow?: boolean }).smRow = true;
+                  dropRef.current?.(id, halfOf(e.clientY));
+                }
+              : undefined
+          }
           onDragStart={(e) => {
             e.dataTransfer.setData('text/sm-task', task.id);
             e.dataTransfer.effectAllowed = 'move';

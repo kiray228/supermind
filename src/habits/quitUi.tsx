@@ -15,6 +15,7 @@ import { heatmap, WD_SHORT_BY_DAY, WEEK_ORDER } from './model';
 import { QUIT_MILESTONES, quitHeat, quitStats, slipOn } from './quit';
 import { dayLong, quitDaysText, quitMeta, quitNextText } from './quitText';
 import { habitStrength, monthlyRates, strengthSeries } from './stats';
+import { NoteLine } from './sheetParts';
 import './quit.css';
 
 type Days = PlannerData['days'];
@@ -52,6 +53,7 @@ export function QuitRow({
           {h.name}
         </span>
         <span className="pl-habit-meta ellipsis">{(slipped ? [t('срыв в этот день')] : quitMeta(s, cur)).join(' · ')}</span>
+        <NoteLine note={h.note} />
       </button>
       <span className={`hq-days${s.days > 0 ? ' active' : ''}`} title={quitDaysText(s.days)}>
         <Leaf size={14} />
@@ -108,6 +110,7 @@ export function QuitCard({
               </>
             )}
           </span>
+          <NoteLine note={h.note} />
         </span>
       </button>
       <button className="hp-check hq-check" onClick={onSlip} aria-pressed={slipped} aria-label={slipped ? t('{name}: снять срыв', { name: h.name }) : t('{name}: отметить срыв', { name: h.name })} title={slipped ? t('Срыв отмечен — нажмите, чтобы убрать') : t('Срыв')}>

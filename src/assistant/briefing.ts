@@ -28,6 +28,8 @@ export interface BriefHabit {
   /** для привычек «N раз в день» */
   count?: number;
   target?: number;
+  /** описание привычки */
+  note?: string;
 }
 
 export interface BriefingData {
@@ -104,6 +106,7 @@ export function habitsForDay(planner: PlannerData | null, ymd: string): BriefHab
         icon: typeof h.icon === 'string' ? h.icon : undefined,
         done: doneOn(days, h, ymd),
         ...(target > 1 ? { count, target } : {}),
+        ...(typeof h.note === 'string' && h.note.trim() ? { note: h.note } : {}),
       };
     });
 }
