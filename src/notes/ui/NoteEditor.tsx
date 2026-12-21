@@ -26,8 +26,11 @@ import {
   Image as ImageIcon,
   Link2,
   Loader2,
+  Maximize2,
   Mic,
+  Minimize2,
   MoreHorizontal,
+  PanelTop,
   Pin,
   PinOff,
   Plus,
@@ -57,6 +60,7 @@ import { FolderPickItems } from './ListParts';
 import { folderPath } from '../folderTree';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from './Menu';
 import { KIND_ICON } from './kindIcons';
+import { setZen, toggleZenTools, useNotesLayout } from './notesLayout';
 import { KIND_LABEL } from '../brainDocs';
 import { normTitle } from '../links';
 import { brainItems } from '../related';
@@ -180,6 +184,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const folder = data?.folders.find((f) => f.id === meta?.folderId);
 
   const [menu, setMenu] = useState<MenuState>(null);
+  /** «весь экран»: только лист (выход — Esc, кнопка, «назад» на Android) */
+  const zen = useNotesLayout((s) => s.zen);
+  const zenTools = useNotesLayout((s) => s.zenTools);
   const [focusId, setFocusId] = useState<ID | null>(null);
   const [selId, setSelId] = useState<ID | null>(null);
   const [kb, setKb] = useState(false);
@@ -240,7 +247,30 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   // ---------- Окружение ----------
 
-  useEffect(() => onBack(() => (void close(), true)));
+  // «назад» в режиме «весь экран» — сначала выйти из него
+  useEffect(() =>
+    onBack(() => {
+      if (useNotesLayout.getState().zen) setZen(false);
+      else void close();
+      return true;
+    }),
+  );
+  // Ctrl+Shift+F (как «компактный режим» в Google Документах) — весь экран и обратно; Esc — выйти.
+  // Esc, который забрало открытое меню или подсказка в поле, сюда не доходит (окна слушают раньше, на document)
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyF') {
+        e.preventDefault();
+        setZen();
+      } else if (e.key === 'Escape' && !e.defaultPrevented && useNotesLayout.getState().zen) {
+        e.preventDefault();
+        setZen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -1114,7 +1144,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className={`nt-editor${kb ? ' kb-open' : ''}${page ? ' as-page' : ''}`}
+      className={`nt-editor${kb ? ' kb-open' : ''}${page ? ' as-page' : ''}${zen ? ' is-zen' : ''}${zen && zenTools ? ' zen-tools' : ''}`}
       // картинку перетащили в заметку — вставить (иначе браузер открыл бы файл и ушёл со страницы)
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
@@ -1141,6 +1171,10 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <ChevronDown size={14} />
         </button>
         <div className="grow" />
+        {/* «весь экран» — в шапке, а не в конце панели оформления: на планшете панель прокручивается и кнопку не видно */}
+        <button className="icon-btn nt-desk-only" onClick={() => setZen(true)} title={t('На весь экран') + ' · ' + MOD + SHIFT + 'F'} aria-label={t('На весь экран')}>
+          <Maximize2 />
+        </button>
         <button className={`icon-btn${meta.pinned ? ' active' : ''}`} onClick={() => togglePin(meta.id)} aria-label={meta.pinned ? t('Открепить') : t('Закрепить')}>
           {meta.pinned ? <PinOff /> : <Pin />}
         </button>
@@ -1186,7 +1220,22 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         {tb(t('Повторить') + ' · ' + MOD + 'Y', <Redo2 />, redoOpenBody, { disabled: !canRedo })}
         <span className="nt-rb-sep" />
         {tb(page ? t('Обычный вид') : t('Вид листа'), <FileText />, togglePage, { active: page })}
+        {/* панель видна и во «весь экран» — оттуда же и выход (угловых кнопок тогда нет) */}
+        {zen && tb(t('Скрыть панель оформления'), <PanelTop />, toggleZenTools, { active: true })}
+        {zen && tb(t('Выйти из полноэкранного режима') + ' · Esc', <Minimize2 />, () => setZen(false), { active: true })}
       </div>
+
+      {/* «весь экран»: панели нет — свои кнопки в углу листа */}
+      {zen && (
+        <div className="nt-zen-bar">
+          <button className="icon-btn nt-desk-only" onClick={toggleZenTools} title={t('Панель оформления')} aria-label={t('Панель оформления')}>
+            <PanelTop />
+          </button>
+          <button className="icon-btn" onClick={() => setZen(false)} title={t('Выйти из полноэкранного режима') + ' · Esc'} aria-label={t('Выйти из полноэкранного режима')}>
+            <Minimize2 />
+          </button>
+        </div>
+      )}
 
       <div className="nt-scroll">
         <div className="nt-doc">
@@ -1390,6 +1439,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon={meta.pinned ? <PinOff size={17} /> : <Pin size={17} />} label={meta.pinned ? t('Открепить') : t('Закрепить')} onClick={() => togglePin(meta.id)} />
           <MenuItem icon={<FolderInput size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'folder', anchor: menu.anchor }), 0)} />
+          <MenuItem icon={zen ? <Minimize2 size={17} /> : <Maximize2 size={17} />} label={zen ? t('Выйти из полноэкранного режима') : t('На весь экран')} onClick={() => setZen()} />
           <MenuItem icon={<Share2 size={17} />} label={t('Поделиться')} onClick={() => void share()} />
           <MenuItem icon={<Copy size={17} />} label={t('Копировать текст')} onClick={() => void copyText()} />
           <MenuItem icon={<Download size={17} />} label={t('Экспорт в Markdown')} onClick={exportMd} />

@@ -1,7 +1,7 @@
 import { LOCALE, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
@@ -26,6 +26,7 @@ import {
   useNotes,
 } from '../notes/store';
 import { NoteEditor } from '../notes/ui/NoteEditor';
+import { setCol, setZen, useNotesLayout } from '../notes/ui/notesLayout';
 import { TemplatesLayer } from '../notes/ui/TemplatesSheet';
 import { isTemplateNote, listTemplates, openTemplates, templateFolderIds } from '../notes/templates';
 import { FolderDialog, FolderPickItems, NoteCard } from '../notes/ui/ListParts';
@@ -36,7 +37,7 @@ import './notes.css';
 import { IconTile } from '../ui/icons';
 
 type Sel = { k: 'all' } | { k: 'pinned' } | { k: 'trash' } | { k: 'folder'; id: ID };
-type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page'; anchor: MenuAnchor } | { kind: 'folder' | 'nest'; id: ID; anchor: MenuAnchor } | null;
+type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page' | 'sections'; anchor: MenuAnchor } | { kind: 'folder' | 'nest'; id: ID; anchor: MenuAnchor } | null;
 
 const TRASH_DAYS = 30;
 const SORTS: [NotesSort, string][] = [
@@ -74,6 +75,9 @@ function bookPages(list: NoteMeta[], by: NotesSort): NoteMeta[] {
   if (by === 'title') return sortNotes(list, 'title');
   return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.createdAt - b.createdAt);
 }
+
+/** Широкий экран (компьютер, планшет): колонки сворачиваются только на нём, на телефоне раскладка своя */
+const isWide = () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 761px)').matches;
 
 /** Импорт из Obsidian: выбрать архив или файлы .md */
 async function importObsidianFiles() {
@@ -116,12 +120,22 @@ export default function Notes() {
     setFoldsState(next);
     writeLS('sm-notes-folds', [...next]);
   };
+  // свёрнутые колонки (запоминаются на устройстве)
+  const hideFolders = useNotesLayout((s) => s.folders);
+  const hideSections = useNotesLayout((s) => s.sections);
+  const railPages = useNotesLayout((s) => s.pages);
   const toggleFold = (id: ID) => {
     const next = new Set(folds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setFolds(next);
   };
+
+  // страницу закрыли — «весь экран» больше не нужен; ушли из заметок — тоже
+  useEffect(() => {
+    if (!openId) setZen(false);
+  }, [openId]);
+  useEffect(() => () => setZen(false), []);
 
   useEffect(() => {
     void ensureNotes().then((d) => {
@@ -362,10 +376,14 @@ export default function Notes() {
     toast(t('«{name}» — теперь тетрадь: вложенные папки стали разделами, заметки — страницами', { name: f.name }));
   };
 
+  // «Общее» (страницы самой тетради) — вкладкой, если там есть страницы, нет разделов или оно открыто
+  const showGeneral = !!nb && ((counts['f:' + nb.book.id] ?? 0) > 0 || !nb.sections.length || nb.section.id === nb.book.id);
+  const sectionName = nb ? (nb.section.id === nb.book.id ? t('Общее') : nb.section.name) : '';
+  const openSections = (anchor: MenuAnchor) => setMenu({ kind: 'sections', anchor });
+
   // тетрадь: вкладки разделов, слева страницы раздела, справа открытая страница
   const book = nb && (() => {
     const pages = bookPages(list, sort);
-    const ownPages = counts['f:' + nb.book.id] ?? 0;
     const tab = (f: Folder, label?: string) => {
       const on = nb.section.id === f.id;
       return (
@@ -393,15 +411,47 @@ export default function Notes() {
     return (
       <>
         <div className="nt-tabs" role="tablist" aria-label={t('Разделы тетради')}>
-          {(ownPages > 0 || !nb.sections.length || nb.section.id === nb.book.id) && tab(nb.book, t('Общее'))}
+          {showGeneral && tab(nb.book, t('Общее'))}
           {nb.sections.map((f) => tab(f))}
           <button className="nt-tab nt-tab-add" onClick={() => void askNewFolder(nb.book.id)} title={t('Новый раздел')}>
             <Plus size={15} />
             <span>{t('Раздел')}</span>
           </button>
+          {/* больше места для письма: вкладки прячутся, раздел выбирается из меню над страницами */}
+          <button className="icon-btn nt-tabs-fold nt-desk-only" onClick={() => setCol('sections', true)} title={t('Скрыть разделы')} aria-label={t('Скрыть разделы')}>
+            <ChevronsUp size={17} />
+          </button>
         </div>
         <div className="nt-book-body">
           <div className="page-body nt-list nt-pages" style={{ '--fc': (curFolder ?? nb.book).color } as CSSProperties}>
+            {/* свёрнутый список страниц — узкая полоска: развернуть, новая страница, раздел */}
+            <div className="nt-pages-rail">
+              <button className="icon-btn" onClick={() => setCol('pages', false)} title={t('Развернуть список страниц')} aria-label={t('Развернуть список страниц')}>
+                <ChevronsRight size={18} />
+              </button>
+              <button className="icon-btn" onClick={create} title={t('Новая страница')} aria-label={t('Новая страница')}>
+                <Plus size={18} />
+              </button>
+              {hideSections && (
+                <button className="icon-btn nt-rail-sec" onClick={(e) => openSections(e.currentTarget)} title={sectionName} aria-label={t('Разделы тетради') + ': ' + sectionName}>
+                  <i className="nt-fdot" style={{ background: nb.section.color }} />
+                </button>
+              )}
+            </div>
+            <div className="nt-pages-head nt-desk-only">
+              {hideSections ? (
+                <button className="nt-sec-pick" onClick={(e) => openSections(e.currentTarget)} title={t('Разделы тетради')}>
+                  <i className="nt-fdot" style={{ background: nb.section.color }} />
+                  <span className="ellipsis">{sectionName}</span>
+                  <ChevronDown size={14} />
+                </button>
+              ) : (
+                <span className="grow" />
+              )}
+              <button className="icon-btn nt-pages-fold" onClick={() => setCol('pages', true)} title={t('Свернуть список страниц')} aria-label={t('Свернуть список страниц')}>
+                <ChevronsLeft size={18} />
+              </button>
+            </div>
             {deeper.length > 1 && (
               <nav className="nt-crumbs small" aria-label={t('Путь к папке')}>
                 {deeper.slice(0, -1).map((p) => (
@@ -465,12 +515,22 @@ export default function Notes() {
   })();
 
   return (
-    <div className="page nt-page">
+    <div className={`page nt-page${hideFolders ? ' no-folders' : ''}${book && hideSections ? ' no-sections' : ''}${book && railPages ? ' no-pages' : ''}`}>
       <div className="page-header nt-header">
+        {/* список папок слева: скрыть — больше места для письма; папки тогда открываются из названия, как на телефоне */}
+        <button
+          className="icon-btn nt-desk-only nt-folders-btn"
+          onClick={() => setCol('folders')}
+          aria-label={hideFolders ? t('Показать папки') : t('Скрыть папки')}
+          title={hideFolders ? t('Показать папки') : t('Скрыть папки')}
+          aria-expanded={!hideFolders}
+        >
+          {hideFolders ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </button>
         <IconTile section="notes" size="sm" className="ph-tile" />
         <button className="nt-title-btn" onClick={() => setDrawer(true)}>
           <h1 className="ellipsis">{title}</h1>
-          <ChevronDown size={18} className="nt-mobile-only" />
+          <ChevronDown size={18} className={`nt-mobile-only${hideFolders ? ' nt-title-chev' : ''}`} />
         </button>
         <div className="grow" />
         <button className="icon-btn nt-desk-only" onClick={() => void openDaily()} aria-label={t('Заметка дня')} title={t('Заметка дня')}>
@@ -594,6 +654,15 @@ export default function Notes() {
           {SORTS.map(([k, l]) => (
             <MenuItem key={k} icon={sort === k ? <Check size={17} /> : null} label={l} active={sort === k} onClick={() => setSort(k)} />
           ))}
+          {isWide() && (
+            <>
+              <MenuSep />
+              <MenuLabel>{t('Вид')}</MenuLabel>
+              <MenuItem icon={hideFolders ? null : <Check size={17} />} label={t('Папки слева')} onClick={() => setCol('folders')} />
+              {nb && <MenuItem icon={hideSections ? null : <Check size={17} />} label={t('Вкладки разделов')} onClick={() => setCol('sections')} />}
+              {nb && <MenuItem icon={railPages ? null : <Check size={17} />} label={t('Список страниц')} onClick={() => setCol('pages')} />}
+            </>
+          )}
           <MenuSep />
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка')} onClick={() => setFolderDlg({})} />
           <MenuItem icon={<LayoutTemplate size={17} />} label={t('Шаблоны заметок')} onClick={fromTemplate} />
@@ -629,6 +698,19 @@ export default function Notes() {
               }}
             />
           )}
+        </NtMenu>
+      )}
+
+      {menu?.kind === 'sections' && nb && (
+        <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuLabel>{t('Разделы тетради')}</MenuLabel>
+          {showGeneral && <MenuItem icon={<i className="nt-fdot" style={{ background: nb.book.color }} />} label={t('Общее')} active={nb.section.id === nb.book.id} onClick={() => setSel({ k: 'folder', id: nb.book.id })} />}
+          {nb.sections.map((f) => (
+            <MenuItem key={f.id} icon={f.emoji ? <span className="nt-emoji-ic">{f.emoji}</span> : <i className="nt-fdot" style={{ background: f.color }} />} label={f.name} active={nb.section.id === f.id} onClick={() => setSel({ k: 'folder', id: f.id })} />
+          ))}
+          <MenuSep />
+          <MenuItem icon={<Plus size={17} />} label={t('Новый раздел')} onClick={() => void askNewFolder(nb.book.id)} />
+          <MenuItem icon={<ChevronsDown size={17} />} label={t('Показать разделы вкладками')} onClick={() => setCol('sections', false)} />
         </NtMenu>
       )}
 
