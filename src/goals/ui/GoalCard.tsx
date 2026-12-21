@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArrowRight, CaretRight } from '@phosphor-icons/react';
-import { deadlineInfo, goalProgress, nextStep, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
+import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
 import { openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { savingsInfo } from '../savings';
@@ -27,6 +27,9 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
   const swipe = useSwipeActions({ onDelete: () => setAsk(true) });
   const pct = goalProgress(goal, look);
   const dl = deadlineInfo(goal, today);
+  // темп: «в графике / отстаёт / опережает» и отметка на полосе, где цель должна быть к сегодня
+  const pace = goalPace(goal, goalProgressInfo(goal, look), today);
+  const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   const next = savings ? null : nextStep(goal, look);
   const color = areaColor(area);
   // у копилки внутри строки есть своя кнопка «Пополнить» — кнопку в кнопку вкладывать нельзя
@@ -83,6 +86,12 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               <span className={'gl-due is-' + (goal.status === 'paused' ? 'paused' : goal.status === 'archived' ? 'none' : dl.state)}>
                 {goal.status === 'paused' ? t('отложена') : goal.status === 'archived' ? t('в архиве') : dl.text}
               </span>
+              {paced && (
+                <>
+                  <span className="gl-card-sep">·</span>
+                  <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
+                </>
+              )}
             </span>
             {savings && <SavingsCardRow goal={goal} />}
             {next && (
@@ -92,7 +101,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               </span>
             )}
             <span className="gl-card-foot">
-              <ProgressBar pct={pct} color={color} />
+              <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
               <span className="gl-card-pct">{pct}%</span>
               {pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             </span>

@@ -16,8 +16,11 @@ import {
   periodLabel,
   STATUS_LABEL,
   timeElapsed,
-  behindPace,
+  goalPace,
+  needText,
+  paceLabel,
   type Goal,
+  type PaceInfo,
   type GoalsData,
 } from '../model';
 import { bumpTarget, createGoalTask, linkTask, setGoalStatus, setManualProgress, updateGoal } from '../store';
@@ -51,6 +54,8 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
   const info = goalProgressInfo(goal, look);
   const dl = deadlineInfo(goal, today);
   const elapsed = goal.status === 'active' ? timeElapsed(goal, today) : null;
+  const pace = goalPace(goal, info, today);
+  const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   const prio = GOAL_PRIORITIES.find((p) => p.v === goal.priority);
 
   // главное действие внизу зависит от состояния цели; остальное — в «⋯»
@@ -120,14 +125,14 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
             {pct < 100 && goal.status !== 'done' && <span className="gl-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             <span className={'gl-due is-' + dl.state}>{dl.text}</span>
           </div>
-          <ProgressBar pct={pct} color={color} />
+          <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
           {elapsed !== null && (
             <div className="tiny faint gl-elapsed">
               {t('Прошло {pct}% срока', { pct: elapsed })}
               {goal.deadline ? ' · ' + t('до {date}', { date: fullDate(goal.deadline) }) : ''}
-              {behindPace(goal, pct, today) ? t(' — стоит ускориться') : ''}
             </div>
           )}
+          <PaceBlock goal={goal} pace={pace} pct={pct} />
           {goal.mode !== 'savings' && (
             // чипы, а не сегменты: четыре слова («Тапсырмалар», «Вручную») в равные доли на узком экране не помещаются
             <div className="hgf-chips gl-mode-chips" role="group" aria-label={t('Как считать прогресс')}>
@@ -207,6 +212,33 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
       {ask && <GoalDeleteAsk goal={goal} onClose={() => setAsk(false)} />}
       {picker && <TaskPicker goal={goal} onClose={() => setPicker(false)} />}
     </>
+  );
+}
+
+/** Темп: в графике ли цель, когда дойдём при нынешнем темпе и сколько делать, чтобы успеть */
+function PaceBlock({ goal, pace, pct }: { goal: Goal; pace: PaceInfo; pct: number }) {
+  if (goal.status !== 'active' || pct >= 100) return null;
+  const label = paceLabel(pace);
+  const late = !!(pace.forecast && goal.deadline && pace.forecast > goal.deadline);
+  const lines: { text: string; warn?: boolean }[] = [];
+  if (pace.forecast)
+    lines.push(
+      late
+        ? { text: t('В таком темпе — только к {date}, позже срока', { date: fullDate(pace.forecast) }), warn: true }
+        : { text: t('В таком темпе — к {date}', { date: fullDate(pace.forecast) }) },
+    );
+  else if (pct === 0) lines.push({ text: t('Пока нет движения — начните с первого шага') });
+  if (pace.need) lines.push({ text: t('Чтобы успеть: {what}', { what: needText(pace.need) }) });
+  if (!label && !lines.length) return null;
+  return (
+    <div className="gl-pace">
+      {label && <span className={'gl-pace-pill is-' + pace.state}>{label}</span>}
+      {lines.map((l, i) => (
+        <div key={i} className={'small gl-pace-line' + (l.warn ? ' is-warn' : '')}>
+          {l.text}
+        </div>
+      ))}
+    </div>
   );
 }
 

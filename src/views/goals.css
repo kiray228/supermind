@@ -69,6 +69,8 @@
 .gl-sum-chip b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .gl-sum-chip.is-danger, .gl-sum-chip.is-danger b { color: var(--danger); }
 .gl-sum-chip.is-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.gl-sum-chip.is-warn, .gl-sum-chip.is-warn b { color: var(--warn); }
+.gl-sum-chip.is-warn { background: color-mix(in srgb, var(--warn) 13%, transparent); }
 
 /* напоминание о колесе баланса — компактная строка с крестиком */
 .gl-wheel-tip { display: flex; align-items: center; min-height: 44px; background: var(--surface); border-radius: var(--radius-group); overflow: hidden; }
@@ -174,6 +176,28 @@
 .gl-ring-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .gl-bar { display: block; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--rc) 14%, var(--surface-3)); overflow: hidden; }
 .gl-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--rc); transition: width .4s ease; }
+/* линия темпа: где цель должна быть к сегодня — тонкая риска поверх полосы */
+.gl-bar.has-mark { position: relative; overflow: visible; }
+.gl-bar.has-mark > span { border-radius: 999px; }
+.gl-bar-mark {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: var(--text); opacity: .55; pointer-events: none;
+}
+
+/* Темп: метка в строке цели и блок в карточке цели */
+.gl-pace-tag { flex-shrink: 0; white-space: nowrap; font-weight: 500; }
+.gl-pace-tag.is-on, .gl-pace-tag.is-ahead { color: var(--ok); }
+.gl-pace-tag.is-behind { color: var(--warn); }
+.gl-pace { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gl-pace-pill {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 650;
+  background: var(--fill-3); color: var(--text-2);
+}
+.gl-pace-pill.is-on, .gl-pace-pill.is-ahead { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.gl-pace-pill.is-behind { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.gl-pace-pill.is-late { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.gl-pace-line { color: var(--text-2); }
+.gl-pace-line.is-warn { color: var(--warn); }
 
 /* ---------- Окна ---------- */
 .gl-more { width: 44px; height: 44px; }

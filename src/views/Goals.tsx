@@ -1,4 +1,4 @@
-import { t } from '../i18n/index';
+import { t, tn } from '../i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CaretRight, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
@@ -8,7 +8,9 @@ import { todayYmd } from '../utils/mapTasks';
 import {
   compareGoals,
   deadlineInfo,
+  goalPace,
   goalProgress,
+  goalProgressInfo,
   PERIODS,
   sortedAreas,
   wheelDue,
@@ -276,6 +278,8 @@ function Summary({ data, look, today }: { data: GoalsData; look: TaskLookup; tod
   if (!active.length) return null;
   const avg = Math.round(active.reduce((s, g) => s + goalProgress(g, look), 0) / active.length);
   const overdue = active.filter((g) => deadlineInfo(g, today).state === 'overdue').length;
+  // отстают от линии темпа (просроченные считаются выше)
+  const behind = active.filter((g) => goalPace(g, goalProgressInfo(g, look), today).state === 'behind').length;
   const year = today.slice(0, 4);
   const doneYear = data.goals.filter((g) => g.status === 'done' && g.completedAt && new Date(g.completedAt).getFullYear() === Number(year)).length;
   const mood = avg >= 70 ? t('Отличный темп — финиш близко') : avg >= 35 ? t('Хороший темп — продолжайте') : t('Начало пути — маленькие шаги каждый день');
@@ -294,6 +298,11 @@ function Summary({ data, look, today }: { data: GoalsData; look: TaskLookup; tod
           {overdue > 0 && (
             <span className="gl-sum-chip is-danger">
               <b>{overdue}</b> {t('просрочено')}
+            </span>
+          )}
+          {behind > 0 && (
+            <span className="gl-sum-chip is-warn">
+              <b>{behind}</b> {tn(behind, 'отстаёт', 'отстают', 'отстают')}
             </span>
           )}
           <span className="gl-sum-chip">

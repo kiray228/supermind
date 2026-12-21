@@ -311,10 +311,155 @@ export function timeElapsed(g: Pick<Goal, 'start' | 'deadline'>, today = todayYm
  */
 export function behindPace(g: Pick<Goal, 'start' | 'deadline' | 'createdAt'>, pct: number, today = todayYmd()): boolean {
   if (pct >= 100 || !g.deadline) return false;
-  const created = g.createdAt ? toYmd(new Date(g.createdAt)) : g.start;
-  const from = created > g.start && created <= g.deadline ? created : g.start;
-  const e = timeElapsed({ start: from, deadline: g.deadline }, today);
+  const e = timeElapsed({ start: paceFrom(g), deadline: g.deadline }, today);
   return e !== null && e > pct + 15;
+}
+
+/** С какого дня считать темп: начало периода, но не раньше дня создания цели */
+export function paceFrom(g: Pick<Goal, 'start' | 'deadline' | 'createdAt'>): string {
+  const created = g.createdAt ? toYmd(new Date(g.createdAt)) : g.start;
+  return created > g.start && (!g.deadline || created <= g.deadline) ? created : g.start;
+}
+
+// ---------- Темп и прогноз (как линия темпа в Strides) ----------
+
+/** ahead — опережает, on — в графике, behind — отстаёт, late — срок прошёл, none — темп не считается */
+export type PaceState = 'ahead' | 'on' | 'behind' | 'late' | 'none';
+
+/** Сколько надо делать, чтобы успеть: amount единиц за период */
+export interface PaceNeed {
+  amount: number;
+  /** end — до срока (осталось меньше периода) */
+  per: 'day' | 'week' | 'month' | 'end';
+  /** что считаем: число цели (unit — её единица), шаги, задачи или проценты */
+  kind: 'target' | 'steps' | 'tasks' | 'pct';
+  unit: string;
+}
+
+export interface PaceInfo {
+  state: PaceState;
+  /** сколько процентов ожидалось к сегодня по ровной линии от начала до срока */
+  expected: number;
+  /** pct − expected */
+  diff: number;
+  /** когда при нынешнем темпе дойдём до 100% (YYYY-MM-DD); нет — движения пока нет или срока не хватит на расчёт */
+  forecast?: string;
+  /** прирост в день (проценты), по которому считали прогноз */
+  rate?: number;
+  need?: PaceNeed;
+}
+
+/** допуск: в пределах ±10% от линии — «в графике» */
+const PACE_TOL = 10;
+
+/**
+ * Темп цели: ожидаемый к сегодня процент (ровная линия от начала до срока), отставание или опережение,
+ * прогноз даты при нынешнем темпе и сколько нужно делать, чтобы успеть.
+ * rate — прирост в день за последние недели (из графика); нет — средний с начала.
+ */
+export function goalPace(g: Goal, info: ProgressInfo, today = todayYmd(), rate?: number): PaceInfo {
+  const pct = info.pct;
+  const none: PaceInfo = { state: 'none', expected: 0, diff: 0 };
+  if (g.status !== 'active' || pct >= 100) return none;
+  const from = paceFrom(g);
+  if (today < from) return none;
+  const days = daysBetween(from, today) + 1;
+  const r = rate ?? (pct > 0 ? pct / days : 0);
+  // прогноз — только когда есть движение и прошло хотя бы три дня (иначе темп случайный)
+  const ahead = r > 0 ? Math.ceil((100 - pct) / r) : Infinity;
+  // темп такой медленный, что прогноз — через десятилетия: не показываем
+  const forecast = days >= 3 && ahead <= 3650 ? addDaysYmd(today, ahead) : undefined;
+  if (!g.deadline) return { ...none, ...(forecast ? { forecast, rate: r } : {}) };
+  const expected = timeElapsed({ start: from, deadline: g.deadline }, today) ?? 0;
+  const diff = pct - expected;
+  const state: PaceState = today > g.deadline ? 'late' : expected >= 15 && diff < -PACE_TOL ? 'behind' : diff > PACE_TOL ? 'ahead' : 'on';
+  const out: PaceInfo = { state, expected, diff, ...(forecast ? { forecast, rate: r } : {}) };
+  const need = paceNeed(g, info, today);
+  if (need) out.need = need;
+  return out;
+}
+
+/** Сколько делать в день / неделю / месяц, чтобы успеть к сроку (null — без срока, срок прошёл или делать нечего) */
+export function paceNeed(g: Goal, info: ProgressInfo, today = todayYmd()): PaceNeed | null {
+  if (!g.deadline || today > g.deadline || info.pct >= 100) return null;
+  const daysLeft = daysBetween(today, g.deadline) + 1;
+  let left = 0;
+  let kind: PaceNeed['kind'] = 'pct';
+  let unit = '';
+  switch (g.mode) {
+    case 'target': {
+      const tg = g.target;
+      if (!tg || tg.target === tg.start) return null;
+      left = Math.abs(tg.target - tg.current);
+      kind = 'target';
+      unit = tg.unit;
+      break;
+    }
+    case 'stages':
+    case 'tasks':
+      if (!info.total) return null;
+      left = info.total - (info.pct / 100) * info.total;
+      kind = g.mode === 'stages' ? 'steps' : 'tasks';
+      break;
+    case 'manual':
+      left = 100 - info.pct;
+      break;
+    default:
+      // у копилки свои подсказки (сумма в месяц) — в окне копилки
+      return null;
+  }
+  if (left <= 0) return null;
+  const perDay = left / daysLeft;
+  // период, в котором выходит хотя бы одна единица (не «0,1 книги в день», а «1 книга в неделю»)
+  const periods: [PaceNeed['per'], number][] = [
+    ['day', 1],
+    ['week', 7],
+    ['month', 30],
+  ];
+  let [per, n] = periods[periods.length - 1];
+  for (const p of periods)
+    if (perDay * p[1] >= 1) {
+      [per, n] = p;
+      break;
+    }
+  // до срока меньше периода — всё оставшееся «до срока»
+  if (per !== 'day' && daysLeft <= n) per = 'end';
+  const raw = per === 'end' ? left : perDay * n;
+  const amount = raw >= 10 ? Math.ceil(raw) : Math.ceil(raw * 10) / 10;
+  return { amount, per, kind, unit };
+}
+
+/** «Отстаёт на 12%», «В графике», «Опережает на 8%» */
+export function paceLabel(p: PaceInfo): string {
+  switch (p.state) {
+    case 'behind':
+      return t('Отстаёт на {n}%', { n: Math.round(-p.diff) });
+    case 'ahead':
+      return t('Опережает на {n}%', { n: Math.round(p.diff) });
+    case 'on':
+      return t('В графике');
+    case 'late':
+      return t('Срок прошёл');
+    default:
+      return '';
+  }
+}
+
+/** Короткая метка для строки цели: «отстаёт», «в графике», «опережает» */
+export function paceShort(p: PaceInfo): string {
+  return p.state === 'behind' ? t('отстаёт') : p.state === 'ahead' ? t('опережает') : p.state === 'on' ? t('в графике') : '';
+}
+
+/** «+2 книги в неделю», «≈3 шага в неделю», «+5% в день» */
+export function needText(n: PaceNeed): string {
+  const per = n.per === 'day' ? t('в день') : n.per === 'week' ? t('в неделю') : n.per === 'month' ? t('в месяц') : t('до срока');
+  const num = fmtNum(n.amount);
+  if (n.kind === 'target') return t('+{amount} {per}', { amount: `${num}${n.unit ? ' ' + n.unit : ''}`, per });
+  if (n.kind === 'pct') return t('+{amount} {per}', { amount: `${num}%`, per });
+  // доли шагов — «≈1,5 шага»
+  const whole = Number.isInteger(n.amount);
+  const word = n.kind === 'steps' ? (whole ? tn(n.amount, 'шаг', 'шага', 'шагов') : tn(2, 'шаг', 'шага', 'шагов')) : whole ? tn(n.amount, 'задача', 'задачи', 'задач') : tn(2, 'задача', 'задачи', 'задач');
+  return t('≈{n} {what} {per}', { n: num, what: word, per });
 }
 
 // ---------- Прогресс ----------
