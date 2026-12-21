@@ -42,9 +42,18 @@ export interface ChecklistItem {
   doneAt?: number;
 }
 
+/**
+ * Вид записи: нет — задача (её выполняют), 'event' — событие (пожелание №13): напоминание без отметки выполнения,
+ * не просрочивается, после времени просто остаётся в прошлом. Поле необязательное: старые версии приложения
+ * видят событие обычной задачей и сохраняют поле как есть.
+ */
+export type TaskKind = 'event';
+
 export interface TaskItem {
   id: ID;
   title: string;
+  /** событие, а не задача (см. TaskKind); у события всегда есть дата */
+  kind?: TaskKind;
   notes?: string;
   listId: ID;
   done: boolean;
@@ -725,8 +734,39 @@ export function subtaskProgress(checklist: Pick<ChecklistItem, 'done'>[], kids: 
 
 export type SmartId = 'today' | 'tomorrow' | 'week' | 'inbox' | 'all' | 'completed' | 'trash' | 'nodate' | 'overdue' | 'maps';
 
-export function isActive(t: TaskItem) {
+/** Событие (не задача): без отметки выполнения и просрочки */
+export const isEvent = (t: Pick<TaskItem, 'kind'>) => t.kind === 'event';
+
+/** Не удалено и не закрыто — задача или событие (календарь, занятое время, календарь телефона) */
+export function isLive(t: Pick<TaskItem, 'deleted' | 'done' | 'wontDo'>) {
   return !t.deleted && !t.done && !t.wontDo;
+}
+
+/** Задача в работе: не удалена, не выполнена и не событие (события в списки дел, счётчики, просрочку и виджеты не идут) */
+export function isActive(t: TaskItem) {
+  return isLive(t) && !isEvent(t);
+}
+
+/**
+ * Событие без даты некуда поставить — оно снова задача (иначе пропало бы из всех экранов).
+ * Событие не бывает выполненным: отметка от старой версии приложения снимается. Возвращает ту же задачу, если править нечего
+ */
+export function healKind<T extends Partial<TaskItem>>(t: T): T {
+  if (t.kind !== 'event') return t;
+  if (!t.date) {
+    const { kind: _k, ...rest } = t;
+    return rest as T;
+  }
+  if (!t.done && !t.wontDo) return t;
+  const { completedAt: _c, wontDo: _w, ...rest } = t;
+  return { ...rest, done: false } as T;
+}
+
+/** Событие уже прошло: со временем — закончилось (начало + длительность), на весь день — день позади */
+export function eventPast(t: Pick<TaskItem, 'time' | 'duration'>, date: string, today = todayYmd(), now = Date.now()): boolean {
+  if (date < today) return true;
+  if (date > today || !t.time) return false;
+  return startAt(t, date).getTime() + (t.duration ?? 0) * 60000 <= now;
 }
 
 export function isOverdue(t: TaskItem, today = todayYmd(), now = Date.now()): boolean {

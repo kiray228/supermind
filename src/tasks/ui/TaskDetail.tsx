@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import {
   ArrowCounterClockwise,
   ArrowElbowLeftUp,
+  CalendarDots,
   CalendarPlus,
   CaretRight,
   Check,
@@ -28,7 +29,7 @@ import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';
 import { openDoc } from '../../actions';
-import { isOverdue, kidCounts, whenLabel, type ChecklistItem, type TaskItem } from '../model';
+import { isEvent, isOverdue, kidCounts, whenLabel, type ChecklistItem, type TaskItem } from '../model';
 import {
   childTasks,
   duplicateTask,
@@ -37,6 +38,7 @@ import {
   promoteChecklistItem,
   purgeTask,
   restoreTask,
+  setTaskKind,
   setWontDo,
   toggleDone,
   trashTask,
@@ -52,6 +54,7 @@ import { hapticSelection, hapticSuccess } from '../../ui/haptics';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { usePress } from '../../ui/kit/usePress';
+import { Segmented } from '../../ui/kit/Segmented';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 import { WhenRow, type WhenSlot } from './detail/WhenRow';
@@ -153,6 +156,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const list = data.lists.find((l) => l.id === task.listId);
   const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id }), [data.tasks, draft.date, ctx.today, task.id]);
   const closed = task.done || task.wontDo;
+  /** событие (№13): без отметки выполнения, просрочки и «Не буду делать» */
+  const ev = isEvent(task);
+  const setKind = (v: 'task' | 'event') => {
+    setTaskKind(task.id, v === 'event' ? 'event' : undefined);
+    saved();
+  };
 
   const aiSplit = async () => {
     try {
@@ -193,10 +202,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
     toast(t('Задача удалена'), { label: t('Вернуть'), run: () => restoreTask(task.id) });
   };
 
-  // главная кнопка дока
+  // главная кнопка дока (у события выполнять нечего — «Готово» просто закрывает окно)
   const action = task.deleted
     ? { label: t('Восстановить'), onClick: () => (hapticSelection(), restoreTask(task.id)) }
-    : closed
+    : ev
+      ? { label: t('Готово'), onClick: () => (commit(), onClose()) }
+      : closed
       ? { label: t('Вернуть'), onClick: () => (hapticSelection(), toggleDone(task.id)) }
       : {
           label: t('Выполнить'),
@@ -228,7 +239,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
       size="tall"
       width={520}
       className="tdx"
-      label={task.title || t('Задача')}
+      label={task.title || (ev ? t('Событие') : t('Задача'))}
       // Escape и «назад»: сначала свернуть месяц/ленту или страницу дока, потом уже закрыть окно
       back={() => {
         if (slot) setSlot(null);
@@ -263,9 +274,30 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         )}
 
         <div className="tdx-tt">
-          <DoneRing task={task} />
-          <AutoText className={'tdx-title' + (closed ? ' is-done' : '')} value={title} placeholder={t('Что нужно сделать?')} label={t('Название задачи')} onChange={setTitle} onEnter={() => commit() && saved()} />
+          {ev ? <EventMark color={list?.color} /> : <DoneRing task={task} />}
+          <AutoText
+            className={'tdx-title' + (closed && !ev ? ' is-done' : '')}
+            value={title}
+            placeholder={ev ? t('Что за событие?') : t('Что нужно сделать?')}
+            label={ev ? t('Название события') : t('Название задачи')}
+            onChange={setTitle}
+            onEnter={() => commit() && saved()}
+          />
         </div>
+
+        {!task.deleted && (
+          <Segmented
+            className="tdx-kind"
+            label={t('Задача или событие')}
+            value={ev ? 'event' : 'task'}
+            onChange={setKind}
+            options={[
+              { value: 'task', label: t('Задача') },
+              { value: 'event', label: t('Событие') },
+            ]}
+          />
+        )}
+        {ev && <p className="tdx-kind-hint">{t('Событие напомнит в своё время, отмечать его не нужно')}</p>}
 
         <WhenRow
           draft={draft}
@@ -280,10 +312,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
           busy={busy}
           overdue={isOverdue(task)}
           rest={rest}
+          keepDate={ev}
         />
 
         <div ref={rest} className="tdx-rest">
-          <Subtasks
+          {/* у события подзадачи — только если они уже есть (событие не выполняют) */}
+          {(!ev || task.checklist.length > 0 || children.length > 0) && <Subtasks
             list={task.checklist}
             kids={kidCounts(children)}
             setList={setChecklist}
@@ -291,7 +325,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               const n = promoteChecklistItem(task.id, cid);
               if (n) toast(t('«{title}» — теперь отдельная задача', { title: n.title }), { label: t('Открыть'), run: () => openTask(n.id) });
             }}
-          />
+          />}
 
           {children.length > 0 && (
             <section className="tdx-kids" aria-label={t('Отдельные задачи')}>
@@ -359,12 +393,16 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
 
       {menu && (
         <Menu anchor={moreRef} align="end" onClose={() => setMenu(false)} label={t('Действия с задачей')}>
-          <MenuItem icon={<Timer />} onClick={() => void startFocus()}>
-            {t('Начать фокус (помодоро)')}
-          </MenuItem>
-          <MenuItem icon={<Sparkle />} onClick={() => void aiSplit()}>
-            {t('ИИ: разбить на подзадачи')}
-          </MenuItem>
+          {!ev && (
+            <MenuItem icon={<Timer />} onClick={() => void startFocus()}>
+              {t('Начать фокус (помодоро)')}
+            </MenuItem>
+          )}
+          {!ev && (
+            <MenuItem icon={<Sparkle />} onClick={() => void aiSplit()}>
+              {t('ИИ: разбить на подзадачи')}
+            </MenuItem>
+          )}
           <MenuItem icon={<PushPin />} onClick={() => save({ pinned: !task.pinned || undefined })}>
             {task.pinned ? t('Открепить') : t('Закрепить сверху')}
           </MenuItem>
@@ -405,7 +443,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               {t('Убрать из карты')}
             </MenuItem>
           )}
-          {!closed && (
+          {!closed && !ev && (
             <MenuItem icon={<Prohibit />} onClick={() => setWontDo(task.id)}>
               {t('Не буду делать')}
             </MenuItem>
@@ -453,6 +491,15 @@ function Saved({ n }: { n: number }) {
     <span key={n} className={'tdx-saved' + (n ? ' is-on' : '')} role="status" aria-live="polite">
       <Check weight="bold" aria-hidden="true" />
       {t('Сохранено')}
+    </span>
+  );
+}
+
+/** Значок события вместо кружка выполнения: событие не отмечают */
+function EventMark({ color }: { color?: string }) {
+  return (
+    <span className="tdx-evmark" style={color ? ({ '--c': color } as CSSProperties) : undefined} role="img" aria-label={t('Событие')}>
+      <CalendarDots weight="fill" />
     </span>
   );
 }

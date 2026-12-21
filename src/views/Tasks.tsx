@@ -46,6 +46,7 @@ import {
   compareTasks,
   dayLabel,
   isActive,
+  isEvent,
   LIST_COLORS,
   longDate,
   matchesWhen,
@@ -137,6 +138,8 @@ function applyFilter(t: TaskItem, f: TaskFilter, today: string) {
 function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string, dateless = false): boolean {
   if (sel.k === 'smart' && sel.id === 'trash') return !!t.deleted;
   if (t.deleted) return false;
+  // события (№13) живут в календаре и на «Сегодня»; здесь — только в поиске и корзине
+  if (isEvent(t)) return false;
   switch (sel.k) {
     case 'list':
       return t.listId === sel.id;

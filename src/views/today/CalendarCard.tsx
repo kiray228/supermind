@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus, WarningCircle } from '@phosphor-icons/react';
+import { CalendarBlank, CalendarDots, CaretLeft, CaretRight, CaretUp, Plus, WarningCircle } from '@phosphor-icons/react';
 import { useApp } from '../../store/appStore';
 import { openQuickAdd, openTask, useTasks } from '../../tasks/store';
 import { Tick, useTaskActions } from '../../tasks/ui/TaskRow';
@@ -52,6 +52,9 @@ interface Line {
   date: string;
   /** это не будущий повтор — отметка работает сразу */
   base: boolean;
+  /** событие (№13): без отметки; past — его время прошло, строка бледнее */
+  ev?: boolean;
+  past?: boolean;
   open: () => void;
 }
 
@@ -68,6 +71,8 @@ function lineOf(it: Item): Line {
     task: it.task,
     date: it.date,
     base: it.base,
+    ev: it.kind === 'event',
+    past: it.past,
     open: () => activate(it),
   };
 }
@@ -363,14 +368,15 @@ function PlanRow({ l }: { l: Line }) {
   return l.task ? <TaskPlanRow l={l} task={l.task} /> : <RowBody l={l} />;
 }
 
-/** Задача: свайп вправо — выполнить, влево — удалить; отметка у будущего повтора объясняет, что делать */
+/** Задача: свайп вправо — выполнить, влево — удалить; отметка у будущего повтора объясняет, что делать.
+ *  Событие: отметки и свайпа «Выполнить» нет — значок события на месте кружка */
 function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
   const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date || undefined);
   return (
     <>
       <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>
         {bg}
-        <RowBody l={l} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={done} />
+        <RowBody l={l} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={l.ev ? undefined : done} />
         {overlays}
       </div>
       {hint}
@@ -381,7 +387,7 @@ function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
 function RowBody({ l, completing, swipeStyle, handlers, onCheck }: { l: Line; completing?: boolean; swipeStyle?: CSSProperties; handlers?: object; onCheck?: () => void }) {
   const isDone = l.done || !!completing;
   return (
-    <div className={`td-row sw-row${isDone ? ' is-done' : ''}${completing ? ' completing' : ''}${l.late ? ' is-late' : ''}`} style={swipeStyle} onClick={l.open} {...handlers}>
+    <div className={`td-row sw-row${isDone ? ' is-done' : ''}${completing ? ' completing' : ''}${l.late ? ' is-late' : ''}${l.past ? ' is-past' : ''}`} style={swipeStyle} onClick={l.open} {...handlers}>
       <span className="td-t" aria-hidden={l.start == null}>
         {l.start != null && (
           <>
@@ -408,6 +414,11 @@ function RowBody({ l, completing, swipeStyle, handlers, onCheck }: { l: Line; co
         >
           {isDone && <Tick draw={completing} />}
         </button>
+      )}
+      {l.ev && (
+        <span className="td-evmark" style={{ color: l.color }} role="img" aria-label={t('Событие')}>
+          <CalendarDots weight="fill" />
+        </span>
       )}
     </div>
   );

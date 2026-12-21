@@ -144,6 +144,19 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
 .tdx-title::placeholder { color: var(--ink-3); }
 .tdx-title.is-done { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 2px; }
 
+/* событие (№13): значок вместо кружка, переключатель «Задача / Событие» */
+.tdx-evmark {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--c, var(--accent));
+}
+.tdx-evmark > svg { width: 26px; height: 26px; }
+.tdx-kind { margin: 0 0 12px; }
+.tdx-kind-hint { margin: -4px 4px 12px; color: var(--ink-3); font: 500 13px/17px var(--kt-font); }
+
 /* строка «когда»: [день] [время] [×] */
 .tdx-when {
   display: flex;
