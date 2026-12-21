@@ -689,6 +689,38 @@ export function durationLabel(min: number): string {
   return m ? t('{h} ч {m} мин', { h, m }) : t('{h} ч', { h });
 }
 
+// ================= Подзадачи: сколько готово =================
+
+/** Ход подзадач: done из total, pct — сколько процентов готово (100 — только когда готово всё) */
+export interface SubProgress {
+  done: number;
+  total: number;
+  pct: number;
+}
+
+/** Отдельные задачи из пунктов (parentId): сколько выполнено из скольких. «Не буду делать» и корзина не считаются */
+export function kidCounts(kids: Pick<TaskItem, 'done' | 'wontDo' | 'deleted'>[]): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const k of kids) {
+    if (k.deleted || k.wontDo) continue;
+    total++;
+    if (k.done) done++;
+  }
+  return { done, total };
+}
+
+/**
+ * Сколько готово до выполнения самой задачи (пожелание №19): пункты чек-листа и отдельные задачи из них — вместе.
+ * null — подзадач нет. Проценты округляются вниз: 199 из 200 — это 99%, а не «100%, но не готово».
+ */
+export function subtaskProgress(checklist: Pick<ChecklistItem, 'done'>[], kids: { done: number; total: number } = { done: 0, total: 0 }): SubProgress | null {
+  const total = checklist.length + kids.total;
+  if (!total) return null;
+  const done = checklist.filter((c) => c.done).length + kids.done;
+  return { done, total, pct: Math.floor((done / total) * 100) };
+}
+
 // ================= Отбор и сортировка =================
 
 export type SmartId = 'today' | 'tomorrow' | 'week' | 'inbox' | 'all' | 'completed' | 'trash' | 'nodate' | 'overdue' | 'maps';

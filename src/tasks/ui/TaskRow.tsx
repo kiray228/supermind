@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, Bell, CalendarDays, CalendarOff, Check, CheckSquare, Circle, CircleCheck, CornerDownRight, ListChecks, Network, Pin, PinOff, Repeat, SkipForward, Sun, Sunrise, Timer, AlignLeft, Trash2, Undo2 } from 'lucide-react';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
-import { dayLabelInline, isOverdue, whenLabel, type TaskItem, type TaskList } from '../model';
+import { dayLabelInline, isOverdue, subtaskProgress, whenLabel, type TaskItem, type TaskList } from '../model';
 import { toast } from '../../store/appStore';
-import { moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
+import { kidsProgress, moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
 import { mergeHandlers, useLongPressDrag, useSwipeActions } from '../../ui/gestures';
 import { liftRow, registerDropZone, startTouchDrag } from './touchDrag';
 import { startSelect, toggleSelect, useBulk } from '../bulk';
@@ -278,7 +278,13 @@ export function TaskRow({
       : task.date === today && task.time
         ? stripToday(whenLabel(task, today))
         : whenLabel(task, today);
-  const checklistDone = task.checklist.filter((c) => c.done).length;
+  // подзадачи: пункты чек-листа и отдельные задачи из них — проценты и тонкая полоса (пожелание №19)
+  const kids = useTasks((s) => {
+    const k = s.data ? kidsProgress(s.data.tasks, task.id) : undefined;
+    return k ? `${k.done}/${k.total}` : '';
+  });
+  const [kd, kt] = kids ? kids.split('/').map(Number) : [0, 0];
+  const prog = subtaskProgress(task.checklist, { done: kd, total: kt });
   // подзадача: название родительской задачи
   const parentTitle = useTasks((s) => (task.parentId ? s.data?.tasks.find((t) => t.id === task.parentId && !t.deleted)?.title : undefined));
   const rowRef = useRef<HTMLDivElement>(null);
@@ -368,7 +374,7 @@ export function TaskRow({
               {task.pinned && <Pin size={12} className="tk-pin" />}
               {task.title || <span className="faint">{t('Без названия')}</span>}
             </div>
-            {(when || task.repeat || task.reminders.length > 0 || task.checklist.length > 0 || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
+            {(when || task.repeat || task.reminders.length > 0 || prog || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
               <div className="tk-meta">
                 {parentTitle !== undefined && (
                   <span className="tk-mi-text tk-parent">
@@ -378,9 +384,13 @@ export function TaskRow({
                 {showDate && when && <span className={`tk-when${overdue ? ' overdue' : task.date === today ? ' today' : ''}`}>{when}</span>}
                 {task.repeat && <Repeat size={12} className="tk-mi" />}
                 {task.date && task.reminders.length > 0 && !task.done && <Bell size={12} className="tk-mi" />}
-                {task.checklist.length > 0 && (
-                  <span className="tk-mi-text">
-                    <ListChecks size={12} /> {checklistDone}/{task.checklist.length}
+                {prog && (
+                  <span className={`tk-mi-text tk-prog${prog.pct === 100 ? ' full' : ''}`} title={t('Подзадачи: {n} из {m}', { n: prog.done, m: prog.total })} aria-label={t('Подзадачи: {n} из {m}', { n: prog.done, m: prog.total })}>
+                    <ListChecks size={12} aria-hidden />
+                    <span className="tk-prog-bar" aria-hidden>
+                      <i style={{ width: `${prog.pct}%` }} />
+                    </span>
+                    <span aria-hidden>{prog.pct}%</span>
                   </span>
                 )}
                 {task.notes?.trim() && <AlignLeft size={12} className="tk-mi" />}

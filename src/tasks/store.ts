@@ -22,6 +22,7 @@ import {
   dayLabelInline,
   emptyTasksData,
   INBOX,
+  kidCounts,
   LIST_COLORS,
   shortDate,
   type Countdown,
@@ -678,6 +679,19 @@ export function promoteChecklistItem(taskId: ID, itemId: ID): TaskItem | null {
 
 /** Задачи, сделанные из пунктов этой задачи (без удалённых) */
 export const childTasks = (d: TasksData, id: ID) => d.tasks.filter((t) => t.parentId === id && !t.deleted);
+
+/** Счёт отдельных задач по родителю: один проход на состояние задач (строкам списков не искать каждой) */
+const kidsCache = new WeakMap<TaskItem[], Map<ID, { done: number; total: number }>>();
+export function kidsProgress(tasks: TaskItem[], id: ID): { done: number; total: number } | undefined {
+  let m = kidsCache.get(tasks);
+  if (!m) {
+    const by = new Map<ID, TaskItem[]>();
+    for (const t of tasks) if (t.parentId) by.set(t.parentId, [...(by.get(t.parentId) ?? []), t]);
+    m = new Map([...by].map(([p, kids]) => [p, kidCounts(kids)] as const).filter(([, c]) => c.total > 0));
+    kidsCache.set(tasks, m);
+  }
+  return m.get(id);
+}
 
 export function duplicateTask(id: ID): TaskItem | null {
   const t = getTask(id);

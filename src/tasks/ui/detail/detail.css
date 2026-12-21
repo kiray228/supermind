@@ -222,6 +222,13 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
   color: var(--ink);
 }
 .tdx-sec > span { font: 500 14px/20px var(--kt-font); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* подзадачи: проценты справа и тонкая полоса под заголовком */
+.tdx-pct { margin-left: auto; font: 640 14px/20px var(--kt-font); color: var(--mark); font-variant-numeric: tabular-nums; }
+.tdx-pct.is-full { color: var(--ok, #34c759); }
+.tdx-prog { position: relative; height: 4px; margin: 6px 0 4px; border-radius: 2px; background: var(--tdx-line); overflow: hidden; }
+.tdx-prog > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--mark); transition: width 0.3s ease; }
+.tdx-prog.is-full > i { background: var(--ok, #34c759); }
+@media (prefers-reduced-motion: reduce) { .tdx-prog > i { transition: none; } }
 
 .tdx-kid > svg, .tdx-rep > svg:last-child { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 
@@ -323,6 +330,9 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
   text-align: left;
 }
 .tdx-kid-tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdx-kid-mark { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--tdx-line); color: #fff; }
+.tdx-kid-mark.is-done { border-color: var(--mark); background: var(--mark); }
+.tdx-kid-mark > svg { width: 11px; height: 11px; }
 .tdx-kid.is-done .tdx-kid-tx { color: var(--ink-2); text-decoration: line-through; }
 .tdx-kid > small { flex: none; font: 450 13px/18px var(--kt-font); color: var(--ink-2); }
 .tdx-kid > small.is-late { color: var(--danger-ink); }

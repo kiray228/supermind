@@ -28,7 +28,7 @@ import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';
 import { openDoc } from '../../actions';
-import { isOverdue, whenLabel, type ChecklistItem, type TaskItem } from '../model';
+import { isOverdue, kidCounts, whenLabel, type ChecklistItem, type TaskItem } from '../model';
 import {
   childTasks,
   duplicateTask,
@@ -285,6 +285,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         <div ref={rest} className="tdx-rest">
           <Subtasks
             list={task.checklist}
+            kids={kidCounts(children)}
             setList={setChecklist}
             onPromote={(cid) => {
               const n = promoteChecklistItem(task.id, cid);
@@ -297,6 +298,9 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               <h3 className="tdx-sec">{t('Отдельные задачи')}</h3>
               {children.map((c) => (
                 <button key={c.id} type="button" className={'tdx-kid' + (c.done ? ' is-done' : '')} onClick={() => openTask(c.id)}>
+                  <span className={'tdx-kid-mark' + (c.done ? ' is-done' : '')} aria-label={c.done ? t('Выполнено') : t('Не выполнено')}>
+                    {c.done && <Check weight="bold" />}
+                  </span>
                   <span className="tdx-kid-tx">{c.title || t('Без названия')}</span>
                   {c.date && <small className={isOverdue(c) ? 'is-late' : ''}>{whenLabel(c, todayYmd())}</small>}
                   <CaretRight aria-hidden="true" />
