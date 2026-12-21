@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArrowRight, CaretRight } from '@phosphor-icons/react';
-import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
+import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, stalledDays, type Goal, type LifeArea, type TaskLookup } from '../model';
 import { openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { savingsInfo } from '../savings';
@@ -11,7 +11,7 @@ import { useFinance } from '../../finance/store';
 import { ActionSheet } from '../../finance/ui/common';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
-import { t } from '../../i18n/index';
+import { t, tn } from '../../i18n/index';
 
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
  *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
@@ -30,6 +30,8 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
   // темп: «в графике / отстаёт / опережает» и отметка на полосе, где цель должна быть к сегодня
   const pace = goalPace(goal, goalProgressInfo(goal, look), today);
   const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
+  // две недели и дольше без движения — метка вместо темпа (она важнее)
+  const stalled = stalledDays(goal, look, today);
   const next = savings ? null : nextStep(goal, look);
   const color = areaColor(area);
   // у копилки внутри строки есть своя кнопка «Пополнить» — кнопку в кнопку вкладывать нельзя
@@ -86,11 +88,18 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               <span className={'gl-due is-' + (goal.status === 'paused' ? 'paused' : goal.status === 'archived' ? 'none' : dl.state)}>
                 {goal.status === 'paused' ? t('отложена') : goal.status === 'archived' ? t('в архиве') : dl.text}
               </span>
-              {paced && (
+              {stalled !== null ? (
                 <>
                   <span className="gl-card-sep">·</span>
-                  <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
+                  <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` })}</span>
                 </>
+              ) : (
+                paced && (
+                  <>
+                    <span className="gl-card-sep">·</span>
+                    <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
+                  </>
+                )
               )}
             </span>
             {savings && <SavingsCardRow goal={goal} />}

@@ -597,3 +597,57 @@
 .gl-sv-new { margin-top: 10px; }
 .gl-sv-goal { margin-top: 12px; }
 :root:not([data-theme='dark']) .gl-sv-op-v.is-up { color: #248a3d; }
+
+/* ---------- Обзор недели ---------- */
+.gl-wheel-tip-ic.is-review { color: var(--accent); }
+.gl-pace-tag.is-stalled { color: var(--warn); }
+.gl-hist-dot.is-checkin { background: var(--text-3); }
+.gl-hist-dot.m-good { background: var(--ok); }
+.gl-hist-dot.m-ok { background: var(--warn); }
+.gl-hist-dot.m-bad { background: var(--danger); }
+.gl-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.gl-rv-steps { display: flex; gap: 4px; margin-bottom: 6px; }
+.gl-rv-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-2, var(--separator)); }
+.gl-rv-steps i.is-done { background: var(--accent); opacity: .45; }
+.gl-rv-steps i.is-now { background: var(--accent); }
+.gl-rv-count { margin-bottom: 10px; }
+.gl-rv { display: flex; flex-direction: column; gap: 10px; }
+.gl-rv-head { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gl-rv-emoji { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; font-size: 24px; border-radius: 12px; background: color-mix(in srgb, var(--c) 16%, transparent); }
+.gl-rv-name { display: flex; flex-direction: column; min-width: 0; }
+.gl-rv-title { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.gl-rv-open { color: var(--text-3); flex-shrink: 0; }
+.gl-rv-bar { display: flex; align-items: center; gap: 10px; }
+.gl-rv-bar .gl-bar { flex: 1; }
+.gl-rv-bar b { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.gl-rv-week { color: var(--text-2); }
+.gl-rv-week.is-up { color: var(--ok); font-weight: 500; }
+.gl-rv-stall { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.gl-rv-stall > div { flex: 1; min-width: 0; }
+.gl-rv-stall .tiny { color: var(--text-2); margin-top: 2px; }
+.gl-rv-stall .btn { flex-shrink: 0; gap: 5px; }
+.gl-rv-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--separator); }
+.gl-rv-label { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
+.gl-rv-items { display: flex; flex-direction: column; }
+.gl-rv-item-text { min-width: 0; }
+.gl-moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gl-mood { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; border-radius: 12px; border: 1.5px solid var(--separator); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; line-height: 1.15; cursor: pointer; text-align: center; }
+.gl-mood.on.is-good { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.gl-mood.on.is-ok { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.gl-mood.on.is-bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.gl-mood-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.gl-mood-dot.is-good { background: var(--ok); }
+.gl-mood-dot.is-ok { background: var(--warn); }
+.gl-mood-dot.is-bad { background: var(--danger); }
+.gl-rv-note { min-height: 0; resize: vertical; }
+.gl-rv-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 8px 0; }
+.gl-rv-done h3 { margin: 0; font-size: 20px; }
+.gl-rv-done-emoji { font-size: 44px; line-height: 1; }
+.gl-rv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 6px; }
+.gl-rv-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 6px; border-radius: 12px; background: var(--surface); }
+.gl-rv-stats b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.gl-rv-stats span { font-size: 12px; color: var(--text-2); }
+.gl-rv-stats > .is-warn b { color: var(--warn); }
+.gl-rv-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.gl-rv-moods span { display: inline-flex; align-items: center; gap: 6px; }
+.gl-rv-remind { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface); text-align: left; }

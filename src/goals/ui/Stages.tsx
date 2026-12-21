@@ -93,8 +93,8 @@ export function AddInput({ placeholder, onAdd, className }: { placeholder: strin
   );
 }
 
-/** Короткая строка задачи внутри цели */
-export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: string; look: TaskLookup }) {
+/** Короткая строка задачи внутри цели (fixed — без кнопки «отвязать», как в обзоре недели) */
+export function TaskMini({ goalId, taskId, look, fixed }: { goalId: string; taskId: string; look: TaskLookup; fixed?: boolean }) {
   const task = look(taskId);
   if (!task) return null;
   const closed = taskClosed(task);
@@ -109,9 +109,11 @@ export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: str
         {subs && <SubsBadge subs={subs} />}
         {task.date && <span className="tiny faint">{dayLabel(task.date)}</span>}
       </button>
-      <button className="icon-btn gl-mini-btn" onClick={() => unlinkTask(goalId, task.id)} aria-label={t('Отвязать задачу')} title={t('Отвязать от цели')}>
-        <X size={15} />
-      </button>
+      {!fixed && (
+        <button className="icon-btn gl-mini-btn" onClick={() => unlinkTask(goalId, task.id)} aria-label={t('Отвязать задачу')} title={t('Отвязать от цели')}>
+          <X size={15} />
+        </button>
+      )}
     </div>
   );
 }

@@ -79,8 +79,13 @@ export interface GoalHistoryEntry {
   delta?: number;
   /** ручной процент после изменения (kind 'manual'; у старых записей — только в тексте) */
   pct?: number;
-  kind?: 'manual' | 'target' | 'step' | 'status' | 'info';
+  kind?: 'manual' | 'target' | 'step' | 'status' | 'info' | 'checkin';
+  /** обзор недели: как идёт цель (kind 'checkin'; старые версии видят только текст) */
+  mood?: CheckinMood;
 }
+
+/** Как идёт цель по ощущениям: по плану / есть риски / не успеваю */
+export type CheckinMood = 'good' | 'ok' | 'bad';
 
 export interface Goal {
   id: string;
@@ -127,6 +132,12 @@ export interface GoalsPrefs {
   view: GoalsView;
   /** до какой даты (YYYY-MM) не напоминать оценить колесо */
   wheelSnooze?: string;
+  /** последний обзор целей (YYYY-MM-DD) */
+  reviewAt?: string;
+  /** до какого дня включительно не предлагать обзор */
+  reviewSnooze?: string;
+  /** не напоминать об обзоре недели */
+  reviewOff?: boolean;
   updatedAt: number;
 }
 
@@ -935,4 +946,80 @@ export function wheelDue(d: GoalsData, today = todayYmd()): boolean {
   if (d.prefs.wheelSnooze && d.prefs.wheelSnooze >= today.slice(0, 7)) return false;
   const last = wheelSorted(d)[0];
   return !last || daysBetween(last.date, today) >= 30;
+}
+
+// ---------- Обзор недели ----------
+
+/** Цель без движения столько дней и дольше — «застряла» */
+export const STALL_DAYS = 14;
+/** Особый id: openGoal(REVIEW_ID) открывает обзор недели (так его открывает напоминание) */
+export const REVIEW_ID = '@review';
+
+export const CHECKIN_MOODS: CheckinMood[] = ['good', 'ok', 'bad'];
+const MOOD_EMOJI: Record<CheckinMood, string> = { good: '🟢', ok: '🟡', bad: '🔴' };
+export const moodEmoji = (m: CheckinMood) => MOOD_EMOJI[m];
+export function moodLabel(m: CheckinMood): string {
+  return m === 'good' ? t('Идёт по плану') : m === 'ok' ? t('Есть риски') : t('Не успеваю');
+}
+
+/** Последний день, когда цель двигалась: шаг, число, процент, задача, копилка, смена статуса (не раньше начала) */
+export function lastMoveDay(g: Goal, look: TaskLookup, today = todayYmd()): string {
+  let last = paceFrom(g);
+  for (const e of progressEvents(g, look, today)) if (e.v && e.d > last && e.d <= today) last = e.d;
+  for (const h of g.history) {
+    if (!h.kind || h.kind === 'info' || h.kind === 'checkin') continue;
+    const d = ymdOf(h.at);
+    if (d && d > last && d <= today) last = d;
+  }
+  return last;
+}
+
+/** Сколько дней цель без движения, если STALL_DAYS и больше (иначе null): только активные и недостигнутые */
+export function stalledDays(g: Goal, look: TaskLookup, today = todayYmd()): number | null {
+  if (g.status !== 'active' || goalProgress(g, look) >= 100) return null;
+  const n = daysBetween(lastMoveDay(g, look, today), today);
+  return n >= STALL_DAYS ? n : null;
+}
+
+/** Последняя отметка «как идёт» из обзора */
+export function lastCheckin(g: Goal): GoalHistoryEntry | undefined {
+  let best: GoalHistoryEntry | undefined;
+  for (const h of g.history) if (h.kind === 'checkin' && (!best || h.at > best.at)) best = h;
+  return best;
+}
+
+/** Пора ли предложить обзор: неделя с прошлого (или с появления первой цели), не скрыт и не выключен */
+export function reviewDue(d: GoalsData, today = todayYmd()): boolean {
+  if (d.prefs.reviewOff) return false;
+  if (d.prefs.reviewSnooze && d.prefs.reviewSnooze >= today) return false;
+  const active = d.goals.filter((g) => g.status === 'active');
+  if (!active.length) return false;
+  if (d.prefs.reviewAt) return daysBetween(d.prefs.reviewAt, today) >= 7;
+  return active.some((g) => daysBetween(ymdOf(g.createdAt) ?? today, today) >= 7);
+}
+
+/** Цели для обзора: сначала те, что требуют внимания (застряли, отстают, просрочены), дальше — как в списке */
+export function reviewGoals(d: GoalsData, look: TaskLookup, today = todayYmd()): Goal[] {
+  const rank = (g: Goal) => {
+    if (stalledDays(g, look, today) !== null) return 0;
+    const s = goalPace(g, goalProgressInfo(g, look), today).state;
+    return s === 'late' || s === 'behind' ? 1 : 2;
+  };
+  return d.goals
+    .filter((g) => g.status === 'active')
+    .map((g) => ({ g, r: rank(g) }))
+    .sort((a, b) => a.r - b.r || compareGoals(a.g, b.g))
+    .map((x) => x.g);
+}
+
+/** Итог обзора: сколько целей двинулось за неделю и сколько стоит */
+export function weekSummary(d: GoalsData, look: TaskLookup, today = todayYmd()): { active: number; moved: number; stalled: number } {
+  let moved = 0;
+  let stalled = 0;
+  const active = d.goals.filter((g) => g.status === 'active');
+  for (const g of active) {
+    if ((seriesGain(progressSeries(g, look, today), 7, today) ?? 0) > 0) moved++;
+    if (stalledDays(g, look, today) !== null) stalled++;
+  }
+  return { active: active.length, moved, stalled };
 }

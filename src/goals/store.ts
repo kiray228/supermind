@@ -4,7 +4,7 @@ import { blobSync } from '../store/blobSync';
 import { toast } from '../store/appStore';
 import { t } from '../i18n/index';
 import { uid } from '../utils/tree';
-import { todayYmd } from '../utils/mapTasks';
+import { addDaysYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { addTask, ensureTasks, getTask, openTask, toggleDone, useTasks } from '../tasks/store';
 import { addTransaction, deleteTransaction, ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
@@ -17,11 +17,15 @@ import {
   fmtNum,
   goalProgressRaw,
   makeTaskLookup,
+  moodEmoji,
+  moodLabel,
+  REVIEW_ID,
   goalsDueBetween as goalsDueBetweenModel,
   normalizeGoal,
   normalizeGoalsData,
   sortedAreas,
   taskClosed,
+  type CheckinMood,
   type Goal,
   type GoalHistoryEntry,
   type GoalsData,
@@ -99,6 +103,8 @@ interface GoalsState {
   openGoalId: string | null;
   /** праздничная анимация после выполнения цели */
   celebrate: { emoji: string; title: string; at: number } | null;
+  /** открыт обзор недели */
+  reviewOpen?: boolean;
 }
 
 export const useGoals = create<GoalsState>(() => ({ data: null, openGoalId: null, celebrate: null }));
@@ -196,7 +202,13 @@ const lookup = () => makeTaskLookup(useTasks.getState().data?.tasks);
 // ---------- Окна ----------
 
 export function openGoal(id: string | null) {
+  // напоминание об обзоре недели приходит с особым id
+  if (id === REVIEW_ID) return openReview(true);
   useGoals.setState({ openGoalId: id });
+}
+
+export function openReview(open: boolean) {
+  useGoals.setState(open ? { reviewOpen: true, openGoalId: null } : { reviewOpen: false });
 }
 
 export function clearCelebration() {
@@ -630,6 +642,38 @@ export function deleteWheel(id: string) {
     d.wheel = d.wheel.filter((w) => w.id !== id);
     markGone(d, id);
   });
+}
+
+// ---------- Обзор недели ----------
+
+/**
+ * Отметка обзора «как идёт цель» (и заметка) — в историю цели. Повторная отметка в тот же день
+ * заменяет прежнюю. Текст записи понятен и старым версиям, которые не знают поля mood.
+ */
+export function checkinGoal(id: string, mood: CheckinMood | undefined, note = '') {
+  const n = note.trim();
+  if (!mood && !n) return;
+  const text = [mood ? `${moodEmoji(mood)} ${moodLabel(mood)}` : '', n].filter(Boolean).join(' — ');
+  editGoal(id, (g) => {
+    const today = todayYmd();
+    const same = g.history.find((h) => h.kind === 'checkin' && toYmd(new Date(h.at)) === today);
+    if (same) {
+      same.text = text;
+      same.at = Date.now();
+      if (mood) same.mood = mood;
+      else delete same.mood;
+    } else log(g, text, { kind: 'checkin', ...(mood ? { mood } : {}) });
+  });
+}
+
+/** Обзор пройден: следующий — через неделю */
+export function finishReview() {
+  setGoalsPrefs({ reviewAt: todayYmd() });
+}
+
+/** «Позже»: не предлагать обзор несколько дней */
+export function snoozeReview(days = 3) {
+  setGoalsPrefs({ reviewSnooze: addDaysYmd(todayYmd(), days - 1) });
 }
 
 // ---------- Настройки ----------

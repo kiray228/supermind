@@ -343,3 +343,123 @@ describe('привычки двигают цель', async () => {
     assert.equal('habitIds' in normalizeGoal({ id: 'x', habitIds: 'a' } as unknown as GoalIn), false);
   });
 });
+
+describe('обзор недели', async () => {
+  const { lastMoveDay, stalledDays, reviewDue, reviewGoals, lastCheckin, weekSummary, emptyGoalsData, normalizeGoalsData, REVIEW_ID } = m;
+  const { reviewReminders, goalReminders } = await import('../src/goals/reminders.ts');
+  const at = (d: number, mo = 0) => new Date(2026, mo, d, 12).getTime();
+  const look = makeTaskLookup([]);
+  const tgt = { start: 0, target: 10, current: 2, unit: '', step: 1 };
+
+  test('без движения: от последнего события (не раньше начала); отметка «как идёт» движением не считается', () => {
+    const g = goal({
+      mode: 'target',
+      start: '2026-01-01',
+      createdAt: at(1),
+      target: tgt,
+      history: [
+        { id: 'h1', at: at(3), text: '+2', delta: 2, kind: 'target' },
+        { id: 'c1', at: at(20), text: '🟢 Идёт по плану', kind: 'checkin', mood: 'good' },
+      ],
+    });
+    assert.equal(lastMoveDay(g, look, '2026-01-25'), '2026-01-03');
+    assert.equal(stalledDays(g, look, '2026-01-16'), null);
+    assert.equal(stalledDays(g, look, '2026-01-17'), 14);
+    // отложенная и достигнутая — не «застряли»
+    assert.equal(stalledDays({ ...g, status: 'paused' }, look, '2026-02-01'), null);
+    assert.equal(stalledDays({ ...g, target: { ...tgt, current: 10 } }, look, '2026-02-01'), null);
+    // новая цель без событий — считаем от начала
+    const fresh = goal({ mode: 'manual', start: '2026-01-10', createdAt: at(10) });
+    assert.equal(stalledDays(fresh, look, '2026-01-23'), null);
+    assert.equal(stalledDays(fresh, look, '2026-01-24'), 14);
+  });
+
+  test('шаги этапов и задачи сдвигают «последнее движение»', () => {
+    const done = task({ done: true, completedAt: at(15) } as Partial<TaskItem>);
+    const lk = makeTaskLookup([done]);
+    const g = goal({
+      start: '2026-01-01',
+      createdAt: at(1),
+      stages: [{ id: 's', title: 'Этап', done: false, steps: [{ id: 'a', title: 'шаг', done: true, doneAt: at(12) }, { id: 'b', title: 'шаг 2', done: false }], taskIds: [done.id] }],
+    } as Partial<GoalIn>);
+    assert.equal(lastMoveDay(g, lk, '2026-01-30'), '2026-01-15');
+  });
+
+  test('пора ли обзор: неделя с прошлого (или с первой цели), «позже» и выключатель', () => {
+    const d = emptyGoalsData();
+    assert.equal(reviewDue(d, '2026-01-20'), false);
+    d.goals.push(goal({ id: 'a', createdAt: at(15) }));
+    assert.equal(reviewDue(d, '2026-01-20'), false);
+    assert.equal(reviewDue(d, '2026-01-22'), true);
+    d.prefs.reviewAt = '2026-01-18';
+    assert.equal(reviewDue(d, '2026-01-24'), false);
+    assert.equal(reviewDue(d, '2026-01-25'), true);
+    d.prefs.reviewSnooze = '2026-01-27';
+    assert.equal(reviewDue(d, '2026-01-27'), false);
+    assert.equal(reviewDue(d, '2026-01-28'), true);
+    d.prefs.reviewOff = true;
+    assert.equal(reviewDue(d, '2026-01-28'), false);
+  });
+
+  test('порядок обзора: застрявшие, отстающие, остальные; отложенных нет', () => {
+    const base = { mode: 'manual' as const, start: '2026-01-01', deadline: '2026-03-01', createdAt: at(1) };
+    const hist = (pct: number, d: number) => [{ id: `m${d}`, at: at(d), text: `Прогресс: ${pct}%`, kind: 'manual' as const, pct }];
+    const d = emptyGoalsData();
+    d.goals.push(
+      goal({ ...base, id: 'ok', manual: 50, history: hist(50, 25) }),
+      goal({ ...base, id: 'behind', manual: 5, history: hist(5, 28) }),
+      goal({ ...base, id: 'stuck', manual: 30, history: hist(30, 5) }),
+      goal({ ...base, id: 'paused', status: 'paused' }),
+    );
+    assert.deepEqual(reviewGoals(d, look, '2026-01-30').map((g) => g.id), ['stuck', 'behind', 'ok']);
+  });
+
+  test('итог недели и последняя отметка «как идёт»', () => {
+    const g = goal({
+      id: 'x',
+      mode: 'manual',
+      manual: 40,
+      start: '2026-01-01',
+      createdAt: at(1),
+      history: [
+        { id: 'a', at: at(10), text: 'Прогресс: 20%', kind: 'manual', pct: 20 },
+        { id: 'c', at: at(28), text: '🟡 Есть риски', kind: 'checkin', mood: 'ok' },
+        { id: 'b', at: at(27), text: 'Прогресс: 40%', kind: 'manual', pct: 40 },
+        { id: 'c0', at: at(14), text: '🟢 Идёт по плану', kind: 'checkin', mood: 'good' },
+      ],
+    });
+    assert.equal(lastCheckin(g)?.id, 'c');
+    const d = emptyGoalsData();
+    d.goals.push(g, goal({ id: 'y', mode: 'manual', manual: 10, start: '2026-01-01', createdAt: at(1) }));
+    assert.deepEqual(weekSummary(d, look, '2026-01-30'), { active: 2, moved: 1, stalled: 1 });
+  });
+
+  test('напоминание — по воскресеньям, если на этой неделе обзора не было; выключается', () => {
+    const d = emptyGoalsData();
+    d.goals.push(goal({ id: 'a', mode: 'manual', start: '2026-01-01', createdAt: at(1) }));
+    // воскресенья: 4, 11, 18, 25 января 2026
+    let r = reviewReminders(d, look, '2026-01-05', '2026-01-18');
+    assert.deepEqual(r.map((x) => x.day), ['2026-01-11', '2026-01-18']);
+    assert.equal(r[0].goalId, REVIEW_ID);
+    assert.match(r[0].body, /Как идут цели/);
+    // цель стоит больше двух недель — об этом и напомним
+    assert.match(reviewReminders(d, look, '2026-01-19', '2026-01-25')[0].body, /^1 цель без движения/);
+    // обзор в понедельник 12-го: воскресенье 18-го пропускаем
+    d.prefs.reviewAt = '2026-01-12';
+    r = reviewReminders(d, look, '2026-01-05', '2026-01-25');
+    assert.deepEqual(r.map((x) => x.day), ['2026-01-11', '2026-01-25']);
+    d.prefs.reviewOff = true;
+    assert.equal(reviewReminders(d, look, '2026-01-05', '2026-01-25').length, 0);
+    // и в общем расписании целей
+    d.prefs.reviewOff = false;
+    assert.ok(goalReminders(d, look, '2026-01-10', '2026-01-11').some((x) => x.goalId === REVIEW_ID));
+  });
+
+  test('новые поля переживают нормализацию (и старые версии их не трогают)', () => {
+    const raw = { version: 1, goals: [{ id: 'g', title: 'Ц', history: [{ id: 'c', at: 1, text: '🔴 Не успеваю', kind: 'checkin', mood: 'bad' }] }], prefs: { view: 'active', reviewAt: '2026-01-12', reviewOff: true, updatedAt: 1 } };
+    const d = normalizeGoalsData(raw as unknown as Parameters<typeof normalizeGoalsData>[0]);
+    assert.equal(d.prefs.reviewAt, '2026-01-12');
+    assert.equal(d.prefs.reviewOff, true);
+    assert.equal(d.goals[0].history[0].mood, 'bad');
+  });
+});

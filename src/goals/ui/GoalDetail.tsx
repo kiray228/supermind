@@ -13,6 +13,7 @@ import {
   goalProgressInfo,
   linkedTaskIds,
   MODES,
+  moodEmoji,
   periodLabel,
   STATUS_LABEL,
   timeElapsed,
@@ -21,6 +22,7 @@ import {
   paceLabel,
   progressSeries,
   recentRate,
+  stalledDays,
   targetNow,
   type Goal,
   type PaceInfo,
@@ -38,7 +40,7 @@ import { SavingsBlock } from './Savings';
 import { ProgressChart } from './Chart';
 import { HabitsSection, TargetHabit } from './GoalHabits';
 import { useFinance } from '../../finance/store';
-import { t } from '../../i18n/index';
+import { t, tn } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 
 const dtFmt = (ms: number) =>
@@ -139,7 +141,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
               {goal.deadline ? ' · ' + t('до {date}', { date: fullDate(goal.deadline) }) : ''}
             </div>
           )}
-          <PaceBlock goal={goal} pace={pace} pct={pct} />
+          <PaceBlock goal={goal} pace={pace} pct={pct} stalled={stalledDays(goal, look, today)} />
           <ProgressChart goal={goal} series={series} color={color} today={today} />
           {goal.mode !== 'savings' && (
             // чипы, а не сегменты: четыре слова («Тапсырмалар», «Вручную») в равные доли на узком экране не помещаются
@@ -226,7 +228,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
 }
 
 /** Темп: в графике ли цель, когда дойдём при нынешнем темпе и сколько делать, чтобы успеть */
-function PaceBlock({ goal, pace, pct }: { goal: Goal; pace: PaceInfo; pct: number }) {
+export function PaceBlock({ goal, pace, pct, stalled }: { goal: Goal; pace: PaceInfo; pct: number; stalled?: number | null }) {
   if (goal.status !== 'active' || pct >= 100) return null;
   const label = paceLabel(pace);
   const late = !!(pace.forecast && goal.deadline && pace.forecast > goal.deadline);
@@ -241,6 +243,7 @@ function PaceBlock({ goal, pace, pct }: { goal: Goal; pace: PaceInfo; pct: numbe
             { text: t('Темп последних недель — к {date}, чуть позже срока', { date: fullDate(pace.forecast) }), warn: true },
     );
   else if (pct === 0) lines.push({ text: t('Пока нет движения — начните с первого шага') });
+  if (stalled && pct > 0) lines.push({ text: t('Без движения {days} — сделайте маленький шаг', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` }), warn: true });
   if (pace.need) lines.push({ text: t('Чтобы успеть: {what}', { what: needText(pace.need) }) });
   if (!label && !lines.length) return null;
   return (
@@ -255,7 +258,7 @@ function PaceBlock({ goal, pace, pct }: { goal: Goal; pace: PaceInfo; pct: numbe
   );
 }
 
-function ManualSlider({ goal }: { goal: Goal }) {
+export function ManualSlider({ goal }: { goal: Goal }) {
   const [v, setV] = useState(goal.manual);
   useEffect(() => setV(goal.manual), [goal.manual]);
   return (
@@ -280,7 +283,8 @@ function ManualSlider({ goal }: { goal: Goal }) {
   );
 }
 
-function TargetBlock({ goal }: { goal: Goal }) {
+/** Числовая цель: «−» и «+», своё значение и последние изменения (compact — без них, для обзора недели) */
+export function TargetBlock({ goal, compact }: { goal: Goal; compact?: boolean }) {
   const [amount, setAmount] = useState('');
   // значение «по привычке» считается само (подписка — чтобы пересчитать при новой отметке)
   useGoalPlanner((s) => (goal.target?.habitId ? s.data : null));
@@ -318,19 +322,19 @@ function TargetBlock({ goal }: { goal: Goal }) {
           </button>
         )}
       </div>
-      <TargetHabit goal={goal} />
+      <TargetHabit goal={goal} fixed={compact} />
       {!auto && (
-      <div className="gl-target-add">
-        <input className="input" inputMode="decimal" placeholder={t('Своё значение')} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(1)} />
-        <Button kind="secondary" onClick={() => add(-1)} disabled={!amount.trim()} label={t('Убавить')}>
-          −
-        </Button>
-        <Button onClick={() => add(1)} disabled={!amount.trim()} label={t('Прибавить')}>
-          +
-        </Button>
-      </div>
+        <div className="gl-target-add">
+          <input className="input" inputMode="decimal" placeholder={t('Своё значение')} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(1)} />
+          <Button kind="secondary" onClick={() => add(-1)} disabled={!amount.trim()} label={t('Убавить')}>
+            −
+          </Button>
+          <Button onClick={() => add(1)} disabled={!amount.trim()} label={t('Прибавить')}>
+            +
+          </Button>
+        </div>
       )}
-      {recent.length > 0 && (
+      {!compact && recent.length > 0 && (
         <div className="gl-incs">
           {recent.map((h) => (
             <div key={h.id} className="tiny row">
@@ -382,8 +386,9 @@ function HistorySection({ goal }: { goal: Goal }) {
       <div className="gl-history">
         {shown.map((h) => (
           <div key={h.id} className="gl-hist">
-            <span className={'gl-hist-dot is-' + (h.kind ?? 'info')} />
-            <span className="grow small">{h.text}</span>
+            <span className={'gl-hist-dot is-' + (h.kind ?? 'info') + (h.mood ? ' m-' + h.mood : '')} />
+            {/* у отметки обзора цвет — у точки; значок в тексте — для старых версий */}
+            <span className="grow small">{h.mood && h.text.startsWith(moodEmoji(h.mood)) ? h.text.slice(moodEmoji(h.mood).length).trim() : h.text}</span>
             <span className="tiny faint">{dtFmt(h.at)}</span>
           </div>
         ))}

@@ -51,7 +51,7 @@ export function HabitsSection({ goal, today }: { goal: Goal; today: string }) {
   );
 }
 
-function HabitRow({ goal, h, p, today }: { goal: Goal; h: Habit; p: PlannerData; today: string }) {
+function HabitRow({ goal, h, p, today, fixed }: { goal: Goal; h: Habit; p: PlannerData; today: string; fixed?: boolean }) {
   const s = habitStat(p, h, today);
   const counter = isCounter(h);
   const count = countOn(p.days?.[today], h);
@@ -79,9 +79,27 @@ function HabitRow({ goal, h, p, today }: { goal: Goal; h: Habit; p: PlannerData;
           {count}/{goalN}
         </span>
       )}
-      <button className="icon-btn gl-mini-btn" onClick={() => unlinkHabit(goal.id, h.id)} aria-label={t('Отвязать привычку')} title={t('Отвязать от цели')}>
-        <X size={15} />
-      </button>
+      {!fixed && (
+        <button className="icon-btn gl-mini-btn" onClick={() => unlinkHabit(goal.id, h.id)} aria-label={t('Отвязать привычку')} title={t('Отвязать от цели')}>
+          <X size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Обзор недели: привычки цели (и та, по которой считается число) — отметить за сегодня, без настроек */
+export function ReviewHabits({ goal, today }: { goal: Goal; today: string }) {
+  const p = useGoalPlanner((s) => s.data);
+  if (!p) return null;
+  const ids = [...new Set([...(goal.target?.habitId ? [goal.target.habitId] : []), ...(goal.habitIds ?? [])])];
+  const list = goalHabits({ habitIds: ids }, p);
+  if (!list.length) return null;
+  return (
+    <div className="gl-steps">
+      {list.map((h) => (
+        <HabitRow key={h.id} goal={goal} h={h} p={p} today={today} fixed />
+      ))}
     </div>
   );
 }
@@ -111,15 +129,15 @@ export function HabitPicker({ title, habits, onPick, onClose }: { title: string;
   );
 }
 
-/** Числовая цель считается по привычке: выбор привычки и строка «считается по …» */
-export function TargetHabit({ goal }: { goal: Goal }) {
+/** Числовая цель считается по привычке: выбор привычки и строка «считается по …» (fixed — только строка) */
+export function TargetHabit({ goal, fixed }: { goal: Goal; fixed?: boolean }) {
   const p = useGoalPlanner((s) => s.data);
   const [pick, setPick] = useState(false);
   const tg = goal.target;
   if (!tg || !p) return null;
   const h = findHabit(p, tg.habitId);
   const all = linkableHabits(p);
-  if (!h && !all.length) return null;
+  if (!h && (fixed || !all.length)) return null;
   return (
     <div className="gl-target-habit small">
       {h ? (
@@ -128,9 +146,11 @@ export function TargetHabit({ goal }: { goal: Goal }) {
             {t('Считается само по привычке «{name}»', { name: `${h.icon ?? ''} ${h.name}`.trim() })}
             <span className="faint">{' · '}{isCounter(h) ? t('сколько раз отмечено') : t('дни с отметкой')}</span>
           </span>
-          <button className="btn btn-sm btn-ghost" onClick={() => setTargetHabit(goal.id, undefined)}>
-            {t('Считать вручную')}
-          </button>
+          {!fixed && (
+            <button className="btn btn-sm btn-ghost" onClick={() => setTargetHabit(goal.id, undefined)}>
+              {t('Считать вручную')}
+            </button>
+          )}
         </>
       ) : (
         <button className="btn btn-sm btn-ghost" onClick={() => setPick(true)}>
