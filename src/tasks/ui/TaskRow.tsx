@@ -13,6 +13,7 @@ import { t } from '../../i18n/index';
 import { Menu, MenuItem, MenuRow, MenuSep } from '../../ui/menu/Menu';
 import { hapticSuccess, hapticTick } from '../../ui/haptics';
 import { doneQueue, registerRow } from './doneMotion';
+import { playDoneSound } from '../doneSound';
 import { hideSwipeHint, SwipeHint } from './SwipeHint';
 import { TaskCheck, Tick } from './TaskCheck';
 import './tasks.css';
@@ -59,8 +60,12 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
       hapticTick();
       return toggleDone(task.id);
     }
-    // сначала видна галочка, потом меняется список (doneMotion.ts); повторное нажатие ничего не меняет
-    if (doneQueue.begin(task.id)) hapticSuccess();
+    // сначала видна галочка, потом меняется список (doneMotion.ts); повторное нажатие ничего не меняет.
+    // звук — сразу, в обработчике касания: иначе телефон его не пустит
+    if (doneQueue.begin(task.id)) {
+      hapticSuccess();
+      playDoneSound();
+    }
   };
   /** удалить всю серию повторов (или обычную задачу) */
   const removeAll = () => {

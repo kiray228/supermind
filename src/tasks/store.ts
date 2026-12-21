@@ -7,6 +7,7 @@ import { addDaysYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../u
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
 import { rateTaskDone } from '../native/rateApp';
+import { playDoneSound, warmDoneSound } from './doneSound';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
 import type { QuickPreset } from './quickResolve';
 import {
@@ -107,6 +108,7 @@ export function ensureTasks(): Promise<TasksData> {
       await absorbPlanner(d);
       useTasks.setState({ data: d });
       store.loaded();
+      warmDoneSound();
       return d;
     })().catch((e) => {
       // следующая попытка загрузки начнётся заново
@@ -308,8 +310,11 @@ export function restoreSnapshot(id: ID, snap: Snapshot) {
   });
 }
 
-/** Отметить выполненной / снять отметку. Для повторяющихся — перенос на следующий повтор (с кнопкой «Отменить») */
-export function toggleDone(id: ID) {
+/**
+ * Отметить выполненной / снять отметку. Для повторяющихся — перенос на следующий повтор (с кнопкой «Отменить»).
+ * Выполнение звучит (doneSound.ts); quiet — без звука: массовая отметка или звук уже сыграл при касании (doneMotion)
+ */
+export function toggleDone(id: ID, quiet = false) {
   const t = getTask(id);
   if (!t) return;
   if (t.done || t.wontDo) {
@@ -326,6 +331,7 @@ export function toggleDone(id: ID) {
     return;
   }
   completeNow(t, Date.now());
+  if (!quiet) playDoneSound();
 }
 
 /** Выполнить задачу; at — когда её отметили (в виджете — раньше, чем открыли приложение) */

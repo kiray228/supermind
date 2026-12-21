@@ -80,6 +80,7 @@ interface WidgetBridgePlugin {
    */
   consumePending(o?: { all?: boolean }): Promise<{ actions: PendingAction[]; wait?: number }>;
   installSource(): Promise<{ installer: string }>;
+  ringerMode(): Promise<{ mode: 'normal' | 'vibrate' | 'silent' }>;
   openUrl(o: { url: string }): Promise<void>;
   addListener(event: 'pending', fn: () => void): Promise<PluginListenerHandle>;
 }
@@ -109,6 +110,12 @@ export const nativeInstallSource = () =>
   WidgetBridge.installSource()
     .then((r) => r.installer)
     .catch(() => '');
+
+/** Android: телефон в беззвучном режиме или на вибрации (не ответил — считаем, что звук можно) */
+export const nativeRingerQuiet = () =>
+  WidgetBridge.ringerMode()
+    .then((r) => r.mode !== 'normal')
+    .catch(() => false);
 
 /** Android: открыть https-ссылку в браузере телефона */
 export const nativeOpenUrl = (url: string) => WidgetBridge.openUrl({ url });

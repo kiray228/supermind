@@ -81,6 +81,7 @@ import {
 import { exportTasksIcs } from '../tasks/sync';
 import { TaskCheck, TaskRow, type Reorder } from '../tasks/ui/TaskRow';
 import { stepTarget } from '../tasks/order';
+import { playDoneSound } from '../tasks/doneSound';
 import { BulkBar } from '../tasks/ui/BulkBar';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
@@ -773,6 +774,7 @@ function setTagColor(tag: string, color: string) {
 
 async function toggleMap(m: MapTask, set: (fn: (ts: MapTask[]) => MapTask[]) => void) {
   const done = m.task.status !== 'done';
+  if (done) playDoneSound();
   const patch = done ? { status: 'done' as const, progress: 100 } : { status: 'todo' as const };
   set((ts) => ts.map((x) => (x.docId === m.docId && x.topicId === m.topicId ? { ...x, task: { ...x.task, ...patch } } : x)));
   await updateMapTask(m.docId, m.topicId, patch).catch(() => undefined);

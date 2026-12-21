@@ -39,6 +39,7 @@ import { toast } from '../store/appStore';
 import './views.css';
 import { IconTile } from '../ui/icons';
 import { hapticSelect } from '../ui/haptics';
+import { playDoneSound } from '../tasks/doneSound';
 
 // ---------- Типы и константы ----------
 
@@ -294,6 +295,9 @@ export default function Board() {
       if (at < 0) at = full.length;
     }
     full.splice(at, 0, { ...card, columnId: colId });
+    // карточку перенесли в колонку «Готово» — звук выполнения
+    const statusOf = (id: string) => b.columns.find((c) => c.id === id)?.status;
+    if (statusOf(colId) === 'done' && statusOf(card.columnId) !== 'done') playDoneSound();
     const order: Record<string, number> = {};
     full.forEach((c, i) => (order[c.id] = i));
     commit({
@@ -317,6 +321,7 @@ export default function Board() {
   const setMapStatus = (mt: MapTask, status: TaskStatus) => {
     const patch: Partial<TaskInfo> = { status };
     if (status === 'done') patch.progress = 100;
+    if (status === 'done' && mt.task.status !== 'done') playDoneSound();
     saveMapTask(mt, patch);
   };
 

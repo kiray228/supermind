@@ -207,6 +207,8 @@ export interface TaskPrefs {
   ritual?: boolean;
   /** расписание фокуса: до 5 записей «дни + время + минуты» */
   focusSchedule?: FocusSlot[];
+  /** звук, когда отмечаете задачу выполненной (tasks/doneSound.ts): false — выключен (по умолчанию включён) */
+  doneSound?: boolean;
   /** время изменения (для слияния с другими устройствами) */
   updatedAt?: number;
 }

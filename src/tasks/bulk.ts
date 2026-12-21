@@ -66,7 +66,8 @@ export function bulkComplete(ids: ID[]): number {
   const list = alive(ids).filter((t) => !t.done && !t.wontDo && !t.deleted);
   if (!list.length) return 0;
   const snaps = list.map((t) => [t.id, snapshotOf(t, true)] as const);
-  for (const t of list) toggleDone(t.id);
+  // массовая отметка — без звука выполнения
+  for (const t of list) toggleDone(t.id, true);
   toast(t('Выполнено: {n}', { n: tasksWord(list.length) }), {
     label: t('Отменить'),
     run: () => {
