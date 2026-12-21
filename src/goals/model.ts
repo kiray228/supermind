@@ -6,7 +6,7 @@
 import type { TaskItem } from '../tasks/model';
 import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
-import { normalizeSavings, savingsInfo, savingsNext } from './savings';
+import { accountFlows, normalizeSavings, savingsFinance, savingsInfo, savingsNext } from './savings';
 import { isEn, isEs, isKk, LOCALE, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
@@ -43,6 +43,8 @@ export interface GoalStage {
   taskIds: string[];
   /** ручная отметка для этапа без шагов и задач */
   done?: boolean;
+  /** когда отметили этап (для графика прогресса; у старых отметок нет) */
+  doneAt?: number;
 }
 
 export interface GoalTarget {
@@ -72,6 +74,8 @@ export interface GoalHistoryEntry {
   text: string;
   /** изменение числовой цели */
   delta?: number;
+  /** ручной процент после изменения (kind 'manual'; у старых записей — только в тексте) */
+  pct?: number;
   kind?: 'manual' | 'target' | 'step' | 'status' | 'info';
 }
 
@@ -632,6 +636,178 @@ export function goalProgressRaw(g: Goal, look: TaskLookup): number {
 export function goalProgress(g: Goal, look: TaskLookup): number {
   const pct = goalProgressRaw(g, look);
   return pct >= 100 ? 100 : Math.min(99, Math.round(pct));
+}
+
+// ---------- График прогресса ----------
+
+/** Точка графика: прогресс 0..100 на конец дня d */
+export interface SeriesPoint {
+  d: string;
+  p: number;
+}
+
+/** Изменение прогресса в день d (в процентах) */
+interface ProgressEvent {
+  d: string;
+  v: number;
+}
+
+const ymdOf = (ms: number | undefined) => (ms ? toYmd(new Date(ms)) : undefined);
+/** Когда задачу закрыли: выполнили или «не буду делать» */
+const closedDay = (t: TaskItem) => ymdOf(t.completedAt ?? t.updatedAt);
+
+/** События одной единицы прогресса (задачи) с весом w: подзадачи по мере отметки, остаток — в день выполнения */
+function taskEvents(t: TaskItem, look: TaskLookup, w: number, out: ProgressEvent[]) {
+  const subs: (string | undefined)[] = [];
+  let n = 0;
+  if (!t.repeat) {
+    for (const c of t.checklist ?? []) {
+      n++;
+      if (c.done) subs.push(ymdOf(c.doneAt));
+    }
+    for (const k of look.kids?.(t.id) ?? []) {
+      n++;
+      if (taskClosed(k)) subs.push(closedDay(k));
+    }
+  }
+  if (taskClosed(t)) {
+    const end = closedDay(t);
+    let before = 0;
+    for (const d of subs)
+      if (d && end && d <= end) {
+        out.push({ d, v: w / n });
+        before += w / n;
+      }
+    if (end) out.push({ d: end, v: w - before });
+    return;
+  }
+  // открытая задача: её доля (до 99%) — поровну на отмеченные подзадачи
+  const share = taskShare(t, look) * w;
+  if (!subs.length || !share) return;
+  for (const d of subs) if (d) out.push({ d, v: share / subs.length });
+}
+
+/** События прогресса цели (что и когда её продвинуло); то, у чего нет даты, попадёт в начальную точку */
+function progressEvents(g: Goal, look: TaskLookup, today: string): ProgressEvent[] {
+  const out: ProgressEvent[] = [];
+  switch (g.mode) {
+    case 'target': {
+      const tg = g.target;
+      const span = tg ? tg.target - tg.start : 0;
+      if (!tg || !span) break;
+      for (const h of g.history) if (h.kind === 'target' && h.delta) out.push({ d: toYmd(new Date(h.at)), v: (h.delta / span) * 100 });
+      break;
+    }
+    case 'manual': {
+      let prev = 0;
+      for (const h of g.history) {
+        if (h.kind !== 'manual') continue;
+        // «Прогресс: 40%» — у старых записей число только в тексте
+        const v = typeof h.pct === 'number' ? h.pct : Number(/(\d{1,3})\s*%/.exec(h.text)?.[1]);
+        if (!Number.isFinite(v)) continue;
+        out.push({ d: toYmd(new Date(h.at)), v: v - prev });
+        prev = v;
+      }
+      break;
+    }
+    case 'savings': {
+      const sv = g.savings;
+      if (!sv || !(sv.amount > 0)) break;
+      for (const f of accountFlows(savingsFinance(), sv.accountId, sv.currency, '0000', today)) out.push({ d: f.d, v: (f.v / sv.amount) * 100 });
+      break;
+    }
+    case 'tasks': {
+      const ids = linkedTaskIds(g).filter((id) => look(id));
+      for (const id of ids) taskEvents(look(id)!, look, 100 / ids.length, out);
+      break;
+    }
+    default: {
+      let total = 0;
+      for (const st of g.stages) total += stageUnits(st, look).total;
+      if (!total) break;
+      const w = 100 / total;
+      for (const st of g.stages) {
+        if (!st.steps.length && !st.taskIds.some((id) => look(id))) {
+          const d = ymdOf(st.doneAt);
+          if (st.done && d) out.push({ d, v: w });
+          continue;
+        }
+        for (const s of st.steps) {
+          const tk = s.taskId ? look(s.taskId) : undefined;
+          if (s.done) {
+            const d = ymdOf(s.doneAt);
+            if (d) out.push({ d, v: w });
+          } else if (tk) taskEvents(tk, look, w, out);
+        }
+        for (const id of st.taskIds) {
+          const tk = look(id);
+          if (tk) taskEvents(tk, look, w, out);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** С какого дня строить график: начало цели (не раньше создания) */
+export function seriesFrom(g: Goal): string {
+  return paceFrom(g);
+}
+
+/**
+ * Прогресс по дням от начала цели до сегодня — для графика и «+12% за неделю».
+ * Строится из того, что уже хранится: даты шагов, подзадач и задач, история числа и ручного процента,
+ * движения счёта-копилки. Последняя точка всегда равна текущему прогрессу; изменения без даты — в первой.
+ */
+export function progressSeries(g: Goal, look: TaskLookup, today = todayYmd()): SeriesPoint[] {
+  const from = seriesFrom(g);
+  const end = g.status === 'done' && g.completedAt ? ymdOf(g.completedAt)! : today;
+  if (end < from) return [];
+  const now = goalProgressRaw(g, look);
+  const ev = progressEvents(g, look, end).filter((e) => e.d <= end);
+  const after = ev.filter((e) => e.d > from);
+  const base = now - after.reduce((s, e) => s + e.v, 0);
+  const byDay = new Map<string, number>();
+  for (const e of after) byDay.set(e.d, (byDay.get(e.d) ?? 0) + e.v);
+  const out: SeriesPoint[] = [];
+  let p = base;
+  // график не длиннее двух лет: дальше — по неделям хватит и последних 730 дней
+  const start = daysBetween(from, end) > 730 ? addDaysYmd(end, -730) : from;
+  if (start > from) for (const [d, v] of byDay) if (d <= start) p += v;
+  for (let d = start; d <= end; d = addDaysYmd(d, 1)) {
+    if (d > start) p += byDay.get(d) ?? 0;
+    out.push({ d, p: clamp(p, 0, 100) });
+  }
+  // выполненная цель заканчивается на 100%
+  if (g.status === 'done' && out.length) out[out.length - 1].p = 100;
+  return out;
+}
+
+/** Прогресс n дней назад по графику (нет данных — null) */
+export function seriesAt(s: SeriesPoint[], d: string): number | null {
+  if (!s.length || d < s[0].d) return null;
+  for (let i = s.length - 1; i >= 0; i--) if (s[i].d <= d) return s[i].p;
+  return null;
+}
+
+/** Прирост за последние n дней (в процентах); null — цель моложе */
+export function seriesGain(s: SeriesPoint[], days: number, today = todayYmd()): number | null {
+  const was = seriesAt(s, addDaysYmd(today, -days));
+  const now = seriesAt(s, today);
+  return was === null || now === null ? null : now - was;
+}
+
+/**
+ * Темп за последние недели (% в день) — для прогноза. Берём 4 недели (меньше — сколько есть, но не меньше недели);
+ * без движения за это время — средний темп с начала
+ */
+export function recentRate(s: SeriesPoint[], today = todayYmd()): number | undefined {
+  if (s.length < 8) return undefined;
+  const days = Math.min(28, s.length - 1);
+  const gain = seriesGain(s, days, today);
+  if (gain === null) return undefined;
+  // месяц без движения — прогноза нет (0), а не «средний с начала»
+  return gain > 0 ? gain / days : s.length > 28 ? 0 : undefined;
 }
 
 export function fmtNum(n: number): string {

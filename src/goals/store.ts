@@ -292,7 +292,8 @@ export function setManualProgress(id: string, pct: number) {
       if (last?.kind === 'manual' && Date.now() - last.at < 60_000) {
         last.text = text;
         last.at = Date.now();
-      } else log(g, text, { kind: 'manual' });
+        last.pct = g.manual;
+      } else log(g, text, { kind: 'manual', pct: g.manual });
     }),
   );
 }
@@ -414,7 +415,10 @@ export function toggleStageDone(goalId: string, stageId: string) {
       const st = findStage(g, stageId);
       if (!st) return;
       st.done = !st.done;
-      if (st.done) log(g, t('Этап выполнен: {title}', { title: st.title }), { kind: 'step' });
+      if (st.done) {
+        st.doneAt = Date.now();
+        log(g, t('Этап выполнен: {title}', { title: st.title }), { kind: 'step' });
+      } else delete st.doneAt;
     }),
   );
 }

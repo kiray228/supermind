@@ -166,3 +166,118 @@ describe('темп и прогноз (линия темпа)', () => {
     assert.equal(needText(n!), '≈1,5 шага в неделю');
   });
 });
+
+describe('график прогресса', () => {
+  const { progressSeries, seriesGain, recentRate } = m;
+  const at = (d: number, mo = 0) => new Date(2026, mo, d, 12).getTime();
+  const base = { start: '2026-01-01', createdAt: at(1), period: 'custom' as const };
+  const last = (s: { p: number }[]) => Math.round(s[s.length - 1].p);
+  const day = (s: { d: string; p: number }[], d: string) => Math.round(s.find((x) => x.d === d)!.p);
+
+  test('число: по истории прибавлений, последняя точка — текущий прогресс', () => {
+    const g = goal({
+      ...base,
+      mode: 'target',
+      target: { start: 0, target: 10, current: 6, unit: '', step: 1 },
+      history: [
+        { id: 'h1', at: at(3), text: '+2', delta: 2, kind: 'target' },
+        { id: 'h2', at: at(5), text: '+4', delta: 4, kind: 'target' },
+      ],
+    });
+    const s = progressSeries(g, makeTaskLookup([]), '2026-01-06');
+    assert.deepEqual(
+      s.map((x) => Math.round(x.p)),
+      [0, 0, 20, 20, 60, 60],
+    );
+    assert.equal(s[0].d, '2026-01-01');
+    // значение поменяли в редакторе без записи — разница уходит в начальную точку
+    const g2 = { ...g, target: { ...g.target!, current: 8 } };
+    const s2 = progressSeries(g2, makeTaskLookup([]), '2026-01-06');
+    assert.equal(day(s2, '2026-01-01'), 20);
+    assert.equal(last(s2), 80);
+  });
+
+  test('этапы: шаги, задачи и подзадачи — в свои дни', () => {
+    const tk = task({ done: true, completedAt: at(4), checklist: [{ id: 'c1', text: 'а', done: true, doneAt: at(2) }, { id: 'c2', text: 'б', done: true, doneAt: at(3) }] });
+    const g = goal({
+      ...base,
+      mode: 'stages',
+      stages: [
+        {
+          id: 's',
+          title: 'Этап',
+          taskIds: [],
+          steps: [
+            { id: 'a', title: 'Шаг', done: true, doneAt: at(2) },
+            { id: 'b', title: 'Задача', done: false, taskId: tk.id },
+          ],
+        },
+      ],
+    });
+    const s = progressSeries(g, makeTaskLookup([tk]), '2026-01-05');
+    // 2 шага по 50%: шаг 2-го; задача шага — по четверти за подзадачи 2-го и 3-го, остаток 0 в день выполнения
+    assert.deepEqual(
+      s.map((x) => Math.round(x.p)),
+      [0, 75, 100, 100, 100],
+    );
+  });
+
+  test('ручной процент: из истории (и из текста старых записей)', () => {
+    const g = goal({
+      ...base,
+      mode: 'manual',
+      manual: 70,
+      history: [
+        { id: 'h1', at: at(2), text: 'Прогресс: 30%', kind: 'manual' },
+        { id: 'h2', at: at(4), text: 'Progress: 70%', kind: 'manual', pct: 70 },
+      ],
+    });
+    const s = progressSeries(g, makeTaskLookup([]), '2026-01-05');
+    assert.deepEqual(
+      s.map((x) => Math.round(x.p)),
+      [0, 30, 30, 70, 70],
+    );
+  });
+
+  test('прирост за неделю и темп за последние недели', () => {
+    const tasks = Array.from({ length: 10 }, (_, i) => task(i < 4 ? { done: true, completedAt: at(10 + i * 3) } : {}));
+    const g = goal({ ...base, mode: 'tasks', taskIds: tasks.map((x) => x.id) });
+    const s = progressSeries(g, makeTaskLookup(tasks), '2026-01-31');
+    assert.equal(last(s), 40);
+    // задачи выполнены 10, 13, 16 и 19 января: за неделю до 31-го — ничего, за две — одна (10%)
+    assert.equal(seriesGain(s, 7, '2026-01-31'), 0);
+    assert.equal(Math.round(seriesGain(s, 14, '2026-01-31')!), 10);
+    const r = recentRate(s, '2026-01-31');
+    assert.ok(r && Math.abs(r - 40 / 28) < 0.01, String(r));
+  });
+
+  test('выполненная цель: график заканчивается в день выполнения на 100%', () => {
+    const g = goal({ ...base, mode: 'manual', manual: 80, status: 'done', completedAt: at(3) });
+    const s = progressSeries(g, makeTaskLookup([]), '2026-01-20');
+    assert.equal(s[s.length - 1].d, '2026-01-03');
+    assert.equal(last(s), 100);
+  });
+
+  test('копилка: по движениям счёта', async () => {
+    const { setSavingsSource } = await import('../src/goals/savings.ts');
+    const fin = {
+      accounts: [{ id: 'acc', name: 'Копилка', currency: 'KZT', initial: 0 }, { id: 'card', name: 'Карта', currency: 'KZT', initial: 0 }],
+      transactions: [
+        { id: 'x1', type: 'transfer', amount: 20000, accountId: 'card', toAccountId: 'acc', date: '2026-01-02' },
+        { id: 'x2', type: 'transfer', amount: 30000, accountId: 'card', toAccountId: 'acc', date: '2026-01-04' },
+      ],
+      prefs: { mainCurrency: 'KZT', rates: {} },
+    };
+    setSavingsSource(() => fin as never);
+    try {
+      const g = goal({ ...base, mode: 'savings', savings: { accountId: 'acc', amount: 100000, currency: 'KZT' } });
+      const s = progressSeries(g, makeTaskLookup([]), '2026-01-05');
+      assert.deepEqual(
+        s.map((x) => Math.round(x.p)),
+        [0, 20, 20, 50, 50],
+      );
+    } finally {
+      setSavingsSource(() => null);
+    }
+  });
+});

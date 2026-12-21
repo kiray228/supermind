@@ -199,6 +199,23 @@
 .gl-pace-line { color: var(--text-2); }
 .gl-pace-line.is-warn { color: var(--warn); }
 
+/* График прогресса: факт и пунктир линии темпа */
+.gl-chart { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.gl-chart-svg { display: block; width: 100%; height: 96px; overflow: visible; }
+.gl-chart-grid { stroke: var(--separator); stroke-width: 1; }
+.gl-chart-area { fill: color-mix(in srgb, var(--rc) 14%, transparent); stroke: none; }
+.gl-chart-line { fill: none; stroke: var(--rc); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.gl-chart-pace { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.gl-chart-today { stroke: var(--text-3); stroke-width: 1; opacity: .6; }
+.gl-chart-axis { position: relative; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.gl-chart-now { position: absolute; top: 0; transform: translateX(-50%); }
+.gl-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--text-2); }
+.gl-chart-key { display: inline-flex; align-items: center; gap: 5px; }
+.gl-chart-key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--rc); }
+.gl-chart-key i.is-pace { border-top: 2px dashed var(--text-3); }
+.gl-gain { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gl-gain.is-up { color: var(--ok); }
+
 /* ---------- Окна ---------- */
 .gl-more { width: 44px; height: 44px; }
 .gl-ask-ic { font-size: 22px; line-height: 1; }

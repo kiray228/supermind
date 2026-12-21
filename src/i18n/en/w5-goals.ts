@@ -19,5 +19,10 @@ const d: Record<string, string> = {
   'Пока нет движения — начните с первого шага': 'No progress yet — start with the first step',
   'Чтобы успеть: {what}': 'To make it: {what}',
   'отстаёт|отстают|отстают': 'behind|behind',
+  'График прогресса': 'Progress chart',
+  'Линия темпа': 'Pace line',
+  '{gain} за неделю': '{gain} this week',
+  '{gain} за месяц': '{gain} this month',
+  'Темп последних недель — к {date}, чуть позже срока': 'Recent weeks’ pace — by {date}, a bit after the deadline',
 };
 export default d;

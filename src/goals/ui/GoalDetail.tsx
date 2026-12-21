@@ -19,6 +19,8 @@ import {
   goalPace,
   needText,
   paceLabel,
+  progressSeries,
+  recentRate,
   type Goal,
   type PaceInfo,
   type GoalsData,
@@ -32,6 +34,7 @@ import { Button } from '../../ui/kit/Button';
 import { areaColor, areaOf, ProgressBar, ProgressRing, Sheet, useTaskLookup } from './parts';
 import { AddInput, StagesSection, TaskMini } from './Stages';
 import { SavingsBlock } from './Savings';
+import { ProgressChart } from './Chart';
 import { useFinance } from '../../finance/store';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
@@ -42,7 +45,7 @@ const dtFmt = (ms: number) =>
 export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; goal: Goal; onClose: () => void; onEdit: () => void }) {
   const look = useTaskLookup();
   // копилка: прогресс зависит от остатка счёта — перерисовываемся при изменении финансов
-  useFinance((s) => (goal.mode === 'savings' ? s.data : null));
+  const fin = useFinance((s) => (goal.mode === 'savings' ? s.data : null));
   const [picker, setPicker] = useState(false);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
@@ -54,7 +57,9 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
   const info = goalProgressInfo(goal, look);
   const dl = deadlineInfo(goal, today);
   const elapsed = goal.status === 'active' ? timeElapsed(goal, today) : null;
-  const pace = goalPace(goal, info, today);
+  // график по дням: из дат шагов, подзадач, задач, истории числа и движений копилки
+  const series = useMemo(() => progressSeries(goal, look, today), [goal, look, today, fin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pace = goalPace(goal, info, today, recentRate(series, today));
   const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   const prio = GOAL_PRIORITIES.find((p) => p.v === goal.priority);
 
@@ -133,6 +138,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
             </div>
           )}
           <PaceBlock goal={goal} pace={pace} pct={pct} />
+          <ProgressChart goal={goal} series={series} color={color} today={today} />
           {goal.mode !== 'savings' && (
             // чипы, а не сегменты: четыре слова («Тапсырмалар», «Вручную») в равные доли на узком экране не помещаются
             <div className="hgf-chips gl-mode-chips" role="group" aria-label={t('Как считать прогресс')}>
@@ -223,9 +229,12 @@ function PaceBlock({ goal, pace, pct }: { goal: Goal; pace: PaceInfo; pct: numbe
   const lines: { text: string; warn?: boolean }[] = [];
   if (pace.forecast)
     lines.push(
-      late
-        ? { text: t('В таком темпе — только к {date}, позже срока', { date: fullDate(pace.forecast) }), warn: true }
-        : { text: t('В таком темпе — к {date}', { date: fullDate(pace.forecast) }) },
+      !late
+        ? { text: t('В таком темпе — к {date}', { date: fullDate(pace.forecast) }) }
+        : pace.state === 'behind' || pace.state === 'late'
+          ? { text: t('В таком темпе — только к {date}, позже срока', { date: fullDate(pace.forecast) }), warn: true }
+          : // в графике, но последние недели медленнее: предупреждаем мягко
+            { text: t('Темп последних недель — к {date}, чуть позже срока', { date: fullDate(pace.forecast) }), warn: true },
     );
   else if (pct === 0) lines.push({ text: t('Пока нет движения — начните с первого шага') });
   if (pace.need) lines.push({ text: t('Чтобы успеть: {what}', { what: needText(pace.need) }) });
