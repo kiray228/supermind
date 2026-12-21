@@ -161,7 +161,8 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
       deadline: deadline || undefined,
       priority,
       mode,
-      ...(mode === 'target' ? { target: { ...target, step: target.step > 0 ? target.step : 1 } } : {}),
+      // число «по привычке» остаётся привязанным (привязку меняют в карточке цели)
+      ...(mode === 'target' ? { target: { ...target, step: target.step > 0 ? target.step : 1, ...(goal?.target?.habitId ? { habitId: goal.target.habitId } : {}) } } : {}),
       ...(savings ? { savings } : {}),
     };
     if (goal) {
