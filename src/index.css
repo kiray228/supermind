@@ -154,6 +154,20 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
 ::placeholder { color: var(--text-3); opacity: 1; }
 
+/* ---------- Выделение текста — как в приложениях iPhone (обращение №21) ----------
+   Интерфейс (карточки, списки, кнопки, заголовки) не выделяется мышью и долгим нажатием и не открывает
+   системное меню. Выделить, скопировать и вставить можно только текст полей ввода и «копируемый» текст:
+   класс .copyable — ответы ИИ, переписка с поддержкой, текст ошибок. Всё внутри .copyable выделяется
+   вслед за ним, кроме кнопок. Текст заметок — в полях ввода; их файлы здесь не трогаем, поэтому
+   встроенная заметка (![[…]]) и расшифровка голосовой записи названы своими классами. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+textarea, [contenteditable]:not([contenteditable='false']), .copyable,
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']):not([type='reset']):not([type='color']):not([type='file']):not([type='image']),
+.nt-embed-b .nt-tb-view, .nt-embed-code, .nt-transcript p {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
 /* ---------- Кнопки: капсулы iOS (заливка акцентом, тонированные, серые) ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

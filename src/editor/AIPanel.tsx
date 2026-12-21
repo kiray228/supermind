@@ -191,9 +191,9 @@ export function AIPanel({ onClose }: { onClose(): void }) {
         {mode === 'run' && run && (
           <div className="col">
             {run.error ? (
-              <div className="ai-error">{run.error}</div>
+              <div className="ai-error copyable">{run.error}</div>
             ) : (
-              <pre className="ai-output">{run.text || (run.busy ? t('Думаю…') : '')}</pre>
+              <pre className="ai-output copyable">{run.text || (run.busy ? t('Думаю…') : '')}</pre>
             )}
             {!run.busy && !run.error && run.kind !== 'info' && run.text && <ReportAI text={run.text} where={t('Карта · {title}', { title: run.title })} />}
             {run.busy ? (
@@ -223,7 +223,7 @@ export function AIPanel({ onClose }: { onClose(): void }) {
             <div className="chat-list">
               {!chat.length && <div className="faint small" style={{ padding: 8 }}>{t('Спросите что-нибудь о карте: «Чего не хватает?», «Какие риски?», «Предложи следующие шаги»')}</div>}
               {chat.map((m, i) => (
-                <div key={i} className={`bubble ${m.role}`}>
+                <div key={i} className={`bubble copyable ${m.role}`}>
                   {m.content || '…'}
                   {m.role === 'assistant' && !chatBusy && /^\s*[-*]\s+/m.test(m.content) && (
                     <button
