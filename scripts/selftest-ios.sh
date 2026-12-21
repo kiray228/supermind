@@ -8,20 +8,39 @@ OUT="${2:-selftest-out}"
 BUNDLE=app.twomind.mindmap
 mkdir -p "$OUT/shots"
 
+ts() { echo "[$(date +%H:%M:%S)] $*"; }
+# команда с пределом времени в секундах (в macOS нет timeout): зависший simctl или applesimutils не съедает всё время задачи
+limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+
+# нагрузка машины раз в 2 минуты: свободная память, своп и самые прожорливые процессы
+# (на образе xcode-27 машина задыхалась, пока работал симулятор, и журнал пропадал вместе с задачей)
+load() {
+  ts "нагрузка: память свободна $(memory_pressure 2>/dev/null | sed -n 's/.*percentage: //p'), своп $(sysctl -n vm.swapusage | awk '{print $6}')"
+  ps -Ao pcpu=,rss=,comm= -r | head -n 4 | awk '{c=$3; for (i = 4; i <= NF; i++) c = c " " $i; n = split(c, a, "/"); printf "    %5s%% %6d МБ  %s\n", $1, $2 / 1024, a[n]}'
+}
+ts "машина: $(sysctl -n hw.ncpu) ядра, $(($(sysctl -n hw.memsize) / 1073741824)) ГБ памяти, macOS $(sw_vers -productVersion)"
+load
+( while sleep 120; do load; done ) &
+MONITOR=$!
+trap 'kill $MONITOR 2>/dev/null' EXIT
+
 # iPhone (или iPad: SIM_KIND=iPad) поновее из установленных симуляторов
 KIND="${SIM_KIND:-iPhone}"
 UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
 [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -oE '[0-9A-F-]{36}')
-echo "Симулятор: $(xcrun simctl list devices | grep "$UDID" | sed 's/^ *//')"
+ts "Симулятор: $(xcrun simctl list devices | grep "$UDID" | sed 's/^ *//')"
 xcrun simctl boot "$UDID" 2>/dev/null || true
-xcrun simctl bootstatus "$UDID" -b >/dev/null
-xcrun simctl install "$UDID" "$APP"
+limit 600 xcrun simctl bootstatus "$UDID" -b >/dev/null || echo "::warning::симулятор не загрузился за 10 минут"
+ts "установка"
+limit 300 xcrun simctl install "$UDID" "$APP"
 # микрофон, распознавание речи, фото, календарь — заранее, иначе системные окна закроют экран
-xcrun simctl privacy "$UDID" grant all "$BUNDLE" 2>/dev/null || true
-xcrun simctl privacy "$UDID" grant calendar "$BUNDLE" || true
+ts "разрешения"
+limit 60 xcrun simctl privacy "$UDID" grant all "$BUNDLE" 2>/dev/null || true
+limit 60 xcrun simctl privacy "$UDID" grant calendar "$BUNDLE" || true
 # уведомления simctl не выдаёт — через applesimutils (иначе системный вопрос висит и блокирует напоминания)
 if command -v applesimutils >/dev/null; then
-  applesimutils --byId "$UDID" --bundle "$BUNDLE" --setPermissions notifications=YES,microphone=YES,speech=YES,calendar=YES || true
+  limit 180 applesimutils --byId "$UDID" --bundle "$BUNDLE" --setPermissions notifications=YES,microphone=YES,speech=YES,calendar=YES ||
+    echo "::warning::applesimutils не выдал разрешения (код $?)"
 fi
 
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2"; }
@@ -29,6 +48,7 @@ field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2"; }
 run_phase() {
   local n=$1 log="$OUT/ios-phase$1.log" seen=0 deadline=$((SECONDS + 600))
   : >"$log"
+  ts "запуск $n"
   xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BUNDLE" >"$log" 2>&1 &
   local pid=$!
   while ((SECONDS < deadline)); do
@@ -38,8 +58,12 @@ run_phase() {
       local json=${l#SMTEST } kind
       kind=$(field kind "$json")
       if [ "$kind" = shot ]; then
-        xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-$(printf %02d "$seen")-$(field name "$json").png" >/dev/null 2>&1
+        ts "снимок $(field name "$json")"
+        limit 30 xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-$(printf %02d "$seen")-$(field name "$json").png" >/dev/null 2>&1
+      elif [ "$kind" = fail ]; then
+        ts "провал: $(field name "$json")"
       elif [ "$kind" = done ]; then
+        ts "запуск $n закончен"
         kill "$pid" 2>/dev/null
         return 0
       fi
@@ -47,7 +71,9 @@ run_phase() {
     sleep 0.5
   done
   echo "::error::Самопроверка iOS, запуск $n: не закончилась за 10 минут"
-  xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-timeout.png" >/dev/null 2>&1
+  load
+  echo "последние сигналы приложения:"; grep -o 'SMTEST {.*}' "$log" | tail -n 5 | cut -c1-200
+  limit 30 xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-timeout.png" >/dev/null 2>&1
   kill "$pid" 2>/dev/null
   return 1
 }
@@ -56,4 +82,9 @@ run_phase 1
 xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
 sleep 2
 run_phase 2
+load
+# выключить симулятор: включённый, он держит процессор и память, и следующие шаги (отчёт, iPad) идут медленно
+xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+limit 120 xcrun simctl shutdown "$UDID" 2>/dev/null || true
+ts "симулятор выключен"
 exit 0
