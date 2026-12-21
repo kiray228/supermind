@@ -88,18 +88,11 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               <span className={'gl-due is-' + (goal.status === 'paused' ? 'paused' : goal.status === 'archived' ? 'none' : dl.state)}>
                 {goal.status === 'paused' ? t('отложена') : goal.status === 'archived' ? t('в архиве') : dl.text}
               </span>
+              {/* метка-«таблетка»: не хватает места (телефон) — уходит на вторую строку, срок не обрезается */}
               {stalled !== null ? (
-                <>
-                  <span className="gl-card-sep">·</span>
-                  <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` })}</span>
-                </>
+                <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` })}</span>
               ) : (
-                paced && (
-                  <>
-                    <span className="gl-card-sep">·</span>
-                    <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
-                  </>
-                )
+                paced && <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
               )}
             </span>
             {savings && <SavingsCardRow goal={goal} />}

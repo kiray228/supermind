@@ -37,6 +37,13 @@ import { Switch } from '../../ui/kit/Switch';
 
 type Answer = { mood?: CheckinMood; note: string };
 
+/** Заметка из текста отметки «🟡 Есть риски — заметка» (подпись могла быть на другом языке) */
+function checkinNote(text: string, mood?: CheckinMood): string {
+  if (!mood || !text.startsWith(moodEmoji(mood))) return text;
+  const i = text.indexOf(' — ');
+  return i >= 0 ? text.slice(i + 3) : '';
+}
+
 const daysText = (n: number) => `${n} ${tn(n, 'день', 'дня', 'дней')}`;
 
 /** Перейти из обзора в карточку цели (обзор закрывается) */
@@ -64,8 +71,7 @@ export function GoalReview({ data, onClose }: { data: GoalsData; onClose: () => 
     for (const g of data.goals) {
       const c = lastCheckin(g);
       if (!c || toYmd(new Date(c.at)) !== today) continue;
-      const head = c.mood ? `${moodEmoji(c.mood)} ${moodLabel(c.mood)}` : '';
-      out[g.id] = { mood: c.mood, note: head && c.text.startsWith(head) ? c.text.slice(head.length).replace(/^ — /, '') : c.text };
+      out[g.id] = { mood: c.mood, note: checkinNote(c.text, c.mood) };
     }
     return out;
   });

@@ -185,7 +185,8 @@
 }
 
 /* Темп: метка в строке цели и блок в карточке цели */
-.gl-pace-tag { flex-shrink: 0; white-space: nowrap; font-weight: 500; }
+.gl-card-meta:has(.gl-pace-tag) { flex-wrap: wrap; row-gap: 4px; }
+.gl-pace-tag { flex-shrink: 0; white-space: nowrap; font-weight: 500; font-size: 12.5px; line-height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); }
 .gl-pace-tag.is-on, .gl-pace-tag.is-ahead { color: var(--ok); }
 .gl-pace-tag.is-behind { color: var(--warn); }
 .gl-pace { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
