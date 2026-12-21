@@ -1,7 +1,8 @@
 import type { Sheet, Topic } from '../types';
 import { useApp } from '../store/appStore';
 import { sheetToMarkdown } from '../io/markdown';
-import { isEn, isEs, isKk, t } from '../i18n/index';
+import { lang, t } from '../i18n/index';
+import { answerLangRule, LANG_RU } from './lang';
 
 export const AI_MODELS = [
   { id: 'claude-opus-5-5', name: t('Claude Opus 5.5 — самый умный') },
@@ -59,16 +60,10 @@ async function serverText({ system, messages, onText, signal }: StreamOpts): Pro
   }
 }
 
-/** Английский/казахский/испанский интерфейс: подсказки ИИ написаны по-русски, поэтому язык ответа задаётся отдельным правилом в конце */
-const langRule = (name: string) =>
-  `\n\nIMPORTANT: the user's app is in ${name}. Write all human-readable text of your answer (titles, steps, explanations, headings) in ${name}, unless the user explicitly writes in another language. Keep the requested output format exactly: JSON keys, field names, line prefixes and markers must stay character-for-character as specified above, even if they are in Russian.`;
-export const EN_RULE = langRule('English');
-export const KK_RULE = langRule('Kazakh');
-export const ES_RULE = langRule('Spanish');
-
 /** Потоковый запрос к Claude, возвращает итоговый текст */
 export async function streamText(opts: StreamOpts): Promise<string> {
-  if (isEn || isKk || isEs) opts = { ...opts, system: opts.system + (isEn ? EN_RULE : isKk ? KK_RULE : ES_RULE) };
+  // английский/казахский/испанский интерфейс: подсказки написаны по-русски — язык ответа задаёт правило в конце (src/ai/lang.ts)
+  if (lang !== 'ru') opts = { ...opts, system: opts.system + answerLangRule(lang) };
   if (!hasOwnKey()) return serverText(opts);
   const { system, messages, onText, signal, effort = 'medium' } = opts;
   const { c, Anthropic } = await client();
@@ -130,7 +125,7 @@ const OUTLINE_RULES = `Формат ответа — ТОЛЬКО Markdown-ст�
 - ветви — маркированный список «- », вложенность — 2 пробела на уровень;
 - формулировки краткие (2–7 слов), без точки в конце;
 - для задач можно использовать «- [ ] задача».
-Пиши на языке запроса пользователя (по умолчанию — русский).`;
+Пиши на языке запроса пользователя (если язык не ясен — ${LANG_RU[lang]}).`;
 
 export function mapContext(sheet: Sheet): string {
   const md = sheetToMarkdown(sheet);
