@@ -94,6 +94,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
             <span className="gl-card-foot">
               <ProgressBar pct={pct} color={color} />
               <span className="gl-card-pct">{pct}%</span>
+              {pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             </span>
           </span>
           <CaretRight className="gl-card-chev" size={15} weight="bold" />

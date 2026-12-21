@@ -319,16 +319,56 @@ export function behindPace(g: Pick<Goal, 'start' | 'deadline' | 'createdAt'>, pc
 
 // ---------- Прогресс ----------
 
-export type TaskLookup = (id: string) => TaskItem | undefined;
+/** Поиск задачи по id; kids — подзадачи (задачи из пунктов чек-листа, parentId), если поиск их знает */
+export type TaskLookup = ((id: string) => TaskItem | undefined) & { kids?: (id: string) => TaskItem[] };
 
 export function makeTaskLookup(tasks: TaskItem[] | undefined): TaskLookup {
   const m = new Map<string, TaskItem>();
-  for (const t of tasks ?? []) if (!t.deleted) m.set(t.id, t);
-  return (id) => m.get(id);
+  const kids = new Map<string, TaskItem[]>();
+  for (const t of tasks ?? []) {
+    if (t.deleted) continue;
+    m.set(t.id, t);
+    if (t.parentId) {
+      const list = kids.get(t.parentId);
+      if (list) list.push(t);
+      else kids.set(t.parentId, [t]);
+    }
+  }
+  const look: TaskLookup = (id) => m.get(id);
+  look.kids = (id) => kids.get(id) ?? [];
+  return look;
 }
 
 export const taskClosed = (t: TaskItem) => t.done || !!t.wontDo;
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/** Подзадачи задачи: пункты чек-листа и задачи, сделанные из пунктов (parentId). null — подзадач нет */
+export function taskSubs(t: TaskItem, look: TaskLookup): { done: number; total: number } | null {
+  // у повторяющейся задачи чек-лист каждый раз начинается заново — частичный прогресс не копится
+  if (t.repeat) return null;
+  let done = 0;
+  let total = 0;
+  for (const c of t.checklist ?? []) {
+    total++;
+    if (c.done) done++;
+  }
+  for (const k of look.kids?.(t.id) ?? []) {
+    total++;
+    if (taskClosed(k)) done++;
+  }
+  return total ? { done, total } : null;
+}
+
+/**
+ * Доля выполнения задачи 0..1: выполненная — 1; с подзадачами — доля выполненных подзадач
+ * (2 из 4 пунктов — половина задачи); иначе 0. Так цель растёт по мере выполнения подзадач.
+ */
+export function taskShare(t: TaskItem, look: TaskLookup): number {
+  if (taskClosed(t)) return 1;
+  const s = taskSubs(t, look);
+  // подзадачи все отмечены, а сама задача — нет: почти готово, но не 100%
+  return s ? Math.min(s.done / s.total, 0.99) : 0;
+}
 
 /** Шаг выполнен: отмечен вручную или выполнена созданная из него задача */
 export function stepDone(s: GoalStep, look: TaskLookup): boolean {
@@ -337,21 +377,37 @@ export function stepDone(s: GoalStep, look: TaskLookup): boolean {
   return !!t && taskClosed(t);
 }
 
-export function stageUnits(st: GoalStage, look: TaskLookup): { done: number; total: number } {
+/** Доля выполнения шага 0..1 (у шага-задачи — с её подзадачами) */
+export function stepShare(s: GoalStep, look: TaskLookup): number {
+  if (s.done) return 1;
+  const t = s.taskId ? look(s.taskId) : undefined;
+  return t ? taskShare(t, look) : 0;
+}
+
+/**
+ * Единицы этапа: шаги и задачи. done — сколько выполнено целиком (для подписей «3 из 5»),
+ * share — с долями подзадач (для процентов)
+ */
+export function stageUnits(st: GoalStage, look: TaskLookup): { done: number; total: number; share: number } {
   let done = 0;
   let total = 0;
+  let share = 0;
   for (const s of st.steps) {
     total++;
-    if (stepDone(s, look)) done++;
+    const v = stepShare(s, look);
+    share += v;
+    if (v >= 1) done++;
   }
   for (const id of st.taskIds) {
     const t = look(id);
     if (!t) continue;
     total++;
-    if (taskClosed(t)) done++;
+    const v = taskShare(t, look);
+    share += v;
+    if (v >= 1) done++;
   }
-  if (!total) return { done: st.done ? 1 : 0, total: 1 };
-  return { done, total };
+  if (!total) return { done: st.done ? 1 : 0, total: 1, share: st.done ? 1 : 0 };
+  return { done, total, share };
 }
 
 export function stageDone(st: GoalStage, look: TaskLookup): boolean {
@@ -375,7 +431,9 @@ export function targetPercent(t: GoalTarget | undefined): number {
 }
 
 export interface ProgressInfo {
+  /** 0..100, с долями подзадач */
   pct: number;
+  /** выполнено целиком (шагов, задач) или текущее значение */
   done: number;
   total: number;
 }
@@ -393,23 +451,28 @@ export function goalProgressInfo(g: Goal, look: TaskLookup): ProgressInfo {
     case 'tasks': {
       let done = 0;
       let total = 0;
+      let share = 0;
       for (const id of linkedTaskIds(g)) {
         const t = look(id);
         if (!t) continue;
         total++;
-        if (taskClosed(t)) done++;
+        const v = taskShare(t, look);
+        share += v;
+        if (v >= 1) done++;
       }
-      return { pct: total ? (done / total) * 100 : 0, done, total };
+      return { pct: total ? (share / total) * 100 : 0, done, total };
     }
     default: {
       let done = 0;
       let total = 0;
+      let share = 0;
       for (const st of g.stages) {
         const u = stageUnits(st, look);
         done += u.done;
         total += u.total;
+        share += u.share;
       }
-      return { pct: total ? (done / total) * 100 : 0, done, total };
+      return { pct: total ? (share / total) * 100 : 0, done, total };
     }
   }
 }

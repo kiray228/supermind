@@ -142,6 +142,8 @@
 .gl-card-foot { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
 .gl-card-foot .gl-bar { flex: 1; height: 5px; }
 .gl-card-pct { font-size: 13px; font-weight: 600; color: var(--text-2); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+/* «осталось 35%» — пожелание №19: сколько ещё до цели */
+.gl-card-left { margin-left: -4px; font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gl-card .gl-due { display: block; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .gl-card .gl-due::first-letter { text-transform: none; }
 .gl-card .gl-due.is-soon { color: var(--warn); }
@@ -204,6 +206,9 @@
 .gl-progress { gap: 10px; }
 .gl-progress-top { display: flex; align-items: baseline; gap: 10px; }
 .gl-big-pct { font-size: 30px; font-weight: 750; letter-spacing: -.02em; color: var(--c); font-variant-numeric: tabular-nums; line-height: 1; }
+.gl-left { font-size: 14px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* подзадачи задачи: «2/4» */
+.gl-subs { flex-shrink: 0; padding: 1px 6px; border-radius: 999px; background: var(--fill-3); color: var(--text-2); font-variant-numeric: tabular-nums; font-weight: 600; }
 .gl-progress .gl-bar { height: 8px; }
 .gl-progress .gl-due { font-size: 13px; }
 .gl-elapsed { margin-top: -4px; }

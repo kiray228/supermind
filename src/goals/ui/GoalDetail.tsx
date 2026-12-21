@@ -117,6 +117,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
         <section className="gl-sec gl-progress" style={{ '--c': color } as CSSProperties}>
           <div className="gl-progress-top">
             <span className="gl-big-pct">{pct}%</span>
+            {pct < 100 && goal.status !== 'done' && <span className="gl-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             <span className={'gl-due is-' + dl.state}>{dl.text}</span>
           </div>
           <ProgressBar pct={pct} color={color} />
