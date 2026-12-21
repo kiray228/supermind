@@ -11,6 +11,7 @@
  *   GET /admin/feedback · GET /admin/feedback/:id/image|diag · PATCH /admin/feedback/:id · POST /admin/feedback/:id/reply
  *   GET /admin/errors · PATCH /admin/errors/:id
  *     — входящие поддержки для владельца (ADMIN_EMAILS)
+ *   POST /telegram — вебхук Telegram-бота поддержки: обращения в чат владельца, ответ реплаем → пользователю (src/telegram.ts)
  *   POST /ai/command — голосовая команда → действия · POST /ai/chat — текстовый ответ без своего ключа Claude
  *   POST /ai/ocr — «Текст с фото»: снимок → распознанный текст
  *     (бесплатная модель Gemini/Groq, общий лимит запросов в день на пользователя)
@@ -30,6 +31,27 @@ import { doneMail, envMailer, feedbackMail, replyMail, resetMail, type Mailer } 
 import { commandPrompt, envAi, envVision, ocrPrompt, parseAiJson, parseOcrText, readOcrImage, type Ai, type Vision } from './ai.ts';
 import { fetchPublicPage, isPublicIp, WebError, type FetchPage } from './web.ts';
 import { guessLang, readSupportAnswer, readUiLang, supportPrompt, type SupportReply, type UiLang } from './support.ts';
+import {
+  envTelegram,
+  esc as tgEsc,
+  feedbackOfReply,
+  followUpCard,
+  HELP as TG_HELP,
+  KIND_ICON,
+  newCard,
+  parseStatusCallback,
+  photoForm,
+  sameSecret,
+  STATUS_NAME,
+  statusKeyboard,
+  tag as tgTag,
+  threadCard,
+  type CardInfo,
+  type TgCallback,
+  type TgConfig,
+  type TgMessage,
+  type TgUpdate,
+} from './telegram.ts';
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   appleName,
@@ -78,6 +100,8 @@ export interface Deps {
   jwks?: FetchJwks;
   /** вход через Google и Apple (по умолчанию из переменных окружения) */
   sso?: SsoConfig;
+  /** Telegram-бот поддержки (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID); null — не подключён */
+  telegram?: TgConfig | null;
 }
 
 export interface SsoConfig {
@@ -169,6 +193,7 @@ export function createApp(deps: Deps) {
     publicUrl: process.env.PUBLIC_URL,
   };
   const appleBundles = ssoCfg.appleBundleIds ?? ['app.twomind.mindmap'];
+  const tg = deps.telegram === undefined ? envTelegram() : deps.telegram;
   const jwkOf = jwksCache(deps.jwks ?? defaultFetchJwks, now);
 
   /** Отметить событие и вернуть, сколько их за окно (запись до подсчёта — параллельные запросы не проскочат) */
@@ -521,7 +546,10 @@ export function createApp(deps: Deps) {
       }
     }
     const reply = kind === 'question' ? await autoAnswer(id, user.id, text, readUiLang(b.lang)) : undefined;
-    await notifyAdmins(id, kind, text, reply?.assistant ? 'ИИ направил в Ассистент' : reply ? 'ИИ ответил' : '');
+    await Promise.all([
+      notifyAdmins(id, kind, text, reply?.assistant ? 'ИИ направил в Ассистент' : reply ? 'ИИ ответил' : ''),
+      tgNewFeedback(id, reply),
+    ]);
     return json({ id, ok: true, ...(reply ? { answer: reply.text } : {}), ...(reply?.assistant ? { assistant: true } : {}) }, 201);
   }
 
@@ -689,7 +717,7 @@ export function createApp(deps: Deps) {
     if (Number(recent[0]?.[0] ?? 0) >= 20) throw new HttpError(429, 'Слишком много сообщений — попробуйте позже');
     await sql.query(`INSERT INTO feedback_messages (feedback_id, author, text) VALUES ($1, 'user', $2)`, [id, text]);
     await sql.query(`UPDATE feedback SET status = 'new', updated_at = now() WHERE id = $1`, [id]);
-    await notifyAdmins(id, own[0][0]!, text, 'новое сообщение');
+    await Promise.all([notifyAdmins(id, own[0][0]!, text, 'новое сообщение'), tgFollowUp(id, text)]);
     return json({ ok: true }, 201);
   }
 
@@ -785,17 +813,26 @@ export function createApp(deps: Deps) {
     await adminOf(request);
     const b = await body<{ status?: string; note?: string; notify?: boolean }>(request);
     if (b.status !== undefined && !FEEDBACK_STATUSES.includes(String(b.status))) throw new HttpError(400, 'Неизвестный статус');
+    const r = await setFeedbackStatus(id, b.status ?? null, typeof b.note === 'string' ? b.note.slice(0, 20_000) : null, b.notify === true);
+    if (!r) throw new HttpError(404, 'Обращение не найдено');
+    return json({ ok: true, mailed: r.mailed });
+  }
+
+  /**
+   * Статус и заметка (из приложения и кнопками в Telegram); null — обращения нет.
+   * notify — письмо «исправлено / сделано», только при переходе в «Решено»: повторный выбор письмо не дублирует.
+   */
+  async function setFeedbackStatus(id: string, status: string | null, note: string | null, notify: boolean) {
     const rows = await sql.query(
       `WITH old AS (SELECT status FROM feedback WHERE id = $1)
        UPDATE feedback SET status = coalesce($2, status), note = coalesce($3, note), updated_at = now() WHERE id = $1
        RETURNING (SELECT status FROM old), email, kind, text`,
-      [id, b.status ?? null, typeof b.note === 'string' ? b.note.slice(0, 20_000) : null],
+      [id, status, note],
     );
-    if (!rows[0]) throw new HttpError(404, 'Обращение не найдено');
+    if (!rows[0]) return null;
     const [was, email, kind, text] = rows[0] as string[];
     let mailed = false;
-    // письмо — только при переходе в «Решено», повторный выбор статуса письмо не дублирует
-    if (b.notify === true && b.status === 'done' && was !== 'done' && mail && email && (await mailBudget('other'))) {
+    if (notify && status === 'done' && was !== 'done' && mail && email && (await mailBudget('other'))) {
       try {
         await mail(doneMail(email, { id, kind, text, replyTo: supportTo || undefined }));
         mailed = true;
@@ -803,7 +840,7 @@ export function createApp(deps: Deps) {
         console.error('done mail', e);
       }
     }
-    return json({ ok: true, mailed });
+    return { mailed, was, kind };
   }
 
   /** Ответ пользователю: сообщение в переписке (видно в «Мои обращения») и письмо */
@@ -813,11 +850,18 @@ export function createApp(deps: Deps) {
     const text = str(b.text).trim().slice(0, 5000);
     if (text.length < 2) throw new HttpError(400, 'Напишите ответ');
     const status = b.status && FEEDBACK_STATUSES.includes(b.status) ? b.status : 'answered';
+    const r = await replyFeedback(id, text, status);
+    if (!r) throw new HttpError(404, 'Обращение не найдено');
+    return json({ ok: true, mailed: r.mailed });
+  }
+
+  /** Ответ поддержки (из приложения или реплаем в Telegram): в переписку и письмом; null — обращения нет */
+  async function replyFeedback(id: string, text: string, status = 'answered') {
     const rows = await sql.query(
       `UPDATE feedback SET reply = $2, replied_at = now(), status = $3, updated_at = now() WHERE id = $1 RETURNING email, kind, text`,
       [id, text, status],
     );
-    if (!rows[0]) throw new HttpError(404, 'Обращение не найдено');
+    if (!rows[0]) return null;
     await sql.query(`INSERT INTO feedback_messages (feedback_id, author, text) VALUES ($1, 'support', $2)`, [id, text]);
     const [email, kind, original] = rows[0] as string[];
     let mailed = false;
@@ -829,7 +873,153 @@ export function createApp(deps: Deps) {
         console.error('reply mail', e); // ответ сохранён и виден в приложении
       }
     }
-    return json({ ok: true, mailed });
+    return { email, mailed };
+  }
+
+  // ---------- Telegram-бот поддержки (src/telegram.ts) ----------
+
+  /** Обращение для карточки; null — нет такого */
+  async function cardInfo(id: string): Promise<(CardInfo & { image: string | null }) | null> {
+    const rows = await sql.query(
+      `SELECT f.kind, f.text, f.email, coalesce(u.name, ''), f.meta, f.status, f.diag IS NOT NULL, f.image
+       FROM feedback f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = $1`,
+      [id],
+    );
+    if (!rows[0]) return null;
+    const [kind, text, email, name, meta, status, hasDiag, image] = rows[0];
+    return { id, kind: kind!, text: text!, email: email!, name: name!, meta: meta!, status: status!, hasDiag: hasDiag === 't' || hasDiag === 'true', image };
+  }
+
+  /** Сообщение владельцу в Telegram; ошибки Telegram не мешают обращению — оно уже в базе */
+  async function tgSend(chatId: number, html: string, extra: Record<string, unknown> = {}): Promise<number | undefined> {
+    if (!tg) return;
+    try {
+      const r = (await tg.api('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...extra })) as {
+        message_id?: number;
+      };
+      return r?.message_id;
+    } catch (e) {
+      console.error('telegram', e instanceof Error ? e.message : e);
+    }
+  }
+
+  async function tgNewFeedback(id: string, reply?: SupportReply) {
+    if (!tg) return;
+    try {
+      const f = await cardInfo(id);
+      if (!f) return;
+      const html = newCard({ ...f, ai: reply?.text, assistant: reply?.assistant });
+      await Promise.all(
+        tg.chats.map(async (chat) => {
+          const mid = await tgSend(chat, html, { reply_markup: statusKeyboard(id, f.kind, f.status) });
+          if (f.image && mid) {
+            await tg.api('sendPhoto', photoForm(chat, f.image, `${tgTag(id)} · снимок экрана`, mid)).catch((e) => console.error('telegram photo', e instanceof Error ? e.message : e));
+          }
+        }),
+      );
+    } catch (e) {
+      console.error('telegram feedback', e);
+    }
+  }
+
+  async function tgFollowUp(id: string, text: string) {
+    if (!tg) return;
+    try {
+      const f = await cardInfo(id);
+      if (!f) return;
+      const html = followUpCard({ id, kind: f.kind, email: f.email, original: f.text, text });
+      await Promise.all(tg.chats.map((chat) => tgSend(chat, html, { reply_markup: statusKeyboard(id, f.kind, f.status) })));
+    } catch (e) {
+      console.error('telegram follow-up', e);
+    }
+  }
+
+  /**
+   * Вебхук Telegram (POST /telegram). Отвечаем 200 всегда, кроме чужого секрета: иначе Telegram повторяет.
+   * Повтор того же update_id (Telegram не дождался ответа) не исполняется дважды.
+   */
+  async function telegramWebhook(request: Request) {
+    if (!tg) throw new HttpError(404, 'Не найдено');
+    if (!sameSecret(request.headers.get('x-telegram-bot-api-secret-token'), tg.secret)) throw new HttpError(403, 'Нет доступа');
+    const ok = json({ ok: true });
+    const update = (await request.json().catch(() => null)) as TgUpdate | null;
+    if (!update) return ok;
+    try {
+      if (Number.isSafeInteger(update.update_id) && (await hit('tg-update', String(update.update_id), 86400)) > 1) return ok;
+      if (update.callback_query) await tgCallback(update.callback_query);
+      else if (update.message) await tgMessage(update.message);
+    } catch (e) {
+      console.error('telegram webhook', e);
+    }
+    return ok;
+  }
+
+  async function tgCallback(cb: TgCallback) {
+    const answer = (text = '') => tg!.api('answerCallbackQuery', { callback_query_id: cb.id, text: text.slice(0, 190) }).catch(() => {});
+    const chat = cb.message?.chat.id;
+    const st = parseStatusCallback(cb.data);
+    if (!st || !chat || !tg!.chats.includes(chat)) return answer();
+    const r = await setFeedbackStatus(st.id, st.status, null, st.mail);
+    if (!r) return answer(`Обращения №${st.id} нет`);
+    await answer(`№${st.id}: ${STATUS_NAME[st.status]}${st.mail ? (r.mailed ? ' · письмо ушло' : ' · письмо не ушло') : ''}`);
+    await tg!.api('editMessageReplyMarkup', { chat_id: chat, message_id: cb.message!.message_id, reply_markup: statusKeyboard(st.id, r.kind, st.status) }).catch(() => {});
+  }
+
+  async function tgMessage(msg: TgMessage) {
+    const chat = msg.chat.id;
+    const text = (msg.text ?? '').trim();
+    if (!tg!.chats.includes(chat)) {
+      // посторонний нашёл бота: ничего не исполняем, только подсказка (и только в личном чате)
+      if (msg.chat.type === 'private' && text) {
+        await tgSend(chat, 'Это служебный бот SuperMind. Написать нам можно в приложении: «Ещё» → «Поддержка».\n\nThis is a SuperMind staff bot. To contact us, use the app: More → Support.');
+      }
+      return;
+    }
+    const replyTo = { reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } };
+    const id = feedbackOfReply(msg);
+    if (id) {
+      if (!text) return void (await tgSend(chat, 'Ответить пользователю можно только текстом.', replyTo));
+      if (text.length < 2) return void (await tgSend(chat, 'Слишком короткий ответ.', replyTo));
+      const r = await replyFeedback(id, text.slice(0, 5000));
+      await tgSend(
+        chat,
+        !r
+          ? `Обращения №${id} нет.`
+          : r.mailed
+            ? `✅ Ответ на №${id} отправлен: в приложении («Мои обращения») и письмом на ${tgEsc(r.email)}. ${tgTag(id)}`
+            : `✅ Ответ на №${id} сохранён и виден в приложении, но письмо не ушло${r.email ? '' : ' (у пользователя нет почты)'}. ${tgTag(id)}`,
+        replyTo,
+      );
+      return;
+    }
+    if (/^\/open(@\w+)?$/i.test(text)) return void (await tgSend(chat, await openList()));
+    const one = /^\/fb_?(\d{1,18})(@\w+)?$/i.exec(text);
+    if (one) {
+      const f = await cardInfo(one[1]);
+      if (!f) return void (await tgSend(chat, `Обращения №${one[1]} нет.`));
+      const rows = await sql.query(`SELECT id, reply, (extract(epoch FROM replied_at) * 1000)::bigint FROM feedback WHERE id = $1`, [one[1]]);
+      const msgs = await threadsOf(rows, 1, 2);
+      return void (await tgSend(chat, threadCard(f, msgs.get(one[1]) ?? []), { reply_markup: statusKeyboard(f.id, f.kind, f.status) }));
+    }
+    if (msg.reply_to_message) return void (await tgSend(chat, 'Не понял, к какому обращению ответ: ответьте реплаем на карточку с меткой #fb<номер>.', replyTo));
+    await tgSend(chat, TG_HELP);
+  }
+
+  /** Открытые обращения (не решены и не отклонены): новые сверху */
+  async function openList(): Promise<string> {
+    const rows = await sql.query(
+      `SELECT id, kind, status, email, text FROM feedback WHERE status NOT IN ('done', 'rejected')
+       ORDER BY (status = 'new') DESC, coalesce(updated_at, created_at) DESC LIMIT 25`,
+    );
+    const counts = await sql.query(`SELECT count(*) FILTER (WHERE status = 'new'), count(*) FROM feedback WHERE status NOT IN ('done', 'rejected')`);
+    const [fresh, total] = (counts[0] ?? ['0', '0']).map(Number);
+    if (!rows.length) return '✅ Открытых обращений нет.';
+    const one = (s: string) => s.replace(/\s+/g, ' ').trim();
+    const lines = rows.map(([id, kind, status, email, text]) => {
+      const t = one(text!);
+      return `${status === 'new' ? '🔴' : (STATUS_NAME[status!] ?? '').split(' ')[0] || '•'} /fb${id} ${KIND_ICON[kind!] ?? ''} ${tgEsc(email!)}\n   ${tgEsc(t.length > 90 ? t.slice(0, 90) + '…' : t)}`;
+    });
+    return `<b>Открытые обращения: ${total}</b>, новых: ${fresh}${total > rows.length ? ` (показаны ${rows.length})` : ''}\n\n${lines.join('\n')}`;
   }
 
   // ---------- Отчёты об ошибках приложения (без входа: текст ошибки, стек, версия, устройство) ----------
@@ -1512,6 +1702,7 @@ export function createApp(deps: Deps) {
     if (m === 'POST' && path === '/feedback') return sendFeedback(request);
     if (m === 'GET' && path === '/feedback') return myFeedback(request);
     if (m === 'POST' && path === '/errors') return reportErrors(request);
+    if (m === 'POST' && path === '/telegram') return telegramWebhook(request);
     const own = path.match(/^\/feedback\/(\d{1,18})\/messages$/);
     if (own && m === 'POST') return userFeedbackMessage(request, own[1]);
     if (m === 'POST' && path === '/ai/command') return aiCommand(request);
