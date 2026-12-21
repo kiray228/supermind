@@ -12,6 +12,18 @@ ts() { echo "[$(date +%H:%M:%S)] $*"; }
 # команда с пределом времени в секундах (в macOS нет timeout): зависший simctl или applesimutils не съедает всё время задачи
 limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
 
+# нагрузка машины раз в 2 минуты: свободная память, своп и самые прожорливые процессы
+# (на образе xcode-27 машина задыхалась, пока работал симулятор, и журнал пропадал вместе с задачей)
+load() {
+  ts "нагрузка: память свободна $(memory_pressure 2>/dev/null | sed -n 's/.*percentage: //p'), своп $(sysctl -n vm.swapusage | awk '{print $6}')"
+  ps -Ao pcpu=,rss=,comm= -r | head -n 4 | awk '{c=$3; for (i = 4; i <= NF; i++) c = c " " $i; n = split(c, a, "/"); printf "    %5s%% %6d МБ  %s\n", $1, $2 / 1024, a[n]}'
+}
+ts "машина: $(sysctl -n hw.ncpu) ядра, $(($(sysctl -n hw.memsize) / 1073741824)) ГБ памяти, macOS $(sw_vers -productVersion)"
+load
+( while sleep 120; do load; done ) &
+MONITOR=$!
+trap 'kill $MONITOR 2>/dev/null' EXIT
+
 # iPhone (или iPad: SIM_KIND=iPad) поновее из установленных симуляторов
 KIND="${SIM_KIND:-iPhone}"
 UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
@@ -59,6 +71,8 @@ run_phase() {
     sleep 0.5
   done
   echo "::error::Самопроверка iOS, запуск $n: не закончилась за 10 минут"
+  load
+  echo "последние сигналы приложения:"; grep -o 'SMTEST {.*}' "$log" | tail -n 5 | cut -c1-200
   limit 30 xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-timeout.png" >/dev/null 2>&1
   kill "$pid" 2>/dev/null
   return 1
@@ -68,4 +82,9 @@ run_phase 1
 xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
 sleep 2
 run_phase 2
+load
+# выключить симулятор: включённый, он держит процессор и память, и следующие шаги (отчёт, iPad) идут медленно
+xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+limit 120 xcrun simctl shutdown "$UDID" 2>/dev/null || true
+ts "симулятор выключен"
 exit 0
