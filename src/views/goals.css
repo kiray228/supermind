@@ -651,3 +651,8 @@
 .gl-rv-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
 .gl-rv-moods span { display: inline-flex; align-items: center; gap: 6px; }
 .gl-rv-remind { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface); text-align: left; }
+
+/* ---------- Вехи и награда ---------- */
+.gl-celebrate-reward { margin-top: 8px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.gl-reward > svg { color: var(--warn); }
+.gl-editor .kt-field + .kt-field { margin-top: 8px; }

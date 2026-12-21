@@ -49,6 +49,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
   const [title, setTitle] = useState(init.title ?? '');
   const [emoji, setEmoji] = useState(init.emoji ?? '🎯');
   const [why, setWhy] = useState(init.why ?? '');
+  const [reward, setReward] = useState(init.reward ?? '');
   const [areaId, setAreaId] = useState<string | undefined>(init.areaId);
   const [period, setPeriod] = useState<GoalPeriod>(init.period ?? 'year');
   const [shift, setShift] = useState(0);
@@ -75,7 +76,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
   });
 
   // что-то поменяли — закрытие фоном или смахиванием сначала спросит
-  const snap = JSON.stringify([title, emoji, why, areaId, period, start, deadline, priority, mode, tf, sv]);
+  const snap = JSON.stringify([title, emoji, why, reward, areaId, period, start, deadline, priority, mode, tf, sv]);
   const [first] = useState(snap);
   const dirty = snap !== first && (!!goal || !!title.trim());
 
@@ -155,6 +156,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
       title: title.trim(),
       emoji: emoji || '🎯',
       why: why.trim(),
+      reward: reward.trim() || undefined,
       areaId,
       period,
       start: start || today,
@@ -213,6 +215,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
       </div>
 
       <Field label={t('Зачем мне это')} multiline value={why} placeholder={t('Что изменится, когда я достигну цели? Почему это важно?')} onChange={setWhy} />
+      <Field label={t('Чем себя награжу')} value={reward} placeholder={t('Например: новые кроссовки, поездка, вечер в любимом месте')} onChange={(v) => setReward(v.slice(0, 120))} />
 
       <FormLabel>{t('Сфера жизни')}</FormLabel>
       <div className="gl-area-tiles">

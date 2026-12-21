@@ -95,6 +95,8 @@ export interface Goal {
   emoji: string;
   /** «зачем мне это» */
   why: string;
+  /** «чем себя награжу», когда цель будет достигнута (необязательное поле) */
+  reward?: string;
   notes: string;
   areaId?: string;
   period: GoalPeriod;
@@ -237,6 +239,7 @@ export function normalizeGoal(g: Partial<Goal> & { id: string }): Goal {
   else delete out.savings;
   if (Array.isArray(g.habitIds)) out.habitIds = g.habitIds.filter((x) => typeof x === 'string' && x);
   else delete out.habitIds;
+  if (typeof g.reward !== 'string' || !g.reward.trim()) delete out.reward;
   return out;
 }
 
@@ -1022,4 +1025,22 @@ export function weekSummary(d: GoalsData, look: TaskLookup, today = todayYmd()):
     if (stalledDays(g, look, today) !== null) stalled++;
   }
   return { active: active.length, moved, stalled };
+}
+
+// ---------- Вехи ----------
+
+/** Вехи пути: четверть, половина, три четверти (100% — сама цель, её празднует выполнение) */
+export const MILESTONES = [25, 50, 75] as const;
+export type Milestone = (typeof MILESTONES)[number];
+
+/** Какую веху прогресс перешёл вверх (если сразу несколько — самую дальнюю); дошли до 100% или не перешли — null */
+export function crossedMilestone(before: number, after: number): Milestone | null {
+  if (after >= 100) return null;
+  let out: Milestone | null = null;
+  for (const m of MILESTONES) if (before < m && after >= m) out = m;
+  return out;
+}
+
+export function milestoneText(m: Milestone, title: string): string {
+  return m === 25 ? t('Четверть пути к «{title}» — так держать!', { title }) : m === 50 ? t('Половина пути к «{title}»!', { title }) : t('75% — финиш близко: «{title}»', { title });
 }

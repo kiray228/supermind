@@ -4,7 +4,7 @@ import { AIError } from '../../ai/claude';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { dayLabel, dayLabelInline, daysBetween } from '../../tasks/model';
-import { openTask, toggleDone } from '../../tasks/store';
+import { openTask } from '../../tasks/store';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { aiBreakdown } from '../ai';
 import { stageUnits, stepDone, taskClosed, taskSubs, type Goal, type GoalStage, type LifeArea, type TaskLookup } from '../model';
@@ -18,6 +18,7 @@ import {
   moveStage,
   removeStages,
   toggleStageDone,
+  toggleGoalTask,
   toggleStep,
   unlinkTask,
   updateStage,
@@ -101,7 +102,7 @@ export function TaskMini({ goalId, taskId, look, fixed }: { goalId: string; task
   const subs = closed ? null : taskSubs(task, look);
   return (
     <div className={'gl-item gl-task' + (closed ? ' is-done' : '')}>
-      <button className={'gl-check' + (closed ? ' on' : '')} onClick={() => toggleDone(task.id)} aria-label={closed ? t('Вернуть задачу') : t('Выполнить задачу')}>
+      <button className={'gl-check' + (closed ? ' on' : '')} onClick={() => toggleGoalTask(goalId, task.id)} aria-label={closed ? t('Вернуть задачу') : t('Выполнить задачу')}>
         {closed && <Check size={13} weight="bold" />}
       </button>
       <button className="gl-task-title grow" onClick={() => openTask(task.id)}>

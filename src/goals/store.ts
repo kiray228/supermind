@@ -17,6 +17,8 @@ import {
   fmtNum,
   goalProgressRaw,
   makeTaskLookup,
+  crossedMilestone,
+  milestoneText,
   moodEmoji,
   moodLabel,
   REVIEW_ID,
@@ -59,15 +61,16 @@ let plannerOn = false;
 export function ensureGoalPlanner() {
   if (plannerOn || typeof window === 'undefined') return;
   plannerOn = true;
-  const load = () =>
+  // при изменении отметок (не при первой загрузке) — вехи и «прогресс 100%» для чисел «по привычке»
+  const load = (changed: boolean) =>
     void get<PlannerData>('planner')
       .then((p) => {
         useGoalPlanner.setState({ data: { days: p?.days ?? {}, habits: p?.habits ?? [] } });
-        syncHabitTargets();
+        syncHabitTargets(changed);
       })
       .catch(() => undefined);
-  load();
-  window.addEventListener('sm-planner-changed', load);
+  load(false);
+  window.addEventListener('sm-planner-changed', () => load(true));
 }
 
 const usesHabits = (g: Goal) => !!g.target?.habitId || !!g.habitIds?.length;
@@ -76,7 +79,7 @@ const usesHabits = (g: Goal) => !!g.target?.habitId || !!g.habitIds?.length;
  * Числовые цели «по привычке»: записать посчитанное значение в target.current, если оно изменилось.
  * Так его видят виджет, ассистент, напоминания и старые версии приложения (они о привычке не знают).
  */
-export function syncHabitTargets() {
+export function syncHabitTargets(celebrate = false) {
   const d = useGoals.getState().data;
   if (!d || !useGoalPlanner.getState().data) return;
   const fix: [string, number][] = [];
@@ -86,6 +89,8 @@ export function syncHabitTargets() {
     if (v !== null && v !== g.target.current) fix.push([g.id, v]);
   }
   if (!fix.length) return;
+  const look = lookup();
+  const before = celebrate ? fix.map(([id]) => [id, goalProgressRaw(getGoal(id)!, look)] as const) : [];
   mutateGoals((x) => {
     const now = Date.now();
     for (const [id, v] of fix) {
@@ -95,14 +100,18 @@ export function syncHabitTargets() {
       g.updatedAt = now;
     }
   });
+  for (const [id, b] of before) {
+    offerComplete(id, b);
+    milestone(id, b);
+  }
 }
 
 interface GoalsState {
   data: GoalsData | null;
   /** открытая карточка цели */
   openGoalId: string | null;
-  /** праздничная анимация после выполнения цели */
-  celebrate: { emoji: string; title: string; at: number } | null;
+  /** праздничная анимация: цель выполнена (или половина пути — half); reward — «чем себя награжу» */
+  celebrate: { emoji: string; title: string; at: number; half?: boolean; reward?: string } | null;
   /** открыт обзор недели */
   reviewOpen?: boolean;
 }
@@ -328,7 +337,7 @@ export function setGoalStatus(id: string, status: GoalStatus) {
     log(x, STATUS_LOG[status], { kind: 'status' });
   });
   if (status === 'done') {
-    useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now() } });
+    useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), ...(g.reward ? { reward: g.reward } : {}) } });
     toast(t('Цель достигнута! Поздравляем 🎉'), { label: t('Отменить'), run: () => setGoalStatus(id, prev) });
     rateGoalDone(() => getGoal(id)?.status === 'done');
   } else if (status === 'paused') toast(t('Цель отложена'));
@@ -343,11 +352,31 @@ function offerComplete(id: string, before: number) {
   if (after >= 100 && before < 100) toast(t('Прогресс 100%! Завершить цель?'), { label: t('Завершить'), run: () => setGoalStatus(id, 'done') });
 }
 
+/** Вехи, отмеченные в этом сеансе: снял и снова поставил шаг — второй раз не поздравляем */
+const celebrated = new Set<string>();
+
+/** Прогресс перешёл 25 / 50 / 75%: половину пути празднуем конфетти, остальное — коротким сообщением */
+function milestone(id: string, before: number) {
+  const g = getGoal(id);
+  if (!g || g.status !== 'active') return;
+  const m = crossedMilestone(before, goalProgressRaw(g, lookup()));
+  if (!m || celebrated.has(`${id}:${m}`)) return;
+  celebrated.add(`${id}:${m}`);
+  if (m === 50) useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), half: true } });
+  else toast(milestoneText(m, g.title));
+}
+
 function withOffer(id: string, fn: () => void) {
   const g = getGoal(id);
   const before = g ? goalProgressRaw(g, lookup()) : 0;
   fn();
   offerComplete(id, before);
+  milestone(id, before);
+}
+
+/** Отметить задачу цели из карточки цели (с вехами и «прогресс 100%») */
+export function toggleGoalTask(goalId: string, taskId: string) {
+  withOffer(goalId, () => toggleDone(taskId));
 }
 
 /** Ручной процент. Подряд идущие изменения ползунка — одна запись в истории */

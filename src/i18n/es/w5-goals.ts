@@ -70,5 +70,12 @@ const d: Record<string, string> = {
   'без движения {days}': 'sin avances desde hace {days}',
   'Обзор недели: как идут цели? Пара минут': 'Revisión semanal: ¿cómo van tus metas? Dos minutos',
   'Напомнить позже': 'Recordármelo más tarde',
+  'Четверть пути к «{title}» — так держать!': 'Un cuarto del camino hacia «{title}»: ¡sigue así!',
+  'Половина пути к «{title}»!': '¡A mitad de camino hacia «{title}»!',
+  '75% — финиш близко: «{title}»': '75%: la meta está cerca — «{title}»',
+  'Половина пути!': '¡A mitad de camino!',
+  'Награда: {reward}': 'Recompensa: {reward}',
+  'Чем себя награжу': 'Cómo me premiaré',
+  'Например: новые кроссовки, поездка, вечер в любимом месте': 'Por ejemplo: zapatillas nuevas, un viaje, una tarde en tu lugar favorito',
 };
 export default d;

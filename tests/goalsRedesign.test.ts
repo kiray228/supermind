@@ -463,3 +463,25 @@ describe('обзор недели', async () => {
     assert.equal(d.goals[0].history[0].mood, 'bad');
   });
 });
+
+describe('вехи и награда', () => {
+  const { crossedMilestone, milestoneText } = m;
+
+  test('веха — когда прогресс перешёл 25 / 50 / 75% вверх; 100% празднует выполнение', () => {
+    assert.equal(crossedMilestone(20, 25), 25);
+    assert.equal(crossedMilestone(25, 30), null);
+    assert.equal(crossedMilestone(49.5, 50), 50);
+    // перепрыгнули две — поздравляем с дальней
+    assert.equal(crossedMilestone(10, 80), 75);
+    assert.equal(crossedMilestone(70, 100), null);
+    // вниз — не веха
+    assert.equal(crossedMilestone(60, 40), null);
+    assert.match(milestoneText(50, 'Марафон'), /Половина пути к «Марафон»/);
+  });
+
+  test('награда: строка сохраняется, пустая и битая убираются', () => {
+    assert.equal(normalizeGoal({ id: 'x', reward: 'Новые кроссовки' } as GoalIn).reward, 'Новые кроссовки');
+    assert.equal('reward' in normalizeGoal({ id: 'x', reward: '  ' } as GoalIn), false);
+    assert.equal('reward' in normalizeGoal({ id: 'x', reward: 5 } as unknown as GoalIn), false);
+  });
+});

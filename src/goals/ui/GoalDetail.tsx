@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Archive, ArrowCounterClockwise, DotsThree, LinkSimple, MagnifyingGlass, Minus, Pause, PencilSimple, Plus, Quotes, Trash } from '@phosphor-icons/react';
+import { Archive, ArrowCounterClockwise, DotsThree, Gift, LinkSimple, MagnifyingGlass, Minus, Pause, PencilSimple, Plus, Quotes, Trash } from '@phosphor-icons/react';
 import { dayLabel, isActive } from '../../tasks/model';
 import { useTasks } from '../../tasks/store';
 import { todayYmd } from '../../utils/mapTasks';
@@ -124,6 +124,15 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
             <div>
               <div className="tiny faint">{t('Зачем мне это')}</div>
               <div className="gl-why-text">{goal.why}</div>
+            </div>
+          </div>
+        )}
+        {goal.reward && (
+          <div className="gl-why gl-reward" style={{ '--c': color } as CSSProperties}>
+            <Gift size={16} />
+            <div>
+              <div className="tiny faint">{t('Чем себя награжу')}</div>
+              <div className="gl-why-text">{goal.reward}</div>
             </div>
           </div>
         )}
