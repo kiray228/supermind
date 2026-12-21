@@ -341,6 +341,13 @@ const d: Record<string, string> = {
   'В разделе пока нет страниц': 'Esta sección aún no tiene páginas',
   'Выберите страницу слева или начните новую': 'Elige una página a la izquierda o empieza una nueva',
   'Начните первую страницу раздела': 'Empieza la primera página de esta sección',
+  // подпункты в списках
+  'Подпункт': 'Subpunto',
+  'Уменьшить отступ': 'Reducir sangría',
+  'Увеличить отступ': 'Aumentar sangría',
+  'Отступ — у пунктов списка': 'La sangría es para los puntos de una lista',
+  'Сначала нужен пункт выше — подпункт идёт под ним': 'Un subpunto necesita un punto encima',
+  'Пункт уже на верхнем уровне': 'El punto ya está en el nivel superior',
   'Ссылка': 'Enlace',
   'Превратить в': 'Convertir en',
   'Создать задачу из пункта': 'Crear una tarea con este elemento',

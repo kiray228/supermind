@@ -7,6 +7,8 @@ import {
   Code,
   FileText,
   Highlighter,
+  IndentDecrease,
+  IndentIncrease,
   Italic,
   Link,
   List,
@@ -44,12 +46,12 @@ import { AIError } from '../../ai/claude';
 import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
 import { addTask, ensureTasks, openTask } from '../../tasks/store';
-import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isTextBlock, LIST_TYPES, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
+import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
 import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
-import { cloneBlocks, convertBlock, detectShortcut, listNumbers, nextTypeAfter, wrapSelection } from './editorOps';
+import { canShift, cloneBlocks, convertBlock, detectShortcut, nextTypeAfter, shiftLevel, wrapSelection } from './editorOps';
 import { BLOCK_ICONS, BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
 import { FolderPickItems } from './ListParts';
 import { folderPath } from '../folderTree';
@@ -329,6 +331,13 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const anchorId = () => selId ?? lastFocus.current;
 
   function split(id: ID, text: string, pos: number) {
+    // Enter на пустом подпункте — подняться на уровень выше (как в текстовых редакторах)
+    const blocks0 = blocksNow();
+    const cur = blocks0.find((b) => b.id === id);
+    if (cur && isListBlock(cur) && !text.trim() && shiftLevel(blocks0, id, -1)) {
+      shiftBlock(id, -1, true);
+      return;
+    }
     editOpenBody((bd) => {
       const i = bd.blocks.findIndex((b) => b.id === id);
       if (i < 0) return;
@@ -338,14 +347,18 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         focusBlock(id, 0);
         return;
       }
+      // новый пункт — того же уровня, что и текущий
+      const lv = isListBlock(b) ? listLevels(bd.blocks)[i] : 0;
+      const lvl = lv ? { level: lv } : {};
       if (pos === 0 && text) {
         bd.blocks[i] = { ...b, text };
-        bd.blocks.splice(i, 0, newBlock(LIST_TYPES.includes(b.type) ? b.type : 'p'));
+        bd.blocks.splice(i, 0, newBlock(LIST_TYPES.includes(b.type) ? b.type : 'p', LIST_TYPES.includes(b.type) ? lvl : {}));
         focusBlock(id, 0);
         return;
       }
       bd.blocks[i] = { ...b, text: text.slice(0, pos) };
-      const nb = newBlock(nextTypeAfter(b.type), { text: text.slice(pos) });
+      const nt = nextTypeAfter(b.type);
+      const nb = newBlock(nt, { text: text.slice(pos), ...(LIST_TYPES.includes(nt) ? lvl : {}) });
       bd.blocks.splice(i + 1, 0, nb);
       focusBlock(nb.id, 0);
     });
@@ -357,6 +370,11 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     if (i < 0) return;
     const b = blocks[i];
     const prev = blocks[i - 1];
+    // Backspace в начале подпункта — сначала на уровень выше, потом уже обычный текст
+    if (isListBlock(b) && shiftLevel(blocks, id, -1)) {
+      shiftBlock(id, -1, true);
+      return;
+    }
     if (b.type !== 'p') {
       editOpenBody((bd) => void (bd.blocks[i] = convertBlock(b, 'p')));
       focusBlock(id, 0);
@@ -395,6 +413,26 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       if (i < 0 || j < 0 || j >= bd.blocks.length) return;
       [bd.blocks[i], bd.blocks[j]] = [bd.blocks[j], bd.blocks[i]];
     });
+  }
+
+  /**
+   * Подпункт: сдвинуть пункт списка вправо или влево (вместе с его подпунктами). Курсор остаётся, где был.
+   * Нельзя — подсказка (quiet — без неё: Enter и Backspace тогда делают своё обычное)
+   */
+  function shiftBlock(id: ID, dir: 1 | -1, quiet = false): boolean {
+    const blocks = blocksNow();
+    const b = blocks.find((x) => x.id === id);
+    const next = shiftLevel(blocks, id, dir);
+    if (!next) {
+      if (!quiet) toast(!b || !isListBlock(b) ? t('Отступ — у пунктов списка') : dir > 0 ? t('Сначала нужен пункт выше — подпункт идёт под ним') : t('Пункт уже на верхнем уровне'));
+      return false;
+    }
+    const el = tas.current.get(id);
+    const had = !!el && document.activeElement === el;
+    const sel = el ? [el.selectionStart, el.selectionEnd] : null;
+    editOpenBody((bd) => void (bd.blocks = next));
+    if (had && sel) focusBlock(id, sel[0], sel[1]);
+    return true;
   }
 
   function convert(id: ID, type: BlockType) {
@@ -688,6 +726,12 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         e.preventDefault();
         return setWiki(null);
       }
+    }
+    // Tab / Shift+Tab в пункте списка — подпункт и обратно
+    if (e.key === 'Tab' && !mod && !e.altKey && isListBlock(b)) {
+      e.preventDefault();
+      shiftBlock(b.id, e.shiftKey ? -1 : 1, true);
+      return;
     }
     const s = el.selectionStart;
     const en = el.selectionEnd;
@@ -1043,12 +1087,16 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     );
   }
 
-  const nums = listNumbers(body.blocks);
+  const levels = listLevels(body.blocks);
+  const nums = listNumbers(body.blocks, levels);
   const isTpl = isTemplateNote(meta, templateFolderIds(data));
   const menuBlock = menu?.blockId ? body.blocks.find((b) => b.id === menu.blockId) : undefined;
   const menuBlockIdx = menuBlock ? body.blocks.indexOf(menuBlock) : -1;
   const focusedBlock = focusId ? body.blocks.find((b) => b.id === focusId) : undefined;
   const curType = focusedBlock && isTextBlock(focusedBlock) ? focusedBlock.type : undefined;
+  // отступ пункта списка: можно ли влево и вправо
+  const [canOut, canIn] = canShift(body.blocks, focusId);
+  const inList = !!focusedBlock && isListBlock(focusedBlock);
   const keep = (e: { preventDefault(): void }) => e.preventDefault();
   const tb = (label: string, icon: ReactNode, onClick: (el: HTMLElement) => void, opts: { active?: boolean; disabled?: boolean; cls?: string } = {}) => (
     <button
@@ -1118,6 +1166,8 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         {tb(BLOCK_LABELS.bullet + ' · ' + MOD + SHIFT + '8', <List />, () => toggleType('bullet'), { active: curType === 'bullet' })}
         {tb(BLOCK_LABELS.number + ' · ' + MOD + SHIFT + '7', <ListOrdered />, () => toggleType('number'), { active: curType === 'number' })}
         {tb(BLOCK_LABELS.todo + ' · ' + MOD + SHIFT + '9', <SquareCheck />, () => toggleType('todo'), { active: curType === 'todo' })}
+        {tb(t('Уменьшить отступ') + ' · ' + SHIFT + 'Tab', <IndentDecrease />, () => focusId && shiftBlock(focusId, -1), { disabled: !canOut })}
+        {tb(t('Увеличить отступ') + ' · Tab', <IndentIncrease />, () => focusId && shiftBlock(focusId, 1), { disabled: !canIn })}
         <span className="nt-rb-sep" />
         {tb(t('Вставить'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
         {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
@@ -1180,7 +1230,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           </div>
           <div className="nt-blocks">
             {body.blocks.map((b, i) => (
-              <BlockView key={b.id} b={b} num={nums[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} ctx={ctx} />
+              <BlockView key={b.id} b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} ctx={ctx} />
             ))}
           </div>
           <div
@@ -1240,6 +1290,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <div className="nt-tools">
             {tb(t('Добавить блок'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
             {tb(t('Чек-лист'), <SquareCheck />, toggleTodo, { active: focusedBlock?.type === 'todo' })}
+            {/* в пункте списка — сразу и отступ: подпункт одним касанием */}
+            {inList && tb(t('Уменьшить отступ'), <IndentDecrease />, () => focusId && shiftBlock(focusId, -1), { disabled: !canOut })}
+            {inList && tb(t('Увеличить отступ'), <IndentIncrease />, () => focusId && shiftBlock(focusId, 1), { disabled: !canIn })}
             {tb(t('Оформление@@text'), <Bold />, (el) => setMenu({ kind: 'format', anchor: el }))}
             {tb(t('Ссылка на заметку'), <Link2 />, startWiki)}
             {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
@@ -1311,7 +1364,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
             b={menuBlock}
             first={menuBlockIdx === 0}
             last={menuBlockIdx === body.blocks.length - 1}
+            shift={canShift(body.blocks, menuBlock.id)}
             a={{
+              indent: (dir) => shiftBlock(menuBlock.id, dir),
               convert: (t) => convert(menuBlock.id, t),
               move: (dir) => moveBlock(menuBlock.id, dir),
               duplicate: () => insertBlocks(menuBlock.id, cloneBlocks([menuBlock])),

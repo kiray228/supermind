@@ -359,6 +359,11 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 .nt-check.on::before { background: var(--accent); border-color: var(--accent); }
 .nt-check svg { position: relative; color: #fff; }
 .nt-b-todo.is-checked .nt-ta, .nt-b-todo.is-checked .nt-tb-view { text-decoration: line-through; color: var(--text-3); }
+/* подпункты: отступ по уровню (маркер подпункта — под текстом родителя), маркеры • ◦ ▪, номера 1. a. i. */
+.nt-b.nt-lvl, .nt-embed-b.nt-lvl { padding-left: calc(var(--lvl, 0) * 28px); }
+.nt-lvl-1 > .nt-bullet::before { width: 7px; height: 7px; background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.nt-lvl-2 > .nt-bullet::before { width: 6px; height: 6px; border-radius: 1px; }
+.nt-lvl > .nt-num { width: auto; min-width: 24px; font-weight: 550; }
 .nt-b-quote { border-left: 3px solid var(--accent); padding-left: 12px; margin: 4px 0; color: var(--text-2); }
 .nt-b-callout { background: var(--accent-soft); border-radius: 12px; padding: 8px 12px 8px 8px; margin: 6px 0; }
 .nt-callout-ic { color: var(--accent); }
@@ -548,6 +553,7 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
   .nt-handle { display: none; }
   .nt-b-image > .nt-handle, .nt-b-audio > .nt-handle { display: inline-flex; }
   .nt-b-code { font-size: 16px; }
+  .nt-b.nt-lvl { padding-left: calc(var(--lvl, 0) * 24px); }
   .nt-caption { font-size: 16px; }
   .nt-toolbar { padding-bottom: calc(6px + var(--safe-bottom)); }
   .nt-editor.kb-open .nt-toolbar { padding-bottom: 6px; }

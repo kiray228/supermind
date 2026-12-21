@@ -2,18 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n/index';
 import { ArrowUpRight, FileText, Mic, Pencil, Plus } from 'lucide-react';
 import type { ID } from '../../types';
-import { type Block, fmtDuration, type NoteBody } from '../model';
+import { type Block, fmtDuration, listLevels, listNumbers, type NoteBody } from '../model';
 import { renderInline } from '../inline';
 import { normTitle } from '../links';
 import { embedBlocks, type EmbedRef, parseEmbed, sectionBlocks } from '../embedCore';
-import { listNumbers } from './editorOps';
+import { ListMark } from './ListMark';
+import { levelProps } from './editorOps';
 import { loadNoteBody, useNotes } from '../store';
 import { findByTitle, openWiki } from './wikiNav';
 
 const INLINE = { onWiki: openWiki, wikiExists: (t: string) => !!findByTitle(t) };
 
 /** Блок встроенной заметки — только для чтения */
-function EmbedBlock({ b, num }: { b: Block; num: number }) {
+function EmbedBlock({ b, num, lvl }: { b: Block; num: number; lvl: number }) {
   const text = b.text ?? '';
   if (b.type === 'divider') return <hr className="nt-embed-hr" />;
   if (b.type === 'image') return b.src ? <img className="nt-embed-img" src={b.src} alt={b.caption ?? ''} loading="lazy" /> : null;
@@ -44,11 +45,10 @@ function EmbedBlock({ b, num }: { b: Block; num: number }) {
     );
   if (b.type === 'code') return <pre className="nt-embed-code">{text}</pre>;
   if (!text.trim() && b.type === 'p') return null;
+  const lp = levelProps(lvl);
   return (
-    <div className={`nt-embed-b nt-b-${b.type}${b.checked ? ' is-checked' : ''}`}>
-      {b.type === 'bullet' && <span className="nt-mark nt-bullet" />}
-      {b.type === 'number' && <span className="nt-mark nt-num">{num}.</span>}
-      {b.type === 'todo' && <span className={`nt-mark nt-embed-check${b.checked ? ' on' : ''}`}>{b.checked ? '✓' : ''}</span>}
+    <div className={`nt-embed-b nt-b-${b.type}${b.checked ? ' is-checked' : ''}${lp.cls}`} style={lp.style}>
+      <ListMark b={b} num={num} lvl={lvl} />
       <div className="nt-tb-view">{renderInline(text, 0, INLINE)}</div>
     </div>
   );
@@ -75,7 +75,8 @@ export function NoteEmbed({ target, selfId, onEdit }: { target: EmbedRef; selfId
     const part = target.section ? sectionBlocks(body.body.blocks, target.section) : body.body.blocks;
     return part ? embedBlocks(part) : null;
   }, [body, id, target.section]);
-  const nums = useMemo(() => (shown ? listNumbers(shown.blocks) : []), [shown]);
+  const levels = useMemo(() => (shown ? listLevels(shown.blocks) : []), [shown]);
+  const nums = useMemo(() => (shown ? listNumbers(shown.blocks, levels) : []), [shown, levels]);
 
   const other = !id ? findByTitle(target.title) : undefined;
   const head = (
@@ -114,7 +115,7 @@ export function NoteEmbed({ target, selfId, onEdit }: { target: EmbedRef; selfId
     content = (
       <>
         {shown.blocks.map((b, i) => (
-          <EmbedBlock key={b.id} b={b} num={nums[i]} />
+          <EmbedBlock key={b.id} b={b} num={nums[i]} lvl={levels[i]} />
         ))}
         {shown.more > 0 && (
           <button className="nt-embed-more" onClick={() => openWiki(target.title, target.section)}>

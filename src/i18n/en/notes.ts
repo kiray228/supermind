@@ -341,6 +341,13 @@ const d: Record<string, string> = {
   'В разделе пока нет страниц': 'No pages in this section yet',
   'Выберите страницу слева или начните новую': 'Pick a page on the left or start a new one',
   'Начните первую страницу раздела': 'Start the first page of this section',
+  // подпункты в списках
+  'Подпункт': 'Sub-item',
+  'Уменьшить отступ': 'Decrease indent',
+  'Увеличить отступ': 'Increase indent',
+  'Отступ — у пунктов списка': 'Indent works on list items',
+  'Сначала нужен пункт выше — подпункт идёт под ним': 'A sub-item needs an item above it',
+  'Пункт уже на верхнем уровне': 'This item is already at the top level',
   'Ссылка': 'Link',
   'Превратить в': 'Turn into',
   'Создать задачу из пункта': 'Create a task from this item',
