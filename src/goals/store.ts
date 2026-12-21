@@ -9,6 +9,8 @@ import { addTask, ensureTasks, getTask, openTask, toggleDone, useTasks } from '.
 import { addTransaction, deleteTransaction, ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
 import { savingsInfo, setSavingsSource } from './savings';
+import { habitTargetValue, setHabitSource } from './habitLink';
+import type { PlannerData } from '../types';
 import { rateGoalDone } from '../native/rateApp';
 import {
   AREA_COLORS,
@@ -41,6 +43,56 @@ const HISTORY_MAX = 300;
 // копилки считают прогресс по остатку счёта в Финансах
 setSavingsSource(() => useFinance.getState().data);
 
+// ---------- Привычки для целей ----------
+
+/** Привычки и отметки (ежедневник) — только для чтения: цели показывают привычки и считают по ним числа */
+export const useGoalPlanner = create<{ data: PlannerData | null }>(() => ({ data: null }));
+setHabitSource(() => useGoalPlanner.getState().data);
+
+let plannerOn = false;
+
+/** Подгрузить привычки и следить за их изменениями (отметки в «Привычках», виджете, с другого устройства) */
+export function ensureGoalPlanner() {
+  if (plannerOn || typeof window === 'undefined') return;
+  plannerOn = true;
+  const load = () =>
+    void get<PlannerData>('planner')
+      .then((p) => {
+        useGoalPlanner.setState({ data: { days: p?.days ?? {}, habits: p?.habits ?? [] } });
+        syncHabitTargets();
+      })
+      .catch(() => undefined);
+  load();
+  window.addEventListener('sm-planner-changed', load);
+}
+
+const usesHabits = (g: Goal) => !!g.target?.habitId || !!g.habitIds?.length;
+
+/**
+ * Числовые цели «по привычке»: записать посчитанное значение в target.current, если оно изменилось.
+ * Так его видят виджет, ассистент, напоминания и старые версии приложения (они о привычке не знают).
+ */
+export function syncHabitTargets() {
+  const d = useGoals.getState().data;
+  if (!d || !useGoalPlanner.getState().data) return;
+  const fix: [string, number][] = [];
+  for (const g of d.goals) {
+    if (!g.target?.habitId || g.status === 'archived') continue;
+    const v = habitTargetValue(g);
+    if (v !== null && v !== g.target.current) fix.push([g.id, v]);
+  }
+  if (!fix.length) return;
+  mutateGoals((x) => {
+    const now = Date.now();
+    for (const [id, v] of fix) {
+      const g = x.goals.find((y) => y.id === id);
+      if (!g?.target) continue;
+      g.target.current = v;
+      g.updatedAt = now;
+    }
+  });
+}
+
 interface GoalsState {
   data: GoalsData | null;
   /** открытая карточка цели */
@@ -64,6 +116,9 @@ export function ensureGoals(): Promise<GoalsData> {
       const d = normalizeGoalsData(await get<GoalsData>(KEY));
       useGoals.setState({ data: d });
       store.loaded();
+      // цели с привычками — подгружаем привычки: числа «по привычке» досчитаются
+      if (d.goals.some(usesHabits)) ensureGoalPlanner();
+      syncHabitTargets();
       // есть копилки — подгружаем финансы, иначе прогресс будет 0%
       if (d.goals.some((g) => g.mode === 'savings')) void ensureFinance().catch(() => undefined);
       return d;
@@ -84,6 +139,7 @@ export async function reloadGoals(): Promise<void> {
   }
   await store.reload();
   loading = Promise.resolve(useGoals.getState().data!);
+  syncHabitTargets();
 }
 
 // ---------- Сохранение ----------
@@ -509,6 +565,41 @@ export function unlinkTask(goalId: string, taskId: string) {
       st.taskIds = st.taskIds.filter((x) => x !== taskId);
       for (const s of st.steps) if (s.taskId === taskId) delete s.taskId;
     }
+  });
+}
+
+// ---------- Привычки ----------
+
+/** Привязать привычку к цели */
+export function linkHabit(goalId: string, habitId: string) {
+  ensureGoalPlanner();
+  editGoal(goalId, (g) => {
+    const list = g.habitIds ?? [];
+    if (!list.includes(habitId)) g.habitIds = [...list, habitId];
+  });
+}
+
+/** Отвязать привычку (сама привычка остаётся) */
+export function unlinkHabit(goalId: string, habitId: string) {
+  editGoal(goalId, (g) => {
+    const list = (g.habitIds ?? []).filter((x) => x !== habitId);
+    if (list.length) g.habitIds = list;
+    else delete g.habitIds;
+  });
+}
+
+/** Числовая цель считается по привычке (habitId) или снова вручную (undefined) */
+export function setTargetHabit(goalId: string, habitId: string | undefined) {
+  ensureGoalPlanner();
+  editGoal(goalId, (g) => {
+    if (!g.target) return;
+    if (habitId) {
+      g.target.habitId = habitId;
+      // привычка заодно видна в списке привычек цели
+      if (!(g.habitIds ?? []).includes(habitId)) g.habitIds = [...(g.habitIds ?? []), habitId];
+      const v = habitTargetValue(g);
+      if (v !== null) g.target.current = v;
+    } else delete g.target.habitId;
   });
 }
 

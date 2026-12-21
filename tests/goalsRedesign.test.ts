@@ -281,3 +281,65 @@ describe('график прогресса', () => {
     }
   });
 });
+
+describe('привычки двигают цель', async () => {
+  const hl = await import('../src/goals/habitLink.ts');
+  const { habitTally, habitTargetValue, goalHabits, linkableHabits, setHabitSource } = hl;
+  const { progressSeries, nextStep } = m;
+  type Habit = import('../src/types.ts').Habit;
+  type PlannerData = import('../src/types.ts').PlannerData;
+  const med: Habit = { id: 'med', name: 'Медитация', color: '#8b5cf6' };
+  const water: Habit = { id: 'water', name: 'Вода', color: '#0ea5e9', target: 8 };
+  const quit: Habit = { id: 'sugar', name: 'Без сахара', color: '#ec4899', kind: 'quit' };
+  const gone: Habit = { id: 'old', name: 'Старая', color: '#000', deleted: true };
+  const p: PlannerData = {
+    habits: [med, water, quit, gone],
+    days: {
+      '2025-12-31': { journal: '', tasks: [], habits: ['med'] },
+      '2026-01-02': { journal: '', tasks: [], habits: ['med'], habitCounts: { water: 5 } },
+      '2026-01-03': { journal: '', tasks: [], habitCounts: { water: 8 } },
+      '2026-01-05': { journal: '', tasks: [], habits: ['med'] },
+    },
+  };
+
+  test('итог привычки: дни с отметкой, у счётчика — сумма', () => {
+    assert.equal(habitTally(p.days, med, '2026-01-01'), 2);
+    assert.equal(habitTally(p.days, water, '2026-01-01'), 13);
+  });
+
+  test('цели — только обычные привычки; удалённые не находятся', () => {
+    assert.deepEqual(linkableHabits(p).map((h) => h.id), ['med', 'water']);
+    assert.deepEqual(goalHabits({ habitIds: ['old', 'med', 'nope'] }, p).map((h) => h.id), ['med']);
+  });
+
+  test('число по привычке: начальное + отметки с начала цели; без данных — сохранённое значение', () => {
+    const g = goal({ mode: 'target', start: '2026-01-01', createdAt: new Date(2026, 0, 1).getTime(), target: { start: 0, target: 30, current: 0, unit: 'дней', step: 1, habitId: 'med' } });
+    assert.equal(habitTargetValue(g, p), 2);
+    assert.equal(habitTargetValue(g, null), null);
+    // вниз (сбросить вес) — привычкой не считается
+    assert.equal(habitTargetValue({ ...g, target: { ...g.target!, start: 80, target: 70 } }, p), null);
+    setHabitSource(() => p);
+    try {
+      const look = makeTaskLookup([]);
+      const info = goalProgressInfo(g, look);
+      assert.equal(info.done, 2);
+      assert.equal(Math.round(info.pct), 7);
+      assert.equal(nextStep(g, look), 'Осталось 28 дней');
+      // график — по дням отметок
+      const s = progressSeries(g, look, '2026-01-05');
+      assert.deepEqual(
+        s.map((x) => Math.round(x.p * 10) / 10),
+        [0, 3.3, 3.3, 3.3, 6.7],
+      );
+    } finally {
+      setHabitSource(() => null);
+    }
+    // привычки не загружены — работает как обычное число (старые версии видят target.current)
+    assert.equal(goalProgressInfo({ ...g, target: { ...g.target!, current: 6 } }, makeTaskLookup([])).pct, 20);
+  });
+
+  test('normalizeGoal: habitIds — только строки; битое поле убирается', () => {
+    assert.deepEqual(normalizeGoal({ id: 'x', habitIds: ['a', 5, ''] } as unknown as GoalIn).habitIds, ['a']);
+    assert.equal('habitIds' in normalizeGoal({ id: 'x', habitIds: 'a' } as unknown as GoalIn), false);
+  });
+});

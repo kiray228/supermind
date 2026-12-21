@@ -7,7 +7,7 @@ const W = 300;
 const H = 96;
 
 /** «+12%», «−3%», «0%» */
-export const fmtGain = (v: number) => (v > 0.5 ? `+${Math.round(v)}%` : v < -0.5 ? `−${Math.round(-v)}%` : '0%');
+const fmtGain = (v: number) => (v > 0.5 ? `+${Math.round(v)}%` : v < -0.5 ? `−${Math.round(-v)}%` : '0%');
 
 /**
  * График прогресса цели: факт по дням и пунктир — линия темпа от начала до срока (где цель должна быть).

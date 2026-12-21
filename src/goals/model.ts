@@ -7,6 +7,7 @@ import type { TaskItem } from '../tasks/model';
 import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { accountFlows, normalizeSavings, savingsFinance, savingsInfo, savingsNext } from './savings';
+import { findHabit, habitData, habitEvents, habitTargetValue } from './habitLink';
 import { isEn, isEs, isKk, LOCALE, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
@@ -54,6 +55,8 @@ export interface GoalTarget {
   unit: string;
   /** шаг кнопок +/− */
   step: number;
+  /** значение считается само по привычке (дни с отметкой или сумма счётчика с начала цели); current — последнее посчитанное */
+  habitId?: string;
 }
 
 /** Копилка: сколько накопить и на каком счёте лежат деньги */
@@ -103,6 +106,8 @@ export interface Goal {
   stages: GoalStage[];
   /** задачи, связанные с целью напрямую */
   taskIds: string[];
+  /** привычки, которые ведут к цели (необязательное поле: старые версии его не знают и сохраняют как есть) */
+  habitIds?: string[];
   history: GoalHistoryEntry[];
   completedAt?: number;
 }
@@ -219,6 +224,8 @@ export function normalizeGoal(g: Partial<Goal> & { id: string }): Goal {
   // битую копилку отбрасываем: цель покажет «выберите счёт»
   if (savings) out.savings = savings;
   else delete out.savings;
+  if (Array.isArray(g.habitIds)) out.habitIds = g.habitIds.filter((x) => typeof x === 'string' && x);
+  else delete out.habitIds;
   return out;
 }
 
@@ -392,7 +399,7 @@ export function paceNeed(g: Goal, info: ProgressInfo, today = todayYmd()): PaceN
   let unit = '';
   switch (g.mode) {
     case 'target': {
-      const tg = g.target;
+      const tg = targetNow(g);
       if (!tg || tg.target === tg.start) return null;
       left = Math.abs(tg.target - tg.current);
       kind = 'target';
@@ -574,6 +581,14 @@ export function linkedTaskIds(g: Goal): string[] {
   return [...s];
 }
 
+/** Числовая цель с текущим значением: у цели «по привычке» — посчитанным по отметкам (если привычки загружены) */
+export function targetNow(g: Pick<Goal, 'target' | 'start'>): GoalTarget | undefined {
+  const tg = g.target;
+  if (!tg?.habitId) return tg;
+  const v = habitTargetValue(g);
+  return v === null ? tg : { ...tg, current: v };
+}
+
 export function targetPercent(t: GoalTarget | undefined): number {
   if (!t || t.target === t.start) return 0;
   return clamp(((t.current - t.start) / (t.target - t.start)) * 100, 0, 100);
@@ -591,8 +606,10 @@ export function goalProgressInfo(g: Goal, look: TaskLookup): ProgressInfo {
   switch (g.mode) {
     case 'manual':
       return { pct: clamp(g.manual, 0, 100), done: 0, total: 0 };
-    case 'target':
-      return { pct: targetPercent(g.target), done: g.target?.current ?? 0, total: g.target?.target ?? 0 };
+    case 'target': {
+      const tg = targetNow(g);
+      return { pct: targetPercent(tg), done: tg?.current ?? 0, total: tg?.target ?? 0 };
+    }
     case 'savings': {
       const s = savingsInfo(g);
       return { pct: s.reached ? 100 : s.pct, done: s.saved, total: s.amount };
@@ -695,7 +712,14 @@ function progressEvents(g: Goal, look: TaskLookup, today: string): ProgressEvent
       const tg = g.target;
       const span = tg ? tg.target - tg.start : 0;
       if (!tg || !span) break;
-      for (const h of g.history) if (h.kind === 'target' && h.delta) out.push({ d: toYmd(new Date(h.at)), v: (h.delta / span) * 100 });
+      // по привычке — по дням отметок
+      const p = tg.habitId ? habitData() : null;
+      const h = p ? findHabit(p, tg.habitId) : undefined;
+      if (p && h) {
+        for (const e of habitEvents(p.days ?? {}, h, g.start, today)) out.push({ d: e.d, v: (e.v / span) * 100 });
+        break;
+      }
+      for (const x of g.history) if (x.kind === 'target' && x.delta) out.push({ d: toYmd(new Date(x.at)), v: (x.delta / span) * 100 });
       break;
     }
     case 'manual': {
@@ -818,10 +842,11 @@ export function fmtNum(n: number): string {
 export function nextStep(g: Goal, look: TaskLookup): string | null {
   if (g.status === 'done') return null;
   if (g.mode === 'savings') return savingsNext(g);
-  if (g.mode === 'target' && g.target) {
-    const left = g.target.target - g.target.current;
-    if ((g.target.target >= g.target.start && left > 0) || (g.target.target < g.target.start && left < 0))
-      return t('Осталось {amount}', { amount: `${fmtNum(Math.abs(left))}${g.target.unit ? ' ' + g.target.unit : ''}` });
+  const tg = g.mode === 'target' ? targetNow(g) : undefined;
+  if (tg) {
+    const left = tg.target - tg.current;
+    if ((tg.target >= tg.start && left > 0) || (tg.target < tg.start && left < 0))
+      return t('Осталось {amount}', { amount: `${fmtNum(Math.abs(left))}${tg.unit ? ' ' + tg.unit : ''}` });
     return t('Цель по числу достигнута');
   }
   if (g.mode === 'tasks') {

@@ -19,7 +19,7 @@ import {
   type GoalsView,
   type TaskLookup,
 } from '../goals/model';
-import { ensureGoals, openGoal, setGoalsPrefs, useGoals } from '../goals/store';
+import { ensureGoalPlanner, ensureGoals, openGoal, setGoalsPrefs, useGoals } from '../goals/store';
 import { GoalCard } from '../goals/ui/GoalCard';
 import { GoalDetail } from '../goals/ui/GoalDetail';
 import { GoalEditor } from '../goals/ui/GoalEditor';
@@ -55,6 +55,8 @@ export default function Goals() {
   useEffect(() => {
     void ensureGoals();
     void ensureTasks();
+    // привычки: показать в целях, отмечать из цели, считать числа «по привычке»
+    ensureGoalPlanner();
     return () => openGoal(null);
   }, []);
 

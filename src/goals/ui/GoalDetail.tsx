@@ -21,11 +21,12 @@ import {
   paceLabel,
   progressSeries,
   recentRate,
+  targetNow,
   type Goal,
   type PaceInfo,
   type GoalsData,
 } from '../model';
-import { bumpTarget, createGoalTask, linkTask, setGoalStatus, setManualProgress, updateGoal } from '../store';
+import { bumpTarget, createGoalTask, linkTask, setGoalStatus, setManualProgress, updateGoal, useGoalPlanner } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Chip } from '../../ui/kit/Chip';
@@ -35,6 +36,7 @@ import { areaColor, areaOf, ProgressBar, ProgressRing, Sheet, useTaskLookup } fr
 import { AddInput, StagesSection, TaskMini } from './Stages';
 import { SavingsBlock } from './Savings';
 import { ProgressChart } from './Chart';
+import { HabitsSection, TargetHabit } from './GoalHabits';
 import { useFinance } from '../../finance/store';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
@@ -179,6 +181,8 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
           </div>
         </section>
 
+        <HabitsSection goal={goal} today={today} />
+
         <section className="gl-sec">
           <div className="gl-sec-head">
             <h3>{t('Заметки')}</h3>
@@ -278,8 +282,11 @@ function ManualSlider({ goal }: { goal: Goal }) {
 
 function TargetBlock({ goal }: { goal: Goal }) {
   const [amount, setAmount] = useState('');
-  const tg = goal.target;
+  // значение «по привычке» считается само (подписка — чтобы пересчитать при новой отметке)
+  useGoalPlanner((s) => (goal.target?.habitId ? s.data : null));
+  const tg = targetNow(goal);
   if (!tg) return null;
+  const auto = !!tg.habitId;
   const unit = tg.unit ? ' ' + tg.unit : '';
   const add = (sign: 1 | -1) => {
     const n = Number(amount.replace(/\s/g, '').replace(',', '.'));
@@ -291,9 +298,11 @@ function TargetBlock({ goal }: { goal: Goal }) {
   return (
     <div className="gl-target">
       <div className="gl-target-row">
-        <button className="gl-round-btn" onClick={() => bumpTarget(goal.id, -tg.step)} aria-label={t('Убавить {n}', { n: fmtNum(tg.step) })}>
-          <Minus size={20} />
-        </button>
+        {!auto && (
+          <button className="gl-round-btn" onClick={() => bumpTarget(goal.id, -tg.step)} aria-label={t('Убавить {n}', { n: fmtNum(tg.step) })}>
+            <Minus size={20} />
+          </button>
+        )}
         <div className="gl-target-val">
           <b>{fmtNum(tg.current)}</b>
           <span className="muted">
@@ -303,10 +312,14 @@ function TargetBlock({ goal }: { goal: Goal }) {
           </span>
           {tg.start !== 0 && <div className="tiny faint">{t('начало: {n}', { n: fmtNum(tg.start) })}</div>}
         </div>
-        <button className="gl-round-btn is-plus" onClick={() => bumpTarget(goal.id, tg.step)} aria-label={t('Прибавить {n}', { n: fmtNum(tg.step) })}>
-          <Plus size={20} />
-        </button>
+        {!auto && (
+          <button className="gl-round-btn is-plus" onClick={() => bumpTarget(goal.id, tg.step)} aria-label={t('Прибавить {n}', { n: fmtNum(tg.step) })}>
+            <Plus size={20} />
+          </button>
+        )}
       </div>
+      <TargetHabit goal={goal} />
+      {!auto && (
       <div className="gl-target-add">
         <input className="input" inputMode="decimal" placeholder={t('Своё значение')} value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(1)} />
         <Button kind="secondary" onClick={() => add(-1)} disabled={!amount.trim()} label={t('Убавить')}>
@@ -316,6 +329,7 @@ function TargetBlock({ goal }: { goal: Goal }) {
           +
         </Button>
       </div>
+      )}
       {recent.length > 0 && (
         <div className="gl-incs">
           {recent.map((h) => (
