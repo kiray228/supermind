@@ -10,9 +10,10 @@ import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn } from '../i18n/index';
 import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
+import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
 import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
-import { primeAlarmAudio, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
-import { completeOccurrence, getTask, openTask, tasksData, useTasks } from './store';
+import { primeAlarmAudio, RING_SOUND, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
+import { completeOccurrence, getTask, openTask, restoreTask, tasksData, trashTask, updateTask, useTasks } from './store';
 import * as hm from '../habits/model';
 import { quitStats, slipOn } from '../habits/quit';
 
@@ -63,13 +64,15 @@ interface SmCalendarPlugin {
   /** iPhone: страница SuperMind в «Настройках» */
   openSettings(): Promise<void>;
   listCalendars(): Promise<{ calendars: PhoneCalendar[] }>;
-  upsertEvent(o: { id?: string; taskId?: string; calendarId?: string; title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string; exdate?: string }): Promise<{ id: string }>;
+  upsertEvent(o: { id?: string; taskId?: string; calendarId?: string; title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string; exdate?: string }): Promise<{ id: string; calendarId?: string }>;
   deleteEvents(o: { ids: string[] }): Promise<{ deleted: number }>;
   listEvents(o: { from: number; to: number }): Promise<{ events: PhoneEvent[] }>;
-  /** iPhone: события SuperMind во всех календарях */
+  /** события SuperMind во всех календарях, в том числе созданные другим устройством */
   ownEvents(o: { from: number; to: number }): Promise<{ events: OwnEvent[] }>;
+  /** записанные нами события, как они есть сейчас; удалённых в ответе нет */
+  readEvents(o: { ids: string[] }): Promise<{ events: RemoteEvent[] }>;
   insertWithPrompt(o: { title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string }): Promise<void>;
-  /** iPhone: календарь изменился (в «Календаре», на другом устройстве) */
+  /** календарь изменился (в другом приложении, на другом устройстве) */
   addListener(event: 'changed', fn: () => void): Promise<PluginListenerHandle>;
 }
 
@@ -627,6 +630,7 @@ async function handleAction(action: string, ex: Record<string, string>) {
   }
   const t = ex.taskId ? getTask(ex.taskId) : undefined;
   if (!t) return;
+  if (t.alarm) await stopRingRepeats(t.id).catch(() => undefined);
   if (action === 'done') {
     if (!completeOccurrence(t.id, ex.date || undefined)) toast(MSG.alreadyDone());
   } else if (action === 'snooze10' || action === 'snooze60' || action === 'snooze') {
@@ -687,6 +691,7 @@ async function snoozeOne(t: TaskItem, minutes: number, forDate?: string) {
           isExactNotification: exact,
           channelId: 'sm-reminders',
           actionTypeId: 'sm-task',
+          ...(t.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
           extra: { taskId: t.id, date: date ?? '', sm: 1, snooze: 1 },
         },
       ],
@@ -705,6 +710,12 @@ async function syncNative() {
   await setupNative();
   const { LocalNotifications: LN } = await notifications();
   if ((await notifyPermission()) !== 'granted') {
+    // на iPhone будильник от уведомлений не зависит: свой экран рисует система
+    if (isIOSApp()) {
+      const now = Date.now();
+      await syncAlarms((await plan(now + 5000, now + HORIZON_DAYS * 86400000)).filter((p) => p.extra.alarm));
+      return;
+    }
     // уведомления запретили: будильники без уведомления нечем выключить — снять все (и выполненные не зазвонят)
     await syncAlarms([]);
     try {
@@ -716,10 +727,17 @@ async function syncNative() {
     return;
   }
   const now = Date.now();
-  const planned = (await plan(now + 5000, now + HORIZON_DAYS * 86400000)).slice(0, MAX_NATIVE);
-  // будильники — системным будильником Android (звонит, пока не выключат); без нативного плагина — обычным уведомлением
-  const alarmsOk = await syncAlarms(planned.filter((p) => p.extra.alarm));
-  const want = alarmsOk ? planned.filter((p) => !p.extra.alarm) : planned;
+  const all = await plan(now - LATE_ALARM_MS, now + HORIZON_DAYS * 86400000);
+  const planned = all.filter((p) => p.at >= now + 5000).slice(0, MAX_NATIVE);
+  // будильники — системным будильником (Android, iOS 26+): звонит, пока не выключат
+  const alarms = planned.filter((p) => p.extra.alarm);
+  const left = await syncAlarms(alarms, all.filter((p) => p.extra.alarm && p.at < now + 5000));
+  // будильник поставить не удалось (iOS до 26, нет разрешения) — уведомлением, на iPhone — серией громких
+  const want = planned.filter((p) => !p.extra.alarm || left.includes(p));
+  if (isIOSApp() && left.length) {
+    want.push(...ringRepeats(left));
+    want.sort((a, b) => a.at - b.at);
+  }
   const pending = (await LN.getPending()).notifications;
   const sig = (p: { title?: string; body?: string; at: number }) => `${p.at}|${p.title}|${p.body}`;
   const wantById = new Map(want.map((w) => [w.id, w]));
@@ -750,6 +768,7 @@ async function syncNative() {
         schedule: { at: new Date(w.at), allowWhileIdle: true },
         isExactNotification: exact,
         channelId: 'sm-reminders',
+        ...(w.extra.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
         actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
@@ -758,16 +777,46 @@ async function syncNative() {
   }
 }
 
-/** Расписание будильников в нативный плагин; false — плагина нет (старая сборка), будильники уйдут уведомлениями */
 /** «2026-10-20 09:00» — время будильника «как на часах» (для смены часового пояса) */
 const localStamp = (ms: number) => {
   const d = new Date(ms);
   return `${toYmd(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-async function syncAlarms(list: Planned[]): Promise<boolean> {
+/** Насколько поздно система может доставить будильник без разрешения на точное время */
+const LATE_ALARM_MS = 3600_000;
+
+/** iPhone без AlarmKit: звонить по кругу нельзя — громкое уведомление на полминуты каждую минуту, всего пять */
+const RING_TIMES = 5;
+function ringRepeats(alarms: Planned[]): Planned[] {
+  // iOS хранит только 64 ближайших уведомления — повторяем самые близкие будильники
+  return alarms.slice(0, 6).flatMap((p) =>
+    Array.from({ length: RING_TIMES - 1 }, (_, i) => ({ ...p, id: hash(`${p.id}|${p.at}|ring${i + 1}`), at: p.at + (i + 1) * 60000 })),
+  );
+}
+
+/** Ответили на будильник-уведомление — остальные повторы не нужны */
+async function stopRingRepeats(taskId: string) {
+  if (!isIOSApp()) return;
+  const { LocalNotifications: LN } = await notifications();
+  const soon = Date.now() + RING_TIMES * 60000;
+  const { notifications: pending } = await LN.getPending();
+  const ids = pending.filter((n) => {
+    const ex = (n.extra ?? {}) as Record<string, unknown>;
+    return ex.alarm && ex.taskId === taskId && !ex.snooze && Number(String(ex.sig).split('|')[0]) < soon;
+  });
+  if (ids.length) await LN.cancel({ notifications: ids.map((n) => ({ id: n.id })) });
+}
+
+/**
+ * Расписание будильников — в нативный плагин; возвращает те, что поставить не удалось.
+ * late — время уже прошло: такой оставляем, только если он ещё не звонил (система опаздывает)
+ */
+async function syncAlarms(list: Planned[], late: Planned[] = []): Promise<Planned[]> {
   try {
-    const alarms: NativeAlarm[] = list.slice(0, 100).map((p) => ({
+    const waiting = new Map(late.length ? (await SmAlarm.list()).alarms.map((a) => [a.id, a.at]) : []);
+    const all = [...late.filter((p) => waiting.get(p.id) === p.at), ...list];
+    const alarms: NativeAlarm[] = all.slice(0, 100).map((p) => ({
       id: p.id,
       at: p.at,
       title: p.title.replace(/^⏰ /, ''),
@@ -776,13 +825,13 @@ async function syncAlarms(list: Planned[]): Promise<boolean> {
       date: String(p.extra.date ?? ''),
       local: localStamp(p.at),
     }));
-    await SmAlarm.sync({ alarms });
+    const failed = new Set((await SmAlarm.sync({ alarms })).failed ?? []);
     // отложенные на самом будильнике: задачу уже выполнили — не звонить
     const stale = (await SmAlarm.list()).alarms.filter((a) => a.snooze && a.taskId && !isActiveTask(a.taskId)).map((a) => a.id);
     if (stale.length) await SmAlarm.cancel({ ids: stale });
-    return true;
+    return list.filter((p) => failed.has(p.id));
   } catch {
-    return false;
+    return list;
   }
 }
 
@@ -801,19 +850,84 @@ async function takeAlarmActions() {
   }
 }
 
-/** Проверка будильника: на Android — настоящий, в веб-версии — сигнал на 5 секунд */
+/** Проверка будильника: на Android и iOS 26+ — настоящий, иначе — сигнал на 5 секунд */
 export async function testAlarm() {
   if (isAndroidApp()) {
     await SmAlarm.test();
     return;
   }
+  if (isIOSApp() && (await systemAlarms()) && (await askSystemAlarm())) {
+    const ok = await SmAlarm.test().then(() => true, () => false);
+    if (ok) {
+      toast(t('Будильник зазвонит через несколько секунд'));
+      return;
+    }
+  }
   ringWeb();
   setTimeout(stopWeb, 5000);
 }
 
+/** Умеет ли это устройство звонить настоящим будильником: Android — да, iPhone и iPad — с iOS 26 (AlarmKit) */
+export async function systemAlarms(): Promise<boolean> {
+  if (isAndroidApp()) return true;
+  if (!isIOSApp()) return false;
+  return (await SmAlarm.access().catch(() => ({ supported: false }))).supported;
+}
+
+/** iPhone: разрешение на будильники (система спрашивает один раз) */
+async function askSystemAlarm(): Promise<boolean> {
+  const r = await SmAlarm.requestAccess().catch(() => ({ state: 'denied' }));
+  if (r.state === 'granted') return true;
+  toast(t('Будильники запрещены — разрешите их для SuperMind в «Настройках» iPhone'));
+  return false;
+}
+
+/** Включили «Как будильник»: всё, без чего он не зазвонит как надо, — уведомления, точное время, экран блокировки */
+export async function askAlarmPermissions(): Promise<void> {
+  if (!isNative()) return;
+  if ((await notifyPermission()) === 'prompt') await requestNotifyPermission();
+  if (isIOSApp()) {
+    if (await systemAlarms()) await askSystemAlarm();
+    syncSoon(0);
+    return;
+  }
+  const { confirmDialog } = await import('../ui/dialogs');
+  if ((await exactAlarmState()) === 'denied') {
+    const ok = await confirmDialog(
+      t('Разрешить точные будильники?'),
+      t('Без разрешения Android может прозвенеть намного позже — иногда почти на час. Включите «Будильники и напоминания» для SuperMind.'),
+      { okText: t('Открыть настройки') },
+    );
+    // настройки открываются поверх; остальное — при следующем включении или в Настройках SuperMind
+    if (ok) return void (await openExactAlarmSettings());
+  }
+  if ((await alarmFullScreen()) === 'denied') {
+    const ok = await confirmDialog(
+      t('Показывать будильник на заблокированном экране?'),
+      t('Разрешите SuperMind «Полноэкранные уведомления» — иначе будильник звонит, но экран с кнопками сам не откроется.'),
+      { okText: t('Открыть настройки') },
+    );
+    if (ok) await openAlarmFullScreenSettings();
+  }
+}
+
+const ALARM_ASKED = 'sm-alarm-asked';
+/** Будильник включили на другом устройстве, а здесь разрешений нет — предупредить один раз */
+async function warnSilentAlarms() {
+  const has = tasksData()?.tasks.some((x) => x.alarm && x.date && isActive(x));
+  if (!has || !tasksData()?.prefs.notify || localStorage.getItem(ALARM_ASKED)) return;
+  // экран входа: спросим в следующий раз, уже внутри приложения
+  const [{ useCloud }, { localOnly }] = await Promise.all([import('../store/cloud'), import('../ui/AuthGate')]);
+  if (!useCloud.getState().account && !localOnly()) return;
+  const bad = isAndroidApp() ? (await exactAlarmState()) === 'denied' : (await SmAlarm.access().catch(() => ({ state: '' }))).state === 'prompt';
+  if (!bad) return;
+  localStorage.setItem(ALARM_ASKED, '1');
+  await askAlarmPermissions();
+}
+
 /** Android 14+: разрешено ли показывать будильник поверх экрана блокировки */
 export async function alarmFullScreen(): Promise<'granted' | 'denied' | 'n/a'> {
-  if (!isNative()) return 'n/a';
+  if (!isAndroidApp()) return 'n/a';
   try {
     return (await SmAlarm.fullScreenAllowed()).allowed ? 'granted' : 'denied';
   } catch {
@@ -945,7 +1059,7 @@ export function setPhoneCalendarId(id: string | undefined) {
 }
 
 /**
- * iPhone и iPad: запись включили на этом устройстве. Настройка «Записывать задачи в календарь» общая для всех устройств,
+ * iPhone и iPad: запись включили на этом устройстве. Настройка «Синхронизировать задачи с календарём» общая для всех устройств,
  * но сюда пишем, только когда человек включил её и здесь: иначе задачи, которые уже пишет телефон на Android,
  * сами появились бы во втором календаре, стоило разрешить iPad показывать события.
  */
@@ -989,7 +1103,7 @@ const faceOf = (t: TaskItem): (EventFace & { repeats: boolean }) | null => {
   return { title, start, allDay, repeats: !!t.repeat };
 };
 
-/** Сверка с календарём iPhone: события этих же задач могло создать другое устройство с тем же iCloud */
+/** Сверка с календарём: события этих же задач могло создать другое устройство с тем же iCloud или Google */
 async function reconcileOwn(d: TasksData, idx: CalIndex): Promise<void> {
   const faces = new Map(d.tasks.map((t) => [t.id, faceOf(t)]));
   const from = addDaysYmd(todayYmd(), -90);
@@ -998,9 +1112,71 @@ async function reconcileOwn(d: TasksData, idx: CalIndex): Promise<void> {
   if (extra.length) await SmCalendar.deleteEvents({ ids: extra });
 }
 
+/**
+ * Правки из календаря — в задачи: перенесли, переименовали или удалили событие в Google Календаре или «Календаре» Apple.
+ * Меняет idx; задачи — через store. Звать после reconcileOwn и до записи, иначе запись затёрла бы правку.
+ */
+async function pullCalendar(d: TasksData, idx: CalIndex): Promise<void> {
+  const cal = phoneCalendarId(d) ?? '';
+  const live = d.tasks.filter((x) => idx[x.id]?.sig && (idx[x.id].cal ?? '') === cal && !x.done && !x.deleted && !x.wontDo && x.date);
+  if (!live.length) return;
+  const { events } = await SmCalendar.readEvents({ ids: live.map((x) => idx[x.id].id) });
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const missing: { taskId: string; at?: string }[] = [];
+  let pulled = 0;
+  for (const x of live) {
+    const e = idx[x.id];
+    const remote = byId.get(e.id);
+    const last = writtenBody(e.sig);
+    if (!remote) {
+      // с тех пор задачу поменяли в SuperMind — событие будет создано заново
+      if (e.sig === JSON.stringify([eventFor(x), cal])) missing.push({ taskId: x.id, at: e.at });
+      continue;
+    }
+    delete e.gone;
+    if (remote.calendarId) e.at = remote.calendarId;
+    const patch = last && pullPatch(last, eventFor(x), remote);
+    if (!patch) continue;
+    updateTask(x.id, patch);
+    pulled++;
+  }
+  if (pulled) toast(pulled === 1 ? t('Задача обновлена из календаря') : t('Обновлено из календаря: {n}', { n: pulled }));
+  if (!missing.length) return;
+  const cals = new Set((await SmCalendar.listCalendars()).calendars.map((c) => c.id));
+  const gone = deletedByHand(missing, live.length, cals);
+  const trashed: string[] = [];
+  for (const id of gone) {
+    const e = idx[id];
+    if (!e.gone) {
+      e.gone = Date.now();
+      recheckCalendar(GONE_WAIT_MS + 1000);
+    } else if (Date.now() - e.gone >= GONE_WAIT_MS) {
+      delete idx[id];
+      trashTask(id);
+      trashed.push(id);
+    }
+  }
+  if (trashed.length)
+    toast(trashed.length === 1 ? t('Событие удалено в календаре — задача в корзине') : t('Удалено в календаре, задачи в корзине: {n}', { n: trashed.length }), {
+      label: t('Вернуть'),
+      run: () => trashed.forEach(restoreTask),
+    });
+}
+
+let recheckTimer: ReturnType<typeof setTimeout> | null = null;
+/** Календарь изменился — сверить с ним задачи (правки идут пачкой, поэтому с задержкой) */
+export function recheckCalendar(delay: number) {
+  if (recheckTimer) clearTimeout(recheckTimer);
+  recheckTimer = setTimeout(() => {
+    recheckTimer = null;
+    calCheck = true;
+    void syncCalendar().catch(() => {});
+  }, delay);
+}
+
 let calRun: Promise<void> | null = null;
 let calAgain = false;
-/** iPhone: сверить с календарём, даже если задачи не менялись (запуск, возврат в приложение) */
+/** Сверить с календарём, даже если задачи не менялись (запуск, возврат в приложение, правка в календаре) */
 let calCheck = true;
 
 /** Записать изменения задач в календарь. Пока идёт запись, новый вызов ждёт её и ещё один проход */
@@ -1024,25 +1200,35 @@ export function syncCalendar(): Promise<void> {
 }
 
 async function writeCalendar(): Promise<void> {
-  const d = tasksData();
+  let d = tasksData();
   if (!d) return;
   const idx = ((await get<CalIndex>(CAL_INDEX)) ?? {}) as CalIndex;
   const enabled = d.prefs.calendarSync && writesHere(idx) && (await SmCalendar.checkAccess().catch(() => ({ granted: false }))).granted;
   if (!enabled && !Object.keys(idx).length) return;
-  const byId = new Map(d.tasks.map((t) => [t.id, t]));
   // старые выполненные задачи в календарь не пишем
   const since = addDaysYmd(todayYmd(), -60);
-  const wanted = d.tasks.filter((t) => !t.deleted && t.date && !t.wontDo && !(t.done && t.date < since));
-  const sigOf = (t: TaskItem) => JSON.stringify([eventFor(t), phoneCalendarId(d) ?? '']);
-  if (enabled && isIOSApp() && (calCheck || wanted.some((t) => idx[t.id]?.sig !== sigOf(t)))) {
-    // календарь не ответил — запишем как есть, сверим в следующий раз
-    calCheck = !(await reconcileOwn(d, idx).then(() => true, () => false));
+  const wantedOf = (list: TaskItem[]) => list.filter((t) => !t.deleted && t.date && !t.wontDo && !(t.done && t.date < since));
+  const cal = phoneCalendarId(d);
+  const sigOf = (t: TaskItem) => JSON.stringify([eventFor(t), cal ?? '']);
+  if (enabled && (calCheck || wantedOf(d.tasks).some((t) => idx[t.id]?.sig !== sigOf(t)))) {
+    calCheck = false;
+    try {
+      await reconcileOwn(d, idx);
+      // пока ждали календарь, задачи могли поменяться
+      await pullCalendar(tasksData() ?? d, idx);
+    } catch {
+      // календарь не ответил — запишем как есть, сверим в следующий раз
+      calCheck = true;
+    }
+    d = tasksData() ?? d;
   }
+  const byId = new Map(d.tasks.map((t) => [t.id, t]));
+  const wanted = wantedOf(d.tasks);
   const remove: [string, string][] = [];
   for (const [taskId, e] of Object.entries(idx)) {
     const t = byId.get(taskId);
     // событие в другом календаре (сменили календарь) — удалить и создать заново
-    const moved = enabled && (e.cal ?? '') !== (phoneCalendarId(d) ?? '');
+    const moved = enabled && (e.cal ?? '') !== (cal ?? '');
     if (!enabled || !t || t.deleted || !t.date || t.wontDo || moved) remove.push([taskId, e.id]);
   }
   if (remove.length) {
@@ -1057,8 +1243,8 @@ async function writeCalendar(): Promise<void> {
       const cur = idx[t.id];
       if (cur?.sig === sig) continue;
       try {
-        const r = await SmCalendar.upsertEvent({ ...ev, id: cur?.id, taskId: t.id, calendarId: phoneCalendarId(d) });
-        idx[t.id] = { id: r.id, sig, cal: phoneCalendarId(d) ?? '' };
+        const r = await SmCalendar.upsertEvent({ ...ev, id: cur?.id, taskId: t.id, calendarId: cal });
+        idx[t.id] = { id: r.id, sig, cal: cal ?? '', ...(r.calendarId ? { at: r.calendarId } : {}) };
       } catch {
         /* календарь недоступен — попробуем позже */
       }
@@ -1279,11 +1465,15 @@ export function initTaskSync() {
         void takeAlarmActions();
       }),
     );
-    // iPad: «Календарь» рядом на экране — событие появляется в SuperMind сразу
-    if (isIOSApp()) void SmCalendar.addListener('changed', () => phoneEventsChanged(800)).catch(() => {});
+    // Google Календарь или «Календарь» рядом на экране — правка появляется в SuperMind сразу
+    void SmCalendar.addListener('changed', () => {
+      phoneEventsChanged(800);
+      recheckCalendar(1500);
+    }).catch(() => {});
     // «Готово» на будильнике: пока приложение открыто — сразу, иначе — при запуске
     void SmAlarm.addListener('actions', () => void takeAlarmActions()).catch(() => {});
     setTimeout(() => void takeAlarmActions(), 1500);
+    setTimeout(() => void warnSilentAlarms().catch(() => {}), 6000);
   } else {
     try {
       webSnoozes = JSON.parse(localStorage.getItem('sm-snoozes') ?? '[]');

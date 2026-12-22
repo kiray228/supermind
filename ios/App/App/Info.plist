@@ -78,6 +78,8 @@
 	<string>SuperMind записывает ваши задачи с датой в «Календарь» и показывает события «Календаря» рядом с задачами. События обрабатываются только на этом устройстве.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>SuperMind записывает ваши задачи с датой в «Календарь» и показывает события «Календаря» рядом с задачами. События обрабатываются только на этом устройстве.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>SuperMind ставит будильники для задач, у которых вы включили «Как будильник».</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationShortcutItems</key>

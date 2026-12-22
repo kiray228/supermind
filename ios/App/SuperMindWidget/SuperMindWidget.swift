@@ -647,6 +647,11 @@ struct SuperMindWidgets: WidgetBundle {
         FocusLiveWidget()
         FinanceWidget()
         FocusWidget()
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            AlarmLiveWidget()
+        }
+        #endif
         if #available(iOS 18.0, *) {
             SmNewTaskControl()
             SmVoiceControl()

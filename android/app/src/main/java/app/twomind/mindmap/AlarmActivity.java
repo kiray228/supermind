@@ -62,7 +62,7 @@ public class AlarmActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // будильник уже выключили, а экран открыли из списка недавних — закрыть
-        if (AlarmService.ringing == null) finish();
+        if (!AlarmService.isRinging(this)) finish();
     }
 
     @Override

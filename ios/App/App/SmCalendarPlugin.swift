@@ -5,8 +5,7 @@ import UIKit
 
 /// Календарь iPhone и iPad (EventKit): запись задач SuperMind как событий и чтение событий для вида «Календарь».
 /// Тот же JS-интерфейс, что у Android (SmCalendarPlugin.java), вызывает src/tasks/sync.ts.
-/// Только для iPhone: ownEvents — наши события во всём календаре (их могло создать и другое устройство с тем же
-/// iCloud), openSettings — страница SuperMind в «Настройках», событие 'changed' — календарь изменился.
+/// Только для iPhone: openSettings — страница SuperMind в «Настройках».
 /// Регистрируется в MainViewController.
 @objc(SmCalendarPlugin)
 public class SmCalendarPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -21,6 +20,7 @@ public class SmCalendarPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "deleteEvents", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listEvents", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ownEvents", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readEvents", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "insertWithPrompt", returnType: CAPPluginReturnPromise),
     ]
 
@@ -362,7 +362,7 @@ public class SmCalendarPlugin: CAPPlugin, CAPBridgedPlugin {
             if let old, series { try store.remove(old, span: .futureEvents, commit: false) }
             try store.commit()
             if event.hasRecurrenceRules, let ex = call.getString("exdate"), !ex.isEmpty { try self.skip(store, event, ex) }
-            return ["id": event.eventIdentifier ?? ""]
+            return ["id": event.eventIdentifier ?? "", "calendarId": event.calendar?.calendarIdentifier ?? ""]
         }
     }
 
@@ -430,6 +430,28 @@ public class SmCalendarPlugin: CAPPlugin, CAPBridgedPlugin {
                 seen[id] = o
             }
             return ["events": Array(seen.values)]
+        }
+    }
+
+    /// Записанные нами события, как они есть сейчас, — узнать, что поменяли в «Календаре». Удалённых в ответе нет.
+    /// У повторяющегося событие — первое повторение серии
+    @objc func readEvents(_ call: CAPPluginCall) {
+        let ids = call.getArray("ids", String.self) ?? []
+        run(call) { store in
+            let list: [[String: Any]] = ids.compactMap { id in
+                guard let e = store.event(withIdentifier: id), e.status != .canceled else { return nil }
+                let s = Self.span(e)
+                return [
+                    "id": id,
+                    "title": e.title ?? "",
+                    "begin": s.begin,
+                    "end": s.end,
+                    "allDay": e.isAllDay,
+                    "repeats": e.hasRecurrenceRules,
+                    "calendarId": e.calendar?.calendarIdentifier ?? "",
+                ]
+            }
+            return ["events": list]
         }
     }
 

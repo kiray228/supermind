@@ -33,7 +33,12 @@ final class AlarmScheduler {
         }
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         PendingIntent show = PendingIntent.getActivity(c, 0, open == null ? new Intent() : open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), fire);
+        try {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), fire);
+        } catch (SecurityException e) {
+            // разрешение отозвали между проверкой и вызовом
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+        }
     }
 
     static void cancel(Context c, int id) {
