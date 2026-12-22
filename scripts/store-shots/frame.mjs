@@ -38,13 +38,14 @@ const DATE = (() => {
   const wd = d.getDay();
   const day = d.getDate();
   const mo = d.getMonth();
-  const W = { ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], kk: ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб'] };
+  const W = { ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], kk: ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб'], es: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] };
   const MO = {
     ru: ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'],
     en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
     kk: ['қаң.', 'ақп.', 'нау.', 'сәу.', 'мам.', 'мау.', 'шіл.', 'там.', 'қыр.', 'қаз.', 'қар.', 'жел.'],
+    es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   };
-  return { ru: `${W.ru[wd]} ${day} ${MO.ru[mo]}`, en: `${W.en[wd]} ${MO.en[mo]} ${day}`, kk: `${W.kk[wd]} ${day} ${MO.kk[mo]}` };
+  return { ru: `${W.ru[wd]} ${day} ${MO.ru[mo]}`, en: `${W.en[wd]} ${MO.en[mo]} ${day}`, kk: `${W.kk[wd]} ${day} ${MO.kk[mo]}`, es: `${W.es[wd]} ${day} ${MO.es[mo]}` };
 })();
 
 const ICONS_IOS = (wifiOnly) => `

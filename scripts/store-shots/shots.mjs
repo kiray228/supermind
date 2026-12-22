@@ -3,7 +3,7 @@
  *
  * 1. Запустить dev-сервер в режиме самопроверки (без входа): конфигурация «shots-160» в .claude/launch.json
  *    (npm run dev -- --port 5217 с VITE_SELFTEST=1).
- * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk] [iphone,ipad,android] [сцены через запятую]
+ * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk,es] [iphone,ipad,android] [сцены через запятую]
  *
  * Каждый язык и устройство — чистый профиль Chrome: язык интерфейса, часы (сегодня 09:41), демо-данные (seed.ts),
  * затем сцены. Файлы: <out>/<lang>/<device>/<NN>-<scene>.png.
@@ -77,12 +77,20 @@ const SCENES = {
     pinch: true,
     wait: 2500,
   },
-  // телефон: «Сегодня» прокручен вниз — видны задачи, «Сейчас», привычки и траты дня
+  // телефон: «Сегодня» прокручен вниз — видны «Сейчас», неделя, привычки и деньги. Карточка «Год назад» закрыта:
+  // с 1.62 блок денег вырос, и вместе с ней «Сейчас» не помещается. На низком экране «Сейчас» — сразу под шапкой
   today: {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('today'); await new Promise(r => setTimeout(r, 1500));
+      if (innerWidth < 700) document.querySelector('.jr-otd-x')?.click();
       if (innerWidth < 700) for (let i = 0; i < 6; i++) {
         for (const el of document.querySelectorAll('*')) { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; }
         await new Promise(r => setTimeout(r, 400));
+      }
+      const now = innerWidth < 700 && document.querySelector('.td-now');
+      if (now) {
+        const gap = now.getBoundingClientRect().top - document.querySelector('.page-header').getBoundingClientRect().bottom - 12;
+        let sc = now.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+        if (sc && gap < 0) sc.scrollTop += gap;
       }`,
     wait: 2000,
   },
@@ -110,6 +118,11 @@ const SCENES = {
         let sc = g.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
         const over = g.getBoundingClientRect().bottom - (innerHeight - (innerWidth < 700 ? 118 : 40));
         if (sc && over > 0) sc.scrollTop += over;
+        // телефон: заголовок части дня, наполовину ушедший под шапку, прячем целиком
+        await new Promise(r => setTimeout(r, 400));
+        const top = document.querySelector('.page-header').getBoundingClientRect().bottom;
+        const cut = innerWidth < 700 && [...document.querySelectorAll('.hp-group-head')].map((h) => h.getBoundingClientRect()).find((r) => r.top < top && r.bottom > top);
+        if (sc && cut) sc.scrollTop += cut.bottom - top + 2;
       }`,
     wait: 2000,
   },
@@ -148,7 +161,8 @@ const SCENES = {
   home: { run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('home');`, wait: 1500 },
 };
 
-const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу' };
+const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу', es: 'Ajustar' };
+const ACCEPT = { ru: 'ru-RU,ru', en: 'en-US,en', kk: 'kk-KZ,kk', es: 'es-MX,es' };
 
 
 async function shootOne(lang, device, scenes, port) {
@@ -162,7 +176,7 @@ async function shootOne(lang, device, scenes, port) {
     await send('Emulation.setDeviceMetricsOverride', { width: dev.width, height: dev.height, deviceScaleFactor: dev.scale, mobile: dev.mobile, screenWidth: dev.width, screenHeight: dev.height });
     await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: dev.safe.top, bottom: dev.safe.bottom, left: 0, right: 0 } });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: lang === 'kk' ? 'kk-KZ,kk' : lang === 'en' ? 'en-US,en' : 'ru-RU,ru', platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
+    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: ACCEPT[lang], platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Almaty' }).catch(() => undefined);
     await send('Page.addScriptToEvaluateOnNewDocument', { source: PRELUDE(lang) });

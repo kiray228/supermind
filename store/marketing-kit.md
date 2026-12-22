@@ -71,13 +71,15 @@
 
 App Store, 15 декабря, с версией 1.61: скриншоты 1.60 загружены (Русский ← `ru`, English (U.S.), es-MX и es-ES ← `en`; iPhone 6,9" и iPad 13"), русское название сменено на «SuperMind: планер и карты», испанское — «SuperMind: Agenda y mapas».
 
-Ещё не сделано: своих испанских скриншотов нет (снять `scripts/store-shots` с языком `es`), картинка для описания в Play на всех языках русская.
+Испанские скриншоты сняты 22 декабря 2026 на версии 1.62 (`es/iphone`, `es/ipad` 01–10, `es/android` 01–08), но ещё не загружены: на испанских страницах пока английские. Куда их ставить: Google Play es-419, es-ES и es-US ← `es/android` (можно в любой момент), App Store es-MX и es-ES ← `es/iphone` и `es/ipad` (вместе с версией 1.63), сайт supermind.kz/es ← `img/es/`.
+
+Ещё не сделано: картинка для описания в Play на всех языках русская.
 
 | Куда | Где в консоли | Папка | Файлы |
 |---|---|---|---|
-| **App Store**, iPhone | App Store Connect → SuperMind → новая версия → «Предварительные просмотры и снимки экрана» → **iPhone 6,9"** | Русский: `ru/iphone`, English (U.S.): `en/iphone` | 01–10, 1320×2868 |
-| **App Store**, iPad | там же → **iPad 13"** | Русский: `ru/ipad`, English (U.S.): `en/ipad` | 01–10, 2064×2752 |
-| **Google Play**, телефон | Play Console → «Основная страница магазина» → «Скриншоты телефона»; для каждого перевода свой набор | ru-RU: `ru/android`, en-US: `en/android`, kk: `kk/android` | 01–08, 1080×2160 (в Play не больше 8: без матрицы и календаря) |
+| **App Store**, iPhone | App Store Connect → SuperMind → новая версия → «Предварительные просмотры и снимки экрана» → **iPhone 6,9"** | Русский: `ru/iphone`, English (U.S.): `en/iphone`, Spanish (Mexico) и (Spain): `es/iphone` | 01–10, 1320×2868 |
+| **App Store**, iPad | там же → **iPad 13"** | Русский: `ru/ipad`, English (U.S.): `en/ipad`, Spanish (Mexico) и (Spain): `es/ipad` | 01–10, 2064×2752 |
+| **Google Play**, телефон | Play Console → «Основная страница магазина» → «Скриншоты телефона»; для каждого перевода свой набор | ru-RU: `ru/android`, en-US: `en/android`, es-419, es-ES и es-US: `es/android`, kk: `kk/android` | 01–08, 1080×2160 (в Play не больше 8: без матрицы и календаря) |
 | **Google Play**, планшет (по желанию) | там же → «Скриншоты планшета 10 дюймов» (и 7 дюймов) | `ru/ipad`, `en/ipad`, `kk/ipad` (первые 8) | 2064×2752 |
 
 - **Казахский в App Store.** App Store не поддерживает казахский язык, поэтому `kk/iphone` и `kk/ipad` для App Store не нужны. Они пригодятся для сайта, соцсетей и планшетов в Google Play.

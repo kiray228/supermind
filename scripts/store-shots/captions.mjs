@@ -55,4 +55,16 @@ export const CAPTIONS = {
     notes: ['Сілтемелері бар жазбалар', 'Бумалар, үлгілер және [[сілтемелер]]'],
     calendar: ['Күнтізбе және күнделік', 'Ай, апта, 3 күн және күн'],
   },
+  es: {
+    map: ['Mapas mentales gratis', '8 estructuras, abre y guarda Xmind'],
+    ritual: ['Planea tu día en 2 minutos', 'Pendientes, carga del día y plan semanal'],
+    today: ['Tareas, hábitos y gastos en una sola app', 'Todo tu día en una pantalla'],
+    tasks: ['Lista de tareas con prioridades', 'Recordatorios, repeticiones y subtareas'],
+    matrix: ['Matriz de Eisenhower', 'Lo urgente y lo importante en cuatro cuadrantes'],
+    habits: ['Seguimiento de hábitos', 'Rachas, contadores y hábitos para dejar'],
+    focus: ['Pomodoro con sonidos', '13 sonidos: lluvia, bosque, olas, cafetería'],
+    finance: ['Control de gastos y presupuestos', 'Cuentas, monedas, suscripciones y deudas'],
+    notes: ['Notas con enlaces', 'Carpetas, plantillas y [[enlaces wiki]]'],
+    calendar: ['Calendario y agenda', 'Mes, semana, 3 días y día'],
+  },
 };

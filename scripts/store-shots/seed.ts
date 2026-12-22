@@ -4,7 +4,7 @@
  * Все люди, суммы и проекты выдуманы. Даты — от «сегодня» страницы (часы подменяет shots.mjs).
  */
 import { saveDoc, loadPlanner, savePlanner } from '../../src/store/db';
-import { ensureTasks, addTask, addList, flushTasks, mutateTasks } from '../../src/tasks/store';
+import { ensureTasks, addTask, addList, updateList, useTasks, flushTasks, mutateTasks } from '../../src/tasks/store';
 import { ensureNotes, createNote, addFolder, saveNoteBody, flushNotes } from '../../src/notes/store';
 import { newBlock } from '../../src/notes/model';
 import { ensureFinance, mutateFinance, flushFinance } from '../../src/finance/store';
@@ -12,7 +12,7 @@ import { uid } from '../../src/utils/tree';
 import type { Habit, MindDoc, Sheet, Topic } from '../../src/types';
 import type { Block, BlockType } from '../../src/notes/model';
 
-type Lang = 'ru' | 'en' | 'kk';
+type Lang = 'ru' | 'en' | 'kk' | 'es';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -43,7 +43,8 @@ interface Txt {
   yearAgo: string;
   unit: string;
   fin: {
-    cur: string; k: number; accounts: [string, string, string, number][];
+    /** k — во сколько раз суммы меньше тенге; whole — без копеек (песо) */
+    cur: string; k: number; whole?: boolean; accounts: [string, string, string, number][];
     notes: Record<string, string>; subs: [string, number][]; debt: string;
   };
   notes: {
@@ -288,7 +289,85 @@ const KK: Txt = {
   },
 };
 
-const TXT: Record<Lang, Txt> = { ru: RU, en: EN, kk: KK };
+const ES: Txt = {
+  map: {
+    title: 'Abrir mi cafetería',
+    root: 'Abrir mi cafetería',
+    branches: [
+      ['Concepto', ['Menú y precios', 'Estilo loft', 'Logotipo'], { prog: 4 }],
+      ['Local', ['Renta: 60 m²', 'Remodelación', 'Muebles'], { prio: 1 }],
+      ['Equipo', ['Dos baristas', 'Gerente', 'Capacitación'], { prog: 2 }],
+      ['Marketing', ['Redes sociales', 'Degustación', 'Tarjeta de lealtad'], { prio: 2 }],
+      ['Finanzas', ['Presupuesto: $320 mil', 'Crédito', 'Retorno: 14 meses'], { prog: 1 }],
+      ['Proveedores', ['Café en grano', 'Leche', 'Pan dulce'], { prio: 3 }],
+    ],
+  },
+  map2: ['Viaje a la montaña', 'Metas para 2027', 'Trabajo de marketing'],
+  lists: [['Trabajo', '#3b82f6', '💼'], ['Personal', '#22c55e', '🏠'], ['Cafetería', '#f97316', '☕']],
+  tags: { cafe: 'cafetería', sport: 'deporte', home: 'casa', shop: 'compras' },
+  tasks: {
+    call: 'Llamar al proveedor de café',
+    deck: 'Presentación para el banco',
+    deckSteps: ['Números del trimestre', 'Plan de apertura', 'Láminas del menú', 'Enviar a Daniel'],
+    lunch: 'Comida con Lucía',
+    rent: 'Pagar la renta',
+    mail: 'Responder correos',
+    gym: 'Entrenar en el gimnasio',
+    groceries: 'Súper de la semana',
+    run: 'Correr por la mañana',
+    designer: 'Reunión con la diseñadora',
+    flowers: 'Flores para el cumpleaños de mamá',
+    interview: 'Entrevista con un barista',
+    insurance: 'Renovar el seguro del auto',
+    dentist: 'Hacer cita con el dentista',
+    photos: 'Ordenar las fotos del año',
+    course: 'Tomar un curso de finanzas',
+    taxes: 'Presentar la declaración de impuestos',
+    plan: 'Planear la semana',
+  },
+  habits: [['Tomar 8 vasos de agua', '💧'], ['Ejercicio matutino', '🤸'], ['Meditar', '🧘'], ['Leer 20 minutos', '📖'], ['10,000 pasos', '👟']],
+  quit: [['Sin azúcar', '🍬'], ['Menos redes sociales', '📵']],
+  week: ['Enviar la presentación al banco', 'Tres entrenamientos', 'Contratar a un barista'],
+  yearAgo: 'Primer día del curso de barista. Mi sueño: una cafetería propia con una mesa grande junto a la ventana.',
+  unit: 'vasos',
+  fin: {
+    cur: 'MXN',
+    k: 1 / 25,
+    whole: true,
+    accounts: [['Tarjeta', '💳', '#3b82f6', 16500], ['Efectivo', '💵', '#22c55e', 1500], ['Ahorros', '🏦', '#8b5cf6', 50000]],
+    notes: { coffee: 'Café para llevar', taxi: 'Taxi', lunch: 'Comida con colegas', market: 'Supermercado', bazaar: 'Verduras del mercado', utilities: 'Luz, agua y gas', mobile: 'Plan de celular', pharmacy: 'Farmacia', cinema: 'Cine', salary: 'Sueldo', side: 'Freelance: logotipo', book: 'Libros', gift: 'Regalo para un amigo', clothes: 'Chamarra' },
+    subs: [['Música', 129], ['Nube', 49], ['Gimnasio', 599]],
+    debt: 'Carlos',
+  },
+  notes: {
+    folders: [['Trabajo', '💼'], ['Personal', '🏠'], ['Ideas', '💡']],
+    idea: {
+      title: 'Ideas para la cafetería',
+      blocks: [
+        ['p', 'Todo para el [[Plan de negocio de la cafetería]]. Los proveedores van en la [[Lista de proveedores]].'],
+        ['h2', 'Menú'],
+        ['bullet', 'Café de olla con canela'],
+        ['bullet', 'Matcha con leche de coco'],
+        ['bullet', 'Conchas con café los fines de semana'],
+        ['h2', 'Ambiente'],
+        ['bullet', 'Una mesa larga para laptops junto a la ventana'],
+        ['bullet', 'Estante de libros: deja uno, llévate otro'],
+        ['h2', 'Por hacer'],
+        ['todo', 'Comparar tres cafeteras', true],
+        ['todo', 'Cata de café con los baristas', true],
+        ['todo', 'Boceto del menú en pizarra', false],
+        ['quote', 'Un buen café es 30% grano, 30% agua y 40% barista.'],
+      ],
+    },
+    plan: { title: 'Plan de negocio de la cafetería', blocks: [['h2', 'Números'], ['bullet', 'Cuenta promedio: $95'], ['bullet', '120 clientes al día en el tercer mes'], ['p', 'Las ideas del menú están en [[Ideas para la cafetería]].']] },
+    suppliers: { title: 'Lista de proveedores', blocks: [['bullet', 'Café: un tostador local'], ['bullet', 'Leche: una granja familiar'], ['bullet', 'Pan dulce: la panadería de al lado']] },
+    books: { title: 'Libros para el invierno', blocks: [['todo', 'Una novela de Juan Rulfo', true], ['todo', 'Un libro sobre hábitos', false], ['todo', 'Algo ligero para el fin de semana', false]] },
+    recipe: { title: 'Pozole de la abuela', blocks: [['bullet', 'Maíz pozolero: 1 kg'], ['bullet', 'Carne de cerdo: 1 kg'], ['p', 'Al final, lechuga, rábano, orégano y limón.']] },
+    trip: { title: 'Viaje al lago', blocks: [['todo', 'Tienda y bolsas de dormir', true], ['todo', 'Reservar la cabaña', false], ['p', 'Salimos el viernes a las 7:00.']] },
+  },
+};
+
+const TXT: Record<Lang, Txt> = { ru: RU, en: EN, kk: KK, es: ES };
 
 // ---------- карты ----------
 function topic(text: string, children: Topic[] = [], extra: Partial<Topic> = {}): Topic {
@@ -331,7 +410,13 @@ async function seedMaps(x: Txt, oneSide: boolean): Promise<string> {
 // ---------- задачи ----------
 async function seedTasks(x: Txt): Promise<string> {
   await ensureTasks();
-  const [work, personal, cafe] = x.lists.map(([n, c, e]) => addList(n, c, e)!.id);
+  // «Личное» и «Работа» есть в приложении сразу: берём их, иначе в боковой панели iPad списки двоятся
+  const [work, personal, cafe] = x.lists.map(([name, color, emoji]) => {
+    const same = useTasks.getState().data?.lists.find((l) => l.name === name);
+    if (!same) return addList(name, color, emoji)!.id;
+    updateList(same.id, { color, emoji });
+    return same.id;
+  });
   const T = x.tasks;
   const g = x.tags;
   const today = day(0);
@@ -452,7 +537,7 @@ async function seedFinance(x: Txt) {
   const f = x.fin;
   await ensureFinance();
   const k = f.k;
-  const amt = (n: number) => (k === 1 ? n : Math.max(1, Math.round(n * k * 100) / 100));
+  const amt = (n: number) => (k === 1 ? n : f.whole ? Math.max(1, Math.round(n * k)) : Math.max(1, Math.round(n * k * 100) / 100));
   mutateFinance((d) => {
     const now = Date.now();
     d.prefs = { ...d.prefs, mainCurrency: f.cur, autoRates: false, rates: {}, updatedAt: now };
