@@ -24,11 +24,20 @@ load
 MONITOR=$!
 trap 'kill $MONITOR 2>/dev/null' EXIT
 
-# iPhone (или iPad: SIM_KIND=iPad) поновее из установленных симуляторов
+# iPhone (или iPad: SIM_KIND=iPad) из установленных симуляторов. Список идёт от старых iOS к новым:
+# по умолчанию — самая новая iOS (иначе не проверить AlarmKit из iOS 26), SIM_OS=oldest — самая старая
 KIND="${SIM_KIND:-iPhone}"
-UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
-[ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -oE '[0-9A-F-]{36}')
-ts "Симулятор: $(xcrun simctl list devices | grep "$UDID" | sed 's/^ *//')"
+OSES=$(xcrun simctl list devices available | sed -n 's/^-- \(iOS .*\) --$/\1/p')
+[ "${SIM_OS:-newest}" = oldest ] || OSES=$(echo "$OSES" | tail -r)
+UDID=""
+while IFS= read -r os; do
+  list=$(xcrun simctl list devices available | awk -v h="-- $os --" '/^-- /{on=($0==h);next} on' | grep -E "^ +$KIND")
+  UDID=$(echo "$list" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
+  [ -z "$UDID" ] && UDID=$(echo "$list" | grep -m1 -oE '[0-9A-F-]{36}')
+  [ -n "$UDID" ] && break
+done <<<"$OSES"
+[ -z "$UDID" ] && { echo "::error::нет симулятора $KIND"; exit 1; }
+ts "Симулятор: $os, $(xcrun simctl list devices | grep "$UDID" | sed 's/^ *//')"
 xcrun simctl boot "$UDID" 2>/dev/null || true
 limit 600 xcrun simctl bootstatus "$UDID" -b >/dev/null || echo "::warning::симулятор не загрузился за 10 минут"
 ts "установка"

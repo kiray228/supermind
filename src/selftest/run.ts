@@ -464,7 +464,15 @@ async function firstRun() {
     await check('будильник: плагин отвечает', async () => {
       const { SmAlarm } = await import('../tasks/alarm');
       const { supported, state } = await SmAlarm.access();
-      return `AlarmKit: ${supported}, разрешение: ${state}`;
+      if (state !== 'granted') return `AlarmKit: ${supported}, разрешение: ${state}`;
+      // разрешение есть — поставить настоящий будильник на завтра, увидеть его в системе и снять
+      const id = 990001;
+      await SmAlarm.sync({ alarms: [{ id, at: Date.now() + 86_400_000, title: MARK, body: '', taskId: '', date: '' }] });
+      const there = (await SmAlarm.list()).alarms.some((a) => a.id === id);
+      await SmAlarm.cancel({ ids: [id] });
+      const left = (await SmAlarm.list()).alarms.some((a) => a.id === id);
+      assert(there && !left, `поставлен: ${there}, остался после снятия: ${left}`);
+      return `AlarmKit: ${supported}, будильник поставлен и снят`;
     });
   }
   if (Capacitor.getPlatform() === 'android') {
