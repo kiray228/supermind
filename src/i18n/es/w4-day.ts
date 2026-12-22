@@ -17,7 +17,7 @@ const d: Record<string, string> = {
   '2 минуты: хвосты, загрузка дня, настрой': '2 minutos: pendientes, carga del día, intención',
   '2 минуты: итоги, перенос на завтра, настроение': '2 minutos: balance, pasar a mañana, ánimo',
   'Скрыть на сегодня': 'Ocultar por hoy',
-  'Утро: план дня': 'Mañana: plan del día',
+  'Утро: план дня': 'Por la mañana: plan del día',
   'Вечер: закрыть день': 'Noche: cerrar el día',
   'Шаг {n} из {total}': 'Paso {n} de {total}',
   'Хвосты с прошлых дней': 'Pendientes de días anteriores',
