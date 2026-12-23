@@ -1,15 +1,18 @@
-import { t } from '../i18n/index';
+import { t, tn } from '../i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { CaretRight, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
+import { CalendarCheck, CaretRight, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
 import { ensureTasks } from '../tasks/store';
 import { useFinance } from '../finance/store';
 import { todayYmd } from '../utils/mapTasks';
 import {
   compareGoals,
   deadlineInfo,
+  goalPace,
   goalProgress,
+  goalProgressInfo,
   PERIODS,
+  reviewDue,
   sortedAreas,
   wheelDue,
   type Goal,
@@ -17,12 +20,13 @@ import {
   type GoalsView,
   type TaskLookup,
 } from '../goals/model';
-import { ensureGoals, openGoal, setGoalsPrefs, useGoals } from '../goals/store';
+import { ensureGoalPlanner, ensureGoals, openGoal, openReview, setGoalsPrefs, snoozeReview, useGoals } from '../goals/store';
 import { GoalCard } from '../goals/ui/GoalCard';
 import { GoalDetail } from '../goals/ui/GoalDetail';
 import { GoalEditor } from '../goals/ui/GoalEditor';
 import { AreasModal } from '../goals/ui/AreasModal';
 import { Celebration } from '../goals/ui/Celebration';
+import { GoalReview } from '../goals/ui/GoalReview';
 import { WheelTab } from '../goals/ui/Wheel';
 import { areaOf, ProgressRing, useTaskLookup } from '../goals/ui/parts';
 import './goals.css';
@@ -46,6 +50,7 @@ type EditorState = { goal?: Goal; preset?: Partial<Goal> } | null;
 export default function Goals() {
   const data = useGoals((s) => s.data);
   const openId = useGoals((s) => s.openGoalId);
+  const reviewOpen = useGoals((s) => !!s.reviewOpen);
   const [tab, setTabState] = useState<Tab>(readTab);
   const [editor, setEditor] = useState<EditorState>(null);
   const [areasOpen, setAreasOpen] = useState(false);
@@ -53,7 +58,12 @@ export default function Goals() {
   useEffect(() => {
     void ensureGoals();
     void ensureTasks();
-    return () => openGoal(null);
+    // привычки: показать в целях, отмечать из цели, считать числа «по привычке»
+    ensureGoalPlanner();
+    return () => {
+      openGoal(null);
+      openReview(false);
+    };
   }, []);
 
   const setTab = (t: Tab) => {
@@ -74,6 +84,11 @@ export default function Goals() {
         <IconTile section="goals" size="sm" className="ph-tile" />
         <h1>{t('Цели')}</h1>
         <div className="grow" />
+        {data?.goals.some((g) => g.status === 'active') && (
+          <button className="icon-btn" onClick={() => openReview(true)} aria-label={t('Обзор недели')} title={t('Обзор недели')}>
+            <CalendarCheck weight="bold" />
+          </button>
+        )}
         <button className="icon-btn" onClick={() => setAreasOpen(true)} aria-label={t('Сферы жизни')} title={t('Сферы жизни')}>
           <SlidersHorizontal weight="bold" />
         </button>
@@ -101,6 +116,7 @@ export default function Goals() {
         </button>
       )}
       {data && opened && <GoalDetail data={data} goal={opened} onClose={() => openGoal(null)} onEdit={() => setEditor({ goal: opened })} />}
+      {data && reviewOpen && <GoalReview data={data} onClose={() => openReview(false)} />}
       {data && editor && <GoalEditor data={data} goal={editor.goal} preset={editor.preset} onClose={() => setEditor(null)} />}
       {data && areasOpen && <AreasModal data={data} onClose={() => setAreasOpen(false)} />}
       <Celebration />
@@ -158,6 +174,20 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
       <ViewTabs view={view} saved={view} onTab={onTab} />
 
       {view === 'active' && <Summary data={data} look={look} today={today} />}
+
+      {/* обзор недели: раз в неделю; крестик — «позже» (на три дня) */}
+      {view === 'active' && reviewDue(data, today) && (
+        <div className="gl-wheel-tip">
+          <button className="gl-wheel-tip-main" onClick={() => openReview(true)}>
+            <CalendarCheck size={18} weight="duotone" className="gl-wheel-tip-ic is-review" />
+            <span className="ellipsis">{t('Обзор недели: как идут цели? Пара минут')}</span>
+            <CaretRight size={13} weight="bold" className="gl-wheel-tip-chev" />
+          </button>
+          <button className="gl-wheel-tip-x" onClick={() => snoozeReview()} aria-label={t('Напомнить позже')} title={t('Напомнить позже')}>
+            <X size={15} weight="bold" />
+          </button>
+        </div>
+      )}
 
       {/* напоминание о колесе — одна строка; крестик скрывает до следующего месяца */}
       {view === 'active' && wheelDue(data, today) && (
@@ -276,6 +306,8 @@ function Summary({ data, look, today }: { data: GoalsData; look: TaskLookup; tod
   if (!active.length) return null;
   const avg = Math.round(active.reduce((s, g) => s + goalProgress(g, look), 0) / active.length);
   const overdue = active.filter((g) => deadlineInfo(g, today).state === 'overdue').length;
+  // отстают от линии темпа (просроченные считаются выше)
+  const behind = active.filter((g) => goalPace(g, goalProgressInfo(g, look), today).state === 'behind').length;
   const year = today.slice(0, 4);
   const doneYear = data.goals.filter((g) => g.status === 'done' && g.completedAt && new Date(g.completedAt).getFullYear() === Number(year)).length;
   const mood = avg >= 70 ? t('Отличный темп — финиш близко') : avg >= 35 ? t('Хороший темп — продолжайте') : t('Начало пути — маленькие шаги каждый день');
@@ -294,6 +326,11 @@ function Summary({ data, look, today }: { data: GoalsData; look: TaskLookup; tod
           {overdue > 0 && (
             <span className="gl-sum-chip is-danger">
               <b>{overdue}</b> {t('просрочено')}
+            </span>
+          )}
+          {behind > 0 && (
+            <span className="gl-sum-chip is-warn">
+              <b>{behind}</b> {tn(behind, 'отстаёт', 'отстают', 'отстают')}
             </span>
           )}
           <span className="gl-sum-chip">

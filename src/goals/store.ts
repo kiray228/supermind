@@ -4,22 +4,30 @@ import { blobSync } from '../store/blobSync';
 import { toast } from '../store/appStore';
 import { t } from '../i18n/index';
 import { uid } from '../utils/tree';
-import { todayYmd } from '../utils/mapTasks';
+import { addDaysYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { addTask, ensureTasks, getTask, openTask, toggleDone, useTasks } from '../tasks/store';
 import { addTransaction, deleteTransaction, ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
 import { savingsInfo, setSavingsSource } from './savings';
+import { habitTargetValue, setHabitSource } from './habitLink';
+import type { PlannerData } from '../types';
 import { rateGoalDone } from '../native/rateApp';
 import {
   AREA_COLORS,
   fmtNum,
   goalProgressRaw,
   makeTaskLookup,
+  crossedMilestone,
+  milestoneText,
+  moodEmoji,
+  moodLabel,
+  REVIEW_ID,
   goalsDueBetween as goalsDueBetweenModel,
   normalizeGoal,
   normalizeGoalsData,
   sortedAreas,
   taskClosed,
+  type CheckinMood,
   type Goal,
   type GoalHistoryEntry,
   type GoalsData,
@@ -41,12 +49,71 @@ const HISTORY_MAX = 300;
 // копилки считают прогресс по остатку счёта в Финансах
 setSavingsSource(() => useFinance.getState().data);
 
+// ---------- Привычки для целей ----------
+
+/** Привычки и отметки (ежедневник) — только для чтения: цели показывают привычки и считают по ним числа */
+export const useGoalPlanner = create<{ data: PlannerData | null }>(() => ({ data: null }));
+setHabitSource(() => useGoalPlanner.getState().data);
+
+let plannerOn = false;
+
+/** Подгрузить привычки и следить за их изменениями (отметки в «Привычках», виджете, с другого устройства) */
+export function ensureGoalPlanner() {
+  if (plannerOn || typeof window === 'undefined') return;
+  plannerOn = true;
+  // при изменении отметок (не при первой загрузке) — вехи и «прогресс 100%» для чисел «по привычке»
+  const load = (changed: boolean) =>
+    void get<PlannerData>('planner')
+      .then((p) => {
+        useGoalPlanner.setState({ data: { days: p?.days ?? {}, habits: p?.habits ?? [] } });
+        syncHabitTargets(changed);
+      })
+      .catch(() => undefined);
+  load(false);
+  window.addEventListener('sm-planner-changed', () => load(true));
+}
+
+const usesHabits = (g: Goal) => !!g.target?.habitId || !!g.habitIds?.length;
+
+/**
+ * Числовые цели «по привычке»: записать посчитанное значение в target.current, если оно изменилось.
+ * Так его видят виджет, ассистент, напоминания и старые версии приложения (они о привычке не знают).
+ */
+export function syncHabitTargets(celebrate = false) {
+  const d = useGoals.getState().data;
+  if (!d || !useGoalPlanner.getState().data) return;
+  const fix: [string, number][] = [];
+  for (const g of d.goals) {
+    if (!g.target?.habitId || g.status === 'archived') continue;
+    const v = habitTargetValue(g);
+    if (v !== null && v !== g.target.current) fix.push([g.id, v]);
+  }
+  if (!fix.length) return;
+  const look = lookup();
+  const before = celebrate ? fix.map(([id]) => [id, goalProgressRaw(getGoal(id)!, look)] as const) : [];
+  mutateGoals((x) => {
+    const now = Date.now();
+    for (const [id, v] of fix) {
+      const g = x.goals.find((y) => y.id === id);
+      if (!g?.target) continue;
+      g.target.current = v;
+      g.updatedAt = now;
+    }
+  });
+  for (const [id, b] of before) {
+    offerComplete(id, b);
+    milestone(id, b);
+  }
+}
+
 interface GoalsState {
   data: GoalsData | null;
   /** открытая карточка цели */
   openGoalId: string | null;
-  /** праздничная анимация после выполнения цели */
-  celebrate: { emoji: string; title: string; at: number } | null;
+  /** праздничная анимация: цель выполнена (или половина пути — half); reward — «чем себя награжу» */
+  celebrate: { emoji: string; title: string; at: number; half?: boolean; reward?: string } | null;
+  /** открыт обзор недели */
+  reviewOpen?: boolean;
 }
 
 export const useGoals = create<GoalsState>(() => ({ data: null, openGoalId: null, celebrate: null }));
@@ -64,6 +131,9 @@ export function ensureGoals(): Promise<GoalsData> {
       const d = normalizeGoalsData(await get<GoalsData>(KEY));
       useGoals.setState({ data: d });
       store.loaded();
+      // цели с привычками — подгружаем привычки: числа «по привычке» досчитаются
+      if (d.goals.some(usesHabits)) ensureGoalPlanner();
+      syncHabitTargets();
       // есть копилки — подгружаем финансы, иначе прогресс будет 0%
       if (d.goals.some((g) => g.mode === 'savings')) void ensureFinance().catch(() => undefined);
       return d;
@@ -84,6 +154,7 @@ export async function reloadGoals(): Promise<void> {
   }
   await store.reload();
   loading = Promise.resolve(useGoals.getState().data!);
+  syncHabitTargets();
 }
 
 // ---------- Сохранение ----------
@@ -140,7 +211,13 @@ const lookup = () => makeTaskLookup(useTasks.getState().data?.tasks);
 // ---------- Окна ----------
 
 export function openGoal(id: string | null) {
+  // напоминание об обзоре недели приходит с особым id
+  if (id === REVIEW_ID) return openReview(true);
   useGoals.setState({ openGoalId: id });
+}
+
+export function openReview(open: boolean) {
+  useGoals.setState(open ? { reviewOpen: true, openGoalId: null } : { reviewOpen: false });
 }
 
 export function clearCelebration() {
@@ -260,7 +337,7 @@ export function setGoalStatus(id: string, status: GoalStatus) {
     log(x, STATUS_LOG[status], { kind: 'status' });
   });
   if (status === 'done') {
-    useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now() } });
+    useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), ...(g.reward ? { reward: g.reward } : {}) } });
     toast(t('Цель достигнута! Поздравляем 🎉'), { label: t('Отменить'), run: () => setGoalStatus(id, prev) });
     rateGoalDone(() => getGoal(id)?.status === 'done');
   } else if (status === 'paused') toast(t('Цель отложена'));
@@ -275,11 +352,31 @@ function offerComplete(id: string, before: number) {
   if (after >= 100 && before < 100) toast(t('Прогресс 100%! Завершить цель?'), { label: t('Завершить'), run: () => setGoalStatus(id, 'done') });
 }
 
+/** Вехи, отмеченные в этом сеансе: снял и снова поставил шаг — второй раз не поздравляем */
+const celebrated = new Set<string>();
+
+/** Прогресс перешёл 25 / 50 / 75%: половину пути празднуем конфетти, остальное — коротким сообщением */
+function milestone(id: string, before: number) {
+  const g = getGoal(id);
+  if (!g || g.status !== 'active') return;
+  const m = crossedMilestone(before, goalProgressRaw(g, lookup()));
+  if (!m || celebrated.has(`${id}:${m}`)) return;
+  celebrated.add(`${id}:${m}`);
+  if (m === 50) useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), half: true } });
+  else toast(milestoneText(m, g.title));
+}
+
 function withOffer(id: string, fn: () => void) {
   const g = getGoal(id);
   const before = g ? goalProgressRaw(g, lookup()) : 0;
   fn();
   offerComplete(id, before);
+  milestone(id, before);
+}
+
+/** Отметить задачу цели из карточки цели (с вехами и «прогресс 100%») */
+export function toggleGoalTask(goalId: string, taskId: string) {
+  withOffer(goalId, () => toggleDone(taskId));
 }
 
 /** Ручной процент. Подряд идущие изменения ползунка — одна запись в истории */
@@ -292,7 +389,8 @@ export function setManualProgress(id: string, pct: number) {
       if (last?.kind === 'manual' && Date.now() - last.at < 60_000) {
         last.text = text;
         last.at = Date.now();
-      } else log(g, text, { kind: 'manual' });
+        last.pct = g.manual;
+      } else log(g, text, { kind: 'manual', pct: g.manual });
     }),
   );
 }
@@ -414,7 +512,10 @@ export function toggleStageDone(goalId: string, stageId: string) {
       const st = findStage(g, stageId);
       if (!st) return;
       st.done = !st.done;
-      if (st.done) log(g, t('Этап выполнен: {title}', { title: st.title }), { kind: 'step' });
+      if (st.done) {
+        st.doneAt = Date.now();
+        log(g, t('Этап выполнен: {title}', { title: st.title }), { kind: 'step' });
+      } else delete st.doneAt;
     }),
   );
 }
@@ -508,6 +609,41 @@ export function unlinkTask(goalId: string, taskId: string) {
   });
 }
 
+// ---------- Привычки ----------
+
+/** Привязать привычку к цели */
+export function linkHabit(goalId: string, habitId: string) {
+  ensureGoalPlanner();
+  editGoal(goalId, (g) => {
+    const list = g.habitIds ?? [];
+    if (!list.includes(habitId)) g.habitIds = [...list, habitId];
+  });
+}
+
+/** Отвязать привычку (сама привычка остаётся) */
+export function unlinkHabit(goalId: string, habitId: string) {
+  editGoal(goalId, (g) => {
+    const list = (g.habitIds ?? []).filter((x) => x !== habitId);
+    if (list.length) g.habitIds = list;
+    else delete g.habitIds;
+  });
+}
+
+/** Числовая цель считается по привычке (habitId) или снова вручную (undefined) */
+export function setTargetHabit(goalId: string, habitId: string | undefined) {
+  ensureGoalPlanner();
+  editGoal(goalId, (g) => {
+    if (!g.target) return;
+    if (habitId) {
+      g.target.habitId = habitId;
+      // привычка заодно видна в списке привычек цели
+      if (!(g.habitIds ?? []).includes(habitId)) g.habitIds = [...(g.habitIds ?? []), habitId];
+      const v = habitTargetValue(g);
+      if (v !== null) g.target.current = v;
+    } else delete g.target.habitId;
+  });
+}
+
 // ---------- Колесо баланса ----------
 
 /** Сохранить оценку сфер. Повторная оценка в тот же день заменяет предыдущую */
@@ -535,6 +671,38 @@ export function deleteWheel(id: string) {
     d.wheel = d.wheel.filter((w) => w.id !== id);
     markGone(d, id);
   });
+}
+
+// ---------- Обзор недели ----------
+
+/**
+ * Отметка обзора «как идёт цель» (и заметка) — в историю цели. Повторная отметка в тот же день
+ * заменяет прежнюю. Текст записи понятен и старым версиям, которые не знают поля mood.
+ */
+export function checkinGoal(id: string, mood: CheckinMood | undefined, note = '') {
+  const n = note.trim();
+  if (!mood && !n) return;
+  const text = [mood ? `${moodEmoji(mood)} ${moodLabel(mood)}` : '', n].filter(Boolean).join(' — ');
+  editGoal(id, (g) => {
+    const today = todayYmd();
+    const same = g.history.find((h) => h.kind === 'checkin' && toYmd(new Date(h.at)) === today);
+    if (same) {
+      same.text = text;
+      same.at = Date.now();
+      if (mood) same.mood = mood;
+      else delete same.mood;
+    } else log(g, text, { kind: 'checkin', ...(mood ? { mood } : {}) });
+  });
+}
+
+/** Обзор пройден: следующий — через неделю */
+export function finishReview() {
+  setGoalsPrefs({ reviewAt: todayYmd() });
+}
+
+/** «Позже»: не предлагать обзор несколько дней */
+export function snoozeReview(days = 3) {
+  setGoalsPrefs({ reviewSnooze: addDaysYmd(todayYmd(), days - 1) });
 }
 
 // ---------- Настройки ----------
