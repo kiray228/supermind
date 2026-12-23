@@ -69,6 +69,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const M = (p) => `await import('/src/${p}')`;
 
 /** Сцены: код в странице (готовит экран) и пауза до снимка */
+// Сцены берут модули приложения через import('/src/…'): правка исходников на работающем dev-сервере подменяет их копией,
+// и заметка или фокус не откроются. Снимать — на только что запущенном сервере, а править — в другой копии репозитория.
 const SCENES = {
   map: {
     run: `const { openDoc } = ${M('actions.ts')}; const demo = JSON.parse(localStorage.getItem('sm-demo')); await openDoc(demo.mapId);
@@ -84,7 +86,7 @@ const SCENES = {
   // с 1.62 блок денег вырос, и вместе с ней «Сейчас» не помещается. На низком экране «Сейчас» — сразу под шапкой
   today: {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('today'); await new Promise(r => setTimeout(r, 1500));
-      if (innerWidth < 700) document.querySelector('.jr-otd-x')?.click();
+      if (innerWidth < 700) for (let i = 0; i < 12; i++) { const x = document.querySelector('.jr-otd-x'); if (x) { x.click(); break; } await new Promise(r => setTimeout(r, 250)); }
       if (innerWidth < 700) for (let i = 0; i < 6; i++) {
         for (const el of document.querySelectorAll('*')) { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; }
         await new Promise(r => setTimeout(r, 400));
@@ -116,6 +118,7 @@ const SCENES = {
   // 1.60: группа «Бросаю» в кадре — список прокручен так, что она над нижней панелью
   habits: {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('habits'); await new Promise(r => setTimeout(r, 1500));
+      for (let i = 0; i < 20 && !document.querySelector('.hq-group'); i++) await new Promise(r => setTimeout(r, 300));
       const g = document.querySelector('.hq-group');
       if (g) {
         let sc = g.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
