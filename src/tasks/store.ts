@@ -7,6 +7,7 @@ import { addDaysYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../u
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
 import { rateTaskDone } from '../native/rateApp';
+import { playDoneSound, warmDoneSound } from './doneSound';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
 import type { QuickPreset } from './quickResolve';
 import {
@@ -20,13 +21,17 @@ import {
   DEFAULT_PREFS,
   dayLabelInline,
   emptyTasksData,
+  healKind,
   INBOX,
+  isEvent,
+  kidCounts,
   LIST_COLORS,
   shortDate,
   type Countdown,
   type FocusSession,
   type TaskFilter,
   type TaskItem,
+  type TaskKind,
   type TaskList,
   type TaskPrefs,
   type TasksData,
@@ -79,14 +84,14 @@ function normalize(raw: Partial<TasksData> | undefined): TasksData {
     ...base,
     ...raw,
     lists: raw.lists?.length ? raw.lists : base.lists,
-    tasks: (raw.tasks ?? []).map((t) => healWhen({
+    tasks: (raw.tasks ?? []).map((t) => healKind(healWhen({
       ...t,
       tags: t.tags ?? [],
       reminders: t.reminders ?? [],
       checklist: t.checklist ?? [],
       priority: t.priority ?? 0,
       ...(t.repeat && t.date ? { repeat: pinRule(t.repeat, t.date) } : {}),
-    })),
+    }))),
     filters: raw.filters ?? [],
     tagColors: raw.tagColors ?? {},
     log: raw.log ?? [],
@@ -107,6 +112,7 @@ export function ensureTasks(): Promise<TasksData> {
       await absorbPlanner(d);
       useTasks.setState({ data: d });
       store.loaded();
+      warmDoneSound();
       return d;
     })().catch((e) => {
       // следующая попытка загрузки начнётся заново
@@ -241,6 +247,8 @@ function makeTask(d: TasksData, p: Partial<TaskItem>): TaskItem {
 export function addTask(p: Partial<TaskItem>): TaskItem | null {
   const d = useTasks.getState().data;
   if (!d) return null;
+  // событие без даты — на сегодня (без даты его некуда поставить); выполненным оно не бывает
+  if (p.kind === 'event') p = { ...p, date: p.date ?? todayYmd(), done: false };
   const t = makeTask(d, normalizeWhen(p));
   t.listId = p.listId && d.lists.some((l) => l.id === p.listId) ? p.listId : INBOX;
   if (t.repeat && t.date) {
@@ -265,8 +273,21 @@ export function updateTask(id: ID, patch: Partial<TaskItem>) {
       next.repeat = pinRule(next.repeat, next.date);
     }
     for (const k of Object.keys(next) as (keyof TaskItem)[]) if (next[k] === undefined) delete next[k];
+    // событие без даты снова задача (healKind)
+    if (next.kind === 'event' && !next.date) delete next.kind;
   });
   syncToMap(id, patch);
+}
+
+/**
+ * Задача ↔ событие (выбор в карточке). Событие без даты встаёт на сегодня; выполненная задача, ставшая событием,
+ * снова открыта (у события нет отметки), её запись в журнале выполнений остаётся
+ */
+export function setTaskKind(id: ID, kind: TaskKind | undefined) {
+  const x = getTask(id);
+  if (!x || (x.kind ?? undefined) === kind) return;
+  if (kind === 'event') updateTask(id, { kind, ...(x.date ? {} : { date: todayYmd() }), done: false, completedAt: undefined, wontDo: undefined });
+  else updateTask(id, { kind: undefined });
 }
 
 /** Задача, положенная в карту («В карту»): название, срок и важность — и в её теме */
@@ -308,10 +329,14 @@ export function restoreSnapshot(id: ID, snap: Snapshot) {
   });
 }
 
-/** Отметить выполненной / снять отметку. Для повторяющихся — перенос на следующий повтор (с кнопкой «Отменить») */
-export function toggleDone(id: ID) {
+/**
+ * Отметить выполненной / снять отметку. Для повторяющихся — перенос на следующий повтор (с кнопкой «Отменить»).
+ * Выполнение звучит (doneSound.ts); quiet — без звука: массовая отметка или звук уже сыграл при касании (doneMotion)
+ */
+export function toggleDone(id: ID, quiet = false) {
   const t = getTask(id);
-  if (!t) return;
+  // у события нет отметки выполнения
+  if (!t || isEvent(t)) return;
   if (t.done || t.wontDo) {
     const wasDone = t.done;
     mutateTask(id, (x, d) => {
@@ -326,6 +351,7 @@ export function toggleDone(id: ID) {
     return;
   }
   completeNow(t, Date.now());
+  if (!quiet) playDoneSound();
 }
 
 /** Выполнить задачу; at — когда её отметили (в виджете — раньше, чем открыли приложение) */
@@ -369,7 +395,7 @@ const logged = (id: ID, at: number) => !!useTasks.getState().data?.log.some((l) 
  */
 export function completeOccurrence(id: ID, date?: string, at = Date.now()): boolean {
   const t = getTask(id);
-  if (!t || t.done || t.wontDo || t.deleted) return false;
+  if (!t || t.done || t.wontDo || t.deleted || isEvent(t)) return false;
   if (t.repeat && date && t.date && date < t.date) return false;
   if (t.repeat?.skip?.includes(date ?? '')) return false;
   // будущий повтор, а прошлый ещё не выполнен: отметить именно его, прошлый остаётся
@@ -433,6 +459,7 @@ export function moveOccurrence(id: ID, from: string, to: string): TaskItem | nul
   const snap = snapshotOf(t, false);
   const copy = addTask({
     title: t.title,
+    ...(t.kind ? { kind: t.kind } : {}),
     notes: t.notes,
     listId: t.listId,
     priority: t.priority,
@@ -526,7 +553,7 @@ function commitMove(tasks: TaskItem[], undo: MoveUndo, message: (n: number) => s
 /** «Не буду делать»: у повторяющейся задачи пропускается только этот повтор */
 export function setWontDo(id: ID) {
   const t = getTask(id);
-  if (!t) return;
+  if (!t || isEvent(t)) return;
   const snap = snapshotOf(t, false);
   const adv = t.repeat ? advanceRepeatSteps(t, todayYmd()) : null;
   const next = adv?.next ?? null;
@@ -672,6 +699,19 @@ export function promoteChecklistItem(taskId: ID, itemId: ID): TaskItem | null {
 
 /** Задачи, сделанные из пунктов этой задачи (без удалённых) */
 export const childTasks = (d: TasksData, id: ID) => d.tasks.filter((t) => t.parentId === id && !t.deleted);
+
+/** Счёт отдельных задач по родителю: один проход на состояние задач (строкам списков не искать каждой) */
+const kidsCache = new WeakMap<TaskItem[], Map<ID, { done: number; total: number }>>();
+export function kidsProgress(tasks: TaskItem[], id: ID): { done: number; total: number } | undefined {
+  let m = kidsCache.get(tasks);
+  if (!m) {
+    const by = new Map<ID, TaskItem[]>();
+    for (const t of tasks) if (t.parentId) by.set(t.parentId, [...(by.get(t.parentId) ?? []), t]);
+    m = new Map([...by].map(([p, kids]) => [p, kidCounts(kids)] as const).filter(([, c]) => c.total > 0));
+    kidsCache.set(tasks, m);
+  }
+  return m.get(id);
+}
 
 export function duplicateTask(id: ID): TaskItem | null {
   const t = getTask(id);

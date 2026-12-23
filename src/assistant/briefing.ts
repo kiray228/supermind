@@ -6,7 +6,7 @@ import { streamText } from '../ai/claude';
 import { get } from '../store/kv';
 import { useCloud } from '../store/cloud';
 import { ensureTasks, useTasks } from '../tasks/store';
-import { isActive, longDate, type TaskItem, type TasksData } from '../tasks/model';
+import { isActive, isEvent, isLive, longDate, occurrences, type TaskItem, type TasksData } from '../tasks/model';
 import { ensureGoals, useGoals } from '../goals/store';
 import { goalsDueBetween, makeTaskLookup, type GoalDue, type GoalsData } from '../goals/model';
 import { ensureFinance, upcomingPayments, useFinance } from '../finance/store';
@@ -44,8 +44,10 @@ export interface BriefingData {
   todayTasks: TaskItem[];
   /** главное: первые 5 задач на сегодня */
   top: TaskItem[];
-  /** задачи на сегодня со временем — по времени */
+  /** задачи и события на сегодня со временем — по времени */
   scheduled: TaskItem[];
+  /** события на сегодня (без отметки выполнения) — по времени, без времени — первыми */
+  events: TaskItem[];
   doneToday: number;
   habits: BriefHabit[];
   goals: GoalDue[];
@@ -131,7 +133,9 @@ export function computeBriefing({ tasks, goals, finance, planner, name, now = ne
   const list = (tasks?.tasks ?? []).filter(isActive);
   const overdue = list.filter((t) => !!t.date && t.date < today).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || byPriorityThenTime(a, b));
   const todayTasks = list.filter((t) => t.date === today).sort(byPriorityThenTime);
-  const scheduled = todayTasks.filter((t) => !!t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  // события (№13): повторяющееся стоит на дате начала серии — сегодняшний повтор ищем по правилу
+  const events = (tasks?.tasks ?? []).filter((t) => isEvent(t) && isLive(t) && occurrences(t, today, today, 1).length > 0).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  const scheduled = [...todayTasks, ...events].filter((t) => !!t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 
   const dayStart = fromYmd(today).getTime();
   const yStart = fromYmd(yesterday).getTime();
@@ -155,6 +159,7 @@ export function computeBriefing({ tasks, goals, finance, planner, name, now = ne
     todayTasks,
     top: todayTasks.slice(0, 5),
     scheduled,
+    events,
     doneToday,
     habits: habitsForDay(planner, today),
     goals: goals ? goalsDueBetween(goals, today, addDaysYmd(today, 7), makeTaskLookup(tasks?.tasks)) : [],
@@ -210,8 +215,15 @@ export function formatBriefing(b: BriefingData): { title: string; body: string }
   parts.push(first);
   const main = b.top[0];
   if (main) parts.push(main.time ? t('Главное: {title} в {time}', { title: cut(main.title, 40), time: main.time }) : t('Главное: {title}', { title: cut(main.title, 40) }));
-  const firstTimed = b.scheduled[0];
+  // «первая задача» — именно задача; события — отдельной строкой
+  const firstTimed = b.scheduled.find((x) => !isEvent(x));
   if (firstTimed && firstTimed !== main) parts.push(t('Первая задача в {time}', { time: firstTimed.time ?? '' }));
+  const ev = b.events[0];
+  if (ev) {
+    const more = b.events.length - 1;
+    const what = ev.time ? t('{title} в {time}', { title: cut(ev.title, 34), time: ev.time }) : cut(ev.title, 40);
+    parts.push(more ? t('События: {what} и ещё {n}', { what, n: more }) : t('Событие: {what}', { what }));
+  }
   const habitsLeft = b.habits.filter((h) => !h.done).length;
   if (habitsLeft) parts.push(t('Привычки: {n}', { n: habitsLeft }));
   const g = b.goals[0];

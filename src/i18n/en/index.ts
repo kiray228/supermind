@@ -29,6 +29,7 @@ import w4Money from './w4-money.ts';
 import w4Focus from './w4-focus.ts';
 import w4Journal from './w4-journal.ts';
 import w4Habits from './w4-habits.ts';
+import w5Tasks from './w5-tasks.ts';
 
-const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits };
+const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits, ...w5Tasks };
 export default en;
