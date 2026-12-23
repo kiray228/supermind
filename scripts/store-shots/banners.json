@@ -1,0 +1,22 @@
+{
+  "ru": {"line": "Карты, задачи и заметки — в одном приложении", "chips": ["Карты", "Задачи", "Календарь", "Привычки"], "foot": "Бесплатно · без рекламы"},
+  "en": {"line": "Maps, tasks and notes in one app", "chips": ["Maps", "Tasks", "Calendar", "Habits"], "foot": "Free · no ads"},
+  "kk": {"line": "Карталар, тапсырмалар мен жазбалар бір қолданбада", "chips": ["Карталар", "Тапсырмалар", "Күнтізбе", "Әдеттер"], "foot": "Тегін · жарнамасыз"},
+  "es": {"line": "Mapas, tareas y notas en una sola app", "chips": ["Mapas", "Tareas", "Calendario", "Hábitos"], "foot": "Gratis · sin anuncios"},
+  "zh": {"line": "导图、任务和笔记，一个应用", "chips": ["导图", "任务", "日历", "习惯"], "foot": "免费 · 无广告"},
+  "ja": {"line": "マップ・タスク・メモを1つに", "chips": ["マップ", "タスク", "カレンダー", "習慣"], "foot": "無料 · 広告なし"},
+  "ko": {"line": "맵, 할 일, 노트를 앱 하나로", "chips": ["맵", "할 일", "캘린더", "습관"], "foot": "무료 · 광고 없음"},
+  "de": {"line": "Mindmaps, Aufgaben und Notizen in einer App", "chips": ["Mindmaps", "Aufgaben", "Kalender", "Gewohnheiten"], "foot": "Kostenlos · ohne Werbung"},
+  "fr": {"line": "Cartes, tâches et notes : une seule app", "chips": ["Cartes", "Tâches", "Calendrier", "Habitudes"], "foot": "Gratuit · sans publicité"},
+  "pt": {"line": "Mapas, tarefas e notas em um só app", "chips": ["Mapas", "Tarefas", "Calendário", "Hábitos"], "foot": "Grátis · sem anúncios"},
+  "it": {"line": "Mappe, attività e note in un’app", "chips": ["Mappe", "Attività", "Calendario", "Abitudini"], "foot": "Gratis · senza pubblicità"},
+  "tr": {"line": "Harita, görev ve not tek uygulamada", "chips": ["Haritalar", "Görevler", "Takvim", "Alışkanlık"], "foot": "Ücretsiz · reklamsız"},
+  "ar": {"line": "خرائط ومهام وملاحظات في تطبيق واحد", "chips": ["الخرائط", "المهام", "التقويم", "العادات"], "foot": "مجاني · بلا إعلانات"},
+  "hi": {"line": "मैप, टास्क और नोट — एक ही ऐप में", "chips": ["मैप", "टास्क", "कैलेंडर", "आदतें"], "foot": "मुफ़्त · बिना विज्ञापन"},
+  "id": {"line": "Peta, tugas, dan catatan dalam satu aplikasi", "chips": ["Peta", "Tugas", "Kalender", "Kebiasaan"], "foot": "Gratis · tanpa iklan"},
+  "vi": {"line": "Sơ đồ, việc và ghi chú trong một app", "chips": ["Sơ đồ", "Công việc", "Lịch", "Thói quen"], "foot": "Miễn phí · không quảng cáo"},
+  "th": {"line": "แผนผัง งาน และโน้ต ในแอปเดียว", "chips": ["แผนผัง", "งาน", "ปฏิทิน", "นิสัย"], "foot": "ฟรี · ไม่มีโฆษณา"},
+  "pl": {"line": "Mapy, zadania i notatki w jednej aplikacji", "chips": ["Mapy", "Zadania", "Kalendarz", "Nawyki"], "foot": "Za darmo · bez reklam"},
+  "uk": {"line": "Карти, завдання й нотатки — разом", "chips": ["Карти", "Завдання", "Календар", "Звички"], "foot": "Безкоштовно · без реклами"},
+  "nl": {"line": "Mindmaps, taken en notities in één app", "chips": ["Mindmaps", "Taken", "Agenda", "Gewoontes"], "foot": "Gratis · zonder reclame"}
+}

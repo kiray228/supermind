@@ -1,5 +1,6 @@
 import { isEn, isEs, isKk, more, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
+import { countWords } from '../utils/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -923,7 +924,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     focusAt(ref.current, r.caret);
   };
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const words = countWords(text);
   return (
     <div className="pl-journal">
       <textarea

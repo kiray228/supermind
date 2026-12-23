@@ -6,6 +6,7 @@
  */
 import { isEs, isKk, more, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
+import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
 import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, Plant, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
@@ -1209,7 +1210,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     focusAt(ref.current, r.caret);
   };
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const words = countWords(text);
   return (
     <div className="hp-journal">
       <textarea ref={ref} className="hp-journal-text" placeholder={t('Мысли, победы дня, за что благодарны…')} value={text} onChange={(e) => change(e.target.value)} />

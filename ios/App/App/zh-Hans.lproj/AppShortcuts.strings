@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add a task in ${applicationName}" = "用${applicationName}添加任务";
+"Add a task to ${applicationName}" = "添加任务到${applicationName}";
+"New task in ${applicationName}" = "在${applicationName}里新建任务";
+"Create a task in ${applicationName}" = "用${applicationName}创建任务";
+"What's on my agenda in ${applicationName}" = "${applicationName}里有什么安排";
+"What's my agenda in ${applicationName}" = "查看${applicationName}里的日程";
+"What do I have today in ${applicationName}" = "我今天在${applicationName}里有什么事";
+"What are my tasks in ${applicationName}" = "${applicationName}里有哪些任务";
+"Start focus in ${applicationName}" = "用${applicationName}开始专注";
+"Start a focus session in ${applicationName}" = "在${applicationName}开始专注时段";
+"Start a pomodoro in ${applicationName}" = "用${applicationName}开始番茄钟";
+"Open Today in ${applicationName}" = "打开${applicationName}的今天";
+"Show my day in ${applicationName}" = "在${applicationName}里看看我的一天";
+"Add a note in ${applicationName}" = "在${applicationName}添加笔记";
+"New note in ${applicationName}" = "在${applicationName}新建笔记";
+"Take a note in ${applicationName}" = "用${applicationName}记笔记";

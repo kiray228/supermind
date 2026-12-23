@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "マイクは、メモの音声入力と音声コマンドに使用します。";
+"NSSpeechRecognitionUsageDescription" = "音声認識は、話した内容をメモやタスクにするために使用します。";
+"NSCameraUsageDescription" = "カメラは、紙のページやホワイトボード、レシートを撮影して文字をメモにしたり、メモに写真を追加したりするために使用します。";
+"NSPhotoLibraryAddUsageDescription" = "マップやメモの画像を「写真」に保存するために使用します。";
+"NSHealthShareUsageDescription" = "SuperMindは歩数と睡眠を「健康とフィットネス」に表示し、歩数と睡眠の習慣を自動でチェックします。データは端末内にとどまります。";
+"NSHealthUpdateUsageDescription" = "SuperMindがヘルスケアに書き込むことはありません。歩数と睡眠を読み取り、表示と習慣のチェックに使うだけです。";
+"Новая задача" = "新しいタスク";
+"Голосом" = "音声入力";
+"Фокус" = "集中";
+"Новая карта" = "新しいマインドマップ";
+"NSFaceIDUsageDescription" = "Face IDで、パスコードの代わりにSuperMindのロックを解除します。";
+"NSCalendarsFullAccessUsageDescription" = "SuperMindは日付のあるタスクをカレンダーに追加し、カレンダーの予定をタスクと並べて表示します。予定はこの端末内でのみ処理されます。";
+"NSCalendarsUsageDescription" = "SuperMindは日付のあるタスクをカレンダーに追加し、カレンダーの予定をタスクと並べて表示します。予定はこの端末内でのみ処理されます。";

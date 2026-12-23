@@ -22,7 +22,7 @@ fail() { echo "::error::$1"; exit 1; }
 echo "--- Проверки логики виджетов"
 CHECKS=ok
 if xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library -module-name WidgetChecks \
-  "$SRC/SuperMindWidget/WidgetCore.swift" "$HERE/Checks.swift" -o "$WORK/checks"; then
+  "$SRC/SuperMindWidget/WidgetCore.swift" "$SRC/Shared/LangMore.swift" "$SRC/Shared/LangMoreTable.swift" "$HERE/Checks.swift" -o "$WORK/checks"; then
   "$WORK/checks" || CHECKS=failed
 else
   CHECKS=failed

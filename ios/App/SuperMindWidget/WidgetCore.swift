@@ -71,6 +71,7 @@ enum SmDates {
     /// «27 ноя», «Nov 27», «27 қар.», «27 nov»; другой год — «27.11.25»
     static func short(_ day: String, lang: String, today: String) -> String {
         guard let p = parts(day) else { return day }
+        if LangMore.has(lang) { return local(day, lang, day.prefix(4) != today.prefix(4) ? "ddMMyy" : "dMMM") }
         if day.prefix(4) != today.prefix(4) { return String(format: "%02d.%02d.%02d", p.d, p.m, p.y % 100) }
         let m = pick(lang, shortRu, shortEn, shortKk, shortEs)[p.m - 1]
         return lang == "en" ? "\(m) \(p.d)" : "\(p.d) \(m)"
@@ -79,6 +80,7 @@ enum SmDates {
     /// «30 ноября», «November 30», «30 қараша», «30 de noviembre»
     static func long(_ day: String, lang: String) -> String {
         guard let p = parts(day) else { return day }
+        if LangMore.has(lang) { return local(day, lang, "dMMMM") }
         let m = month(day, lang: lang)
         if lang == "es" { return "\(p.d) de \(m)" }
         return lang == "en" ? "\(m) \(p.d)" : "\(p.d) \(m)"
@@ -86,16 +88,29 @@ enum SmDates {
 
     static func month(_ day: String, lang: String) -> String {
         guard let p = parts(day) else { return "" }
+        if LangMore.has(lang) { return local(day, lang, "LLLL") }
         return pick(lang, longRu, longEn, longKk, longEs)[p.m - 1]
     }
 
     /// Число месяца: «30»
     static func number(_ day: String) -> String { parts(day).map { "\($0.d)" } ?? "" }
 
-    static func weekday(_ day: String, lang: String) -> String { name(day, pick(lang, weekRu, weekEn, weekKk, weekEs)) }
+    static func weekday(_ day: String, lang: String) -> String {
+        LangMore.has(lang) ? cap(local(day, lang, "EEEE")) : name(day, pick(lang, weekRu, weekEn, weekKk, weekEs))
+    }
 
     /// «Пн», «Mon», «Дс»
-    static func weekdayShort(_ day: String, lang: String) -> String { name(day, pick(lang, wdRu, wdEn, wdKk, wdEs)) }
+    static func weekdayShort(_ day: String, lang: String) -> String {
+        LangMore.has(lang) ? cap(local(day, lang, "EEE")) : name(day, pick(lang, wdRu, wdEn, wdKk, wdEs))
+    }
+
+    /// Дата на языке из LangMore — по правилам системы
+    private static func local(_ day: String, _ lang: String, _ template: String) -> String {
+        guard let p = parts(day), let date = cal.date(from: DateComponents(year: p.y, month: p.m, day: p.d, hour: 12)) else { return day }
+        return LangMore.date(lang, date, template, cal.timeZone)
+    }
+
+    private static func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     private static func name(_ day: String, _ names: [String]) -> String {
         guard let p = parts(day), let date = cal.date(from: DateComponents(year: p.y, month: p.m, day: p.d, hour: 12)) else { return "" }
@@ -144,18 +159,27 @@ enum SmAmount {
         return n > max ? input : out
     }
 
-    /// Разряды неразрывными пробелами: «1234567» → «1 234 567»
-    static func group(_ digits: String) -> String {
+    /// Разряды неразрывными пробелами: «1234567» → «1 234 567»; на языках LangMore — по правилам языка («1,234,567»)
+    static func group(_ digits: String, _ sep: String = "\u{00A0}") -> String {
         var out = ""
         for (i, c) in digits.enumerated() {
-            if i > 0, (digits.count - i) % 3 == 0 { out += "\u{00A0}" }
+            if i > 0, (digits.count - i) % 3 == 0 { out += sep }
             out.append(c)
         }
         return out
     }
 
     /// Дробная часть: по-английски точка, иначе запятая (как в приложении)
-    static func point(_ lang: String?) -> String { lang == "en" ? "." : "," }
+    static func point(_ lang: String?) -> String {
+        if let lang, LangMore.has(lang) { return LangMore.point(lang) }
+        return lang == "en" ? "." : ","
+    }
+
+    /// Знак между разрядами
+    static func sep(_ lang: String?) -> String {
+        if let lang, LangMore.has(lang) { return LangMore.group(lang) }
+        return "\u{00A0}"
+    }
 
     /// Число по образцу «0 ₸»
     private static func fill(_ zs: String, _ number: String) -> String {
@@ -164,20 +188,20 @@ enum SmAmount {
     }
 
     /// Сумма как в приложении: «4 500 ₸», «4 500,50 ₸»
-    static func money(_ x: Double, zs: String, point: String) -> String {
+    static func money(_ x: Double, zs: String, point: String, sep: String = "\u{00A0}") -> String {
         let cents = (abs(x) * 100).rounded()
         guard cents.isFinite, cents < 9e15 else { return fill(zs, "\(x)") }
         let n = Int64(cents)
-        var s = group(String(n / 100))
+        var s = group(String(n / 100), sep)
         if n % 100 != 0 { s += point + String(format: "%02d", Int(n % 100)) }
         return fill(zs, (x < 0 && n > 0 ? "−" : "") + s)
     }
 
     /// Введённое — с разрядами и валютой, ровно столько знаков, сколько набрали
-    static func show(_ input: String, zs: String, point: String) -> String {
+    static func show(_ input: String, zs: String, point: String, sep: String = "\u{00A0}") -> String {
         if input.isEmpty { return zs }
         let p = input.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
-        var s = group(String(p[0]))
+        var s = group(String(p[0]), sep)
         if p.count > 1 { s += point + String(p[1]) }
         return fill(zs, s)
     }
@@ -414,7 +438,8 @@ enum SmOps {
         fin["w"] = counted
         let zs = fin["zs"] as? String ?? "0"
         let point = SmAmount.point(data["lang"] as? String)
-        let text = { (v: Double) -> String in SmAmount.money(v, zs: zs, point: point) }
+        let sep = SmAmount.sep(data["lang"] as? String)
+        let text = { (v: Double) -> String in SmAmount.money(v, zs: zs, point: point, sep: sep) }
 
         var day = fin["d"] as? String ?? ""
         var td = num(fin["td"])
@@ -603,7 +628,8 @@ enum SmOps {
             let savedCat = saved["categoryId"] as? String ?? ""
             let name = add.cats.first(where: { $0.id == savedCat })?.name ?? ""
             let zs = (box.data?["fin"] as? [String: Any])?["zs"] as? String ?? "0"
-            var text = SmAmount.money(num(saved["amount"]), zs: zs, point: SmAmount.point(box.data?["lang"] as? String))
+            let lang = box.data?["lang"] as? String
+            var text = SmAmount.money(num(saved["amount"]), zs: zs, point: SmAmount.point(lang), sep: SmAmount.sep(lang))
             if !name.isEmpty { text += " · " + name }
             done(&box, "add_tx", uid: uid, text: text, now: now)
             return

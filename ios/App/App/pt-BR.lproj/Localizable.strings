@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add Task" = "Adicionar tarefa";
+"Adds a task to SuperMind." = "Adiciona uma tarefa ao SuperMind.";
+"Task" = "Tarefa";
+"What's the task?" = "Qual é a tarefa?";
+"Add Note" = "Adicionar nota";
+"Saves a note to SuperMind." = "Salva uma nota no SuperMind.";
+"Note" = "Nota";
+"What should I write down?" = "O que devo anotar?";
+"Start Focus" = "Iniciar foco";
+"Opens SuperMind and starts the focus timer." = "Abre o SuperMind e inicia o timer de foco.";
+"Open Today" = "Abrir Hoje";
+"Opens today's tasks and habits in SuperMind." = "Abre as tarefas e os hábitos de hoje no SuperMind.";
+"Today's Agenda" = "Agenda de hoje";
+"Tells you what's due today in SuperMind." = "Diz o que vence hoje no SuperMind.";
+"Open SuperMind" = "Abrir o SuperMind";
+"Action" = "Ação";

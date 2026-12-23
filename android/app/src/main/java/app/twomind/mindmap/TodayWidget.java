@@ -940,6 +940,7 @@ public class TodayWidget extends AppWidgetProvider {
         int nowMin = mo.now.get(Calendar.HOUR_OF_DAY) * 60 + mo.now.get(Calendar.MINUTE);
         boolean late = day < 0 || (day == 0 && !t.time.isEmpty() && SmWidgets.minutesOf(t.time) + t.duration < nowMin - 1);
         String label = day == 0 ? t.time : t.date.equals(SmWidgets.addDays(mo.today, 1)) ? Lang.t(ctx, "Завтра", "Tomorrow", "Ертең", "Mañana")
+            : Lang.more(ctx) ? SmWidgets.fmt(ctx, "d MMM", "MMM d", SmWidgets.parseYmd(t.date))
             : WidgetCore.shortDate(t.date, Lang.code(ctx));
         row.setTextViewText(R.id.w_row_title, t.title);
         // в крупной строке длинному названию хватает места на две строки

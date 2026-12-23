@@ -244,13 +244,17 @@ function nf(frac: boolean): Intl.NumberFormat {
 }
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/** Знак между разрядами по правилам языка: «,» в английском и японском, «.» в немецком, пробел в русском */
+const GROUP = nf(false).formatToParts(1234567).find((p) => p.type === 'group')?.value ?? '';
+/** Новые языки: валюта впереди — «¥3,894», «₹1,200», «R$ 58» */
+const CUR_FIRST = !more ? null : /^(zh|ja|ko|hi|th|tr)/.test(more.tag) ? '' : /^(pt|id|nl)/.test(more.tag) ? '\u00a0' : null;
 /** Счёт не тысячами: 万 и 億, 만 и 억, लाख и करोड़ — коротко умеет только система */
 const COMPACT = more && /^(zh|ja|ko|hi)/.test(more.tag) ? new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 }) : undefined;
 /**
- * Разряды — всегда пробелами («12 500.50», «12 500,50»): запятая или точка между разрядами сбила бы разбор суммы в поле ввода
- * («12,500» → 12,5). Десятичный разделитель — как в локали (в испанском зависит от страны)
+ * Разряды — пробелами («12 500.50», «12 500,50») в русском, английском, казахском и испанском. На языках more.ts —
+ * как принято там («57,966», «57.966»). Десятичный разделитель — как в локали (в испанском зависит от страны)
  */
-const spaced = (s: string) => (DEC === '.' ? s.replace(/,/g, '\u00a0') : s.replace(/\./g, '\u00a0'));
+const spaced = (s: string) => (more ? s : DEC === '.' ? s.replace(/,/g, '\u00a0') : s.replace(/\./g, '\u00a0'));
 
 /** Число без валюты: «12 500» / «12 500,50» */
 export function fmtNum(x: number): string {
@@ -265,13 +269,9 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
   if (opts.compact && Math.abs(v) >= 10000) {
     const a = Math.abs(v);
     body = COMPACT ? COMPACT.format(a) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
-    body = (v < 0 ? '−' : '') + body;
-  } else {
-    body = fmtNum(Math.abs(v));
-    if (v < 0) body = '−' + body;
-  }
-  const plus = opts.sign && v > 0 ? '+' : '';
-  const s = `${plus}${body} ${curSymbol(cur)}`;
+  } else body = fmtNum(Math.abs(v));
+  const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
+  const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;
   // в арабской строке сумма — отдельный кусок (FSI…PDI): иначе «+» и валюта встают не с той стороны числа
   return isRtl ? `\u2068${s}\u2069` : s;
 }
@@ -288,8 +288,8 @@ export function groupDigits(s: string): string {
   return m[1] + int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (m[3] ?? '');
 }
 
-/** Число для поля ввода (правка): 12500.5 → «12 500,5» */
-export const fmtInputNum = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '' : groupDigits(String(x).replace('.', ',')));
+/** Число для поля ввода (правка): 12500.5 → «12 500,5» (десятичный знак — свой, иначе «1,234» прочтётся как тысяча) */
+export const fmtInputNum = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '' : groupDigits(String(x).replace('.', DEC)));
 
 /** Слова тысяч и миллионов на всех языках: их же пишет fmtMoney в коротком виде */
 const MONEY_UNITS: readonly [RegExp, number][] = [
@@ -327,14 +327,24 @@ export function parseMoneyInput(s: string): number {
   return Number.isFinite(v) ? r2(neg ? -v : v) : NaN;
 }
 
+/** «1,200» по-английски и по-японски, «1.200» по-немецки — тысячи, если это знак разрядов языка и после него ровно три цифры */
+const THOUSANDS = GROUP === ',' ? /^[1-9]\d{0,2}(,\d{3})+$/ : GROUP === '.' ? /^[1-9]\d{0,2}(\.\d{3})+$/ : undefined;
+
 /** Одно число: «1.200,50» / «1,200.50» — дробный разделитель тот, что правее; «1200,5» — запятая дробная */
 function moneyTerm(t: string): number {
   if (!t || !/\d/.test(t)) return NaN;
+  if (THOUSANDS?.test(t)) return Number(t.replace(/[.,]/g, ''));
   if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   else if (t.includes(',')) t = (t.match(/,/g) ?? []).length > 1 ? t.replace(/,/g, '') : t.replace(',', '.');
   else if ((t.match(/\./g) ?? []).length > 1) t = t.replace(/\./g, '');
   const n = Number(t);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** Курс валюты: как сумма, но без округления до копеек — «0,0061» за иену */
+export function parseRate(s: string): number {
+  const t = s.replace(/[\s\u00a0\u202f]/g, '');
+  return /^[\d.,]+$/.test(t) ? moneyTerm(t) : parseMoneyInput(s);
 }
 
 // ---------- Категории по умолчанию ----------

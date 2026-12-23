@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add a task in ${applicationName}" = "${applicationName}에 할 일 추가";
+"Add a task to ${applicationName}" = "${applicationName}에 할 일 추가해 줘";
+"New task in ${applicationName}" = "${applicationName}에서 새 할 일";
+"Create a task in ${applicationName}" = "${applicationName}에서 할 일 만들기";
+"What's on my agenda in ${applicationName}" = "${applicationName}에서 내 일정 뭐야";
+"What's my agenda in ${applicationName}" = "${applicationName}에서 일정 알려 줘";
+"What do I have today in ${applicationName}" = "${applicationName}에서 오늘 뭐 해야 해";
+"What are my tasks in ${applicationName}" = "${applicationName}에서 내 할 일 뭐야";
+"Start focus in ${applicationName}" = "${applicationName}에서 집중 시작";
+"Start a focus session in ${applicationName}" = "${applicationName}에서 집중 세션 시작";
+"Start a pomodoro in ${applicationName}" = "${applicationName}에서 뽀모도로 시작";
+"Open Today in ${applicationName}" = "${applicationName}에서 오늘 열기";
+"Show my day in ${applicationName}" = "${applicationName}에서 내 하루 보여 줘";
+"Add a note in ${applicationName}" = "${applicationName}에 노트 추가";
+"New note in ${applicationName}" = "${applicationName}에서 새 노트";
+"Take a note in ${applicationName}" = "${applicationName}에 메모해 줘";

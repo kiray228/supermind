@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, Plus, Warning } from '@phosphor-icons/react';
 import { toast } from '../../store/appStore';
 import { todayYmd } from '../../utils/mapTasks';
-import { CURRENCIES, curSymbol, dateShort, fmtMoney, fmtNum, groupDigits, parseMoneyInput, r2, sortedAccounts, sortTx, toMain } from '../../finance/model';
+import { CURRENCIES, curSymbol, dateShort, fmtInputNum, fmtMoney, fmtNum, groupDigits, parseMoneyInput, r2, sortedAccounts, sortTx, toMain } from '../../finance/model';
 import { ensureFinance, useFinance } from '../../finance/store';
 import {
   accountBalance,
@@ -231,7 +231,7 @@ function DepositSheet({ goal, onClose }: { goal: Goal; onClose: () => void }) {
       {quick.length > 0 && !cross && (
         <div className="hgf-chips gl-sv-chips">
           {quick.map((x) => (
-            <Chip key={x} onClick={() => setAmount(fmtNum(x))}>
+            <Chip key={x} onClick={() => setAmount(fmtInputNum(x))}>
               {fmtMoney(x, target.currency)}
               {x === s.left ? t(' · всё') : t(' · по плану')}
             </Chip>

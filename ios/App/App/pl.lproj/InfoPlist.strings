@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "Mikrofon służy do dyktowania notatek i wydawania poleceń głosowych.";
+"NSSpeechRecognitionUsageDescription" = "Rozpoznawanie mowy zamienia Twoje dyktowanie w notatki i zadania.";
+"NSCameraUsageDescription" = "Aparat służy do fotografowania stron, tablic i paragonów, aby zamienić ich tekst w notatki, oraz do dodawania zdjęć do notatek.";
+"NSPhotoLibraryAddUsageDescription" = "Aby zapisywać obrazy map i notatek w Zdjęciach.";
+"NSHealthShareUsageDescription" = "SuperMind pokazuje kroki i sen w sekcji Zdrowie i fitness oraz sam odhacza nawyki związane z krokami i snem. Dane zostają w telefonie.";
+"NSHealthUpdateUsageDescription" = "SuperMind nigdy nie zapisuje danych w aplikacji Zdrowie: tylko odczytuje kroki i sen, aby je pokazać i odhaczyć nawyki.";
+"Новая задача" = "Nowe zadanie";
+"Голосом" = "Głosowo";
+"Фокус" = "Skupienie";
+"Новая карта" = "Nowa mapa myśli";
+"NSFaceIDUsageDescription" = "Face ID odblokowuje SuperMind zamiast kodu.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind dodaje zadania z datą do Kalendarza i pokazuje wydarzenia z Kalendarza obok zadań. Wydarzenia są przetwarzane tylko na tym urządzeniu.";
+"NSCalendarsUsageDescription" = "SuperMind dodaje zadania z datą do Kalendarza i pokazuje wydarzenia z Kalendarza obok zadań. Wydarzenia są przetwarzane tylko na tym urządzeniu.";

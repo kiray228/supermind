@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "Micrô dùng để đọc chính tả ghi chú và ra lệnh bằng giọng nói.";
+"NSSpeechRecognitionUsageDescription" = "Nhận dạng giọng nói chuyển lời bạn đọc thành ghi chú và công việc.";
+"NSCameraUsageDescription" = "Camera dùng để chụp trang sách, bảng trắng, hóa đơn để chuyển chữ thành ghi chú và thêm ảnh vào ghi chú.";
+"NSPhotoLibraryAddUsageDescription" = "Để lưu ảnh sơ đồ và ghi chú vào Ảnh.";
+"NSHealthShareUsageDescription" = "SuperMind hiển thị số bước và giấc ngủ trong Sức khỏe & thể lực và tự đánh dấu thói quen đi bộ, ngủ. Dữ liệu ở lại trên điện thoại của bạn.";
+"NSHealthUpdateUsageDescription" = "SuperMind không bao giờ ghi vào Sức khỏe: chỉ đọc số bước và giấc ngủ để hiển thị và đánh dấu thói quen.";
+"Новая задача" = "Công việc mới";
+"Голосом" = "Bằng giọng nói";
+"Фокус" = "Tập trung";
+"Новая карта" = "Sơ đồ tư duy mới";
+"NSFaceIDUsageDescription" = "Face ID mở khóa SuperMind thay cho mật mã.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind thêm công việc có ngày vào Lịch và hiện sự kiện Lịch cạnh công việc. Sự kiện chỉ được xử lý trên thiết bị này.";
+"NSCalendarsUsageDescription" = "SuperMind thêm công việc có ngày vào Lịch và hiện sự kiện Lịch cạnh công việc. Sự kiện chỉ được xử lý trên thiết bị này.";

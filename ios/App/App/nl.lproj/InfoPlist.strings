@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "De microfoon wordt gebruikt om notities te dicteren en spraakopdrachten te geven.";
+"NSSpeechRecognitionUsageDescription" = "Spraakherkenning zet wat je dicteert om in notities en taken.";
+"NSCameraUsageDescription" = "De camera wordt gebruikt om pagina’s, whiteboards en bonnetjes te fotograferen, er tekst uit te halen voor notities en foto’s aan notities toe te voegen.";
+"NSPhotoLibraryAddUsageDescription" = "Om afbeeldingen van je mindmaps en notities in Foto’s te bewaren.";
+"NSHealthShareUsageDescription" = "SuperMind toont je stappen en slaap bij Gezondheid en fitness en vinkt gewoontes voor stappen en slaap automatisch af. De gegevens blijven op je telefoon.";
+"NSHealthUpdateUsageDescription" = "SuperMind schrijft nooit iets naar Gezondheid: de app leest alleen stappen en slaap om ze te tonen en je gewoontes af te vinken.";
+"Новая задача" = "Nieuwe taak";
+"Голосом" = "Met stem";
+"Фокус" = "Focus";
+"Новая карта" = "Nieuwe mindmap";
+"NSFaceIDUsageDescription" = "Face ID ontgrendelt SuperMind in plaats van de toegangscode.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind zet je taken met datum in Agenda en toont je agenda-activiteiten naast je taken. Activiteiten worden alleen op dit apparaat verwerkt.";
+"NSCalendarsUsageDescription" = "SuperMind zet je taken met datum in Agenda en toont je agenda-activiteiten naast je taken. Activiteiten worden alleen op dit apparaat verwerkt.";

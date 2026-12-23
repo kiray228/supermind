@@ -6,7 +6,7 @@ import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { curSymbol, debtTotals, fmtMoney, parseMoneyInput, type FinanceData } from '../model';
+import { curSymbol, debtTotals, fmtMoney, parseRate, type FinanceData } from '../model';
 import { exportCsv } from '../csv';
 import { refreshRates, setFinancePrefs, useFinance } from '../store';
 import { autoRatesOn, RATES_SOURCE, usedCurrencies } from '../rates';
@@ -190,7 +190,7 @@ function ratesTime(at: number): string {
 function RateRow({ code, main, value }: { code: string; main: string; value?: number }) {
   const [v, setV] = useState(value ? String(value).replace('.', DEC) : '');
   const commit = () => {
-    const n = v.trim() ? parseMoneyInput(v) : 0;
+    const n = v.trim() ? parseRate(v) : 0;
     if (v.trim() && !(n > 0)) return toast(t('Проверьте курс'));
     if ((n || undefined) === value) return;
     const rates = { ...(useFinance.getState().data?.prefs.rates ?? {}) };

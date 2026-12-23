@@ -30,10 +30,11 @@ app.build_configurations.each do |c|
 end
 app.add_system_framework('HealthKit') unless app.frameworks_build_phase.files_references.any? { |r| r && r.path.to_s.end_with?('HealthKit.framework') }
 
-# 2б. Переводы системных текстов (разрешения, быстрые действия): App/en.lproj, App/ru.lproj, App/kk.lproj, App/es.lproj
+# 2б. Переводы системных текстов (разрешения, быстрые действия): App/<язык>.lproj — все папки, какие есть (16 языков делает scripts/native-lang.mjs)
+LANGS = %w[en ru kk es] | Dir[File.join(ROOT, 'App', '*.lproj')].map { |d| File.basename(d, '.lproj') }.reject { |l| l == 'Base' }.sort
 strings = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == 'InfoPlist.strings' } ||
           app_group.new_variant_group('InfoPlist.strings')
-%w[en ru kk es].each do |l|
+LANGS.each do |l|
   path = "#{l}.lproj/InfoPlist.strings"
   next if strings.children.any? { |f| f.path == path }
   ref = strings.new_reference(path)
@@ -41,10 +42,10 @@ strings = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == 
 end
 app.resources_build_phase.add_file_reference(strings, true)
 regions = project.root_object.known_regions
-%w[en ru kk es Base].each { |r| regions << r unless regions.include?(r) }
+(LANGS + ['Base']).each { |r| regions << r unless regions.include?(r) }
 
 # 2в. Siri и «Быстрые команды»: фразы (AppShortcuts.strings) и названия действий (Localizable.strings) — если файл есть
-{ 'Localizable.strings' => %w[en ru kk es], 'AppShortcuts.strings' => %w[en ru kk es] }.each do |file, langs|
+{ 'Localizable.strings' => LANGS, 'AppShortcuts.strings' => LANGS }.each do |file, langs|
   present = langs.select { |l| File.exist?(File.join(ROOT, 'App', "#{l}.lproj", file)) }
   next if present.empty?
   vg = app_group.children.find { |c| c.isa == 'PBXVariantGroup' && c.name == file } || app_group.new_variant_group(file)
@@ -113,6 +114,14 @@ Dir[File.join(ROOT, 'Shared', '*.swift')].sort.each do |path|
     t.add_file_references([ref])
     puts "#{t.name}: + Shared/#{name}"
   end
+end
+
+# 5а. Языки подписей нужны и расширению «Поделиться»
+%w[LangMore.swift LangMoreTable.swift].each do |name|
+  ref = shared.files.find { |f| f.path == name } or abort("нет Shared/#{name}")
+  next if share.source_build_phase.files_references.include?(ref)
+  share.add_file_references([ref])
+  puts "ShareExtension: + Shared/#{name}"
 end
 
 # 6. Остальные Swift-файлы виджетов (новые виджеты, кнопки Пункта управления) — в цель SuperMindWidget
