@@ -31,14 +31,14 @@ import { exportDocx, exportPptx, exportXlsx } from '../io/office';
 import { exportNative } from '../io/index';
 import { getTheme } from '../themes';
 import { haptic, isTouchUI, useKeyboardInset } from './touch';
-import { t, tn } from '../i18n/index';
+import { t, nw } from '../i18n/index';
 import './editor.css';
 
 const MapHistory = lazy(() => import('./MapHistory'));
 const ShareDialog = lazy(() => import('../share/ShareDialog'));
 import '../share/share.css';
 
-const levelWord = (n: number) => `${n} ${tn(n, 'уровень', 'уровня', 'уровней')}`;
+const levelWord = (n: number) => `${nw(n, 'уровень', 'уровня', 'уровней')}`;
 
 type Mode = 'map' | 'outline' | 'gantt';
 type Panel = null | 'inspector' | 'ai';

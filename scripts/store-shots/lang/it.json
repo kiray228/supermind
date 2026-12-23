@@ -51,7 +51,7 @@
   "quit": ["Niente zucchero", "Meno social"],
   "week": ["Inviare il piano alla banca", "Tre allenamenti", "Assumere un barista"],
   "yearAgo": "Primo giorno del corso da barista. Il sogno: una caffetteria tutta mia, con un grande tavolo vicino alla vetrina.",
-  "unit": "bicchiere",
+  "unit": "bicchieri",
   "fin": {
    "accounts": ["Carta", "Contanti", "Risparmi"],
    "notes": {

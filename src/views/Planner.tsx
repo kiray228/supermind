@@ -1,4 +1,4 @@
-import { isEn, isEs, isKk, more, t, tn } from '../i18n/index';
+import { isEn, isEs, isKk, more, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -935,7 +935,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
         onChange={(e) => change(e.target.value)}
       />
       <PromptChips date={date} text={text} onInsert={insert} />
-      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs || more ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
+      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs || more ? `${nw(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
     </div>
   );
 }

@@ -26,7 +26,7 @@ function keys() {
   for (const f of files) {
     const src = readFileSync(f, 'utf8');
     for (const m of src.matchAll(new RegExp(String.raw`\bt\(\s*${LIT}`, 'g'))) out.set(lit(m[1]), f);
-    for (const m of src.matchAll(new RegExp(String.raw`\btn\([^,()]+(?:\([^()]*\))?[^,()]*,\s*${LIT},\s*${LIT},\s*${LIT}`, 'g'))) out.set(`${lit(m[1])}|${lit(m[2])}|${lit(m[3])}`, f);
+    for (const m of src.matchAll(new RegExp(String.raw`\b(?:tn|nw)\([^,()]+(?:\([^()]*\))?[^,()]*,\s*${LIT},\s*${LIT},\s*${LIT}`, 'g'))) out.set(`${lit(m[1])}|${lit(m[2])}|${lit(m[3])}`, f);
   }
   return out;
 }

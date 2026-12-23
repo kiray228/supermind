@@ -1,6 +1,6 @@
 /** Подписи для выбора даты на языке интерфейса: месяц, дни недели, «пт 27 — 4 дела», подпись дня для диктора */
 import { fmtDate } from '../../../i18n/dates';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { addDays, monthIndex, monthOf, type Ymd } from './grid';
 
 /** Полдень: смена времени и пояс не уводят дату на соседний день */
@@ -34,7 +34,7 @@ export function dayLong(d: Ymd, today: Ymd): string {
   return fmtDate(dateOf(d), o);
 }
 
-export const tasksCount = (n: number) => `${n} ${tn(n, 'дело', 'дела', 'дел')}`;
+export const tasksCount = (n: number) => `${nw(n, 'дело', 'дела', 'дел')}`;
 
 /** «пт 27 — 4 дела» / «пт 27 — свободно» */
 export function dateLine(d: Ymd, n: number): string {

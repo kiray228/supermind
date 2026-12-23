@@ -1,5 +1,5 @@
 import type { ID } from '../types';
-import { isRu, LOCALE, lowerDate, t, tn } from '../i18n/index';
+import { isRu, LOCALE, lowerDate, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 
@@ -624,7 +624,7 @@ export function repeatLabel(r: RepeatRule, today = todayYmd()): string {
     const u = fromYmd(r.until);
     s += t(', до {date}', { date: dayMonth(u, u.getFullYear() !== fromYmd(today).getFullYear(), true) });
   }
-  if (r.count) s += `, ${r.count} ${tn(r.count, 'раз', 'раза', 'раз')}`;
+  if (r.count) s += `, ${nw(r.count, 'раз', 'раза', 'раз')}`;
   return s;
 }
 

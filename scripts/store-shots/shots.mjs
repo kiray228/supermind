@@ -73,7 +73,10 @@ const SCENES = {
   map: {
     run: `const { openDoc } = ${M('actions.ts')}; const demo = JSON.parse(localStorage.getItem('sm-demo')); await openDoc(demo.mapId);
       await new Promise(r => setTimeout(r, 1500)); document.querySelector('.inspector-head button.icon-btn')?.click();
-      await new Promise(r => setTimeout(r, 700)); document.querySelector('button[title^="' + FIT + '"]')?.click();`,
+      await new Promise(r => setTimeout(r, 900));
+      // на телефоне карта крупнее, если её не вписывать с полями; но ветки не должны уйти под верхнюю и нижнюю панели
+      const box = document.querySelector('.ed-stage [data-export-root]')?.getBoundingClientRect();
+      if (!(WIDE && box && box.top > 118 && box.bottom < innerHeight - 105)) [...document.querySelectorAll('button')].find((b) => b.title.startsWith(FIT) || b.textContent.trim() === FIT)?.click();`,
     pinch: true,
     wait: 2500,
   },
@@ -163,6 +166,7 @@ const SCENES = {
 
 /** кнопка «Вписать» карты: у языков из src/i18n/lang — перевод из словаря */
 const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу', es: 'Ajustar' };
+const more = (lang) => !(lang in FIT);
 const fitOf = (lang) => FIT[lang] ?? JSON.parse(readFileSync(new URL(`../../src/i18n/lang/${lang}.json`, import.meta.url), 'utf8'))['Вписать'];
 const ACCEPT = { ru: 'ru-RU,ru', en: 'en-US,en', kk: 'kk-KZ,kk', es: 'es-MX,es', zh: 'zh-CN,zh', ja: 'ja-JP,ja', ko: 'ko-KR,ko', pt: 'pt-BR,pt', ar: 'ar-SA,ar', hi: 'hi-IN,hi', vi: 'vi-VN,vi', uk: 'uk-UA,uk' };
 const acceptOf = (lang) => ACCEPT[lang] ?? `${lang}-${lang.toUpperCase()},${lang}`;
@@ -207,7 +211,7 @@ async function shootOne(lang, device, scenes, port) {
       await evaluate(`(() => { const o = ${JSON.stringify(ls)}; for (const k in o) localStorage.setItem(k, o[k]); })()`);
       await go(BASE + '?qa');
       await sleep(3500);
-      await evaluate(`(async () => { const FIT = ${JSON.stringify(fitOf(lang))}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
+      await evaluate(`(async () => { const FIT = ${JSON.stringify(fitOf(lang))}; const WIDE = ${more(lang) && device === 'iphone'}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
       if (sc.pinch && (dev.pinch ?? 1) !== 1) {
         await sleep(1200);
         const box = await evaluate(`(() => { const r = document.querySelector('.ed-stage')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`);

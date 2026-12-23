@@ -14,7 +14,7 @@ import { isIOS } from '../io/download';
 import { isNative } from '../platform';
 import { closeVoice, useVoice } from './state';
 import { speak, speakEnabled, setSpeakEnabled, stopSpeaking } from './speak';
-import { t } from '../i18n/index';
+import { t, quoted } from '../i18n/index';
 import { Orb } from './Orb';
 import { Sheet } from '../ui/sheet/Sheet';
 import './voice.css';
@@ -320,10 +320,10 @@ function VoiceSheet() {
           </div>
           {holding ? (
             <div ref={liveRef} className="vc-live">
-              {heard && <div className={`vc-heard${listening ? ' live' : ''}`}>«{heard}»</div>}
+              {heard && <div className={`vc-heard${listening ? ' live' : ''}`}>{quoted(heard)}</div>}
             </div>
           ) : heard ? (
-            <div className="vc-heard">«{heard}»</div>
+            <div className="vc-heard">{quoted(heard)}</div>
           ) : null}
           {holding && <div className={`vc-hint${listening ? '' : ' gone'}`}>{t('Закончу сам, когда вы замолчите')}</div>}
           {phase === 'done' && outcome === 'saved' && <div className="vc-hint">{t('Подтверждать не нужно — всё уже сохранено. Передумали — нажмите ✕.')}</div>}
@@ -362,7 +362,7 @@ function VoiceSheet() {
             <div className="vc-ex-title">{t('Например')}</div>
             {EXAMPLES.map((x) => (
               <button key={x} className="vc-ex" onClick={() => (setTyped(x), inputRef.current?.focus())}>
-                «{x}»
+                {quoted(x)}
               </button>
             ))}
           </div>

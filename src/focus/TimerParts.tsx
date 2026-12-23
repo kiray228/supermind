@@ -30,11 +30,11 @@ export function TimeSteps({ work, children }: { work: number; children: ReactNod
   return (
     <>
       <button className="fp-step" onClick={() => setWork(work - 5)} disabled={work <= MIN} aria-label={t('Меньше на 5 минут')}>
-        −5
+        <bdi dir="ltr">−5</bdi>
       </button>
       {children}
       <button className="fp-step after" onClick={() => setWork(work + 5)} disabled={work >= MAX} aria-label={t('Больше на 5 минут')}>
-        +5
+        <bdi dir="ltr">+5</bdi>
       </button>
     </>
   );

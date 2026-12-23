@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarBlank, CalendarCheck, Clock, DotsThree, Flag, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
 import { fmtDate } from '../../../i18n/dates';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { haptic, hapticSuccess } from '../../../ui/haptics';
 import { Chip, ChipRow } from '../../../ui/kit/Chip';
 import { DatePresets } from '../../../ui/kit/date/DatePresets';
@@ -322,7 +322,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       id: 'tag',
       icon: <Hash weight={tagN ? 'bold' : 'regular'} />,
       label: t('Теги@@dock'),
-      value: tagN === 1 ? `#${r.tags[0]}` : tagN ? `${tagN} ${tn(tagN, 'тег', 'тега', 'тегов')}` : undefined,
+      value: tagN === 1 ? `#${r.tags[0]}` : tagN ? `${nw(tagN, 'тег', 'тега', 'тегов')}` : undefined,
       set: tagN > 0,
       aria: `${t('Теги')}: ${tagN ? r.tags.map((x) => '#' + x).join(' ') : t('Нет')}`,
     },

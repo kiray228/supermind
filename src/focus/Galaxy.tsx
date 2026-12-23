@@ -4,7 +4,7 @@ import { Clock, LockSimple, Meteor, Planet, Play, Trophy } from '@phosphor-icons
 import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import { durationLabel, type TasksData } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
-import { LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { PlanetCanvas, PlanetThumb } from './PlanetCanvas';
 import { buildGalaxy, galaxyLayout, galaxyStats, hash2, hoursLeft, periodRange, planetName, planetTraits, PLANETS, planetType, rng, totalMinutes, type GalaxyItem, type Period, type PlanetId } from './planets';
@@ -442,7 +442,7 @@ function Scene({ planets, brokenStarts, onPick }: { planets: GalaxyItem[]; broke
     <div ref={box} className="gx-space">
       <canvas ref={sky} className="gx-sky" aria-hidden="true" />
       {/* с клавиатуры планеты открываются из списка ниже */}
-      <canvas ref={ref} className="gx-orbits" role="img" aria-label={t('Галактика: {n}', { n: `${planets.length} ${tn(planets.length, 'планета', 'планеты', 'планет')}` })} onClick={pick} />
+      <canvas ref={ref} className="gx-orbits" role="img" aria-label={t('Галактика: {n}', { n: `${nw(planets.length, 'планета', 'планеты', 'планет')}` })} onClick={pick} />
     </div>
   );
 }

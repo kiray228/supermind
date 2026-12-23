@@ -4,7 +4,7 @@
  * серии, и внизу «Как прошёл день» (настроение + дневник).
  * Данные — те же, что у Ежедневника (IDB 'planner').
  */
-import { isEs, isKk, more, t, tn } from '../i18n/index';
+import { isEs, isKk, more, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1217,7 +1217,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
       <PromptChips date={date} text={text} onInsert={insert} />
       {words > 0 && (
         <div className="hp-journal-count">
-          {words} {tn(words, 'слово', 'слова', 'слов')}
+          {nw(words, 'слово', 'слова', 'слов')}
         </div>
       )}
     </div>

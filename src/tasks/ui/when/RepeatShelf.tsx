@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { CaretLeft } from '../../../ui/dirIcons';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { hapticSelection } from '../../../ui/haptics';
 import { useBack } from '../../../ui/overlay/back';
 import { Button } from '../../../ui/kit/Button';
@@ -133,7 +133,7 @@ export function RepeatShelf({ draft, ctx, onChange }: { draft: WhenDraft; ctx: W
               )}
               {r.count ? (
                 <Chip kind="value" onClick={() => setSub('count')} onClear={() => onChange(setRepeatEnd(draft, null))}>
-                  {`${r.count} ${tn(r.count, 'раз', 'раза', 'раз')}`}
+                  {`${nw(r.count, 'раз', 'раза', 'раз')}`}
                 </Chip>
               ) : (
                 <Chip onClick={() => setSub('count')}>{t('N раз…')}</Chip>

@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CalendarBlank, Clock, Repeat } from '@phosphor-icons/react';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { fmtDate } from '../../../i18n/dates';
 import { Sheet } from '../../../ui/sheet/Sheet';
 import { DatePresets } from '../../../ui/kit/date/DatePresets';
@@ -216,7 +216,7 @@ export function WhenSheet({ value, onDone, onClose, title, start = 'date', count
   }, []);
 
   const name = title ?? t('Когда');
-  const head = count && count > 1 ? `${name} · ${count} ${tn(count, 'задача', 'задачи', 'задач')}` : name;
+  const head = count && count > 1 ? `${name} · ${nw(count, 'задача', 'задачи', 'задач')}` : name;
 
   return (
     <Sheet

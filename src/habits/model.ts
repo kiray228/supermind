@@ -16,7 +16,7 @@
  */
 import type { Habit, HabitFreq, HabitPart, HabitPause, PlannerData, PlannerDay } from '../types';
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { isRu, t, tn } from '../i18n/index';
+import { isRu, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { cleanNote } from './note';
 
@@ -433,7 +433,7 @@ export interface Streak {
 }
 
 export const streakText = (s: Streak) =>
-  s.unit === 'week' ? `${s.n} ${tn(s.n, 'неделя', 'недели', 'недель')}` : `${s.n} ${tn(s.n, 'день', 'дня', 'дней')}`;
+  s.unit === 'week' ? `${nw(s.n, 'неделя', 'недели', 'недель')}` : `${nw(s.n, 'день', 'дня', 'дней')}`;
 
 /**
  * Текущая серия на дату `ymd`.

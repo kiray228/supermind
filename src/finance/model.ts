@@ -249,7 +249,10 @@ const GROUP = nf(false).formatToParts(1234567).find((p) => p.type === 'group')?.
 /** Новые языки: валюта впереди — «¥3,894», «₹1,200», «R$ 58» */
 const CUR_FIRST = !more ? null : /^(zh|ja|ko|hi|th|tr)/.test(more.tag) ? '' : /^(pt|id|nl)/.test(more.tag) ? '\u00a0' : null;
 /** Счёт не тысячами: 万 и 億, 만 и 억, लाख и करोड़ — коротко умеет только система */
-const COMPACT = more && /^(zh|ja|ko|hi)/.test(more.tag) ? new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 }) : undefined;
+const BIG = more && /^(zh|ja|ko)/.test(more.tag) ? [1e4, 1e8, 1e12] : more?.tag === 'hi-IN' ? [1e3, 1e5, 1e7] : undefined;
+const big = (BIG ? [0, 1] : []).map((d) => new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: d, useGrouping: true }));
+/** «5.8万», но «1,449만»: дробь — только у чисел короче трёх знаков */
+const compactBig = (a: number, units: number[]) => big[a / (units.filter((u) => u <= a).pop() ?? 1) >= 99.95 ? 0 : 1].format(a);
 /**
  * Разряды — пробелами («12 500.50», «12 500,50») в русском, английском, казахском и испанском. На языках more.ts —
  * как принято там («57,966», «57.966»). Десятичный разделитель — как в локали (в испанском зависит от страны)
@@ -268,7 +271,7 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
   let body: string;
   if (opts.compact && Math.abs(v) >= 10000) {
     const a = Math.abs(v);
-    body = COMPACT ? COMPACT.format(a) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
+    body = BIG ? compactBig(a, BIG) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
   } else body = fmtNum(Math.abs(v));
   const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
   const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;

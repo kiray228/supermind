@@ -13,7 +13,7 @@ import { loadPlanner } from '../store/db';
 import { syncSoon } from '../tasks/sync';
 import { useApp, type View } from '../store/appStore';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
-import { isRu, t, tn } from '../i18n/index';
+import { isRu, t, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 export interface Done {
@@ -166,7 +166,7 @@ export async function answer(a: Extract<VoiceAction, { type: 'ask' }>): Promise<
       (h) => dueOn(p.days ?? {}, h, a.date) && !(isCounter(h) ? countOn(p.days?.[a.date], h) >= targetOf(h) : doneOn(p.days ?? {}, h, a.date)),
     );
     const day = dayLabel(a.date);
-    const nTasks = `${items.length} ${tn(items.length, 'задача', 'задачи', 'задач')}`;
+    const nTasks = `${nw(items.length, 'задача', 'задачи', 'задач')}`;
     const list = items.slice(0, 6).map((x) => (x.time ? t('{title} в {time}', { title: x.title, time: x.time }) : x.title));
     const sayTasks = items.length
       ? t('{day} {count}: {list}{more}.', { day: day[0].toUpperCase() + day.slice(1), count: nTasks, list: list.join(', '), more: items.length > 6 ? t(' и другие') : '' })
@@ -175,7 +175,7 @@ export async function answer(a: Extract<VoiceAction, { type: 'ask' }>): Promise<
     return {
       ok: true,
       label: t('План на {day}', { day }),
-      title: items.length ? nTasks + (left.length ? ` · ${left.length} ${tn(left.length, 'привычка', 'привычки', 'привычек')}` : '') : t('Задач нет'),
+      title: items.length ? nTasks + (left.length ? ` · ${nw(left.length, 'привычка', 'привычки', 'привычек')}` : '') : t('Задач нет'),
       meta: (list.join(' · ') || sayHabits.trim()).slice(0, 140) || undefined,
       say: sayTasks + sayHabits,
       open: () => go(a.date === today ? 'tasks' : 'calendar'),

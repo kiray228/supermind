@@ -16,7 +16,7 @@ import { SubscriptionsSection } from './Recurring';
 import { ImportCsvSheet } from './ImportCsv';
 import { AmountInput, CurrencySelect } from './common';
 import { setFinTab, useFinUi } from './state';
-import { DEC, LOCALE, t, tn } from '../../i18n/index';
+import { DEC, LOCALE, t, nw } from '../../i18n/index';
 
 const SECTIONS: Record<string, string> = {
   accounts: t('Счета'),
@@ -69,7 +69,7 @@ export function More({ data }: { data: FinanceData }) {
     <div className="fn-stack">
       <div className="ls-group">
         <MenuRow icon={Wallet} tone="teal" title={t('Счета')} sub={t('{n} активных', { n: data.accounts.filter((a) => !a.archived).length })} onClick={() => open('accounts')} />
-        <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${data.categories.length} ${tn(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
+        <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${nw(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
         <MenuRow icon={Repeat} tone="indigo" title={t('Подписки и регулярные платежи')} sub={activeSubs ? t('{n} активных', { n: activeSubs }) : t('Netflix, аренда, кредит…')} onClick={() => open('subs')} />
         <MenuRow
           icon={HandCoins} tone="green"

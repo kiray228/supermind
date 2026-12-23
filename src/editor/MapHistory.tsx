@@ -10,7 +10,7 @@ import { confirmDialog } from '../ui/dialogs';
 import { Sheet } from '../ui/sheet/Sheet';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
-import { LOCALE, lowerDate, t, tn } from '../i18n/index';
+import { LOCALE, lowerDate, t, tn, nw, quoted } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import './map-history.css';
 
@@ -31,7 +31,7 @@ const dayInline = (at: number) => {
   const s = dayLabel(at);
   return s === t('Сегодня') || s === t('Вчера') ? s.toLowerCase() : lowerDate(s);
 };
-const topicsWord = (n: number) => `${n} ${tn(n, 'тема', 'темы', 'тем')}`;
+const topicsWord = (n: number) => `${nw(n, 'тема', 'темы', 'тем')}`;
 const untitled = () => t('Без названия');
 
 const PREVIEW_LIMIT = 400;
@@ -145,7 +145,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
                         <span className="mh-time">{time(v.at)}</span>
                         <span className="mh-meta">
                           {topicsWord(v.topics)}
-                          {v.title !== doc.title && <> · «{v.title}»</>}
+                          {v.title !== doc.title && <> · {quoted(v.title)}</>}
                         </span>
                       </button>
                     ))}

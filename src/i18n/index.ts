@@ -156,3 +156,14 @@ export function tn(n: number, one: string, few: string, many: string): string {
   if (b === 1) return one;
   return many;
 }
+
+/** Число со словом: «3 задачи», «3 Aufgaben»; по-корейски и по-японски — слитно: «3개의 할 일», «3件のタスク» */
+export const nw = (n: number, one: string, few: string, many: string): string => `${n}${lang === 'ko' || lang === 'ja' ? '' : ' '}${tn(n, one, few, many)}`;
+
+/** Кавычки языка вокруг текста пользователя: «…», “…”, „…“, 「…」 */
+const QUOTES: Partial<Record<Lang, string>> = { en: '“”', es: '“”', de: '„“', pl: '„”', fr: '«\u00a0|\u00a0»', ja: '「」', zh: '“”', ko: '“”', pt: '“”', tr: '“”', hi: '“”', id: '“”', vi: '“”', th: '“”', nl: '‘’' };
+export const quoted = (s: string): string => {
+  const q = QUOTES[lang] ?? '«»';
+  const [a, b] = q.includes('|') ? q.split('|') : [q[0], q[1]];
+  return a + s + b;
+};

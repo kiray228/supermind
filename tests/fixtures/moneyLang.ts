@@ -6,6 +6,7 @@ Object.assign(globalThis, { window: globalThis, localStorage: { getItem: (k: str
 Object.defineProperty(globalThis, 'navigator', { value: { languages: [lang], language: lang }, configurable: true });
 // словарь подгружает приложение; здесь важны знаки и порядок, а не слова
 const m = await import('../../src/finance/model.ts');
+const { nw, quoted, LOCALE } = await import('../../src/i18n/index.ts');
 const clean = (s: string) => s.replace(/[\u2068\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' ');
 console.log(
   JSON.stringify({
@@ -14,5 +15,8 @@ console.log(
     // правка: число → поле → то же число
     round: [1234.56, 57966, 1.23, 0.5].every((x) => m.parseMoneyInput(m.fmtInputNum(x)) === x),
     rate: m.parseRate(m.fmtInputNum(1.234)),
+    big: [57966, 14_491_500].map((x) => clean(m.fmtMoney(x, cur, { compact: true }))),
+    words: [nw(3, 'день', 'дня', 'дней'), clean(quoted('a'))],
+    time: clean(new Date(2026, 0, 1, 15, 5).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })),
   }),
 );
