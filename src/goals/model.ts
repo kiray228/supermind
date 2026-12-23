@@ -8,7 +8,7 @@ import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { normalizeSavings, savingsInfo, savingsNext } from './savings';
 import { intlDates, isEn, isEs, LOCALE, more, t, tn } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { fmtDate, monthYear } from '../i18n/dates';
 
 export type GoalPeriod = 'year' | 'quarter' | 'month' | 'week' | 'custom';
 export type GoalStatus = 'active' | 'done' | 'paused' | 'archived';
@@ -268,7 +268,7 @@ export function periodLabel(g: Pick<Goal, 'period' | 'start' | 'deadline'>): str
     case 'quarter':
       return t('{q} квартал {y}', { q: isEn || isEs || more ? Math.floor(d.getMonth() / 3) + 1 : QUARTERS[Math.floor(d.getMonth() / 3)], y });
     case 'month':
-      return more ? fmtDate(d, { month: 'long', year: 'numeric' }) : `${MONTHS[d.getMonth()]} ${y}`;
+      return monthYear(d, MONTHS[d.getMonth()]);
     case 'week':
       return t('Неделя {from} – {to}', { from: shortDate(g.start), to: shortDate(g.deadline ?? addDaysYmd(g.start, 6)) });
     default:

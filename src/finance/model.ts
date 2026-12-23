@@ -4,7 +4,7 @@
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
 import { DEC, intlDates, isEn, isEs, isRtl, LOCALE, more, sysLangs, t, tn } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { fmtDate, monthYear } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
 export type CatKind = 'expense' | 'income';
@@ -265,6 +265,9 @@ export function fmtNum(x: number): string {
   return spaced(nf(!Number.isInteger(v)).format(Math.abs(v) < 0.005 ? 0 : v));
 }
 
+/** Валюты без копеек: «¥12,831», а не «¥12,831.25» */
+const NO_CENTS = new Set(['JPY', 'KRW', 'VND', 'IDR', 'CLP', 'PYG']);
+
 /** Сумма с валютой. sign — показывать «+» у положительных */
 export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact?: boolean } = {}): string {
   const v = r2(x);
@@ -272,7 +275,7 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
   if (opts.compact && Math.abs(v) >= 10000) {
     const a = Math.abs(v);
     body = BIG ? compactBig(a, BIG) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
-  } else body = fmtNum(Math.abs(v));
+  } else body = fmtNum(NO_CENTS.has(cur) ? Math.round(Math.abs(v)) : Math.abs(v));
   const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
   const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;
   // в арабской строке сумма — отдельный кусок справа налево (RLI…PDI), а знак держится слева от цифр (LRM), как в самой арабской локали
@@ -460,8 +463,8 @@ export function addMonthsYmd(ymd: string, n: number, day?: number): string {
 
 export function monthTitle(ymd: string): string {
   const d = fromYmd(ymd);
-  const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  return MONTHS[d.getMonth()] + y;
+  const name = MONTHS[d.getMonth()];
+  return d.getFullYear() !== new Date().getFullYear() ? monthYear(d, name) : name;
 }
 
 /** «5 октября» / «5 октября 2025» / «2025 ж. 5 қазан» */

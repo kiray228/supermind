@@ -7,6 +7,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { languages: [lang], lan
 // словарь подгружает приложение; здесь важны знаки и порядок, а не слова
 const m = await import('../../src/finance/model.ts');
 const { nw, quoted, LOCALE } = await import('../../src/i18n/index.ts');
+const { monthYear } = await import('../../src/i18n/dates.ts');
 const clean = (s: string) => s.replace(/[\u2067-\u2069\u200e]/g, '').replace(/[\u00a0\u202f]/g, ' ');
 console.log(
   JSON.stringify({
@@ -17,6 +18,7 @@ console.log(
     rate: m.parseRate(m.fmtInputNum(1.234)),
     big: [57966, 14_491_500].map((x) => clean(m.fmtMoney(x, cur, { compact: true }))),
     words: [nw(3, 'день', 'дня', 'дней'), clean(quoted('a'))],
+    month: monthYear(new Date(2026, 11, 1), 'Декабрь'),
     time: clean(new Date(2026, 0, 1, 15, 5).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })),
   }),
 );

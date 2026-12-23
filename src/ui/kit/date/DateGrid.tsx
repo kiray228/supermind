@@ -12,6 +12,7 @@ import { motionLevel, track, type Track } from '../../motion/motion';
 import { fingerVelocity, rubber, type Pt } from '../../motion/springCore';
 import { inRange, loadMark, monthAllowed, monthCells, monthIndex, monthOf, moveKey, pageAfterFling, weekdayOrder, type Ymd } from './grid';
 import { dayAria, monthName, monthTitle, weekdayShort, yearOf } from './label';
+import { yearFirst } from '../../../i18n/dates';
 import '../tokens.css';
 import './date.css';
 import { SX } from '../../dir';
@@ -300,8 +301,9 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
                 aria-label={i === center ? `${monthTitle(i)}. ${t('Выбрать месяц и год')}` : `${t(i < center ? 'Предыдущий месяц' : 'Следующий месяц')}: ${monthTitle(i)}`}
                 onClick={() => (i === center ? setPicker((x) => !x) : (setPicker(false), goMonth(i)))}
               >
+                {yearOf(i) !== today.slice(0, 4) && yearFirst(yearOf(i)) && <small>{yearFirst(yearOf(i))}</small>}
                 {monthName(i)}
-                {yearOf(i) !== today.slice(0, 4) && <small> {yearOf(i)}</small>}
+                {yearOf(i) !== today.slice(0, 4) && !yearFirst(yearOf(i)) && <small> {yearOf(i)}</small>}
               </button>
             ))}
         </div>

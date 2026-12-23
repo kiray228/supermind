@@ -1,5 +1,5 @@
 import { isEn, isEs, isKk, more, t, tn, nw } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { fmtDate, yearFirst } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -697,7 +697,7 @@ function MonthCalendar({
           <ChevronLeft />
         </button>
         <div className="grow pl-cal-title">
-          {MONTHS[view.m]} <span className="faint">{view.y}</span>
+          {yearFirst(view.y) ? <><span className="faint">{yearFirst(view.y)}</span>{MONTHS[view.m]}</> : <>{MONTHS[view.m]} <span className="faint">{view.y}</span></>}
         </div>
         <button className="icon-btn" onClick={() => shift(1)} aria-label={t('Следующий месяц')}>
           <ChevronRight />

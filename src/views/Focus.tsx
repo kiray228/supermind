@@ -1,4 +1,5 @@
-import { LOCALE, t, tn, nw } from '../i18n/index';
+import { LOCALE, more, t, tn, nw } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
@@ -625,7 +626,7 @@ function CountdownsTab({ data }: { data: TasksData }) {
               <span className="fx-cd-main">
                 <span className="fx-cd-title ellipsis">{c.title}</span>
                 <span className="tiny faint">
-                  {shortDate(target)} {fromYmd(target).getFullYear()}
+                  {more ? fmtDate(fromYmd(target), { day: 'numeric', month: 'short', year: 'numeric' }) : `${shortDate(target)} ${fromYmd(target).getFullYear()}`}
                   {c.yearly ? t(' · каждый год') + (years > 0 ? ` · ${nw(years, 'год', 'года', 'лет')}` : '') : ''}
                 </span>
               </span>

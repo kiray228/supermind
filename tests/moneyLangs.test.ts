@@ -12,13 +12,16 @@ const file = fileURLToPath(new URL('./fixtures/moneyLang.ts', import.meta.url));
 const CASES: Record<string, [string, string, string, number, number]> = {
   ru: ['KZT', '3 894 ₸', '−1 234,50 ₸', 1.2, 1.2],
   en: ['USD', '3 894 $', '−1 234.50 $', 1200, 1.2],
-  ja: ['JPY', '¥3,894', '−¥1,234.50', 1200, 1.2],
+  ja: ['JPY', '¥3,894', '−¥1,235', 1200, 1.2],
   de: ['EUR', '3.894 €', '−1.234,50 €', 1.2, 1200],
   pt: ['BRL', 'R$ 3.894', '−R$ 1.234,50', 1.2, 1200],
-  ko: ['KRW', '₩3,894', '−₩1,234.50', 1200, 1.2],
+  ko: ['KRW', '₩3,894', '−₩1,235', 1200, 1.2],
   hi: ['INR', '₹3,894', '−₹1,234.50', 1200, 1.2],
   ar: ['SAR', '3,894 ر.س', '−1,234.50 ر.س', 1200, 1.2],
 };
+
+/** месяц и год в заголовках */
+const MONTH: Record<string, string> = { ru: 'Декабрь 2026', en: 'Декабрь 2026', ja: '2026年12月', ko: '2026년 12월', de: 'Dezember 2026', pt: 'Dezembro de 2026', ar: 'ديسمبر 2026' };
 
 /** крупные суммы коротко, число со счётным словом, кавычки, время — 24 часа */
 const TEXT: Record<string, [string, string, string, string, string]> = {
@@ -36,6 +39,7 @@ test('суммы по правилам языка', async () => {
       assert.deepEqual(r.parsed, [comma, dot, 12.5, 12.5, r.parsed[4], 12500, 1234.56, 1234.56], lang);
       assert.equal(r.round, true, `${lang}: число → поле → то же число`);
       assert.equal(r.rate, 1.234, `${lang}: курс не округляется до копеек`);
+      if (MONTH[lang]) assert.equal(r.month, MONTH[lang], lang);
       if (TEXT[lang]) assert.deepEqual([...r.big, ...r.words, r.time], TEXT[lang], lang);
     }),
   );
