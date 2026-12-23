@@ -12,6 +12,11 @@ export interface Block {
   type: BlockType;
   text?: string;
   checked?: boolean;
+  /**
+   * Уровень пункта списка (подпункт): 1…MAX_LEVEL, нет — верхний уровень. Только у списков (bullet, number, todo).
+   * Необязательное: старые версии приложения его не знают, но при правке текста сохраняют (блок копируется целиком)
+   */
+  level?: number;
   /** data URL картинки или аудио */
   src?: string;
   caption?: string;
@@ -154,6 +159,100 @@ export const FOLDER_EMOJIS = ['📁', '💡', '📚', '💼', '🏠', '❤️', 
 export const TEXT_TYPES: BlockType[] = ['p', 'h1', 'h2', 'h3', 'bullet', 'number', 'todo', 'quote', 'code', 'callout'];
 export const LIST_TYPES: BlockType[] = ['bullet', 'number', 'todo'];
 export const isTextBlock = (b: Block) => TEXT_TYPES.includes(b.type);
+export const isListBlock = (b: Block) => LIST_TYPES.includes(b.type);
+
+// ---------- Подпункты ----------
+
+/** Самый глубокий подпункт: 0 — верхний уровень, всего четыре уровня */
+export const MAX_LEVEL = 3;
+
+/** Уровень, записанный в блоке (0…MAX_LEVEL); не у списка — 0 */
+export function blockLevel(b: Block): number {
+  if (!isListBlock(b)) return 0;
+  const n = Math.floor(Number(b.level) || 0);
+  return n <= 0 ? 0 : Math.min(MAX_LEVEL, n);
+}
+
+/** Блок с другим уровнем; 0 — поле убирается (так данные не меняются у тех, кто подпунктами не пользуется) */
+export function withLevel(b: Block, level: number): Block {
+  const out: Block = { ...b };
+  delete out.level;
+  const n = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)));
+  if (n > 0 && isListBlock(b)) out.level = n;
+  return out;
+}
+
+/**
+ * Уровни для показа и экспорта: подпункт не глубже предыдущего пункта + 1, первый пункт списка — верхний.
+ * Так список всегда «правильный», даже если пункт-родитель удалили или блоки переставили
+ */
+export function listLevels(blocks: Block[]): number[] {
+  const out: number[] = [];
+  let prev = -1;
+  for (const b of blocks) {
+    if (!isListBlock(b)) {
+      out.push(0);
+      prev = -1;
+      continue;
+    }
+    const lv = Math.min(blockLevel(b), prev + 1);
+    out.push(lv);
+    prev = lv;
+  }
+  return out;
+}
+
+/**
+ * Номера пунктов нумерованных списков с учётом подпунктов: у каждого уровня свой счёт,
+ * подпункты не сбивают счёт родителя, новый родитель начинает счёт подпунктов заново. 0 — не нумерованный пункт
+ */
+export function listNumbers(blocks: Block[], levels: number[] = listLevels(blocks)): number[] {
+  const out: number[] = [];
+  let cnt: number[] = [];
+  blocks.forEach((b, i) => {
+    if (!isListBlock(b)) {
+      cnt = [];
+      out.push(0);
+      return;
+    }
+    const lv = levels[i] ?? 0;
+    cnt = cnt.slice(0, lv + 1);
+    while (cnt.length <= lv) cnt.push(0);
+    if (b.type === 'number') cnt[lv]++;
+    else cnt[lv] = 0;
+    out.push(b.type === 'number' ? cnt[lv] : 0);
+  });
+  return out;
+}
+
+const ROMAN: [number, string][] = [
+  [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i'],
+];
+const roman = (n: number) => {
+  let s = '';
+  for (const [v, r] of ROMAN)
+    while (n >= v) {
+      s += r;
+      n -= v;
+    }
+  return s;
+};
+/** a…z, aa, ab… */
+const letters = (n: number) => {
+  let s = '';
+  for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(97 + ((x - 1) % 26)) + s;
+  return s;
+};
+
+/** Номер пункта по уровню, как в текстовых редакторах: 1. → a. → i. → 1. */
+export function listLabel(n: number, level: number): string {
+  const k = level % 3;
+  return (k === 1 ? letters(n) : k === 2 ? roman(n) : String(n)) + '.';
+}
+
+/** Маркер пункта по уровню: • → ◦ → ▪ → • */
+export const BULLET_GLYPHS = ['•', '◦', '▪'] as const;
+export const bulletGlyph = (level: number) => BULLET_GLYPHS[level % 3];
 
 export const BLOCK_LABELS: Record<BlockType, string> = {
   p: t('Текст'),
@@ -290,13 +389,15 @@ export function noteToMarkdown(body: NoteBody, opts: { media?: boolean; noTitle?
   const out: string[] = [];
   if (body.title.trim() && !opts.noTitle) out.push(`# ${body.title.trim()}`, '');
   const h = opts.noTitle ? '' : '#';
-  let n = 0;
+  const levels = listLevels(body.blocks);
+  const nums = listNumbers(body.blocks, levels);
   let prevList = false;
-  for (const b of body.blocks) {
+  body.blocks.forEach((b, i) => {
     const txt = b.text ?? '';
     const isList = LIST_TYPES.includes(b.type);
     if (prevList && !isList) out.push('');
-    n = b.type === 'number' ? n + 1 : 0;
+    // подпункт — табуляцией на уровень, как пишет Obsidian (и понимает любой Markdown)
+    const ind = isList ? '\t'.repeat(levels[i]) : '';
     switch (b.type) {
       case 'h1':
         out.push(`${h}# ${txt}`, '');
@@ -308,13 +409,13 @@ export function noteToMarkdown(body: NoteBody, opts: { media?: boolean; noTitle?
         out.push(`${h}### ${txt}`, '');
         break;
       case 'bullet':
-        out.push(`- ${txt}`);
+        out.push(`${ind}- ${txt}`);
         break;
       case 'number':
-        out.push(`${n}. ${txt}`);
+        out.push(`${ind}${nums[i]}. ${txt}`);
         break;
       case 'todo':
-        out.push(`- [${b.checked ? 'x' : ' '}] ${txt}`);
+        out.push(`${ind}- [${b.checked ? 'x' : ' '}] ${txt}`);
         break;
       case 'quote':
         out.push(...txt.split('\n').map((l) => `> ${l}`), '');
@@ -340,7 +441,7 @@ export function noteToMarkdown(body: NoteBody, opts: { media?: boolean; noTitle?
         out.push(txt, '');
     }
     prevList = isList;
-  }
+  });
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
@@ -349,6 +450,21 @@ export function markdownToBlocks(md: string): Block[] {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const out: Block[] = [];
   let code: string[] | null = null;
+  // отступы открытых уровней списка (в столбцах): по ним подпункт получает уровень
+  let indents: number[] = [];
+  /** пункт списка: уровень по отступу строки (табуляция — 4 столбца, как в Markdown) */
+  const item = (type: BlockType, raw: string, p: Partial<Block>) => {
+    const w = (raw.match(/^[ \t]*/)?.[0] ?? '').replace(/\t/g, '    ').length;
+    const prev = out[out.length - 1];
+    if (!prev || !LIST_TYPES.includes(prev.type)) indents = [w];
+    else {
+      while (indents.length > 1 && w < indents[indents.length - 1]) indents.pop();
+      if (w > indents[indents.length - 1]) indents.push(w);
+      else if (indents.length === 1 && w < indents[0]) indents = [w];
+    }
+    const lv = Math.min(MAX_LEVEL, indents.length - 1);
+    out.push(newBlock(type, lv > 0 ? { ...p, level: lv } : p));
+  };
   for (const raw of lines) {
     if (code) {
       if (/^\s*```/.test(raw)) {
@@ -364,11 +480,11 @@ export function markdownToBlocks(md: string): Block[] {
     if (/^```/.test(s)) code = [];
     else if (/^(-{3,}|\*{3,}|_{3,})$/.test(s)) out.push(newBlock('divider'));
     else if ((m = s.match(/^(#{1,6})\s+(.*)$/))) out.push(newBlock(m[1].length === 1 ? 'h1' : m[1].length === 2 ? 'h2' : 'h3', { text: m[2] }));
-    else if ((m = s.match(/^[-*+]\s+\[( |x|X)\]\s*(.*)$/))) out.push(newBlock('todo', { text: m[2], checked: m[1] !== ' ' }));
-    else if ((m = s.match(/^\[( |x|X)?\]\s+(.*)$/))) out.push(newBlock('todo', { text: m[2], checked: !!m[1] && m[1] !== ' ' }));
-    else if ((m = s.match(/^[-*+•]\s+(.*)$/))) out.push(newBlock('bullet', { text: m[1] }));
+    else if ((m = s.match(/^[-*+]\s+\[( |x|X)\]\s*(.*)$/))) item('todo', raw, { text: m[2], checked: m[1] !== ' ' });
+    else if ((m = s.match(/^\[( |x|X)?\]\s+(.*)$/))) item('todo', raw, { text: m[2], checked: !!m[1] && m[1] !== ' ' });
+    else if ((m = s.match(/^[-*+•◦▪]\s+(.*)$/))) item('bullet', raw, { text: m[1] });
     // не больше трёх цифр: «2024. Год был…» — абзац, а не пункт списка
-    else if ((m = s.match(/^\d{1,3}[.)]\s+(.*)$/))) out.push(newBlock('number', { text: m[1] }));
+    else if ((m = s.match(/^\d{1,3}[.)]\s+(.*)$/))) item('number', raw, { text: m[1] });
     else if ((m = s.match(/^>\s?(.*)$/))) {
       const prev = out[out.length - 1];
       // выноска экспортируется как «> 💡 текст»

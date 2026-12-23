@@ -1,12 +1,14 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { t } from '../../i18n/index';
-import { Check, FileText, Lightbulb, Mic, MoreHorizontal } from 'lucide-react';
+import { FileText, Lightbulb, Mic, MoreHorizontal } from 'lucide-react';
 import type { ID } from '../../types';
 import { type Block, type BlockType, fmtDuration } from '../model';
 import { hasMarkup, renderInline } from '../inline';
 import { useNotes } from '../store';
 import { parseEmbed } from '../embedCore';
 import { AudioPlayer } from './AudioPlayer';
+import { ListMark } from './ListMark';
+import { levelProps } from './editorOps';
 import { NoteEmbed } from './NoteEmbed';
 import { findByTitle, openWiki } from './wikiNav';
 
@@ -65,7 +67,7 @@ const INLINE_BASE = {
   wikiExists: (title: string) => !!findByTitle(title),
 };
 
-const TextBlock = memo(function TextBlock({ b, num, sole, ctx }: { b: Block; num: number; sole: boolean; ctx: BlockCtx }) {
+const TextBlock = memo(function TextBlock({ b, num, lvl, sole, ctx }: { b: Block; num: number; lvl: number; sole: boolean; ctx: BlockCtx }) {
   const [editing, setEditing] = useState(false);
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const text = b.text ?? '';
@@ -76,18 +78,13 @@ const TextBlock = memo(function TextBlock({ b, num, sole, ctx }: { b: Block; num
 
   useLayoutEffect(() => autosize(ta.current), [text, ghost, b.type]);
 
-  const placeholder = sole ? t('Начните писать…') : editing || /^h[123]$/.test(b.type) ? PH[b.type] : '';
+  const placeholder = sole ? t('Начните писать…') : editing && lvl > 0 ? t('Подпункт') : editing || /^h[123]$/.test(b.type) ? PH[b.type] : '';
+  const lp = levelProps(lvl);
 
   return (
-    <div className={`nt-b nt-b-${b.type}${b.checked ? ' is-checked' : ''}`} data-id={b.id}>
+    <div className={`nt-b nt-b-${b.type}${b.checked ? ' is-checked' : ''}${lp.cls}`} style={lp.style} data-id={b.id}>
       <Handle id={b.id} ctx={ctx} />
-      {b.type === 'bullet' && <span className="nt-mark nt-bullet" />}
-      {b.type === 'number' && <span className="nt-mark nt-num">{num}.</span>}
-      {b.type === 'todo' && (
-        <button className={`nt-mark nt-check${b.checked ? ' on' : ''}`} onPointerDown={(e) => e.preventDefault()} onClick={() => ctx.toggle(b.id)} aria-label={b.checked ? t('Не выполнено') : t('Выполнено')}>
-          {b.checked && <Check size={14} strokeWidth={3} />}
-        </button>
-      )}
+      <ListMark b={b} num={num} lvl={lvl} onToggle={() => ctx.toggle(b.id)} />
       {b.type === 'callout' && (
         <span className="nt-mark nt-callout-ic">
           <Lightbulb size={18} />
@@ -181,7 +178,8 @@ const MediaBlock = memo(function MediaBlock({ b, selected, ctx }: { b: Block; se
   );
 });
 
-export function BlockView({ b, num, sole, selected, ctx }: { b: Block; num: number; sole: boolean; selected: boolean; ctx: BlockCtx }) {
+/** lvl — уровень подпункта для показа (listLevels) */
+export function BlockView({ b, num, lvl, sole, selected, ctx }: { b: Block; num: number; lvl: number; sole: boolean; selected: boolean; ctx: BlockCtx }) {
   if (b.type === 'divider' || b.type === 'image' || b.type === 'audio') return <MediaBlock b={b} selected={selected} ctx={ctx} />;
-  return <TextBlock b={b} num={num} sole={sole} ctx={ctx} />;
+  return <TextBlock b={b} num={num} lvl={lvl} sole={sole} ctx={ctx} />;
 }
