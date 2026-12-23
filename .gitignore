@@ -37,3 +37,10 @@ desktop/updater.key
 desktop/out/
 desktop/src-tauri/target/
 test-builds/
+
+# готовые скриншоты 16 новых языков (170 МБ) — только на диске: снимаются заново по scripts/store-shots/README.md
+store/screenshots-1.60/*
+!store/screenshots-1.60/ru/
+!store/screenshots-1.60/en/
+!store/screenshots-1.60/kk/
+!store/screenshots-1.60/es/

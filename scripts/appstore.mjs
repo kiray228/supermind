@@ -7,6 +7,7 @@
 //   node scripts/appstore.mjs submit 1.63.0 <номер сборки>   — ждёт сборку, привязывает и ОТПРАВЛЯЕТ НА ПРОВЕРКУ
 //
 // «Что нового» на ru, en-US, es — из store/release-<1.63>.md, остальные языки — store/listings/<язык>.json.
+// Скриншоты новых языков в репозитории не лежат (170 МБ): они в store/screenshots-1.60 основной папки проекта; из другой копии — SM_SHOTS=<эта папка>.
 // Доступ — ~/.supermind/appstore.json: { "app", "keyId", "issuer", "keyFile" } (в репозитории ключей нет).
 import { readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -15,7 +16,7 @@ import { createHash, createPrivateKey, sign } from 'node:crypto';
 import { listing, problems, LOCALES } from './store-listings.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/');
-const SHOTS = `${ROOT}store/screenshots-1.60`;
+const SHOTS = process.env.SM_SHOTS ?? `${ROOT}store/screenshots-1.60`;
 const SITE = 'https://supermind.kz';
 const [cmd, VERSION, ...rest] = process.argv.slice(2);
 
