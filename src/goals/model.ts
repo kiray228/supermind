@@ -7,7 +7,7 @@ import type { TaskItem } from '../tasks/model';
 import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { normalizeSavings, savingsInfo, savingsNext } from './savings';
-import { isEn, isEs, isKk, LOCALE, t, tn } from '../i18n/index';
+import { intlDates, isEn, isEs, LOCALE, more, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 export type GoalPeriod = 'year' | 'quarter' | 'month' | 'week' | 'custom';
@@ -266,9 +266,9 @@ export function periodLabel(g: Pick<Goal, 'period' | 'start' | 'deadline'>): str
     case 'year':
       return t('{y} год', { y });
     case 'quarter':
-      return t('{q} квартал {y}', { q: isEn || isEs ? Math.floor(d.getMonth() / 3) + 1 : QUARTERS[Math.floor(d.getMonth() / 3)], y });
+      return t('{q} квартал {y}', { q: isEn || isEs || more ? Math.floor(d.getMonth() / 3) + 1 : QUARTERS[Math.floor(d.getMonth() / 3)], y });
     case 'month':
-      return `${MONTHS[d.getMonth()]} ${y}`;
+      return more ? fmtDate(d, { month: 'long', year: 'numeric' }) : `${MONTHS[d.getMonth()]} ${y}`;
     case 'week':
       return t('Неделя {from} – {to}', { from: shortDate(g.start), to: shortDate(g.deadline ?? addDaysYmd(g.start, 6)) });
     default:
@@ -278,7 +278,7 @@ export function periodLabel(g: Pick<Goal, 'period' | 'start' | 'deadline'>): str
 
 /** «5 окт 2026» / «2026 ж. 5 қаз.» */
 export function fullDate(ymd: string): string {
-  if (isKk || isEs) return fmtDate(fromYmd(ymd), { day: 'numeric', month: 'short', year: 'numeric' });
+  if (intlDates) return fmtDate(fromYmd(ymd), { day: 'numeric', month: 'short', year: 'numeric' });
   return isEn ? `${shortDate(ymd)}, ${fromYmd(ymd).getFullYear()}` : `${shortDate(ymd)} ${fromYmd(ymd).getFullYear()}`;
 }
 

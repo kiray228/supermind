@@ -1,5 +1,5 @@
 import type { ID } from '../types';
-import { isEn, isRu, LOCALE, t, tn } from '../i18n/index';
+import { isRu, LOCALE, lowerDate, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 
@@ -612,7 +612,7 @@ export function repeatLabel(r: RepeatRule, today = todayYmd()): string {
     }
     case 'monthly':
       s = iv === 1 ? t('Каждый месяц') : t('Каждые {n} {unit}', { n: iv, unit: tn(iv, 'месяц', 'месяца', 'месяцев') });
-      if (r.monthWeek) s += ` (${NTH[r.monthWeek.n] ?? ''} ${isEn ? WD_SHORT[r.monthWeek.wd] : WD_SHORT[r.monthWeek.wd].toLowerCase()})`;
+      if (r.monthWeek) s += ` (${NTH[r.monthWeek.n] ?? ''} ${lowerDate(WD_SHORT[r.monthWeek.wd])})`;
       else if (r.lastDay) s += t(' (последний день)');
       break;
     case 'yearly':
@@ -655,7 +655,7 @@ export function dayLabel(date: string, today = todayYmd()): string {
 /** dayLabel внутри фразы: «… завтра» / «… tomorrow», но «… Monday», «… March 5» (в английском названия дней и месяцев — с заглавной) */
 export function dayLabelInline(date: string, today = todayYmd()): string {
   const s = dayLabel(date, today);
-  if (!isEn) return s.toLowerCase();
+  if (lowerDate('A') === 'a') return s.toLowerCase();
   const diff = daysBetween(today, date);
   return diff >= -1 && diff <= 2 ? s.toLowerCase() : s;
 }

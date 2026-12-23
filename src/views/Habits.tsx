@@ -4,7 +4,8 @@
  * серии, и внизу «Как прошёл день» (настроение + дневник).
  * Данные — те же, что у Ежедневника (IDB 'planner').
  */
-import { isEs, isKk, t, tn } from '../i18n/index';
+import { isEs, isKk, more, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
 import {
@@ -107,6 +108,7 @@ const emptyDay = (): PlannerDay => ({ journal: '', tasks: [] });
 function dateLine(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  if (more) return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
   return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }

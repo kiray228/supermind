@@ -2,6 +2,9 @@ import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import type { Priority, RepeatRule } from './model';
 import { addMonthsClamped, minutesOf, pad2 } from './model';
 import { firstRepeatDay } from './when';
+import { lang, type Lang } from '../i18n/index';
+import { isMoreCode } from '../i18n/more';
+import { moreRules } from './parseMore';
 
 /**
  * Разбор быстрого ввода задачи на русском (как «умный ввод» в TickTick):
@@ -46,6 +49,8 @@ export interface ParsedPart extends Required<TextRange> {
 }
 
 export interface ParseOptions {
+  /** язык слов (по умолчанию — язык интерфейса): слова языков из i18n/more.ts понимаются только в своём языке */
+  lang?: Lang;
   /** отклонённые фрагменты: это просто слова названия */
   rejected?: TextRange[];
   /** виды, которые не применяются (выбраны вручную) */
@@ -204,6 +209,35 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
 
   // ---------- повторы ----------
   const R = (repeat: RepeatRule) => () => ({ repeat });
+  // немецкий, китайский, арабский… (parseMore.ts) — до остальных: в их словах встречаются куски чужих
+  const code = opts.lang ?? lang;
+  const more = isMoreCode(code) ? moreRules(code) : null;
+  if (more) {
+    take('repeat', more.every, (m) => ({ repeat: { freq: 'weekly', interval: 1, weekdays: [Math.max(0, more.wdIn(m[0]))] } }));
+    take('repeat', more.daily, R({ freq: 'daily', interval: 1 }));
+    take('repeat', more.weekly, R({ freq: 'weekly', interval: 1 }));
+    take('date', more.after, () => ({ date: addDaysYmd(today, 2) }));
+    take('date', more.tomorrow, () => ({ date: addDaysYmd(today, 1) }));
+    take('date', more.today, () => ({ date: today }));
+    take('date', more.on, (m) => ({ date: nextWeekday(today, Math.max(0, more.wdIn(m[0]))) }));
+    const num = (m: RegExpExecArray, hours: boolean) => durOf(m.groups?.n, hours);
+    take('duration', more.hours, (m) => num(m, true));
+    take('duration', more.minutes, (m) => num(m, false));
+    for (const re of more.time)
+      take('time', re, (m) => {
+        const g = m.groups ?? {};
+        let h = +g.h;
+        const mi = g.half ? 30 : +(g.m ?? g.m2 ?? 0);
+        if (h > 23 || mi > 59) return false;
+        // голый час («um 9») — только в конце, перед меткой или когда день уже назван
+        const rest = s.slice(m.index + m[0].length).trimStart();
+        const bare = /\d\s*$/.test(m[0]) && g.m === undefined && g.m2 === undefined;
+        if (bare && !out.date && !out.repeat && !/^($|[#!~^,.])/.test(rest)) return false;
+        if (g.pm && h < 12) h += 12;
+        if (g.am && h === 12) h = 0;
+        return { time: `${pad2(h)}:${pad2(mi)}` };
+      });
+  }
   take('repeat', new RegExp(`${B}(ежедневно|каждый день)${E}`, 'i'), R({ freq: 'daily', interval: 1 }));
   take('repeat', new RegExp(`${B}по будням${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
   take('repeat', new RegExp(`${B}по выходным${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [0, 6] }));

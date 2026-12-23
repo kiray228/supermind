@@ -1,4 +1,5 @@
-import { isEn, isEs, isKk, t, tn } from '../i18n/index';
+import { isEn, isEs, isKk, more, t, tn } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -75,6 +76,7 @@ function mondayOf(ymd: string): string {
 function longTitle(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  if (more) return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
   return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }
@@ -932,7 +934,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
         onChange={(e) => change(e.target.value)}
       />
       <PromptChips date={date} text={text} onInsert={insert} />
-      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
+      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs || more ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
     </div>
   );
 }

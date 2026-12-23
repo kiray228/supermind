@@ -292,7 +292,6 @@ const d: Record<string, string> = {
   'Добавить задачу…': 'Add a task…',
   'Задача, напр. «Созвон завтра в 15:00»': 'Task, e.g. “Call mom #family !1”',
   'Как писать даты и метки': 'How to type dates and tags',
-  'Пишите прямо в тексте — SuperMind поймёт:': 'Type right in the text (date words are understood in Russian for now):',
   'время и длительность': 'time and duration',
   '{p1} высокий, {p2} средний, {p3} низкий приоритет': '{p1} high, {p2} medium, {p3} low priority',
   '#дом': '#home',

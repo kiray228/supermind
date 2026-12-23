@@ -14,7 +14,9 @@ function serviceWorker(): Plugin {
       // тяжёлое и нужное немногим (PDF-экспорт, SDK Claude для своего ключа) не скачиваем при установке:
       // загрузится и закэшируется при первом использовании (обработчик fetch ниже кладёт ответы в кэш)
       const optional = /(^|\/)(jspdf\.|html2canvas[.-]|purify\.es-|index\.es-|sdk-)/
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !optional.test(f))
+      // словари остальных языков (по 400 КБ на язык): нужен только свой, он попадёт в кэш при первом запуске
+      const otherLang = (f: string) => { const c = bundle[f]; return c.type === 'chunk' && c.moduleIds.some((m) => /[\\/]src[\\/]i18n[\\/]lang[\\/]/.test(m)) }
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !optional.test(f) && !otherLang(f))
       const assets = ['./', './index.html', ...files.map((f) => './' + f), './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest', './apple-touch-icon.png']
       const version = BUILD_ID
       const code = `const CACHE = 'supermind-${version}';

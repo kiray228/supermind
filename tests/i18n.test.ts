@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import en from '../src/i18n/en/index.ts';
 import kk from '../src/i18n/kk/index.ts';
 import es from '../src/i18n/es/index.ts';
+import { MORE, MORE_CODES, pickForm } from '../src/i18n/more.ts';
 import { esLocale, langFromSystem, lookup, stripCtx, t, tn } from '../src/i18n/index.ts';
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -53,12 +54,21 @@ test('язык: русский для русскоязычных систем, �
   assert.equal(langFromSystem(['ru-KZ', 'kk-KZ']), 'ru');
   assert.equal(langFromSystem(['en-US', 'kk']), 'kk');
   assert.equal(langFromSystem(['en-BE']), 'en');
-  assert.equal(langFromSystem(['de-DE', 'en']), 'en');
+  assert.equal(langFromSystem(['sv-SE', 'en']), 'en');
+  // остальные языки — если стоят раньше английского; украинский, как и казахский, — на любом месте
+  assert.equal(langFromSystem(['de-DE', 'en']), 'de');
+  assert.equal(langFromSystem(['zh-Hans-CN', 'en-US']), 'zh');
+  assert.equal(langFromSystem(['pt-PT']), 'pt');
+  assert.equal(langFromSystem(['in-ID']), 'id', 'старый код индонезийского на Android');
+  assert.equal(langFromSystem(['en-US', 'fr-FR']), 'en');
+  assert.equal(langFromSystem(['uk-UA', 'ru-RU']), 'uk');
+  assert.equal(langFromSystem(['sv-SE', 'nl-NL', 'en']), 'nl');
   // испанский — если стоит раньше английского
   assert.equal(langFromSystem(['es-419']), 'es');
   assert.equal(langFromSystem(['es-MX', 'en-US']), 'es');
   assert.equal(langFromSystem(['es_ES']), 'es');
-  assert.equal(langFromSystem(['de-DE', 'es']), 'es');
+  assert.equal(langFromSystem(['sv-SE', 'es']), 'es');
+  assert.equal(langFromSystem(['de-DE', 'es']), 'de');
   assert.equal(langFromSystem(['en-US', 'es-US']), 'en');
   assert.equal(langFromSystem(['es-AR', 'ru-RU']), 'es');
   assert.equal(langFromSystem(['en-GB', 'es-ES', 'kk']), 'kk');
@@ -153,4 +163,32 @@ test('пометка смысла «@@»: на экран не попадает,
   // в коде: пометка в t('…@@…') — латиница, цифры, дефис
   const badUse = [...keys()].filter(([k]) => k.includes('@@') && !/^[^@]+@@[A-Za-z0-9-]+$/.test(k)).map(([k, f]) => `${f}: ${k}`);
   assert.deepEqual(badUse, []);
+});
+
+// Остальные языки (src/i18n/lang/*.json): строка без перевода показывается по-английски, поэтому полнота — не ошибка
+// (сколько осталось — node scripts/i18n-more.mjs). Но то, что переведено, должно быть исправно.
+const FORMS: Record<string, number> = { zh: 1, ja: 1, ko: 1, th: 1, vi: 1, id: 1, tr: 1, pl: 3, uk: 3, ar: 6 };
+for (const code of MORE_CODES) {
+  test(`словарь ${code}: подстановки те же, нет лишних ключей, формы чисел`, () => {
+    const d = JSON.parse(readFileSync(`src/i18n/lang/${code}.json`, 'utf8')) as Record<string, string>;
+    const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+    assert.ok(Object.keys(d).length > 4000, 'словарь на месте');
+    const bad = Object.entries(d)
+      .filter(([ru, v]) => {
+        const plural = ru.split('|').length === 3 && ((en as Record<string, string>)[ru] ?? '').includes('|');
+        return !(ru in en) || vars(ru) !== vars(v) || !v.trim() || v.includes('@@') || (code !== 'uk' && /[А-Яа-яЁё]/.test(v))
+          || (plural && v.split('|').length !== (FORMS[code] ?? 2));
+      })
+      .map(([ru, v]) => `${ru} → ${v}`);
+    assert.deepEqual(bad.slice(0, 40), []);
+  });
+}
+
+test('формы слова при числе: польский, украинский, арабский, немецкий, японский', () => {
+  const form = (code: keyof typeof MORE, s: string, n: number) => pickForm(s.split('|'), new Intl.PluralRules(MORE[code].tag).select(n));
+  assert.deepEqual([1, 3, 5, 22].map((n) => form('pl', 'zadanie|zadania|zadań', n)), ['zadanie', 'zadania', 'zadań', 'zadania']);
+  assert.deepEqual([1, 3, 11, 21].map((n) => form('uk', 'завдання1|завдання3|завдань', n)), ['завдання1', 'завдання3', 'завдань', 'завдання1']);
+  assert.deepEqual([0, 1, 2, 3, 11, 100].map((n) => form('ar', '0|1|2|3|11|100', n)), ['0', '1', '2', '3', '11', '100']);
+  assert.deepEqual([1, 2].map((n) => form('de', 'Aufgabe|Aufgaben', n)), ['Aufgabe', 'Aufgaben']);
+  assert.equal(form('ja', '件', 5), '件');
 });

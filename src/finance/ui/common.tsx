@@ -10,7 +10,8 @@ import { Field } from '../../ui/kit/Field';
 import { Switch } from '../../ui/kit/Switch';
 import { openTxSheet } from './state';
 import { removeTx } from './txUndo';
-import { isEn, isEs, t } from '../../i18n/index';
+import { isEn, isEs, more, t } from '../../i18n/index';
+import { fmtDate } from '../../i18n/dates';
 import {
   budgetLevel,
   COLORS,
@@ -93,6 +94,7 @@ export function dayTitle(ymd: string): string {
   if (ymd === today) return t('Сегодня');
   if (ymd === addDaysYmd(today, -1)) return t('Вчера');
   const wd = WD_SHORT[fromYmd(ymd).getDay()];
+  if (more) return fmtDate(fromYmd(ymd), { weekday: 'short', day: 'numeric', month: 'long' });
   return isEn || isEs ? `${wd}, ${dateLong(ymd)}` : `${dateLong(ymd)}, ${wd}`;
 }
 

@@ -9,7 +9,7 @@ import { confirmDialog } from '../ui/dialogs';
 import { Sheet } from '../ui/sheet/Sheet';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
-import { isEn, LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, lowerDate, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import './map-history.css';
 
@@ -28,7 +28,7 @@ function dayLabel(at: number): string {
 /** «сегодня» / «вчера» внутри фразы; дату по-английски не переводим в строчные */
 const dayInline = (at: number) => {
   const s = dayLabel(at);
-  return isEn && s !== t('Сегодня') && s !== t('Вчера') ? s : s.toLowerCase();
+  return s === t('Сегодня') || s === t('Вчера') ? s.toLowerCase() : lowerDate(s);
 };
 const topicsWord = (n: number) => `${n} ${tn(n, 'тема', 'темы', 'тем')}`;
 const untitled = () => t('Без названия');
