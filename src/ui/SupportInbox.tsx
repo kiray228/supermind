@@ -270,7 +270,7 @@ function InboxCard({ it, onChange }: { it: InboxItem; onChange: (c: Partial<Inbo
           <Icon size={16} weight="fill" />
         </span>
         <div className="sp-item-body">
-          <div className="sp-card-who">{it.name || it.email}</div>
+          <div className="sp-card-who copyable">{it.name || it.email}</div>
           <div className="sp-item-meta">
             №{it.id} · {when(it.at)}
             {it.name ? ` · ${it.email}` : ''}
@@ -279,8 +279,8 @@ function InboxCard({ it, onChange }: { it: InboxItem; onChange: (c: Partial<Inbo
         <StatusPick value={it.status} options={STATUSES.map((s) => [s, STATUS_LABEL[s]])} onPick={(s) => void save({ status: s })} />
       </div>
 
-      <div className="sp-card-text">{it.text}</div>
-      {it.meta && <div className="sp-item-meta">{it.meta}</div>}
+      <div className="sp-card-text copyable">{it.text}</div>
+      {it.meta && <div className="sp-item-meta copyable">{it.meta}</div>}
 
       <div className="sp-card-links">
         {it.hasImage && !image && (
@@ -295,7 +295,7 @@ function InboxCard({ it, onChange }: { it: InboxItem; onChange: (c: Partial<Inbo
         )}
       </div>
       {image && <img className="sp-card-img" src={`data:image/jpeg;base64,${image}`} alt="Снимок экрана" />}
-      {diag !== null && <pre className="sp-pre">{diag}</pre>}
+      {diag !== null && <pre className="sp-pre copyable">{diag}</pre>}
 
       <Thread messages={it.messages} mine={['support']} names={NAMES} />
 
@@ -338,7 +338,7 @@ function ErrorCard({ er, onChange }: { er: ClientError; onChange: (c: Partial<Cl
           <Bug size={16} weight="fill" />
         </span>
         <div className="sp-item-body">
-          <div className="sp-card-who">
+          <div className="sp-card-who copyable">
             ×{er.count} · версия {er.version || '?'}
           </div>
           <div className="sp-item-meta">
@@ -349,11 +349,11 @@ function ErrorCard({ er, onChange }: { er: ClientError; onChange: (c: Partial<Cl
         </div>
         <StatusPick value={er.status} options={Object.entries(ERROR_STATUS)} onPick={(s) => void save({ status: s })} />
       </div>
-      <div className="sp-card-text sp-mono">{er.message}</div>
+      <div className="sp-card-text sp-mono copyable">{er.message}</div>
       {er.stack && (
         <details>
           <summary className="sp-link">Стек</summary>
-          <pre className="sp-pre">{er.stack}</pre>
+          <pre className="sp-pre copyable">{er.stack}</pre>
         </details>
       )}
       <NoteField value={er.note} onSave={(note) => void save({ note })} />
