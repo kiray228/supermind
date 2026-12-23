@@ -82,5 +82,20 @@ const d: Record<string, string> = {
     "Finance now has the pesos of Mexico, Argentina, Colombia, Chile, Uruguay and the Dominican Republic, plus the Peruvian sol, boliviano, guaraní, quetzal and colón, with exchange rates.",
   "Подключение данных о здоровье больше не зависает. В редакторе карты «⋯ → Экспорт…» и «Уровни…» снова открывают своё меню.":
     "Connecting health data no longer hangs. In the map editor, “⋯ → Export…” and “Levels…” open their menus again.",
+  // 1.63
+  "Приложение на 20 языках":
+    "The app in 20 languages",
+  "20 языков":
+    "20 languages",
+  "Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":
+    "Chinese, Japanese, Korean, German, French, Portuguese and ten more languages have been added. Settings → “Appearance” → “Language”.",
+  "Быстрый ввод на вашем языке":
+    "Quick add in your language",
+  "Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":
+    "Dates, times and repeats are understood in the app’s language: “gym every Monday at 7pm”.",
+  "Числа и валюты":
+    "Numbers and currencies",
+  "Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":
+    "Amounts follow the rules of your language. New currencies: yen, won, real, rupee, dong, zloty and more.",
 };
 export default d;

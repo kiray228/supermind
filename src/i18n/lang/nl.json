@@ -4577,5 +4577,12 @@
 "Оплатить счета":"Rekeningen betalen",
 "Перенесено на {date}: {n}":"Verplaatst naar {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Uitgaven uit de widget nog niet bewaard ({n}): er is geen rekening in {cur}. Voeg er een toe, dan worden ze automatisch bewaard",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sommige wijzigingen uit de widget zijn niet bewaard: we proberen het opnieuw als je de app weer opent"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sommige wijzigingen uit de widget zijn niet bewaard: we proberen het opnieuw als je de app weer opent",
+"Приложение на 20 языках":"De app in 20 talen",
+"20 языков":"20 talen",
+"Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":"De app is nu beschikbaar in 20 talen: Instellingen → Weergave → Taal.",
+"Быстрый ввод на вашем языке":"Snel toevoegen in je eigen taal",
+"Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":"Snel toevoegen begrijpt Nederlands: ‘Sporten elke maandag om 7:00’.",
+"Числа и валюты":"Getallen en valuta",
+"Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":"Bedragen volgen de regels van je taal. Nieuwe valuta: yen, won, real, roepie, dong, zloty en meer."
 }

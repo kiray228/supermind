@@ -4577,5 +4577,12 @@
 "Оплатить счета":"Faturaları öde",
 "Перенесено на {date}: {n}":"{date} tarihine taşınan: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Araç takımındaki giderler henüz kaydedilmedi ({n}): {cur} hesabı yok. Bir tane ekleyin, otomatik kaydedilecekler",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Bazı araç takımı değişiklikleri kaydedilmedi — uygulamayı bir sonraki açışınızda tekrar deneyeceğiz"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Bazı araç takımı değişiklikleri kaydedilmedi — uygulamayı bir sonraki açışınızda tekrar deneyeceğiz",
+"Приложение на 20 языках":"Uygulama 20 dilde",
+"20 языков":"20 dil",
+"Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":"Uygulama 20 dilde: Ayarlar → Görünüm → Dil.",
+"Быстрый ввод на вашем языке":"Kendi dilinde hızlı ekleme",
+"Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":"Hızlı ekleme Türkçe anlıyor: “her pazartesi saat 9'da rapor #iş”.",
+"Числа и валюты":"Sayılar ve para birimleri",
+"Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":"Tutarlar dilinin kurallarına göre yazılır. Yeni para birimleri: yen, won, real, rupi, dong, zloti ve diğerleri."
 }

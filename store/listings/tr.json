@@ -1,0 +1,23 @@
+{
+ "title": "SuperMind: Ajanda & Planlayıcı",
+ "subtitle": "Zihin haritası, görev, bütçe",
+ "short": "Zihin haritası, yapılacaklar, alışkanlık, Pomodoro ve bütçe. Reklamsız",
+ "keywords": "yapılacaklar,liste,alışkanlık,takibi,takvim,not,hatırlatıcı,pomodoro,gider,harita,xmind,odak,hedef",
+ "promo": "Zihin haritası, hatırlatıcılı yapılacaklar listesi, alışkanlık takibi, notlar, Pomodoro ve gider takibi tek ücretsiz uygulamada. Reklam yok, internetsiz çalışır.",
+ "desc": "SuperMind hepsi bir arada ücretsiz bir ajanda ve planlayıcı: zihin haritası, takvimli yapılacaklar listesi, alışkanlık takibi, notlar, Pomodoro zamanlayıcı ve gider takibi. Reklam, abonelik ve ücretli plan yok. İnternetsiz çalışır.\n\nZİHİN HARİTASI OLUŞTURMA\n• 8 düzen: zihin haritası, mantık şeması, organizasyon şeması, ağaç, zaman çizelgesi, balık kılçığı, küme ayracı\n• İlişki, çerçeve, özet, işaretler, görsel ve notlar\n• Anahat ve Gantt görünümü, sunum, parolalı harita, sürüm geçmişi\n• Xmind (XMind 8 dahil), FreeMind, Markdown, OPML içe aktarma; PDF, PNG, Word, Excel, PowerPoint, Xmind olarak kaydetme\n• Yapay zekâ ile harita: konuyu yazın, hazır harita gelsin\n• Haritayı bağlantıyla paylaşın: görüntüleme veya düzenleme\n\nGÜNLÜK VE HAFTALIK PLANLAMA\n• 2 dakikada “Günü planla”: geçmişten kalanlar, gün yükü, haftalık plan ve niyet\n• Akşam “Günü kapat”: sonuçlar, bitmeyenler yarına, ruh hali ve günlüğe birkaç satır\n• İşler güne sığmıyorsa “Bugün” ekranı uyarır ve günü hafifletmenize yardım eder\n• Haftalık plan: pazara kadar üç ana hedef\n\nYAPILACAKLAR LİSTESİ VE TAKVİM\n• Hızlı ekleme: “her pazartesi saat 9'da rapor #iş” — gün, saat ve etiket tanınır\n• Her türlü tekrar, alt görevler, etiket, öncelik, şablonlar\n• “Yapıldı” ve “Ertele” düğmeli hatırlatıcılar, alarm gibi hatırlatma\n• Kanban panosu, Eisenhower matrisi, ay, hafta, 3 gün ve gün takvimi\n• Bugün ekranı: plan, alışkanlıklar ve harcamalar tek yerde\n\nALIŞKANLIK TAKİBİ VE HEDEFLER\n• Günlük, haftalık veya haftada N kez; sayaçlı (örneğin 8 bardak su)\n• Bırakılacak alışkanlıklar: temiz günler, rekor ve biriken para\n• Seriler ve alışkanlık gücü: kaçan bir gün ilerlemeyi silmez; ara verince seri korunur\n• {{HEALTH}}\n• Aşamalı hedefler, 12 hedef şablonu, ders, spor, para ve uyku için hazır sistemler\n\nGÜNLÜK\n• Gününüz nasıldı: ruh hali, yazma soruları ve minnet duyduğunuz 3 şey\n• Bir yıl önce o gün yazdıklarınız; ruh haline göre piksellerle yıl\n\nODAK VE POMODORO\n• Göreve bağlı Pomodoro ve kronometre, “Zaman nereye gitti” raporu\n• 13 arka plan sesi: yağmur, fırtına, dalga, dere, kamp ateşi, orman kuşları, kafe, alfa ritmi, beyaz, pembe ve kahverengi gürültü ve daha fazlası\n• Odak programı, günlük hedef, nefes molası, sayaç çalışırken ekran açık\n• {{TIMER}}\n\nKİŞİSEL FİNANS VE BÜTÇE\n• Gelir gider takibi, hesaplar, bütçeler, borçlar, abonelikler\n• Bütçenin %80'inde uyarı; abonelik gibi görünen ödemeler fark edilir\n• Kurlu çoklu para birimi, banka ekstresini CSV ile aktarma\n\nNOTLAR\n• Klasör, şablon, [[wiki bağlantıları]], günlük not\n• Fotoğraftan metin, bağlantıdan makale, Obsidian'dan içe aktarma\n\nÜCRETSİZ YAPAY ZEKÂ ASİSTANI\n• Fikirden zihin haritası, görevi adımlara bölme, günü planlama, harcama analizi\n• İlk veri gönderiminden önce izin ister\n\n{{MADE_FOR}}\n\nVERİLERİNİZ SİZİNDİR\n• Cihazınızda saklanır, internetsiz çalışır, saatlik bulut yedeği\n• Reklam ve izleyici yok\n\nArayüz Türkçe ve 19 dil daha. Sesli komutlar şimdilik yalnızca Rusça anlıyor. Geliştirici: JARVIS SOFT, Kazakistan. Web: supermind.kz",
+ "android": {
+  "HEALTH": "Health Connect'teki adım ve uyku alışkanlıkları otomatik işaretler",
+  "TIMER": "Zamanlayıcı sabit bildirimde",
+  "MADE_FOR": "ANDROID İÇİN\n• Araç takımları (widget): Bugün, Takvim, Alışkanlıklar, Harita, Finans, Odak\n• Önemli görevler için gerçek alarm: uygulama kapalıyken de çalar\n• Görevleri telefon takvimine ekleme, parmak iziyle açma\n• Bilgisayar ve tarayıcıyla eşitleme"
+ },
+ "ios": {
+  "HEALTH": "Apple Sağlık'taki adım ve uyku alışkanlıkları otomatik işaretler",
+  "TIMER": "Zamanlayıcı Kilit Ekranı'nda ve Dynamic Island'da",
+  "MADE_FOR": "IPHONE VE IPAD İÇİN\n• Ana Ekran ve Kilit Ekranı araç takımları (widget), Siri ve Kestirmeler, Spotlight\n• Görevleri iPhone takvimine ekleme, Face ID ve parola\n• Bilgisayar ve tarayıcıyla eşitleme"
+ },
+ "news": "• SuperMind artık Türkçe: tüm uygulama, araç takımları, hatırlatıcılar ve tarihler\n• Hızlı ekleme Türkçe anlıyor: “her pazartesi saat 9'da rapor #iş”\n• Uygulama 20 dilde: Ayarlar → Görünüm → Dil",
+ "graphic": {
+  "line": "Harita, görev ve not tek uygulamada",
+  "chips": ["Haritalar", "Görevler", "Takvim", "Alışkanlık"]
+ }
+}

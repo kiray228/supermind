@@ -4577,5 +4577,12 @@
 "Оплатить счета":"Pagar contas",
 "Перенесено на {date}: {n}":"Movidas para {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Despesas do widget ainda não salvas ({n}): não há conta em {cur}. Adicione uma e elas serão salvas automaticamente",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Algumas alterações do widget não foram salvas — tentaremos de novo na próxima vez que você abrir o app"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Algumas alterações do widget não foram salvas — tentaremos de novo na próxima vez que você abrir o app",
+"Приложение на 20 языках":"O app em 20 idiomas",
+"20 языков":"20 idiomas",
+"Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":"O app está em 20 idiomas: Ajustes → Aparência → Idioma.",
+"Быстрый ввод на вашем языке":"Entrada rápida no seu idioma",
+"Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":"A entrada rápida entende português: “Academia toda segunda às 19h #saúde”.",
+"Числа и валюты":"Números e moedas",
+"Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":"Os valores seguem as regras do seu idioma. Novas moedas: iene, won, real, rúpia, dong, zloty e outras."
 }

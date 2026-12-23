@@ -4577,5 +4577,12 @@
 "Оплатить счета":"Opłać rachunki",
 "Перенесено на {date}: {n}":"Przeniesione na {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Wydatki z widżetu jeszcze niezapisane ({n}): brakuje konta w {cur}. Dodaj je, a zapiszą się automatycznie",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Niektórych zmian z widżetu nie zapisano — spróbujemy ponownie przy następnym otwarciu aplikacji"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Niektórych zmian z widżetu nie zapisano — spróbujemy ponownie przy następnym otwarciu aplikacji",
+"Приложение на 20 языках":"Aplikacja w 20 językach",
+"20 языков":"20 języków",
+"Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":"Aplikacja jest teraz w 20 językach: Ustawienia → Wygląd → Język.",
+"Быстрый ввод на вашем языке":"Szybkie dodawanie w Twoim języku",
+"Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":"Szybkie dodawanie rozumie polski: „Trening co poniedziałek o 18:00 #sport”.",
+"Числа и валюты":"Liczby i waluty",
+"Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":"Kwoty są zapisywane zgodnie z zasadami Twojego języka. Nowe waluty: jen, won, real, rupia, dong, złoty i inne."
 }

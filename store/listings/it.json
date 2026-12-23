@@ -1,0 +1,28 @@
+{
+ "title": "SuperMind: Planner e Mappe",
+ "subtitle": "Attività, abitudini e budget",
+ "short": "Mappe mentali, agenda, to-do list, abitudini, Pomodoro e spese. Senza pubblicità",
+ "keywords": "mentali,mappa,concettuali,agenda,xmind,todo,lista,promemoria,pomodoro,focus,spese,calendario,diario",
+ "promo": "Mappe mentali, lista di cose da fare con promemoria, abitudini, note, timer Pomodoro e spese in un’unica app gratuita. Niente pubblicità né abbonamenti, anche offline.",
+ "desc": "SuperMind è un’app gratuita tutto in uno: mappe mentali, agenda e planner con calendario, lista di cose da fare, habit tracker, note, timer Pomodoro e gestione delle spese. Senza pubblicità, senza abbonamenti e senza piani a pagamento. Funziona anche offline.\n\nMAPPE MENTALI\n• 8 layout: mappa mentale, diagramma logico, organigramma, albero, linea del tempo, lisca di pesce, graffe\n• Relazioni, contorni, riepiloghi, marcatori, immagini e note\n• Viste Struttura e Gantt, presentazione, mappe protette da password, cronologia versioni\n• Importa Xmind (anche XMind 8), FreeMind, Markdown e OPML; esporta in PDF, PNG, Word, Excel, PowerPoint e Xmind\n• Mappe con l’IA: descrivi un argomento e ottieni una mappa già pronta\n• Condividi una mappa con un link: sola lettura o con modifica\n\nPIANIFICA GIORNATA E SETTIMANA\n• Pianifica la giornata in 2 minuti: arretrati, carico del giorno, piano settimanale e un’intenzione\n• La sera Chiudi la giornata: risultati, attività non fatte spostate a domani, umore e due righe nel diario\n• Se le cose da fare superano il tempo rimasto, Oggi ti avvisa e ti aiuta ad alleggerire la giornata\n• Piano settimanale: tre risultati chiave entro domenica\n\nLISTA DI COSE DA FARE, AGENDA E CALENDARIO\n• Inserimento rapido: “Palestra ogni lunedì alle 19 #sport” — data, ora, ripetizione ed etichetta riconosciute\n• Ripetizioni di ogni tipo, sottoattività, etichette, priorità, modelli\n• Promemoria con Fatto e Posticipa, anche in modalità sveglia\n• Bacheca kanban, matrice di Eisenhower, calendario mese, settimana, 3 giorni e giorno\n• Schermata Oggi: piano, abitudini e spese in un unico posto\n\nHABIT TRACKER E OBIETTIVI\n• Abitudini giornaliere, settimanali o N volte a settimana, con contatori (es. 8 bicchieri d’acqua)\n• Abitudini da smettere: giorni puliti, il tuo record e i soldi risparmiati\n• Serie e Forza dell’abitudine: un giorno saltato non cancella i progressi; la pausa salva la serie\n• {{HEALTH}}\n• Obiettivi con tappe, 12 modelli e sistemi pronti (studio, sport, soldi, sonno) con un tocco\n\nDIARIO\n• Com’è andata la giornata: umore, spunti di scrittura e 3 cose di cui sei grato\n• Un anno fa: cosa avevi scritto in questo giorno; L’anno in pixel in base all’umore\n\nFOCUS E POMODORO\n• Timer Pomodoro e cronometro collegati alle attività, etichette e report “Dove è finito il tempo”\n• 13 suoni: pioggia, temporale, risacca, ruscello, falò, uccelli del bosco, caffè, onde alfa, rumore bianco, rosa e marrone\n• Programma focus, obiettivo giornaliero, pausa di respirazione, schermo acceso mentre il timer scorre\n• {{TIMER}}\n\nFINANZE PERSONALI\n• Spese ed entrate, conti, budget, debiti, abbonamenti\n• Avviso all’80% del budget; le spese ricorrenti che sembrano abbonamenti vengono segnalate\n• Più valute con tassi di cambio, importazione dell’estratto conto in CSV\n\nNOTE\n• Cartelle, modelli, [[link wiki]], nota del giorno\n• Testo da foto, articoli salvati da un link, importazione da Obsidian\n\nASSISTENTE IA GRATUITO\n• Una mappa da un’idea, un’attività divisa in passaggi, il piano del giorno, l’analisi delle spese\n• Prima di inviare qualcosa per la prima volta, l’app chiede il permesso\n\n{{MADE_FOR}}\n\nI TUOI DATI SONO TUOI\n• Salvati sul dispositivo, disponibili offline, backup nel cloud ogni ora\n• Niente pubblicità né tracker\n\nInterfaccia in italiano e in altre 19 lingue. I comandi vocali per ora capiscono solo il russo. Sviluppatore: JARVIS SOFT, Kazakistan. Sito: supermind.kz",
+ "android": {
+  "HEALTH": "Passi e sonno da Health Connect spuntano le abitudini da soli",
+  "TIMER": "Timer in una notifica fissa",
+  "MADE_FOR": "PENSATA PER ANDROID\n• Widget: Oggi, Calendario, Abitudini, Mappa, Finanze, Focus\n• Una vera sveglia per le attività importanti: suona anche ad app chiusa\n• Aggiungi le attività al calendario del telefono, sblocco con impronta\n• Sincronizzazione con computer e browser"
+ },
+ "ios": {
+  "HEALTH": "Passi e sonno da Apple Salute spuntano le abitudini da soli",
+  "TIMER": "Timer sulla schermata di blocco e nella Dynamic Island",
+  "MADE_FOR": "PENSATA PER IPHONE E IPAD\n• Widget nella schermata Home e di blocco, Siri e Comandi, Spotlight\n• Aggiungi le attività al calendario di iPhone, Face ID e codice\n• Sincronizzazione con computer e browser"
+ },
+ "news": "• SuperMind ora parla italiano: tutta l’app, i widget, i promemoria e le date\n• L’inserimento rapido capisce l’italiano: “Palestra ogni lunedì alle 19 #sport”\n• L’app è disponibile in 20 lingue: Impostazioni → Aspetto → Lingua",
+ "graphic": {
+  "line": "Mappe, attività e note in un’app",
+  "chips": [
+   "Mappe",
+   "Attività",
+   "Calendario",
+   "Abitudini"
+  ]
+ }
+}

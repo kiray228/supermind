@@ -4577,5 +4577,12 @@
 "Оплатить счета":"Bayar tagihan",
 "Перенесено на {date}: {n}":"Dipindahkan ke {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Pengeluaran dari widget belum disimpan ({n}): tidak ada rekening {cur}. Tambahkan satu dan akan disimpan otomatis",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sebagian perubahan widget belum tersimpan — akan dicoba lagi saat Anda membuka aplikasi berikutnya"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sebagian perubahan widget belum tersimpan — akan dicoba lagi saat Anda membuka aplikasi berikutnya",
+"Приложение на 20 языках":"Aplikasi dalam 20 bahasa",
+"20 языков":"20 bahasa",
+"Добавились китайский, японский, корейский, немецкий, французский, португальский и ещё десять языков. Настройки → «Оформление» → «Язык».":"Aplikasi kini tersedia dalam 20 bahasa: Pengaturan → Tampilan → Bahasa.",
+"Быстрый ввод на вашем языке":"Input cepat dalam bahasa Anda",
+"Дата, время и повтор понимаются на языке приложения: «спортзал каждый понедельник в 19».":"Input cepat paham Bahasa Indonesia: “telepon Ibu besok jam 18.30 #keluarga”.",
+"Числа и валюты":"Angka dan mata uang",
+"Суммы пишутся по правилам вашего языка. Новые валюты: иена, вона, реал, рупия, донг, злотый и другие.":"Jumlah uang ditulis sesuai aturan bahasa Anda. Mata uang baru: yen, won, real, rupee, dong, zloty, dan lainnya."
 }
