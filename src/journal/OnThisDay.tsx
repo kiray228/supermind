@@ -3,7 +3,8 @@
  * строка-ссылка «Год назад: …» (YearAgoLink). Данные — data.ts, подсчёт — onThisDay.ts.
  */
 import { useState } from 'react';
-import { CaretLeft, CaretRight, ClockCounterClockwise, X } from '@phosphor-icons/react';
+import { ClockCounterClockwise, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import { t, tn } from '../i18n/index';
 import { Sheet } from '../ui/sheet/Sheet';
 import { hapticSelection } from '../ui/haptics';

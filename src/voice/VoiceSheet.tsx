@@ -4,7 +4,8 @@
  * Конец фразы приложение ловит само по паузе — кнопки «закончить» нет, но сфера по нажатию тоже заканчивает.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, CaretRight, ChatCircleText, Check, CheckCircle, CheckSquare, Microphone, NotePencil, Plant, SpeakerHigh, SpeakerSlash, Wallet, X } from '@phosphor-icons/react';
+import { ArrowUp, ChatCircleText, Check, CheckCircle, CheckSquare, Microphone, NotePencil, Plant, SpeakerHigh, SpeakerSlash, Wallet, X } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { canListen, listen, type Listening } from './listen';
 import { levelMeter } from './level';
 import { execute, interpret, type Done, type VoiceAction } from './run';

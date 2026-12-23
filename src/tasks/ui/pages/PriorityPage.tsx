@@ -9,6 +9,7 @@ import { hapticSelection } from '../../../ui/haptics';
 import type { Priority } from '../../model';
 import { LEVELS, priorityColor, priorityName } from './pageCore';
 import './pages.css';
+import { SX } from '../../../ui/dir';
 
 /** Высота столбика ступени, % */
 const FILL = [6, 36, 68, 100];
@@ -31,7 +32,7 @@ export function PriorityPage({ value, onChange }: { value: Priority; onChange(v:
   /** Ступень под пальцем: по x внутри ряда */
   const levelAt = (row: HTMLElement, x: number): Priority => {
     const r = row.getBoundingClientRect();
-    const i = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(((x - r.left) / r.width) * LEVELS.length)));
+    const i = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(((SX > 0 ? x - r.left : r.right - x) / r.width) * LEVELS.length)));
     return LEVELS[i];
   };
 
@@ -61,7 +62,7 @@ export function PriorityPage({ value, onChange }: { value: Priority; onChange(v:
     }
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    const d = { ArrowRight: SX, ArrowUp: 1, ArrowLeft: -SX, ArrowDown: -1 }[e.key];
     if (!d) return;
     e.preventDefault();
     const i = Math.max(0, Math.min(LEVELS.length - 1, LEVELS.indexOf(value) + d));

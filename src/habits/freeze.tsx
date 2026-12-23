@@ -3,7 +3,7 @@
  * Сами данные меняет страница — через FreezeHandlers (freezeActions.ts).
  */
 import { useState } from 'react';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeft } from '../ui/dirIcons';
 import type { Habit, PlannerData } from '../types';
 import { addDaysYmd } from '../utils/mapTasks';
 import { doneOn, frozenOn, pausedOn } from './model';

@@ -1,6 +1,7 @@
 /** «История версий» карты: снимки с этого устройства, просмотр структуры и восстановление. */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, ClockCounterClockwise } from '@phosphor-icons/react';
+import { ClockCounterClockwise } from '@phosphor-icons/react';
+import { CaretLeft } from '../ui/dirIcons';
 import { useDoc } from '../store/docStore';
 import { saveDoc } from '../store/db';
 import { toast, useApp } from '../store/appStore';

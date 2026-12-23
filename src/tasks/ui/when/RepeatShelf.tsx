@@ -6,7 +6,7 @@
  * Месяц «до даты» и число повторов открываются поверх ближайшего родителя с position (на странице «Время» — всей).
  */
 import { useRef, useState } from 'react';
-import { CaretLeft } from '@phosphor-icons/react';
+import { CaretLeft } from '../../../ui/dirIcons';
 import { t, tn } from '../../../i18n/index';
 import { hapticSelection } from '../../../ui/haptics';
 import { useBack } from '../../../ui/overlay/back';

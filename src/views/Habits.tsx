@@ -8,28 +8,8 @@ import { isEs, isKk, more, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
-import {
-  CaretDown,
-  CaretLeft,
-  CaretRight,
-  Check,
-  Clock,
-  Fire,
-  Minus,
-  MoonStars,
-  NotePencil,
-  Pause,
-  Plant,
-  Plus,
-  Prohibit,
-  SlidersHorizontal,
-  Snowflake,
-  SquaresFour,
-  Sparkle,
-  Sun,
-  SunHorizon,
-  Trophy,
-} from '@phosphor-icons/react';
+import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, Plant, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import type { Icon } from '@phosphor-icons/react';
 import { NEW_HABIT_EVENT } from '../ui/createActions';
 import type { Habit, HabitPart, PlannerData, PlannerDay } from '../types';
@@ -90,6 +70,7 @@ import type { Inserted } from '../journal/prompts';
 import { YearAgoLink } from '../journal/OnThisDay';
 import { openYearPixels } from '../journal/openers';
 import './habits-page.css';
+import { SX } from '../ui/dir';
 
 type Days = PlannerData['days'];
 
@@ -921,7 +902,7 @@ function WeekStrip({
     const t = e.changedTouches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) onShift(dx > 0 ? -1 : 1);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) onShift(SX * dx > 0 ? -1 : 1);
   };
   return (
     <div className="hp-week" aria-label={t('Неделя')}>

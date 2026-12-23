@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Carte mentale gratuite", "8 structures, ouvre et crée du Xmind"],
+  "ritual": ["Planifiez la journée en 2 min", "Restes, charge du jour, plan de semaine"],
+  "today": ["Tâches, habitudes et budget", "Toute votre journée sur un seul écran"],
+  "tasks": ["To do list avec priorités", "Rappels, répétitions et sous-tâches"],
+  "matrix": ["Matrice d’Eisenhower", "Urgent et important en quatre cases"],
+  "habits": ["Suivi d’habitudes", "Séries, compteurs, habitudes à arrêter"],
+  "focus": ["Pomodoro avec sons", "13 sons : pluie, forêt, ressac, café"],
+  "finance": ["Suivi des dépenses et budget", "Comptes, devises, abonnements, dettes"],
+  "notes": ["Notes reliées entre elles", "Dossiers, modèles et [[liens wiki]]"],
+  "calendar": ["Calendrier et agenda", "Vues mois, semaine, 3 jours et jour"]
+ },
+ "seed": {
+  "map": {
+   "title": "Ouverture du café",
+   "root": "Ouverture du café",
+   "branches": [
+    ["Concept", ["Carte et prix", "Déco style loft", "Logo"]],
+    ["Local", ["Bail : 60 m²", "Travaux", "Mobilier"]],
+    ["Équipe", ["Deux baristas", "Chef de salle", "Formation"]],
+    ["Communication", ["Réseaux sociaux", "Journée dégustation", "Carte de fidélité"]],
+    ["Finances", ["Budget : 15 000 €", "Prêt matériel", "Rentable : 14 mois"]],
+    ["Fournisseurs", ["Café en grains", "Lait", "Viennoiseries"]]
+   ]
+  },
+  "map2": ["Randonnée en montagne", "Objectifs 2027", "Mémoire de marketing"],
+  "lists": ["Travail", "Perso", "Café"],
+  "tags": { "cafe": "café", "sport": "sport", "home": "maison", "shop": "courses" },
+  "tasks": {
+   "call": "Appeler le torréfacteur",
+   "deck": "Dossier pour la banque",
+   "deckSteps": ["Chiffres par trimestre", "Calendrier d’ouverture", "Diapos de la carte", "Envoyer à Julien"],
+   "lunch": "Déjeuner avec Camille",
+   "rent": "Payer le loyer",
+   "mail": "Répondre aux e-mails",
+   "gym": "Séance à la salle",
+   "groceries": "Courses de la semaine",
+   "run": "Footing du matin",
+   "designer": "RDV avec la décoratrice",
+   "flowers": "Fleurs pour Maman",
+   "interview": "Entretien avec un barista",
+   "insurance": "Renouveler l’assurance auto",
+   "dentist": "Prendre RDV chez le dentiste",
+   "photos": "Trier les photos de l’année",
+   "course": "Suivre un cours de budget",
+   "taxes": "Faire la déclaration d’impôts",
+   "plan": "Préparer la semaine"
+  },
+  "habits": ["Boire 8 verres d’eau", "Gym du matin", "Méditer", "Lire 20 minutes", "10 000 pas"],
+  "quit": ["Sans sucre", "Moins de réseaux sociaux"],
+  "week": ["Envoyer le dossier à la banque", "Trois séances de sport", "Recruter un barista"],
+  "yearAgo": "Premier jour de la formation de barista. Le rêve : mon propre café, avec une grande table près de la fenêtre.",
+  "unit": "verre",
+  "fin": {
+   "accounts": ["Carte", "Espèces", "Épargne"],
+   "notes": {
+    "coffee": "Café à emporter",
+    "taxi": "Taxi",
+    "lunch": "Déjeuner entre collègues",
+    "market": "Supermarché",
+    "bazaar": "Marché",
+    "utilities": "Charges",
+    "mobile": "Forfait mobile",
+    "pharmacy": "Pharmacie",
+    "cinema": "Cinéma",
+    "salary": "Salaire",
+    "side": "Mission freelance : logo",
+    "book": "Livres",
+    "gift": "Cadeau pour un proche",
+    "clothes": "Manteau d’hiver"
+   },
+   "subs": ["Musique", "Stockage en ligne", "Salle de sport"],
+   "debt": "Hugo"
+  },
+  "notes": {
+   "folders": ["Travail", "Perso", "Idées"],
+   "idea": {
+    "title": "Idées pour le café",
+    "blocks": [
+     ["p", "Tout pour le [[Business plan du café]]. Les fournisseurs : voir [[Liste des fournisseurs]]."],
+     ["h2", "La carte"],
+     ["bullet", "Latte au caramel beurre salé"],
+     ["bullet", "Matcha au lait de coco"],
+     ["bullet", "Tarte aux pommes le week-end"],
+     ["h2", "Ambiance"],
+     ["bullet", "Une grande table pour ordinateurs près de la vitrine"],
+     ["bullet", "Étagère à livres : on en prend un, on en laisse un"],
+     ["h2", "À faire"],
+     ["todo", "Comparer trois machines à espresso", true],
+     ["todo", "Dégustation de cafés avec les baristas", true],
+     ["todo", "Maquette du menu à l’ardoise", false],
+     ["quote", "Un bon café, c’est 30 % de grains, 30 % d’eau et 40 % de barista."]
+    ]
+   },
+   "plan": {
+    "title": "Business plan du café",
+    "blocks": [
+     ["h2", "Chiffres"],
+     ["bullet", "Ticket moyen : 6 €"],
+     ["bullet", "120 clients par jour dès le troisième mois"],
+     ["p", "Les idées de carte sont dans [[Idées pour le café]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Liste des fournisseurs",
+    "blocks": [
+     ["bullet", "Grains : un torréfacteur du coin"],
+     ["bullet", "Lait : une ferme familiale"],
+     ["bullet", "Viennoiseries : la boulangerie voisine"]
+    ]
+   },
+   "books": {
+    "title": "Lectures de l’hiver",
+    "blocks": [
+     ["todo", "Stendhal : « Le Rouge et le Noir »", true],
+     ["todo", "Un livre sur les habitudes", false],
+     ["todo", "Quelque chose de léger pour le week-end", false]
+    ]
+   },
+   "recipe": {
+    "title": "Le gratin de Mamie",
+    "blocks": [
+     ["bullet", "Pommes de terre : 1 kg"],
+     ["bullet", "Crème : 40 cl, lait : 25 cl"],
+     ["p", "Ail, muscade et un peu de beurre au fond du plat."]
+    ]
+   },
+   "trip": {
+    "title": "Week-end aux lacs",
+    "blocks": [
+     ["todo", "Tente et sacs de couchage", true],
+     ["todo", "Réserver le gîte", false],
+     ["p", "Départ vendredi à 7 h."]
+    ]
+   }
+  }
+ }
+}

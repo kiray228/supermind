@@ -45,7 +45,10 @@ const DATE = (() => {
     kk: ['қаң.', 'ақп.', 'нау.', 'сәу.', 'мам.', 'мау.', 'шіл.', 'там.', 'қыр.', 'қаз.', 'қар.', 'жел.'],
     es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   };
-  return { ru: `${W.ru[wd]} ${day} ${MO.ru[mo]}`, en: `${W.en[wd]} ${MO.en[mo]} ${day}`, kk: `${W.kk[wd]} ${day} ${MO.kk[mo]}`, es: `${W.es[wd]} ${day} ${MO.es[mo]}` };
+  /** остальные языки — как пишет система */
+  const intl = (lang) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-ca-gregory-nu-latn' : lang === 'th' ? 'th-u-ca-gregory' : lang === 'pt' ? 'pt-BR' : lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  const own = { ru: `${W.ru[wd]} ${day} ${MO.ru[mo]}`, en: `${W.en[wd]} ${MO.en[mo]} ${day}`, kk: `${W.kk[wd]} ${day} ${MO.kk[mo]}`, es: `${W.es[wd]} ${day} ${MO.es[mo]}` };
+  return (lang) => own[lang] ?? intl(lang);
 })();
 
 const ICONS_IOS = (wifiOnly) => `
@@ -82,7 +85,7 @@ function statusBar(os, lang, dark) {
     <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--pt)*8);width:calc(var(--pt)*146);height:calc(var(--pt)*5.2);border-radius:99px;background:${c}"></div>`;
   if (os === 'ipados')
     return `<div class="sb" style="color:${c}">
-      <span style="position:absolute;left:calc(var(--pt)*22);top:calc(var(--pt)*5.5);font:600 calc(var(--pt)*13.5)/1 var(--sf)">9:41&nbsp;&nbsp;${DATE[lang]}</span>
+      <span style="position:absolute;left:calc(var(--pt)*22);top:calc(var(--pt)*5.5);font:600 calc(var(--pt)*13.5)/1 var(--sf)">9:41&nbsp;&nbsp;${DATE(lang)}</span>
       <div style="position:absolute;right:calc(var(--pt)*22);top:calc(var(--pt)*5.5);height:calc(var(--pt)*11.5)">${ICONS_IOS(true)}</div>
     </div>
     <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--pt)*7);width:calc(var(--pt)*300);height:calc(var(--pt)*5);border-radius:99px;background:${c}"></div>`;
@@ -103,14 +106,30 @@ const BASE_CSS = `
   .sb { position: absolute; left: 0; right: 0; top: 0; height: 0; }
 `;
 
+/** Письма без своих букв в Segoe UI: свой шрифт; без разрядки и с высотой строки под надстрочные знаки. Подписи по-арабски — справа налево */
+const script = (font, more = '') => `
+  h1, p { font-family: ${font}, 'Segoe UI', sans-serif !important; letter-spacing: 0 !important; ${more} }`;
+const CSS_OF = {
+  zh: script("'Microsoft YaHei UI', 'Microsoft YaHei'"),
+  ja: script("'Yu Gothic UI', 'Meiryo UI'", 'word-break: auto-phrase;'),
+  ko: script("'Malgun Gothic'", 'word-break: keep-all;'),
+  hi: script("'Nirmala UI'"),
+  th: script("'Leelawadee UI'"),
+  ar: script("'Segoe UI'", 'direction: rtl;'),
+  vi: script("'Segoe UI'"),
+};
+/** место на две строки: тайский и хинди выше латиницы */
+const LINE = { th: 1.24, hi: 1.2, ar: 1.18, vi: 1.16, zh: 1.16, ja: 1.16, ko: 1.16 };
+
 function framedHtml({ img, rawW, rawH, dev, lang, scene }) {
   const [W, H] = dev.canvas;
   const [rawTitle, sub] = CAPTIONS[lang][scene];
   // «Интеллект-карты» не разрывать по дефису
   const title = rawTitle.replace(/-/g, '‑');
   const accent = ACCENT[scene];
+  const lh = LINE[lang] ?? 1.07;
   const p = dev.pad;
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${BASE_CSS}
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${BASE_CSS}${CSS_OF[lang] ?? ''}
   html, body { width: ${W}px; height: ${H}px; }
   body {
     background:
@@ -123,7 +142,7 @@ function framedHtml({ img, rawW, rawH, dev, lang, scene }) {
   /* место под две строки подписи и строку пояснения: устройства на всех снимках на одной высоте */
   .head { box-sizing: border-box; padding: ${p.top * 0.8}px ${p.x}px 0; text-align: center; display: flex; flex-direction: column; justify-content: center;
     min-height: ${Math.round(p.top * 0.8 + dev.fs[0] * 1.07 * 2 + p.gap + dev.fs[1] * 1.22 + p.top * 0.2)}px; }
-  h1 { margin: 0; font-weight: 700; font-size: ${dev.fs[0]}px; line-height: 1.07; letter-spacing: -0.022em; color: #1d1d1f; text-wrap: balance; }
+  h1 { margin: 0; font-weight: 700; font-size: ${dev.fs[0]}px; line-height: ${lh}; letter-spacing: -0.022em; color: #1d1d1f; text-wrap: balance; }
   p { margin: ${p.gap}px 0 0; font-weight: 500; font-size: ${dev.fs[1]}px; line-height: 1.22; letter-spacing: -0.008em; color: #6e6e73; text-wrap: balance; }
   .dev { position: relative; margin-top: ${p.gap2}px; background: #0c0c0e; box-sizing: content-box;
     box-shadow: 0 0 0 var(--ring) #3a3a3f, 0 0 0 calc(var(--ring) * 2) rgba(255,255,255,.55), 0 60px 120px -40px rgba(25, 25, 60, .38), 0 24px 48px -24px rgba(25, 25, 60, .28); }
@@ -136,7 +155,7 @@ function framedHtml({ img, rawW, rawH, dev, lang, scene }) {
       await document.querySelector('img').decode();
       // подпись — не больше двух строк: длинную уменьшаем
       const h1 = document.querySelector('h1');
-      for (let fs = ${dev.fs[0]}; fs > ${dev.fs[0]} * 0.72 && h1.getBoundingClientRect().height > fs * 1.07 * 2.4; fs -= 2) h1.style.fontSize = fs - 2 + 'px';
+      for (let fs = ${dev.fs[0]}; fs > ${dev.fs[0]} * 0.72 && h1.getBoundingClientRect().height > Math.min(fs * ${lh} * 2.4, ${dev.fs[0]} * 2.3); fs -= 2) h1.style.fontSize = fs - 2 + 'px';
       const head = document.querySelector('.head').getBoundingClientRect();
       const availH = ${H} - head.bottom - ${p.gap2} - ${p.bottom};
       const availW = ${W} - 2 * ${Math.round(p.x * 0.9)};

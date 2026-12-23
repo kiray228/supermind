@@ -1,7 +1,8 @@
 import { t } from '../i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { CaretRight, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
+import { ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { ensureTasks } from '../tasks/store';
 import { useFinance } from '../finance/store';
 import { todayYmd } from '../utils/mapTasks';

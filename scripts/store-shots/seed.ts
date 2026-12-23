@@ -12,7 +12,8 @@ import { uid } from '../../src/utils/tree';
 import type { Habit, MindDoc, Sheet, Topic } from '../../src/types';
 import type { Block, BlockType } from '../../src/notes/model';
 
-type Lang = 'ru' | 'en' | 'kk' | 'es';
+/** тексты этих языков — в этом файле, остальных — в lang/<код>.json (цвета, значки и метки берутся из EN) */
+type Own = 'ru' | 'en' | 'kk' | 'es';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -43,8 +44,8 @@ interface Txt {
   yearAgo: string;
   unit: string;
   fin: {
-    /** k — во сколько раз суммы меньше тенге; whole — без копеек (песо) */
-    cur: string; k: number; whole?: boolean; accounts: [string, string, string, number][];
+    /** k — во сколько раз суммы меньше тенге; whole — без копеек (песо); step — шаг округления */
+    cur: string; k: number; whole?: boolean; step?: number; accounts: [string, string, string, number][];
     notes: Record<string, string>; subs: [string, number][]; debt: string;
   };
   notes: {
@@ -367,7 +368,45 @@ const ES: Txt = {
   },
 };
 
-const TXT: Record<Lang, Txt> = { ru: RU, en: EN, kk: KK, es: ES };
+const TXT: Record<Own, Txt> = { ru: RU, en: EN, kk: KK, es: ES };
+
+// ---------- остальные языки ----------
+/** валюта, во сколько раз сумма меньше тенге, шаг округления (без шага — с копейками) */
+const MONEY: Record<string, [cur: string, k: number, step?: number]> = {
+  zh: ['CNY', 0.02, 1], ja: ['JPY', 0.5, 10], ko: ['KRW', 5, 100], de: ['EUR', 0.004], fr: ['EUR', 0.004], it: ['EUR', 0.004], nl: ['EUR', 0.004],
+  pt: ['BRL', 0.01], tr: ['TRY', 0.1, 5], ar: ['SAR', 0.015, 1], hi: ['INR', 0.1, 10], id: ['IDR', 20, 500], vi: ['VND', 40, 1000], th: ['THB', 0.05, 5],
+  pl: ['PLN', 0.012], uk: ['UAH', 0.06, 5],
+};
+const round = (n: number, step?: number) => (step ? Math.max(step, Math.round(n / step) * step) : Math.max(1, Math.round(n * 100) / 100));
+
+type Note = { title: string; blocks: [BlockType, string, boolean?][] };
+interface Json {
+  map: { title: string; root: string; branches: [string, string[]][] };
+  map2: string[]; lists: string[]; tags: Txt['tags']; tasks: Txt['tasks']; habits: string[]; quit: string[]; week: string[]; yearAgo: string; unit: string;
+  fin: { accounts: string[]; notes: Record<string, string>; subs: string[]; debt: string };
+  notes: { folders: string[] } & Record<'idea' | 'plan' | 'suppliers' | 'books' | 'recipe' | 'trip', Note>;
+}
+
+async function textOf(lang: string): Promise<Txt> {
+  if (lang in TXT) return TXT[lang as Own];
+  const j = ((await import(`./lang/${lang}.json`)) as { default: { seed: Json } }).default.seed;
+  const [cur, k, step] = MONEY[lang];
+  return {
+    ...j,
+    map: { ...j.map, branches: j.map.branches.map(([name, subs], i) => [name, subs, EN.map.branches[i][2]]) },
+    lists: j.lists.map((name, i) => [name, EN.lists[i][1], EN.lists[i][2]]),
+    habits: j.habits.map((name, i) => [name, EN.habits[i][1]]),
+    quit: j.quit.map((name, i) => [name, EN.quit[i][1]]),
+    fin: {
+      cur, k, step,
+      accounts: j.fin.accounts.map((name, i) => [name, RU.fin.accounts[i][1], RU.fin.accounts[i][2], round(RU.fin.accounts[i][3] * k, step)]),
+      notes: j.fin.notes,
+      subs: j.fin.subs.map((name, i) => [name, round(RU.fin.subs[i][1] * k, step)]),
+      debt: j.fin.debt,
+    },
+    notes: { ...j.notes, folders: j.notes.folders.map((name, i) => [name, EN.notes.folders[i][1]]) },
+  };
+}
 
 // ---------- карты ----------
 function topic(text: string, children: Topic[] = [], extra: Partial<Topic> = {}): Topic {
@@ -503,7 +542,7 @@ async function seedHabits(x: Txt) {
     color: ['#ec4899', '#6366f1'][i],
     kind: 'quit' as const,
     quitFrom: day(i === 0 ? -41 : -12),
-    ...(i === 0 ? { quitCost: x.fin.k === 1 ? 1500 : Math.max(1, Math.round(1500 * x.fin.k)) } : {}),
+    ...(i === 0 ? { quitCost: x.fin.k === 1 ? 1500 : round(1500 * x.fin.k, x.fin.step ?? 1) } : {}),
     createdAt: now - (i === 0 ? 41 : 12) * 86_400_000,
     updatedAt: now,
   })) as Habit[];
@@ -537,7 +576,7 @@ async function seedFinance(x: Txt) {
   const f = x.fin;
   await ensureFinance();
   const k = f.k;
-  const amt = (n: number) => (k === 1 ? n : f.whole ? Math.max(1, Math.round(n * k)) : Math.max(1, Math.round(n * k * 100) / 100));
+  const amt = (n: number) => (k === 1 ? n : round(n * k, f.whole ? 1 : f.step));
   mutateFinance((d) => {
     const now = Date.now();
     d.prefs = { ...d.prefs, mainCurrency: f.cur, autoRates: false, rates: {}, updatedAt: now };
@@ -632,8 +671,8 @@ async function seedNotes(x: Txt): Promise<string> {
   return idea;
 }
 
-export async function seed(lang: Lang, device = 'iphone') {
-  const x = TXT[lang];
+export async function seed(lang: string, device = 'iphone') {
+  const x = await textOf(lang);
   const mapId = await seedMaps(x, device !== 'ipad');
   const deckId = await seedTasks(x);
   await seedHabits(x);

@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
+import { Features } from 'lightningcss'
 import { defineConfig, type Plugin } from 'vite'
 import pkg from './package.json' with { type: 'json' }
+import { rtl } from './rtl.ts'
 
 /** Метка сборки: по ней открытое приложение замечает, что на сайте уже новая версия (version.json) */
 const BUILD_ID = Date.now().toString(36)
@@ -98,6 +100,9 @@ export default defineConfig({
   // IPv4: эмулятор Android подключается через adb reverse к 127.0.0.1
   server: { host: '127.0.0.1' },
   plugins: [react(), serviceWorker()],
+  // арабский: стороны в стилях → логические (rtl.ts)
+  // логические стороны не переводить обратно: Chrome 87 их понимает, а перевод через :lang(…) меняет приоритет правил
+  css: { postcss: { plugins: [rtl()] }, lightningcss: { exclude: Features.LogicalProperties } },
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: {
     // старые Android WebView (от Chrome 87) и iOS от 16.4: синтаксис переводится вниз, недостающее — в src/polyfills.ts

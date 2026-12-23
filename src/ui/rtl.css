@@ -1,0 +1,24 @@
+/*
+ * Арабский интерфейс (html[dir=rtl]). Стороны в остальных стилях зеркалит сборка (rtl.ts);
+ * здесь — чему зеркалиться нельзя (шкалы времени, графики, карта) и стрелки, которые должны.
+ */
+[dir='rtl'] svg,
+[dir='rtl'] .kt-tape,
+[dir='rtl'] .kt-ov,
+[dir='rtl'] .kt-sld,
+[dir='rtl'] .kt-dock-rail,
+[dir='rtl'] .gantt-scroll,
+[dir='rtl'] .hq-year {
+  direction: ltr;
+}
+
+/* отдельным свойством scale: повороты стрелок (transform) остаются как есть */
+[dir='rtl'] .flip-x,
+[dir='rtl'] .lucide-chevron-left,
+[dir='rtl'] .lucide-chevron-right,
+[dir='rtl'] .lucide-arrow-left,
+[dir='rtl'] .lucide-arrow-right,
+[dir='rtl'] .lucide-corner-down-left,
+[dir='rtl'] .lucide-corner-down-right {
+  scale: -1 1;
+}

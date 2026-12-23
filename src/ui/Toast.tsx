@@ -13,6 +13,7 @@ import { fingerVelocity, project, rubber, type Pt } from './motion/springCore';
 import { topWindow, watchLayers } from './overlay/stack';
 import './kit/tokens.css';
 import './toast.css';
+import { SX } from './dir';
 
 /** Что нельзя закрывать, если нет окна */
 const FABS = '.tk-fab, .cv-fab, .nt-fab, .fn-fab, .gl-fab, .tk-bulk';
@@ -116,7 +117,7 @@ function useCountdown(on: boolean, key: string) {
     if (!on || !win || !ink || !win.animate) return;
     const o: KeyframeAnimationOptions = { duration: UNDO_MS, easing: 'linear', fill: 'both' };
     // окно сдвигается влево, риски внутри — обратно: риски стоят на месте, исчезают с правого края
-    const a = [win.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], o), ink.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], o)];
+    const a = [win.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-100 * SX}%)` }], o), ink.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${100 * SX}%)` }], o)];
     anims.current = a;
     return () => a.forEach((x) => x.cancel());
   }, [on, key]);

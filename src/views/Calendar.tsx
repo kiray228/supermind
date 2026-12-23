@@ -26,6 +26,7 @@ import { hapticSelect } from '../ui/haptics';
 import { Menu, MenuItem } from '../ui/menu/Menu';
 import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
+import { SX } from '../ui/dir';
 
 // ---------- Константы ----------
 
@@ -488,7 +489,7 @@ export default function Calendar() {
     const t = e.changedTouches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(SX * dx < 0 ? 1 : -1);
   };
 
   return (
@@ -965,7 +966,7 @@ function TimeGrid({
     const cols = bodyRef.current?.querySelectorAll<HTMLElement>('[data-col]');
     if (!cols?.length) return undefined;
     let best = cols[0].dataset.col;
-    for (let i = 0; i < cols.length; i++) if (x >= cols[i].getBoundingClientRect().left) best = cols[i].dataset.col;
+    for (let i = 0; i < cols.length; i++) if (SX > 0 ? x >= cols[i].getBoundingClientRect().left : x <= cols[i].getBoundingClientRect().right) best = cols[i].dataset.col;
     return best;
   };
 

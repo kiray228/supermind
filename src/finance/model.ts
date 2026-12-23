@@ -3,7 +3,7 @@
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { DEC, intlDates, isEn, isEs, LOCALE, more, sysLangs, t, tn } from '../i18n/index';
+import { DEC, intlDates, isEn, isEs, isRtl, LOCALE, more, sysLangs, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
@@ -221,8 +221,12 @@ const inKz = () => KZ_ZONES.test(new Intl.DateTimeFormat().resolvedOptions().tim
 /** Основная валюта новых данных: по-русски и по-казахски — тенге, на остальных языках — валюта страны */
 export const DEFAULT_CUR = more ? regionCurrency(sysLangs(), more.match, more.cur) : isEs ? esCurrency(LOCALE) : isEn && !inKz() ? regionCurrency(sysLangs(), /^en\b/i, 'USD') : 'KZT';
 
+/** Арабские сокращения валют: в арабском интерфейсе вместо латинских букв */
+const AR_SYMBOL: Record<string, string> = { SAR: 'ر.س', AED: 'د.إ', EGP: 'ج.م' };
+
 export function curSymbol(code: string): string {
   if (code === 'JPY' && LOCALE === 'ja-JP') return '¥';
+  if (isRtl && AR_SYMBOL[code]) return AR_SYMBOL[code];
   return CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
 }
 
@@ -267,7 +271,9 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
     if (v < 0) body = '−' + body;
   }
   const plus = opts.sign && v > 0 ? '+' : '';
-  return `${plus}${body} ${curSymbol(cur)}`;
+  const s = `${plus}${body} ${curSymbol(cur)}`;
+  // в арабской строке сумма — отдельный кусок (FSI…PDI): иначе «+» и валюта встают не с той стороны числа
+  return isRtl ? `\u2068${s}\u2069` : s;
 }
 
 /**

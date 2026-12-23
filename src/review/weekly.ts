@@ -3,8 +3,8 @@
  * настроение, деньги, опыт — и несколько простых наблюдений. Работает офлайн, без ИИ.
  */
 import type { Habit, PlannerData, WeekGoal } from '../types';
-import { DEC, isEn, isKk, isRu, LOCALE, more, t, tn } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { DEC, isEn, isKk, isRu, more, t, tn } from '../i18n/index';
+import { fmtDate, fmtDateRange } from '../i18n/dates';
 import type { TasksData } from '../tasks/model';
 import type { FinanceData } from '../finance/model';
 import { summarize } from '../finance/model';
@@ -50,7 +50,7 @@ export function weekLabel(monday: string): string {
   const a = fromYmd(monday);
   const b = fromYmd(addDaysYmd(monday, 6));
   const yr = b.getFullYear() !== new Date().getFullYear() ? ` ${b.getFullYear()}` : '';
-  if (more) return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', ...(yr ? { year: 'numeric' } : {}) }).formatRange(a, b);
+  if (more) return fmtDateRange(a, b, { day: 'numeric', month: 'short', ...(yr ? { year: 'numeric' } : {}) });
   if (isEn) {
     if (a.getMonth() === b.getMonth()) return `${monShort(b)} ${a.getDate()}–${b.getDate()}${yr}`;
     return `${monShort(a)} ${a.getDate()} – ${monShort(b)} ${b.getDate()}${yr}`;

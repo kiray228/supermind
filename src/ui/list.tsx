@@ -4,7 +4,7 @@
  * заголовки и подписи секций. Плюс строка с переключателем (kit/Switch) и строка-выбор (лист kit/Choice).
  */
 import { useState, type ReactNode } from 'react';
-import { CaretRight } from '@phosphor-icons/react';
+import { CaretRight } from './dirIcons';
 import { ChoiceSheet } from './kit/Choice';
 import { Switch } from './kit/Switch';
 import './list.css';

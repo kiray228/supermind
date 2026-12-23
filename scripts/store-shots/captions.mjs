@@ -68,3 +68,8 @@ export const CAPTIONS = {
     calendar: ['Calendario y agenda', 'Mes, semana, 3 días y día'],
   },
 };
+
+// остальные языки — из lang/<код>.json (там же демо-данные для seed.ts)
+const { readdirSync, readFileSync } = await import('node:fs');
+const LANG_DIR = new URL('./lang/', import.meta.url);
+for (const f of readdirSync(LANG_DIR).filter((x) => x.endsWith('.json'))) CAPTIONS[f.slice(0, -5)] = JSON.parse(readFileSync(new URL(f, LANG_DIR), 'utf8')).captions;

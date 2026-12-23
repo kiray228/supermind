@@ -14,6 +14,7 @@ import { inRange, loadMark, monthAllowed, monthCells, monthIndex, monthOf, moveK
 import { dayAria, monthName, monthTitle, weekdayShort, yearOf } from './label';
 import '../tokens.css';
 import './date.css';
+import { SX } from '../../dir';
 
 export type { Ymd } from './grid';
 
@@ -73,8 +74,8 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
 
   useLayoutEffect(() => {
     pos.current = track({ o: 0 }, [
-      { el: strip.current!, css: (v) => ({ transform: v.o ? `translate3d(${-v.o * 100}%, 0, 0)` : 'none' }) },
-      { el: names.current!, css: (v) => ({ transform: v.o ? `translate3d(${-v.o * NAME_W}px, 0, 0)` : 'none' }) },
+      { el: strip.current!, css: (v) => ({ transform: v.o ? `translate3d(${-SX * v.o * 100}%, 0, 0)` : 'none' }) },
+      { el: names.current!, css: (v) => ({ transform: v.o ? `translate3d(${-SX * v.o * NAME_W}px, 0, 0)` : 'none' }) },
     ]);
     fade.current = track({ a: 1 }, [{ el: body.current!, css: (v) => ({ opacity: String(clamp01(v.a)), transform: v.a < 1 ? `scale(${0.97 + 0.03 * v.a})` : 'none' }) }]);
     return () => {
@@ -147,7 +148,7 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
     let step = -1e9;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return;
-      const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
+      const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? SX * e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
       e.preventDefault();
       const quiet = e.timeStamp - last > 160;
       last = e.timeStamp;
@@ -202,8 +203,8 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
       view.current?.setPointerCapture?.(e.pointerId);
     }
     const w = stepPx();
-    const o = place(g.o0 - (e.clientX - g.x) / w);
-    g.pts.push({ t: e.timeStamp, p: e.clientX });
+    const o = place(g.o0 - (SX * (e.clientX - g.x)) / w);
+    g.pts.push({ t: e.timeStamp, p: SX * e.clientX });
     if (g.pts.length > 12) g.pts.shift();
     pos.current.set({ o });
     const i = origin + Math.round(o);
@@ -257,7 +258,7 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
   })();
   const onKeyDown = (e: KeyboardEvent) => {
     if (picker || !focusDay || e.altKey || e.ctrlKey || e.metaKey) return;
-    const to = moveKey(focusDay, e.key, { shift: e.shiftKey, min, max });
+    const to = moveKey(focusDay, SX < 0 ? ({ ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }[e.key] ?? e.key) : e.key, { shift: e.shiftKey, min, max });
     if (!to) return;
     e.preventDefault();
     keys.current = true;
@@ -292,7 +293,7 @@ export function DateGrid({ value, onChange, today, load, min, max, month, onMont
                 key={i}
                 type="button"
                 className={`kt-dg-name${i === center ? ' on' : ''}`}
-                style={{ left: (i - origin) * NAME_W }}
+                style={{ insetInlineStart: (i - origin) * NAME_W }}
                 tabIndex={Math.abs(i - center) === 1 || i === center ? 0 : -1}
                 aria-hidden={Math.abs(i - center) > 1 || undefined}
                 aria-expanded={i === center ? picker : undefined}
@@ -421,7 +422,7 @@ const MonthPage = memo(function MonthPage({ i, left, on, value, today, load, min
   return (
     <div
       className={`kt-dg-page${on ? ' on' : ''}`}
-      style={{ left: `${left}%` }}
+      style={{ insetInlineStart: `${left}%` }}
       role={on ? 'grid' : undefined}
       aria-label={on ? monthTitle(i) : undefined}
       aria-hidden={on ? undefined : true}

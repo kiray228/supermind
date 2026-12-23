@@ -3,7 +3,8 @@
  * и строка-значение формы: подпись слева, значение справа, касание открывает выбор.
  */
 import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { CaretDown, CaretRight, X } from '@phosphor-icons/react';
+import { CaretDown, X } from '@phosphor-icons/react';
+import { CaretRight } from '../dirIcons';
 import { t } from '../../i18n/index';
 import { hapticSelection } from '../haptics';
 import { cx } from './cx';

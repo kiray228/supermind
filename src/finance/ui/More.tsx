@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onBack } from '../../ui/dialogs';
-import { CaretLeft, DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, Wallet, type Icon } from '@phosphor-icons/react';
+import { DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, Wallet, type Icon } from '@phosphor-icons/react';
+import { CaretLeft } from '../../ui/dirIcons';
 import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';

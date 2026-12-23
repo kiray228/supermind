@@ -1,6 +1,7 @@
 /** Вкладка «Галактика»: планеты за период на орбитах, итоги и коллекция типов. Всё вычисляется из сессий фокуса */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CaretLeft, CaretRight, Clock, LockSimple, Meteor, Planet, Play, Trophy } from '@phosphor-icons/react';
+import { Clock, LockSimple, Meteor, Planet, Play, Trophy } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import { durationLabel, type TasksData } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { LOCALE, t, tn } from '../i18n/index';

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowsLeftRight, CaretLeft, CaretRight, CopySimple, PencilSimple, Trash } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CopySimple, PencilSimple, Trash } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../../ui/dirIcons';
 import { addDaysYmd, fromYmd, todayYmd } from '../../utils/mapTasks';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { Sheet as Window, type SheetAction, type SheetProps as SheetProps0 } from '../../ui/sheet/Sheet';

@@ -1,6 +1,7 @@
 /** Части экрана таймера: выбор времени, планеты и строгого режима, растущая планета в кольце */
 import { useState, type ReactNode } from 'react';
-import { CaretRight, Check, CornersOut, LockSimple, Planet, Shuffle } from '@phosphor-icons/react';
+import { Check, CornersOut, LockSimple, Planet, Shuffle } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { setPrefs, tasksData } from '../tasks/store';
 import { growthOf, setPick, setSmall, setStrictOn, strictWanted, useFocus } from '../tasks/focusTimer';
 import { durationLabel, type TasksData } from '../tasks/model';

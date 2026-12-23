@@ -3,12 +3,12 @@
  *
  * 1. Запустить dev-сервер в режиме самопроверки (без входа): конфигурация «shots-160» в .claude/launch.json
  *    (npm run dev -- --port 5217 с VITE_SELFTEST=1).
- * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk,es] [iphone,ipad,android] [сцены через запятую]
+ * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk,es,zh,ja,…] [iphone,ipad,android] [сцены через запятую]
  *
  * Каждый язык и устройство — чистый профиль Chrome: язык интерфейса, часы (сегодня 09:41), демо-данные (seed.ts),
  * затем сцены. Файлы: <out>/<lang>/<device>/<NN>-<scene>.png.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launch } from './cdp.mjs';
@@ -161,8 +161,11 @@ const SCENES = {
   home: { run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('home');`, wait: 1500 },
 };
 
+/** кнопка «Вписать» карты: у языков из src/i18n/lang — перевод из словаря */
 const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу', es: 'Ajustar' };
-const ACCEPT = { ru: 'ru-RU,ru', en: 'en-US,en', kk: 'kk-KZ,kk', es: 'es-MX,es' };
+const fitOf = (lang) => FIT[lang] ?? JSON.parse(readFileSync(new URL(`../../src/i18n/lang/${lang}.json`, import.meta.url), 'utf8'))['Вписать'];
+const ACCEPT = { ru: 'ru-RU,ru', en: 'en-US,en', kk: 'kk-KZ,kk', es: 'es-MX,es', zh: 'zh-CN,zh', ja: 'ja-JP,ja', ko: 'ko-KR,ko', pt: 'pt-BR,pt', ar: 'ar-SA,ar', hi: 'hi-IN,hi', vi: 'vi-VN,vi', uk: 'uk-UA,uk' };
+const acceptOf = (lang) => ACCEPT[lang] ?? `${lang}-${lang.toUpperCase()},${lang}`;
 
 
 async function shootOne(lang, device, scenes, port) {
@@ -176,7 +179,7 @@ async function shootOne(lang, device, scenes, port) {
     await send('Emulation.setDeviceMetricsOverride', { width: dev.width, height: dev.height, deviceScaleFactor: dev.scale, mobile: dev.mobile, screenWidth: dev.width, screenHeight: dev.height });
     await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: dev.safe.top, bottom: dev.safe.bottom, left: 0, right: 0 } });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: ACCEPT[lang], platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
+    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: acceptOf(lang), platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Almaty' }).catch(() => undefined);
     await send('Page.addScriptToEvaluateOnNewDocument', { source: PRELUDE(lang) });
@@ -204,12 +207,14 @@ async function shootOne(lang, device, scenes, port) {
       await evaluate(`(() => { const o = ${JSON.stringify(ls)}; for (const k in o) localStorage.setItem(k, o[k]); })()`);
       await go(BASE + '?qa');
       await sleep(3500);
-      await evaluate(`(async () => { const FIT = ${JSON.stringify(FIT[lang])}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
+      await evaluate(`(async () => { const FIT = ${JSON.stringify(fitOf(lang))}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
       if (sc.pinch && (dev.pinch ?? 1) !== 1) {
         await sleep(1200);
         const box = await evaluate(`(() => { const r = document.querySelector('.ed-stage')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`);
         if (box) await send('Input.synthesizePinchGesture', { x: box.x, y: box.y, scaleFactor: dev.pinch ?? 1, relativeSpeed: 400, gestureSourceType: 'touch' });
       }
+      // экран раздела загружается отдельно: при занятом процессоре — дольше паузы сцены
+      for (let i = 0; i < 40 && !(await evaluate(`(document.querySelector('.page, .ed-stage, .foz-sky')?.parentElement?.innerText ?? '').trim().length > 40`)); i++) await sleep(500);
       await sleep(sc.wait);
       const err = await evaluate(`document.querySelector('.view-crash') ? 'crash' : ''`);
       if (err) console.warn(`  ! ${lang}/${device}/${name}: экран ошибки`);

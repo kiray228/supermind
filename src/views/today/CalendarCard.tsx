@@ -4,7 +4,8 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarBlank, CaretLeft, CaretRight, CaretUp, Plus, WarningCircle } from '@phosphor-icons/react';
+import { CalendarBlank, CaretUp, Plus, WarningCircle } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../../ui/dirIcons';
 import { useApp } from '../../store/appStore';
 import { openQuickAdd, openTask, useTasks } from '../../tasks/store';
 import { Tick, useTaskActions } from '../../tasks/ui/TaskRow';
@@ -24,6 +25,7 @@ import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
 import { openTasksSmart } from '../tasksNav';
 import { datelessActive, dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
+import { SX } from '../../ui/dir';
 
 const WD = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 const MONTH_KEY = 'sm-today-month';
@@ -181,7 +183,7 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
     if (!s) return;
     const dx = e.changedTouches[0].clientX - s.x;
     const dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) shift(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) shift(SX * dx < 0 ? 1 : -1);
   };
 
   const sd = fromYmd(sel);

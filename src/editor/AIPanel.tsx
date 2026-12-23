@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import {
-  Sparkle, X, Lightbulb, ListChecks, BookOpen, MagicWand, Translate, FileText, Scroll, PaperPlaneRight, Stop, ChatCircle, CaretLeft, Plus, Swap,
-} from '@phosphor-icons/react';
+import { Sparkle, X, Lightbulb, ListChecks, BookOpen, MagicWand, Translate, FileText, Scroll, PaperPlaneRight, Stop, ChatCircle, Plus, Swap } from '@phosphor-icons/react';
+import { CaretLeft } from '../ui/dirIcons';
 import { useDoc } from '../store/docStore';
 import { toast } from '../store/appStore';
 import { PROMPTS, streamText, transformTopics, type ChatTurn, AIError } from '../ai/claude';

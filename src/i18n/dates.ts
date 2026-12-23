@@ -56,6 +56,11 @@ export function fmtDate(d: Date, o?: Intl.DateTimeFormatOptions): string {
   return d.toLocaleDateString(LOCALE, o);
 }
 
+/** «6–12. Okt.», «10月6日～12日»: промежуток дат по правилам языка */
+export function fmtDateRange(a: Date, b: Date, o: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(LOCALE, o).formatRange(a, b);
+}
+
 /** Вместо d.toLocaleString(LOCALE, o) (дата и время) там, где в o есть month или weekday */
 export function fmtDateTime(d: Date, o?: Intl.DateTimeFormatOptions): string {
   if (isKk && o) {

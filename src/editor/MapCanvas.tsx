@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowElbowDownRight, Check, Plus } from '@phosphor-icons/react';
+import { Check, Plus } from '@phosphor-icons/react';
+import { ArrowElbowDownRight } from '../ui/dirIcons';
 import type { ID, Sheet, Topic } from '../types';
 import { layoutSheet, mapSides, subtreeBounds, type LayoutResult, type LNode } from '../layout/layout';
 import { dragBase, findGuides, planDrop, previewDrop, type DropPlan, type Guide } from '../layout/drop';

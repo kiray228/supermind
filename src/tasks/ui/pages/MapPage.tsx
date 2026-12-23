@@ -4,7 +4,8 @@
  * Строка MapLine под списками в «Куда»: выбранная карта (крестик — не добавлять) или «И в карту…».
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, Graph, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { Graph, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../../../ui/dirIcons';
 import { t, tn } from '../../../i18n/index';
 import type { DocMeta } from '../../../types';
 import { mapBranches, mapChoices, type Branch, type MapTarget } from '../../mapLink';
