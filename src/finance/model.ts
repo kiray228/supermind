@@ -275,8 +275,8 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
   } else body = fmtNum(Math.abs(v));
   const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
   const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;
-  // в арабской строке сумма — отдельный кусок (FSI…PDI): иначе «+» и валюта встают не с той стороны числа
-  return isRtl ? `\u2068${s}\u2069` : s;
+  // в арабской строке сумма — отдельный кусок справа налево (RLI…PDI), а знак держится слева от цифр (LRM), как в самой арабской локали
+  return isRtl ? `\u2067${sign && '\u200e'}${s}\u2069` : s;
 }
 
 /**
