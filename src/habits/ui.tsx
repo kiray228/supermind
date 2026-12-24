@@ -46,6 +46,7 @@ import {
   scheduledOn,
   streakText,
   targetOf,
+  unitText,
   timeRangeLabel,
   totalDone,
   WD_SHORT_BY_DAY,
@@ -80,7 +81,7 @@ const monthShort = (d: Date) => (!isRu ? fmtDate(d, { month: 'short' }) : MONTHS
 function metaParts(h: Habit, days: Days, date: string): string[] {
   const out: string[] = [];
   const goal = targetOf(h);
-  if (goal > 1) out.push(`${h.unit ? `${h.unit}: ` : ''}${countOn(days[date], h)} / ${goal}`);
+  if (goal > 1) out.push(`${countOn(days[date], h)} / ${goal} ${unitText(h)}`.trim());
   const tr = timeRangeLabel(h);
   if (tr) out.push(tr);
   else if (h.duration) out.push(durationLabel(h.duration));
@@ -896,6 +897,7 @@ export function HabitEditor({
             </Chip>
           ))}
         </div>
+        {!!d.duration && <div className="hgf-hint">{t('По длительности идёт таймер: «Начать» у части дня или «С таймером» в карточке привычки.')}</div>}
 
         <FormLabel>{t('Часть дня')}</FormLabel>
         <div className="hgf-chips" role="group" aria-label={t('Часть дня')}>

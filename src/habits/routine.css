@@ -31,7 +31,7 @@
 .rn-write.has { color: var(--ink); }
 .rn-write:active { background: var(--well); }
 .rn-next { padding: 6px 0; font-size: 14.5px; line-height: 1.35; text-align: center; color: var(--ink-2); overflow-wrap: anywhere; }
-.rn-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.rn-tools { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; gap: 4px; }
 .rn-tools .kt-btn { padding-inline: 4px; }
 
 .rn-fin { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--ok) 16%, var(--panel)); color: var(--ok); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }

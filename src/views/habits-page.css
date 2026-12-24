@@ -393,11 +393,20 @@
   .hp-tile { width: 54px; height: 54px; font-size: 28px; border-radius: 17px; }
   .hp-check, .hp-check-ring { width: 54px !important; height: 54px !important; }
   .hp-daycard { padding: 16px; }
-  .hp-empty { padding: 28px 16px 22px; }
+  .hp-daycard-head h2 { font-size: 18.5px; }
+  .hp-empty { padding: 20px 12px 18px; gap: 8px; }
+  .hp-empty-art { width: 64px; height: 64px; }
+  .hp-empty-art svg { width: 34px; height: 34px; }
+  .hp-empty h2 { margin: 2px 0 0; font-size: 21px; }
+  .hp-empty p { font-size: 15px; line-height: 1.4; }
+  .hp-empty .hp-quickstart { gap: 10px; }
   .hp-empty-actions .hp-btn { flex: 1 1 100%; }
   .hp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hp-quick-item { font-size: 15px; padding: 0 10px 0 8px; gap: 8px; }
-  .hp-quick-ic { width: 38px; height: 38px; font-size: 21px; }
+  /* «Медитация» и «Прогулка» не налезают на «+» и на узком экране */
+  .hp-quick-item { font-size: 14.5px; padding: 0 9px 0 8px; gap: 7px; }
+  .hp-quick-item > svg { width: 15px; height: 15px; }
+  .hp-quick-ic { width: 28px; height: 28px; font-size: 22px; background: none; }
+  .hp-quick-name { line-height: 1.25; overflow-wrap: anywhere; }
 }
 @media (max-width: 380px) {
   .hp-title { font-size: 28px; }
@@ -405,6 +414,10 @@
   .hp-tile { width: 50px; height: 50px; font-size: 26px; }
   .hp-check, .hp-check-ring { width: 52px !important; height: 52px !important; }
   .hp-name { font-size: 16.5px; }
+  .hp-group-head { gap: 8px; padding: 0; }
+  .hp-group-head h2 { font-size: 18.5px; }
+  .hp-go { padding: 0 10px; }
+  .hp-empty h2 { font-size: 19px; }
 }
 @media (min-width: 520px) and (max-width: 999px) {
   .hp-moods { grid-template-columns: repeat(8, minmax(0, 1fr)); }

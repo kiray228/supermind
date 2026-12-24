@@ -6,6 +6,7 @@ const d: Record<string, string> = {
   'Начать день': 'Start the day',
   'Начать вечер': 'Start evening',
   'Привычки подряд, с таймером': 'Habits one after another, with a timer',
+  'По длительности идёт таймер: «Начать» у части дня или «С таймером» в карточке привычки.': 'The timer runs for this long: “Start” next to the part of the day or “With a timer” on the habit card.',
   'С таймером': 'With a timer',
   '⏱ Начать с таймером · {time}': '⏱ Start with a timer · {time}',
   'Дальше: {name}': 'Next: {name}',

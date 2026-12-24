@@ -5,7 +5,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Flag, HeartCrack, Leaf, PiggyBank, Trophy, Zap } from 'lucide-react';
-import { HeartBreak, Leaf as LeafIcon } from '@phosphor-icons/react';
+import { HeartBreak, Leaf as LeafIcon, PencilSimpleLine } from '@phosphor-icons/react';
 import type { Habit, PlannerData } from '../types';
 import { fromYmd } from '../utils/mapTasks';
 import { fmtMoney } from '../finance/model';
@@ -16,6 +16,7 @@ import { QUIT_MILESTONES, quitHeat, quitStats, slipOn } from './quit';
 import { dayLong, quitDaysText, quitMeta, quitNextText } from './quitText';
 import { habitStrength, monthlyRates, strengthSeries } from './stats';
 import { NoteLine } from './sheetParts';
+import { dayNoteOf } from './dayNotes';
 import './quit.css';
 
 type Days = PlannerData['days'];
@@ -73,6 +74,7 @@ export function QuitCard({
   today,
   cur,
   onSlip,
+  onNote,
   onOpen,
 }: {
   h: Habit;
@@ -81,10 +83,13 @@ export function QuitCard({
   today: string;
   cur: string | null;
   onSlip: () => void;
+  /** что было в этот день: «тянуло после обеда» */
+  onNote: () => void;
   onOpen: () => void;
 }) {
   const s = quitStats(days, h, today);
   const slipped = slipOn(days[date], h);
+  const note = dayNoteOf(days[date], h.id);
   return (
     <div className={`hp-card hq-card${slipped ? ' slipped' : ''}`} style={{ '--hc': h.color } as CSSProperties}>
       <button className="hp-card-main" onClick={onOpen} aria-label={t('{name}: статистика и настройки', { name: h.name })}>
@@ -110,9 +115,21 @@ export function QuitCard({
               </>
             )}
           </span>
-          <NoteLine note={h.note} />
+          {note ? (
+            <span className="hp-written">
+              <PencilSimpleLine size={14} aria-hidden="true" />
+              <span>{note}</span>
+            </span>
+          ) : (
+            <NoteLine note={h.note} />
+          )}
         </span>
       </button>
+      {(slipped || note) && (
+        <button className="hp-write" onClick={onNote} aria-label={note ? t('{name}: изменить запись', { name: h.name }) : t('{name}: записать пару слов', { name: h.name })} title={t('Записать@@habit')}>
+          <PencilSimpleLine size={19} />
+        </button>
+      )}
       <button className="hp-check hq-check" onClick={onSlip} aria-pressed={slipped} aria-label={slipped ? t('{name}: снять срыв', { name: h.name }) : t('{name}: отметить срыв', { name: h.name })} title={slipped ? t('Срыв отмечен — нажмите, чтобы убрать') : t('Срыв')}>
         <HeartBreak size={27} weight="bold" className="hq-check-ic" />
       </button>

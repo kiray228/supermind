@@ -685,7 +685,7 @@ export default function Habits() {
                       </div>
                       <div className="hp-list" data-lm="">
                         {quitList.map((h) => (
-                          <QuitCard key={h.id} h={h} days={days} date={date} today={today} cur={cur} onSlip={() => void slipFlow(h, date, today, days[date], updateDay)} onOpen={() => setDetailId(h.id)} />
+                          <QuitCard key={h.id} h={h} days={days} date={date} today={today} cur={cur} onSlip={() => void slipFlow(h, date, today, days[date], updateDay)} onNote={() => setNoting({ id: h.id, ymd: date })} onOpen={() => setDetailId(h.id)} />
                         ))}
                       </div>
                     </section>

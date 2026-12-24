@@ -90,6 +90,57 @@
   "js": "const d=[...document.querySelectorAll('.hp-day')];const i=d.findIndex((e)=>e.classList.contains('today'));(d[i-1]??d[0]).click();"
  },
  {
+  "name": "30-quit-slip",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);await s.editDay(T,(d)=>({...d,slips:[...(d.slips??[]),'demo-q1'],habitNotes:{...(d.habitNotes??{}),'demo-q1':'Ждал автобус и залип в ленте'}}));await wait(500);document.querySelector('.hq-card').scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "31-quit-ask",
+  "js": "document.querySelector('.hq-check').click();"
+ },
+ {
+  "name": "32-quit-card",
+  "view": "habits",
+  "reload": true,
+  "js": "[...document.querySelectorAll('.hq-card .hp-card-main')].pop().click();",
+  "wait": 1300
+ },
+ {
+  "name": "33-need",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);for(const k of Object.keys(p.days)){const d={...p.days[k]};delete d.factors;p.days[k]=d;}p.days[T]={...p.days[T],mood:'🙂',factors:['f:sleep'],updatedAt:Date.now()};p.habits=p.habits.map((x)=>x);await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelector('.hp-daycard').scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "34-editor",
+  "view": "habits",
+  "reload": true,
+  "js": "document.querySelector('.hp-round-accent').click();",
+  "wait": 1200
+ },
+ {
+  "name": "35-editor-multi",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Несколько раз\").pop();if(!b)throw new Error('нет кнопки '+\"Несколько раз\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"10 мин\").pop();if(!b)throw new Error('нет кнопки '+\"10 мин\");b.click();await wait(900);})();[...document.querySelectorAll('.hb-durs')].pop().scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "36-manager",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>x.id==='demo-h4'?{...x,archived:true,updatedAt:Date.now()}:x);await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelectorAll('.hp-round')[1].click();await wait(900);document.querySelector('.hb-arch button').click();await wait(300);document.querySelector('.hb-arch').scrollIntoView({block:'end'});"
+ },
+ {
+  "name": "37-restored",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Вернуть\").pop();if(!b)throw new Error('нет кнопки '+\"Вернуть\");b.click();await wait(900);})();",
+  "wait": 700
+ },
+ {
+  "name": "38-skipped",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);await s.editDay(T,(d)=>({...d,skipped:['demo-h3']}));await wait(500);document.querySelector('.hp-frozen').scrollIntoView({block:'center'});"
+ },
+ {
   "name": "19-long-360",
   "view": "habits",
   "reload": true,
