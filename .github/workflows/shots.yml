@@ -9,8 +9,6 @@ name: Shots
 # Сам скрипт берётся из main, поэтому подходит любая ветка.
 run-name: Снимки ${{ inputs.branch || github.ref_name }} ${{ inputs.what }}
 on:
-  push:
-    branches: [chore/cloud-shots]
   workflow_dispatch:
     inputs:
       branch:
