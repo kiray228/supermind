@@ -24,6 +24,9 @@ load
 MONITOR=$!
 trap 'kill $MONITOR 2>/dev/null' EXIT
 
+# индексация Spotlight на свежей машине GitHub занимает до полутора ядер из трёх, пока симулятор запускает приложение
+[ -n "${GITHUB_ACTIONS:-}" ] && limit 30 sudo -n mdutil -a -i off >/dev/null 2>&1
+
 # iPhone (или iPad: SIM_KIND=iPad) поновее из установленных симуляторов
 KIND="${SIM_KIND:-iPhone}"
 UDID=$(xcrun simctl list devices available | grep -E "^\s+$KIND" | grep -m1 -E ' Pro (\(|[0-9])' | grep -oE '[0-9A-F-]{36}')
@@ -46,7 +49,9 @@ fi
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2"; }
 
 run_phase() {
-  local n=$1 log="$OUT/ios-phase$1.log" seen=0 deadline=$((SECONDS + 600))
+  # 10 минут на запуск и отдельно 10 минут на проверки: 25.12.2026 симулятор открывал приложение 7 минут,
+  # и на экраны времени не осталось
+  local n=$1 log="$OUT/ios-phase$1.log" seen=0 from=$SECONDS deadline=$((SECONDS + 600))
   : >"$log"
   ts "запуск $n"
   xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BUNDLE" >"$log" 2>&1 &
@@ -54,6 +59,11 @@ run_phase() {
   while ((SECONDS < deadline)); do
     # без mapfile: на macOS старый bash 3.2
     while IFS= read -r l; do
+      if ((seen == 0)); then
+        ts "приложение ответило через $((SECONDS - from)) с"
+        ((SECONDS - from > 120)) && echo "::warning::запуск $n: приложение ответило только через $((SECONDS - from)) с"
+        deadline=$((SECONDS + 600))
+      fi
       seen=$((seen + 1))
       local json=${l#SMTEST } kind
       kind=$(field kind "$json")
@@ -70,7 +80,8 @@ run_phase() {
     done < <(grep -o 'SMTEST {.*}' "$log" | tail -n +$((seen + 1)))
     sleep 0.5
   done
-  echo "::error::Самопроверка iOS, запуск $n: не закончилась за 10 минут"
+  if ((seen == 0)); then echo "::error::Самопроверка iOS, запуск $n: приложение не ответило за 10 минут"
+  else echo "::error::Самопроверка iOS, запуск $n: не закончилась за 10 минут после первого ответа"; fi
   load
   echo "последние сигналы приложения:"; grep -o 'SMTEST {.*}' "$log" | tail -n 5 | cut -c1-200
   limit 30 xcrun simctl io "$UDID" screenshot "$OUT/shots/ios-$n-timeout.png" >/dev/null 2>&1

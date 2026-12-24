@@ -67,14 +67,14 @@ jobs:
           brew tap wix/brew && { brew trust wix/brew 2>/dev/null || true; } && brew install applesimutils             || echo "::warning::applesimutils не установился — системные окна разрешений закроют экраны"
       # предел на шаг: зависший симулятор не съедает время задачи — отчёт, снимки и журнал остаются
       - name: Самопроверка
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out
       - name: Отчёт
         if: always()
         run: node scripts/selftest-report.mjs ios selftest-out
       - name: Самопроверка на iPad
         if: success() || failure()
-        timeout-minutes: 25
+        timeout-minutes: 45
         env:
           SIM_KIND: iPad
         # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
