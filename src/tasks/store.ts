@@ -38,10 +38,12 @@ import {
   type TaskList,
   type TaskPrefs,
   type TasksData,
+  type TaskSection,
   type TaskView,
 } from './model';
 import { planMove, undoMove, type MoveUndo } from './reschedule';
 import { endOrder, reorderTasks, seedOrder, type Place } from './order';
+import { moveSection, nextOrder, sectionOf } from './sections';
 import { t } from '../i18n/index';
 
 const KEY = 'tasks';
@@ -256,6 +258,8 @@ export function addTask(p: Partial<TaskItem>): TaskItem | null {
   if (p.kind === 'event') p = { ...p, date: p.date ?? todayYmd(), done: false };
   const t = makeTask(d, normalizeWhen(p));
   t.listId = p.listId && d.lists.some((l) => l.id === p.listId) ? p.listId : INBOX;
+  // раздел — только из этого списка (в быстром вводе могли выбрать другой)
+  if (!sectionOf(t, d.lists.find((l) => l.id === t.listId))) delete t.sectionId;
   if (t.repeat && t.date) {
     t.date = snapToRule(t.repeat, t.date);
     t.repeat = pinRule(t.repeat, t.date);
@@ -271,6 +275,8 @@ export function updateTask(id: ID, patch: Partial<TaskItem>) {
   mutateTask(id, (next, d) => {
     const old = { ...next };
     Object.assign(next, patch, { updatedAt: Date.now() });
+    // в другом списке — свои разделы
+    if (next.listId !== old.listId && !('sectionId' in patch)) delete next.sectionId;
     // правила даты, времени, повтора и напоминаний — в when.ts (пустые поля удаляются ниже)
     if (touchesWhen(patch)) Object.assign(next, editWhen(old, next, patch, { timed: d.prefs.timedReminders, allDay: d.prefs.allDayReminders }));
     // новое правило повтора закрепляем по дате; перенос задачи расписание не меняет
@@ -711,7 +717,7 @@ export function promoteChecklistItem(taskId: ID, itemId: ID): TaskItem | null {
   const t = getTask(taskId);
   const item = t?.checklist.find((c) => c.id === itemId);
   if (!t || !item || !item.text.trim()) return null;
-  const child = addTask({ title: item.text.trim(), listId: t.listId, tags: [...t.tags], priority: t.priority, parentId: t.id });
+  const child = addTask({ title: item.text.trim(), listId: t.listId, tags: [...t.tags], priority: t.priority, parentId: t.id, sectionId: t.sectionId });
   if (!child) return null;
   mutateTasks((d) => {
     const p = d.tasks.find((x) => x.id === taskId);
@@ -766,6 +772,50 @@ export function updateList(id: ID, patch: Partial<TaskList>) {
     if (i >= 0) d.lists[i] = { ...d.lists[i], ...patch };
   });
 }
+
+// ---------- Разделы внутри списка (sections.ts) ----------
+
+const editSections = (listId: ID, fn: (s: TaskSection[]) => TaskSection[], also?: (d: TasksData) => void) =>
+  mutateTasks((d) => {
+    d.lists = d.lists.map((l) => (l.id === listId ? { ...l, sections: fn(l.sections ?? []) } : l));
+    also?.(d);
+  });
+
+/** Новый раздел — в конец; список сразу показывается по разделам */
+export function addSection(listId: ID, name: string): TaskSection | null {
+  const l = useTasks.getState().data?.lists.find((x) => x.id === listId);
+  if (!l) return null;
+  const s: TaskSection = { id: uid(), name, order: nextOrder(l.sections) };
+  editSections(listId, (all) => [...all, s]);
+  if (l.view?.groupBy) setListView(listId, { groupBy: 'section' });
+  return s;
+}
+export function renameSection(listId: ID, id: ID, name: string) {
+  editSections(listId, (all) => all.map((s) => (s.id === id ? { ...s, name } : s)));
+}
+export function placeSection(listId: ID, id: ID, targetId: ID, place: Place) {
+  editSections(listId, (all) => moveSection(all, id, targetId, place));
+}
+/** Удалить раздел: задачи остаются в списке — «Без раздела» (sectionId не трогаем: вернули раздел — они снова в нём) */
+export function deleteSection(listId: ID, id: ID) {
+  editSections(listId, (all) => all.filter((s) => s.id !== id), (d) => bury(d, `item:${id}`));
+}
+/** Вернуть удалённый раздел: время новее отметки об удалении, иначе слияние убрало бы его снова */
+export function restoreSection(listId: ID, s: TaskSection) {
+  editSections(
+    listId,
+    (all) => (all.some((x) => x.id === s.id) ? all : [...all, { ...s, updatedAt: Date.now() } as TaskSection]),
+    (d) => void delete d.gone?.[`item:${s.id}`],
+  );
+}
+
+/** Свой вид списка с разделами */
+export function setListView(id: ID, patch: Partial<TaskView>) {
+  mutateTasks((d) => {
+    d.lists = d.lists.map((l) => (l.id === id ? { ...l, view: { ...l.view, ...patch } } : l));
+  });
+}
+
 /** Удалить список: его задачи уходят в корзину */
 export function deleteList(id: ID) {
   if (id === INBOX) return;
@@ -840,6 +890,19 @@ export function addFocusSession(s: Omit<FocusSession, 'id'>) {
       const t = d.tasks.find((x) => x.id === s.taskId);
       if (t) t.focusMinutes = (t.focusMinutes ?? 0) + s.minutes;
     }
+  });
+}
+
+/** «Что успели?» после сессии фокуса; пустая строка — убрать */
+export function setFocusNote(id: ID, note: string) {
+  const text = note.trim();
+  if ((useTasks.getState().data?.focus.find((f) => f.id === id)?.note ?? '') === text) return;
+  mutateTasks((d) => {
+    d.focus = d.focus.map((f) => {
+      if (f.id !== id) return f;
+      const { note: _n, ...rest } = f;
+      return text ? { ...rest, note: text } : rest;
+    });
   });
 }
 

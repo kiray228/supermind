@@ -28,6 +28,7 @@ import {
   Layers,
   SquareCheck as CheckSquare,
   LayoutTemplate,
+  Rows3,
 } from 'lucide-react';
 import { toast, useApp } from '../store/appStore';
 import { TASKS_SEL_EVENT, type TasksSel } from './tasksNav';
@@ -51,7 +52,6 @@ import {
   isEvent,
   LIST_COLORS,
   longDate,
-  matchesWhen,
   QUADRANTS,
   quadrantOf,
   type GroupBy,
@@ -59,7 +59,9 @@ import {
   type SmartId,
   type TaskFilter,
   type TaskItem,
+  type TaskList,
   type TaskPrefs,
+  type TaskSection,
   type TasksData,
   type WhenFilter,
 } from '../tasks/model';
@@ -80,7 +82,9 @@ import {
   restoreFilter,
   saveFilter,
   seedManual,
+  placeSection,
   setFilterView,
+  setListView,
   setPrefs,
   setSortBy,
   updateList,
@@ -89,9 +93,11 @@ import {
 } from '../tasks/store';
 import { exportTasksIcs } from '../tasks/sync';
 import { TaskCheck, TaskRow, type Reorder } from '../tasks/ui/TaskRow';
-import { stepTarget } from '../tasks/order';
+import { stepTarget, type Place } from '../tasks/order';
+import { bySection, sectionsOf } from '../tasks/sections';
 import { playDoneSound } from '../tasks/doneSound';
 import { BulkBar } from '../tasks/ui/BulkBar';
+import { AddSection, askSection, SectionHead, useShut } from '../tasks/ui/Sections';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
 import { registerDropZone } from '../tasks/ui/touchDrag';
@@ -188,9 +194,13 @@ interface Group {
   tasks: TaskItem[];
   /** что поменять у задачи, перетащенной в эту группу */
   drop?: Partial<TaskItem>;
+  /** раздел списка: своя шапка с меню, виден и пустым */
+  section?: TaskSection;
 }
 
-function groupTasks(tasks: TaskItem[], by: GroupBy, d: TasksData, today: string, perDay: boolean): Group[] {
+function groupTasks(tasks: TaskItem[], by: GroupBy, d: TasksData, today: string, perDay: boolean, list?: TaskList): Group[] {
+  if (by === 'section')
+    return bySection(tasks, list).map(({ section, tasks }) => ({ key: section?.id ?? 'nosection', title: section?.name ?? t('Без раздела'), tasks, drop: { sectionId: section?.id }, section }));
   if (by === 'none') return [{ key: 'all', title: t('Задачи'), tasks }];
   if (by === 'priority') {
     return ([1, 2, 3, 0] as Priority[]).map((p) => ({
@@ -235,7 +245,9 @@ export default function Tasks() {
   // у своего фильтра — свой вид; чего в нём нет, берётся из общего
   const curFilter = sel.k === 'filter' ? data?.filters.find((f) => f.id === sel.id) : undefined;
   const mode = curFilter?.view?.mode ?? allMode;
-  const groupBy = curFilter?.view?.groupBy ?? allGroup;
+  // список с разделами показывается по разделам, пока в нём не выбрали другое
+  const secList = sel.k === 'list' ? data?.lists.find((l) => l.id === sel.id && l.sections?.length) : undefined;
+  const groupBy = secList ? (secList.view?.groupBy ?? 'section') : (curFilter?.view?.groupBy ?? allGroup);
   const sortBy = curFilter?.view?.sortBy ?? data?.prefs.sortBy ?? 'date';
   const [query, setQuery] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -253,6 +265,7 @@ export default function Tasks() {
   /** долгое нажатие на фильтр в разделах: его меню */
   const [held, setHeld] = useState<string | null>(null);
   const [tplOpen, setTplOpen] = useState(false);
+  const [shut, toggleShut] = useShut();
   // в группе сначала столько задач (тысячи строк сразу — долго на телефоне)
   const [rowCap, setRowCap] = useState(300);
   const body = useRef<HTMLDivElement>(null);
@@ -297,6 +310,7 @@ export default function Tasks() {
   };
   const setGroupBy = (g: GroupBy) => {
     if (curFilter) return setFilterView(curFilter.id, { groupBy: g });
+    if (secList) return setListView(secList.id, { groupBy: g });
     setGroupByState(g);
     writeLS('sm-tasks-group', g);
   };
@@ -339,8 +353,10 @@ export default function Tasks() {
     const all = data.tasks.filter((t) => (q ? !t.deleted && (t.title + ' ' + (t.notes ?? '') + ' ' + t.tags.join(' ')).toLowerCase().includes(q) : inSelection(data, sel, t, today, true)));
     const active = all.filter((t) => !t.done && !t.wontDo).sort((a, b) => compareTasks(a, b, sortBy));
     const done = all.filter((t) => t.done || t.wontDo).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-    const effectiveGroup: GroupBy = sel.k === 'smart' && (sel.id === 'tomorrow' || sel.id === 'nodate') && groupBy === 'date' ? 'none' : groupBy;
-    const groups = groupTasks(active, effectiveGroup, data, today, sel.k === 'smart' && sel.id === 'week').filter((g) => g.tasks.length || (mode === 'kanban' && g.drop));
+    let effectiveGroup: GroupBy = sel.k === 'smart' && (sel.id === 'tomorrow' || sel.id === 'nodate') && groupBy === 'date' ? 'none' : groupBy;
+    if (q && effectiveGroup === 'section') effectiveGroup = 'none';
+    const list = sel.k === 'list' ? data.lists.find((l) => l.id === sel.id) : undefined;
+    const groups = groupTasks(active, effectiveGroup, data, today, sel.k === 'smart' && sel.id === 'week', list).filter((g) => g.tasks.length || g.section || (mode === 'kanban' && g.drop && g.key !== 'nosection'));
     const listById = new Map(data.lists.map((l) => [l.id, l]));
     return { q, all, active, done, effectiveGroup, groups, listById };
   }, [data, sel, deferredQuery, today, groupBy, mode, sortBy]);
@@ -485,6 +501,15 @@ export default function Tasks() {
     </>
   );
 
+  // ---------- разделы списка ----------
+  const sections = sectionsOf(curList);
+  /** шапку другого раздела положили перед этим разделом или после него */
+  const sectionDrop = (g: Group) => (curList && g.section ? (id: string, place: Place) => placeSection(curList.id, id, g.key, place) : undefined);
+  const sectionHead = (g: Group, open?: boolean, onToggle?: () => void) =>
+    curList && g.section ? (
+      <SectionHead listId={curList.id} section={g.section} all={sections} count={g.tasks.length} open={open} onToggle={onToggle} onAdd={onToggle && (() => openQuickAdd({ ...preset, sectionId: g.key }))} />
+    ) : undefined;
+
   const content = () => {
     if (sel.k === 'matrix' && !q) return <Matrix data={data} />;
     if (isTrash && !q) {
@@ -513,11 +538,15 @@ export default function Tasks() {
         {mode === 'kanban' ? (
           <div className="tk-kanban">
             {groups.map((g) => (
-              <DropZone key={g.key} className="tk-kcol card" onDrop={(id) => onDrop(g, id)} enabled={!!g.drop}>
-                <header className="tk-group-head" style={g.color ? ({ '--gc': g.color } as CSSProperties) : undefined}>
-                  <span className="tk-group-title">{g.title}</span>
-                  <span className="tk-group-count">{g.tasks.length}</span>
-                </header>
+              <DropZone key={g.key} className="tk-kcol card" onDrop={(id) => onDrop(g, id)} enabled={!!g.drop} section={sectionDrop(g)} across>
+                {g.section ? (
+                  sectionHead(g)
+                ) : (
+                  <header className="tk-group-head" style={g.color ? ({ '--gc': g.color } as CSSProperties) : undefined}>
+                    <span className="tk-group-title">{g.title}</span>
+                    <span className="tk-group-count">{g.tasks.length}</span>
+                  </header>
+                )}
                 <div className="tk-kcol-body" data-lm="">{renderRows(g.tasks, g)}</div>
                 {g.drop && (
                   <button className="tk-kcol-add" onClick={() => openQuickAdd({ ...preset, date: undefined, hintDate: preset.date, ...g.drop })}>
@@ -526,6 +555,7 @@ export default function Tasks() {
                 )}
               </DropZone>
             ))}
+            {curList && effectiveGroup === 'section' && <AddSection listId={curList.id} column />}
           </div>
         ) : (
           <div className="tk-groups" data-lm="">
@@ -536,7 +566,10 @@ export default function Tasks() {
                 color={g.color}
                 count={g.tasks.length}
                 onDrop={g.drop ? (id) => onDrop(g, id) : undefined}
-                hideHead={groups.length === 1 && effectiveGroup === 'none'}
+                hideHead={(groups.length === 1 && effectiveGroup === 'none') || g.key === 'nosection'}
+                section={sectionDrop(g)}
+                head={g.section && sectionHead(g, !shut.includes(g.key), () => toggleShut(g.key))}
+                shut={!!g.section && shut.includes(g.key)}
                 action={
                   g.key === 'overdue' ? (
                     <button
@@ -561,7 +594,7 @@ export default function Tasks() {
                 ))}
               </Collapsible>
             )}
-            {active.length === 0 && mapList.length === 0 && <Empty icon={<Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />}
+            {active.length === 0 && mapList.length === 0 && !groups.length && <Empty icon={<Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />}
             {done.length > 0 && !data.prefs.hideCompleted && (
               <section className="tk-group tk-done-group" data-lm="box">
                 <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!showDone)}>
@@ -572,6 +605,7 @@ export default function Tasks() {
                 {showDone && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
               </section>
             )}
+            {curList && !q && <AddSection listId={curList.id} />}
           </div>
         )}
       </>
@@ -645,9 +679,10 @@ export default function Tasks() {
             <div className="td-pop-label">{t('Группировка')}</div>
             {(
               [
+                ...(secList ? [['section', t('По разделам')] as const] : []),
                 ['date', t('По дате')],
                 ['priority', t('По приоритету')],
-                ['list', t('По спискам')],
+                ...(secList ? [] : [['list', t('По спискам')] as const]),
                 ['none', t('Без групп')],
               ] as const
             ).map(([k, l]) => (
@@ -676,6 +711,9 @@ export default function Tasks() {
             {curList && (
               <>
                 <div className="sep" />
+                <button onClick={() => void askSection(curList.id)}>
+                  <Rows3 size={16} /> {t('Добавить раздел')}
+                </button>
                 <button onClick={() => setListDlg({ id: curList.id })}>
                   <Pencil size={16} /> {t('Изменить список')}
                 </button>
@@ -865,8 +903,15 @@ function Collapsible({
   onDrop,
   hideHead,
   action,
+  head,
+  shut,
+  section,
 }: {
   action?: ReactNode;
+  /** своя шапка (раздел списка) вместо обычной; свёрнут — shut */
+  head?: ReactNode;
+  shut?: boolean;
+  section?: (id: string, place: Place) => void;
   title: string;
   color?: string;
   count: number;
@@ -876,8 +921,9 @@ function Collapsible({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <DropZone className="tk-group" onDrop={onDrop} enabled={!!onDrop}>
-      {!hideHead && (
+    <DropZone className="tk-group" onDrop={onDrop} enabled={!!onDrop} section={section}>
+      {head}
+      {!hideHead && !head && (
         <div className="tk-group-head" style={color ? ({ '--gc': color } as CSSProperties) : undefined}>
           <button className="tk-toggle tk-group-toggle" onClick={(e) => moveAround([e.currentTarget], () => setOpen(!open))} aria-expanded={open}>
             <ChevronDown size={16} className={`tk-caret${open ? '' : ' shut'}`} />
@@ -887,14 +933,24 @@ function Collapsible({
           {action}
         </div>
       )}
-      {open && children}
+      {(head ? !shut : open) && children}
     </DropZone>
   );
 }
 
 /** Приёмник перетаскивания задач: мышью (drag-and-drop) и пальцем (touchDrag) */
-function DropZone({ className, children, onDrop, enabled }: { className: string; children: ReactNode; onDrop?: (id: string) => void; enabled: boolean }) {
+function DropZone({ className, children, onDrop, enabled, section, across }: {
+  className: string;
+  children: ReactNode;
+  onDrop?: (id: string) => void;
+  enabled: boolean;
+  /** раздел списка: на него кладут шапку другого раздела — перед ним или после */
+  section?: (id: string, place: Place) => void;
+  /** разделы стоят в ряд (канбан), а не друг под другом */
+  across?: boolean;
+}) {
   const [over, setOver] = useState(false);
+  const [side, setSide] = useState<Place | null>(null);
   const ref = useRef<HTMLElement>(null);
   const dropRef = useRef(onDrop);
   useEffect(() => {
@@ -904,19 +960,49 @@ function DropZone({ className, children, onDrop, enabled }: { className: string;
     if (!enabled || !ref.current) return;
     return registerDropZone({ el: ref.current, onDrop: (id) => dropRef.current?.(id), setOver });
   }, [enabled]);
+  const secRef = useRef(section);
+  useEffect(() => {
+    secRef.current = section;
+  });
+  const halfOf = (x: number, y: number): Place => {
+    const r = ref.current!.getBoundingClientRect();
+    return (across ? x > r.left + r.width / 2 : y > r.top + r.height / 2) ? 'after' : 'before';
+  };
+  const isSection = !!section;
+  useEffect(() => {
+    if (!isSection || !ref.current) return;
+    return registerDropZone({
+      el: ref.current,
+      kind: 'section',
+      onDrop: (id, pt) => secRef.current?.(id, halfOf(pt?.x ?? 0, pt?.y ?? 0)),
+      setOver: (v) => !v && setSide(null),
+      hover: (x, y) => setSide(halfOf(x, y)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSection, across]);
   return (
     <section
       ref={ref}
       data-lm={className === 'tk-group' ? 'box' : undefined}
-      className={`${className}${over ? ' drop-over' : ''}`}
+      className={`${className}${over ? ' drop-over' : ''}${side ? ` sec-${side}${across ? ' across' : ''}` : ''}`}
       onDragOver={(e) => {
+        if (section && e.dataTransfer.types.includes('text/sm-section')) {
+          e.preventDefault();
+          return setSide(halfOf(e.clientX, e.clientY));
+        }
         if (!enabled || !e.dataTransfer.types.includes('text/sm-task')) return;
         e.preventDefault();
         setOver(true);
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={() => (setOver(false), setSide(null))}
       onDrop={(e) => {
         setOver(false);
+        setSide(null);
+        const sec = e.dataTransfer.getData('text/sm-section');
+        if (sec && section) {
+          e.preventDefault();
+          return section(sec, halfOf(e.clientX, e.clientY));
+        }
         // уже принято строкой («Вручную», TaskRow)
         if ((e.nativeEvent as DragEvent & { smRow?: boolean }).smRow) return;
         const id = e.dataTransfer.getData('text/sm-task');

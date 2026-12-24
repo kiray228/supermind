@@ -45,6 +45,8 @@ export interface QuickManual {
   alarm?: boolean;
   priority?: Priority;
   listId?: ID;
+  /** раздел выбранного списка; null — без раздела */
+  sectionId?: ID | null;
   /** добавленные теги */
   tags?: string[];
   /** снятые теги раздела (preset.tags) */
@@ -79,6 +81,7 @@ export interface QuickResult {
   hint?: string;
   priority: Priority;
   listId?: ID;
+  sectionId?: ID;
   tags: string[];
   /** сработавшие фрагменты текста: подсветка, касание — rejectPart */
   parts: ParsedPart[];
@@ -184,6 +187,9 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
   const deadline = when.repeat ? undefined : p.deadline;
   const priority = manual.priority ?? p.priority ?? preset.priority ?? 0;
   const listId = manual.listId ?? list?.id ?? preset.listId;
+  // «+» раздела: пока список тот же, задача ложится в этот раздел
+  const { sectionId: here, ...place0 } = preset;
+  const sectionId = (manual.sectionId !== undefined ? manual.sectionId : listId === preset.listId ? here : undefined) ?? undefined;
   const tags = [...new Set([...(preset.tags ?? []).filter((g) => !manual.tagsOff?.includes(g)), ...p.tags, ...(manual.tags ?? [])])];
   return {
     title,
@@ -192,12 +198,13 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
     hint: when.date ? undefined : hintDate,
     priority,
     listId,
+    sectionId,
     tags,
     parts: p.parts,
     deadline,
     ignored: p.ignored,
     // всё «когда» — только из when: снятое не возвращается из preset
-    task: withKind({ ...normalizeWhen({ ...preset, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}), ...(deadline ? { deadline } : {}) }, event),
+    task: withKind({ ...normalizeWhen({ ...place0, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}), ...(sectionId ? { sectionId } : {}), ...(deadline ? { deadline } : {}) }, event),
     event,
   };
 }
@@ -273,8 +280,8 @@ export function clearQuick(st: QuickState, r: QuickResult, what: 'date' | 'time'
   if (what === 'reminders') return { ...st, manual: { ...st.manual, reminders: [] } };
   if (what === 'repeat') return { ...rejectAll(st, r, ['repeat']), manual: { ...st.manual, repeat: null } };
   if (what === 'time') return { ...rejectAll(st, r, ['time']), manual: { ...st.manual, time: null, duration: null } };
-  const { priority, listId, tags, tagsOff, kind } = st.manual;
-  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, tags, tagsOff, kind, noDate: true }) };
+  const { priority, listId, sectionId, tags, tagsOff, kind } = st.manual;
+  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, sectionId, tags, tagsOff, kind, noDate: true }) };
 }
 
 const defined = (x: QuickManual): QuickManual => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined));
@@ -375,8 +382,8 @@ export function setQuickTags(st: QuickState, r: QuickResult, next: string[], own
  * а список и теги остаются на всю серию. Место, где нажали «+», дальше только подсказывает свой день (nextPreset).
  */
 export function afterAdd(st: QuickState): QuickState {
-  const { listId, tags, tagsOff, map, kind } = st.manual;
-  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff, map, kind }) };
+  const { listId, sectionId, tags, tagsOff, map, kind } = st.manual;
+  return { text: '', rejected: [], manual: defined({ listId, sectionId, tags, tagsOff, map, kind }) };
 }
 
 /** Место после первой задачи серии: его день, час и повтор становятся подсказкой, список и теги остаются */

@@ -3,6 +3,7 @@
  * едет за пальцем 1:1, место под пальцем подсвечивается, у края экрана список сам прокручивается.
  * Отпустили — копия с той же скоростью летит к строке на новом месте; отменили — обратно.
  * Приёмники — группы, колонки канбана, квадранты матрицы (DropZone в Tasks.tsx регистрирует себя здесь).
+ * Так же ездят и шапки разделов (kind 'section'): их принимают только разделы.
  */
 import { hapticTick } from '../../ui/haptics';
 import { moveAround, restRect } from '../../ui/motion/listMove';
@@ -10,8 +11,12 @@ import { track, type Track } from '../../ui/motion/motion';
 import { fingerVelocity, type Pt } from '../../ui/motion/springCore';
 import { rowsOf } from './doneMotion';
 
+export type DragKind = 'task' | 'section';
+
 interface Zone {
   el: HTMLElement;
+  /** что принимает; нет — задачи */
+  kind?: DragKind;
   /** pt — где отпустили (строки «Вручную» решают: выше или ниже середины) */
   onDrop: (taskId: string, pt?: { x: number; y: number }) => void;
   setOver: (v: boolean) => void;
@@ -27,12 +32,12 @@ export function registerDropZone(z: Zone): () => void {
   return () => void zones.delete(z);
 }
 
-const zoneAt = (x: number, y: number): Zone | null => {
+const zoneAt = (x: number, y: number, kind: DragKind): Zone | null => {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
   // самый вложенный приёмник под пальцем
   let best: Zone | null = null;
-  for (const z of zones) if (z.el.contains(el) && (!best || best.el.contains(z.el))) best = z;
+  for (const z of zones) if ((z.kind ?? 'task') === kind && z.el.contains(el) && (!best || best.el.contains(z.el))) best = z;
   return best;
 };
 
@@ -113,8 +118,8 @@ export function liftRow(row: HTMLElement, x: number, y: number): () => void {
   };
 }
 
-/** Начать перетаскивание строки задачи пальцем из точки (x, y) */
-export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: number) {
+/** Начать перетаскивание строки задачи (или шапки раздела) пальцем из точки (x, y) */
+export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: number, kind: DragKind = 'task') {
   if (active) return;
   active = true;
   const item = lifted?.row === row ? lifted : lift(row, x, y);
@@ -174,7 +179,7 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
       }
     }
     if (moved) {
-      setOver(zoneAt(px, py));
+      setOver(zoneAt(px, py, kind));
       raf = setTimeout(tick, 16);
     }
   };
@@ -185,7 +190,7 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
     path.x.push({ t: e.timeStamp, p: px });
     path.y.push({ t: e.timeStamp, p: py });
     pos.set({ x: px - dx, y: py - dy });
-    setOver(zoneAt(px, py));
+    setOver(zoneAt(px, py, kind));
     over?.hover?.(px, py);
     if (!raf) raf = setTimeout(tick, 16);
   };
@@ -217,5 +222,5 @@ export function startTouchDrag(taskId: string, row: HTMLElement, x: number, y: n
   window.addEventListener('touchmove', block, { passive: false });
   // свернули приложение посреди перетаскивания — отменить
   document.addEventListener('visibilitychange', cancel);
-  setOver(zoneAt(px, py));
+  setOver(zoneAt(px, py, kind));
 }

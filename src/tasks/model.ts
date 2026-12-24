@@ -95,8 +95,12 @@ export interface TaskItem {
   cal?: { id: string; sig: string };
   /** минуты фокуса (помодоро) по задаче */
   focusMinutes?: number;
+  /** план в помидорах (по 25 минут); сколько сделано — pomos.ts */
+  pomos?: number;
   /** задача сделана из пункта чек-листа этой задачи (подзадача со своей датой) */
   parentId?: ID;
+  /** раздел внутри списка (sections.ts); такого раздела в списке нет — «Без раздела» */
+  sectionId?: ID;
 }
 
 export interface TaskList {
@@ -104,6 +108,17 @@ export interface TaskList {
   name: string;
   color: string;
   emoji?: string;
+  order: number;
+  /** разделы внутри списка */
+  sections?: TaskSection[];
+  /** свой вид списка с разделами (пока — только группировка) */
+  view?: TaskView;
+}
+
+/** Раздел внутри списка (правила — в sections.ts) */
+export interface TaskSection {
+  id: ID;
+  name: string;
   order: number;
 }
 
@@ -133,7 +148,8 @@ export interface TaskFilter {
   onToday?: boolean;
 }
 
-export type GroupBy = 'date' | 'priority' | 'list' | 'none';
+/** section — по разделам, только внутри одного списка */
+export type GroupBy = 'date' | 'priority' | 'list' | 'section' | 'none';
 
 /** Как показывать задачи; нет поля — как во всём разделе */
 export interface TaskView {
@@ -180,6 +196,8 @@ export interface FocusSession {
   planned?: number;
   /** метка сессии без задачи («Работа», «Чтение»…); у сессии с задачей срез даёт её список */
   label?: string;
+  /** «Что успели?» — одной строкой после сессии */
+  note?: string;
 }
 
 /** Запись расписания фокуса: в эти дни и время напоминает «Время фокуса» с кнопкой «Начать» */
@@ -718,9 +736,14 @@ export function whenLabel(t: Pick<TaskItem, 'date' | 'time' | 'duration'>, today
 
 /** Без длительности дело занимает полчаса — столько же, сколько в календаре */
 export const DEFAULT_MINUTES = 30;
+/** Помидор в плане задачи (TaskItem.pomos) */
+export const POMO_MINUTES = 25;
+
+/** Длительность, а без неё — план в помидорах; ничего не указано — undefined */
+export const knownMinutes = (t: Pick<TaskItem, 'duration' | 'pomos'>): number | undefined => t.duration || (t.pomos ? t.pomos * POMO_MINUTES : undefined);
 
 /** Сколько минут займёт дело */
-export const taskMinutes = (t: Pick<TaskItem, 'duration'>): number => t.duration || DEFAULT_MINUTES;
+export const taskMinutes = (t: Pick<TaskItem, 'duration' | 'pomos'>): number => knownMinutes(t) ?? DEFAULT_MINUTES;
 
 export function durationLabel(min: number): string {
   if (min < 60) return t('{n} мин', { n: min });

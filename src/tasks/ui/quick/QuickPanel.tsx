@@ -27,7 +27,8 @@ import { registerQuickInput } from '../../../ui/keyboard';
 import { dayLabel, INBOX, isEvent, type Priority, type TaskItem } from '../../model';
 import { deadlineLabel } from '../../deadline';
 import { afterAdd, applyWhen, clearDeadline, clearQuick, emptyQuick, keepWhenWords, nextPreset, quickDraft, resolveQuick, saidWhen, setQuickDate, setQuickTags, typeQuick, type QuickPreset, type QuickResult, type QuickState } from '../../quickResolve';
-import { addTask, openTask, useTasks } from '../../store';
+import { sectionOf } from '../../sections';
+import { addTask, openTask, tasksData, useTasks } from '../../store';
 import { toast } from '../../../store/appStore';
 import { askNotifyIfNeeded } from '../../sync';
 import { busyIntervals, draftWhen, quickDates, setTime, toggleReminder, whenCtx, whenSummary, type WhenDraft } from '../../when';
@@ -156,6 +157,9 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   );
 
   // «Входящие» — на языке интерфейса, как в списке разделов (имя в данных — на языке, на котором их создали)
+  const sectionName = (id = INBOX, sec?: string) => sectionOf({ sectionId: sec }, data?.lists.find((l) => l.id === id))?.name;
+  /** «Ремонт › Кухня» */
+  const placeName = (id?: string, sec?: string) => [listName(id), sectionName(id, sec)].filter(Boolean).join(' › ');
   const listName = (id = INBOX) => (id === INBOX ? t('Входящие') : (data?.lists.find((l) => l.id === id)?.name ?? t('Входящие')));
 
   const send = () => {
@@ -173,7 +177,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     if (made.some((x) => x.date && x.reminders.length)) void askNotifyIfNeeded();
     const map = st.manual.map;
     if (map) void toMap(made, map);
-    const where = listName(first.listId) + (map ? ` · ${map.docTitle}` : '');
+    const where = placeName(first.listId, first.sectionId) + (map ? ` · ${map.docTitle}` : '');
     setReceipt({
       n: (receipt?.n ?? 0) + 1,
       text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${isEvent(first) ? t('Событие') + ' · ' : ''}${[whenSummary(first, today), first.deadline && deadlineLabel(first.deadline, today)].filter(Boolean).join(' · ')} · ${where}`,
@@ -200,7 +204,12 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       when: (v: WhenDraft) => act.current.setWhen(v),
       prio: (p: Priority) => act.current.setManual({ priority: p }),
       // выбрал список — назад к тексту (фокус прямо в касании)
-      list: (id: string) => (act.current.setManual({ listId: id }), act.current.back()),
+      // (у списка есть разделы — страница остаётся: выбрать раздел)
+      list: (id: string) => {
+        act.current.setManual({ listId: id, sectionId: undefined });
+        if (!tasksData()?.lists.find((l) => l.id === id)?.sections?.length) act.current.back();
+      },
+      section: (id: string | null) => (act.current.setManual({ sectionId: id }), act.current.back()),
       map: (m: MapTarget | null) => (act.current.setManual({ map: m }), act.current.back()),
       openMap: () => setPage('map'),
       clearMap: () => act.current.setManual({ map: null }),
@@ -327,9 +336,9 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       id: 'list',
       icon: <Tray weight={listId !== INBOX || mapTo ? 'fill' : 'regular'} />,
       label: t('Куда@@dock'),
-      value: listId !== INBOX ? listName(listId) : mapTo?.docTitle,
-      set: listId !== INBOX || !!mapTo,
-      aria: `${t('Список')}: ${listName(listId)}` + (mapTo ? ` · ${t('Карта')}: ${mapTo.docTitle} › ${mapTo.branch}` : ''),
+      value: sectionName(listId, r.sectionId) ?? (listId !== INBOX ? listName(listId) : mapTo?.docTitle),
+      set: listId !== INBOX || !!r.sectionId || !!mapTo,
+      aria: `${t('Список')}: ${placeName(listId, r.sectionId)}` + (mapTo ? ` · ${t('Карта')}: ${mapTo.docTitle} › ${mapTo.branch}` : ''),
     },
     {
       id: 'tag',
@@ -415,7 +424,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   const prioPg = useMemo(() => <PriorityPage value={prio} onChange={on.prio} />, [prio, on]);
   const mapKey = mapTo ? `${mapTo.docId}|${mapTo.topicId}` : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const listPg = useMemo(() => <ListPage value={listId} onChange={on.list} extra={<MapLine value={mapTo} onOpen={on.openMap} onClear={on.clearMap} />} />, [listId, mapKey, on]);
+  const listPg = useMemo(() => <ListPage value={listId} onChange={on.list} section={r.sectionId} onSection={on.section} extra={<MapLine value={mapTo} onOpen={on.openMap} onClear={on.clearMap} />} />, [listId, r.sectionId, mapKey, on]);
   // страница карты строится заново при каждом открытии: список карт и веток — свежий
   const mapPg = page === 'map' ? <MapPage value={mapTo} onChange={on.map} /> : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
