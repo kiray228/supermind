@@ -287,7 +287,6 @@
     position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100%); z-index: 60; background: var(--bg);
   }
   .as-page.kb-open .as-composer { padding-bottom: 8px; }
-  .as-page.no-composer .as-inner { padding-bottom: calc(100px + var(--safe-bottom)); }
   .as-page.kb-open .as-chips { display: none; }
 }
 @media (max-width: 380px) {
