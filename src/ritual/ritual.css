@@ -92,3 +92,19 @@
 
 .wp-review .wp-rows { margin-top: 6px; }
 .wp-next { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 4px; border: none; border-top: var(--hairline) solid var(--separator); background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 500; text-align: left; }
+
+/* подсказки из целей и связь результата с шагом */
+.wp-field { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.wp-field > .kt-field { width: 100%; }
+.wp-field > :not(.kt-field) { max-width: 100%; }
+.wp-hints { display: flex; flex-direction: column; margin-top: 6px; }
+.wp-hints-h { padding: 0 2px 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.wp-hint { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 4px 6px 4px 4px; border: none; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wp-hint:active { background: var(--fill-3); }
+@media (hover: hover) { .wp-hint:hover { background: var(--fill-4); } }
+.wp-hint > span:first-child { flex: none; width: 26px; font-size: 19px; line-height: 1; text-align: center; }
+.wp-hint-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wp-hint-x b { font-size: 15px; font-weight: 500; }
+.wp-hint-x small { font-size: 12.5px; color: var(--text-2); }
+.wp-hint-add { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); font-size: 18px; font-weight: 600; line-height: 1; }
+.wp-goal { flex: none; font-size: 17px; line-height: 1; }

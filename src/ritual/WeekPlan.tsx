@@ -2,22 +2,25 @@
  * План недели (как «главные результаты» у Sunsama): до трёх результатов на неделю — в начале недели,
  * отметка «получилось» по ходу и проверка в «Итогах недели».
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Target, X } from '@phosphor-icons/react';
 import type { PlannerData, WeekGoal } from '../types';
 import { Sheet } from '../ui/sheet/Sheet';
-import { Field } from '../ui/kit/Field';
 import { hapticTick } from '../ui/haptics';
 import { toast } from '../store/appStore';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { weekLabel } from '../review/weekly';
 import { t } from '../i18n/index';
-import { mondayOfYmd, planFromTexts, weekPlanOf, weekPlanScore, WEEK_GOALS_MAX } from './model';
-import { saveWeekPlan, toggleWeekGoal } from './day';
+import { ensureGoals, markStep, useGoals } from '../goals/store';
+import { weekWithSteps } from '../goals/today';
+import { useTaskLookup } from '../goals/ui/parts';
+import { ensureTasks, useTasks } from '../tasks/store';
+import { mondayOfYmd, planFromDrafts, weekPlanOf, weekPlanScore, type PlanDraft } from './model';
+import { saveWeekPlan, toggleWeekGoal, updatePlannerDay } from './day';
+import { weekDrafts, WeekFields } from './WeekFields';
 import './ritual.css';
 
 const HIDE_KEY = 'sm-weekplan-hidden';
-const PLACEHOLDERS = [t('Например: сдать отчёт'), t('Например: 3 тренировки'), t('Например: дочитать книгу')];
 
 const hiddenFor = (monday: string) => {
   try {
@@ -27,17 +30,43 @@ const hiddenFor = (monday: string) => {
   }
 };
 
+/**
+ * План недели с отметками из целей: шаг закрыли в цели — результат отмечен и здесь. Расхождение дописывается в план,
+ * чтобы «Итоги недели» и другие устройства видели то же. Прошлые недели не пересчитываются.
+ */
+function useWeekList(planner: PlannerData | null, monday: string): WeekGoal[] {
+  const stored = weekPlanOf(planner?.days, monday);
+  const linked = stored.some((w) => w.goalId && w.stepId) && monday >= mondayOfYmd(todayYmd());
+  const goals = useGoals((s) => (linked ? s.data : null));
+  const loaded = useTasks((s) => !!s.data);
+  const look = useTaskLookup();
+  useEffect(() => {
+    if (!linked) return;
+    void ensureGoals().catch(() => undefined);
+    void ensureTasks();
+  }, [linked]);
+  const list = goals && loaded ? weekWithSteps(stored, goals, look) : stored;
+  const diff = list.map((w, i) => (!!w.done === !!stored[i].done ? '' : w.id + (w.done ? '+' : '-'))).join('');
+  useEffect(() => {
+    if (!diff) return;
+    // не сразу: вдруг отметку тут же отменят
+    const timer = setTimeout(() => void updatePlannerDay(monday, (d) => ({ ...d, week: weekWithSteps(d.week ?? [], goals, look) })).catch(() => undefined), 600);
+    return () => clearTimeout(timer);
+  }, [diff, monday, goals, look]);
+  return list;
+}
+
 /** Поля плана: три строки; сохраняет `onSaved` (лист закрывается сам) */
 export function WeekPlanSheet({ monday, initial, onClose }: { monday: string; initial: WeekGoal[]; onClose: () => void }) {
-  const [texts, setTexts] = useState<string[]>(() => Array.from({ length: WEEK_GOALS_MAX }, (_, i) => initial[i]?.text ?? ''));
+  const [drafts, setDrafts] = useState<PlanDraft[]>(() => weekDrafts(initial));
   const [busy, setBusy] = useState(false);
-  const dirty = texts.some((x, i) => x.trim() !== (initial[i]?.text ?? ''));
+  const dirty = drafts.some((x, i) => x.text.trim() !== (initial[i]?.text ?? '') || x.stepId !== initial[i]?.stepId);
   const thisWeek = monday === mondayOfYmd(todayYmd());
   const save = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const list = planFromTexts(texts, initial);
+      const list = planFromDrafts(drafts, initial);
       await saveWeekPlan(monday, list);
       toast(list.length ? t('План недели сохранён') : t('План недели очищен'));
       onClose();
@@ -58,20 +87,7 @@ export function WeekPlanSheet({ monday, initial, onClose }: { monday: string; in
       primary={{ label: t('Сохранить'), onClick: () => void save(), busy }}
     >
       <p className="wp-lead">{t('Три главных результата — что должно быть сделано к воскресенью. Не задачи, а итог: «отчёт сдан», а не «поработать над отчётом».')}</p>
-      <div className="wp-fields">
-        {texts.map((v, i) => (
-          <Field
-            key={i}
-            label={t('Результат {n}', { n: i + 1 })}
-            value={v}
-            placeholder={PLACEHOLDERS[i]}
-            maxLength={140}
-            autoFocus={i === 0 && !initial.length}
-            enterKeyHint={i < WEEK_GOALS_MAX - 1 ? 'next' : 'done'}
-            onChange={(x) => setTexts((cur) => cur.map((y, k) => (k === i ? x : y)))}
-          />
-        ))}
-      </div>
+      <WeekFields drafts={drafts} onChange={setDrafts} autoFocus={!initial.length} />
     </Sheet>
   );
 }
@@ -81,6 +97,11 @@ export function WeekGoalRows({ monday, list }: { monday: string; list: WeekGoal[
   const flip = async (g: WeekGoal) => {
     hapticTick();
     try {
+      // результат из шага цели закрывает и сам шаг
+      if (g.goalId && g.stepId) {
+        await Promise.all([ensureGoals(), ensureTasks()]).catch(() => undefined);
+        markStep(g.goalId, g.stepId, !g.done);
+      }
       await toggleWeekGoal(monday, g.id, !g.done);
     } catch {
       toast(t('Не удалось сохранить план'));
@@ -94,10 +115,21 @@ export function WeekGoalRows({ monday, list }: { monday: string; list: WeekGoal[
             {g.done && <Check size={13} weight="bold" />}
           </span>
           <span className="wp-text">{g.text}</span>
+          <GoalMark id={g.goalId} />
         </button>
       ))}
     </div>
   );
+}
+
+/** Значок цели, из которой взят результат */
+function GoalMark({ id }: { id?: string }) {
+  const goal = useGoals((s) => (id ? s.data?.goals.find((g) => g.id === id) : undefined));
+  return goal ? (
+    <span className="wp-goal" role="img" aria-label={t('Шаг цели: {title}', { title: goal.title })} title={goal.title}>
+      {goal.emoji || '🎯'}
+    </span>
+  ) : null;
 }
 
 /**
@@ -107,9 +139,9 @@ export function WeekGoalRows({ monday, list }: { monday: string; list: WeekGoal[
 export function WeekPlanCard({ planner, today }: { planner: PlannerData | null; today: string }) {
   const [edit, setEdit] = useState(false);
   const [, setHide] = useState(0);
-  if (!planner) return null;
   const monday = mondayOfYmd(today);
-  const list = weekPlanOf(planner.days, today);
+  const list = useWeekList(planner, monday);
+  if (!planner) return null;
   const wd = (fromYmd(today).getDay() + 6) % 7;
   const sheet = edit && <WeekPlanSheet monday={monday} initial={list} onClose={() => setEdit(false)} />;
   if (!list.length) {
@@ -164,7 +196,7 @@ export function WeekPlanCard({ planner, today }: { planner: PlannerData | null; 
 /** Блок в «Итогах недели»: план этой недели с отметками и вход в план следующей */
 export function WeekPlanReview({ planner, monday }: { planner: PlannerData | null; monday: string }) {
   const [edit, setEdit] = useState<string | null>(null);
-  const list = weekPlanOf(planner?.days, monday);
+  const list = useWeekList(planner, monday);
   const nextMon = addDaysYmd(monday, 7);
   const next = weekPlanOf(planner?.days, nextMon);
   const { done, total } = weekPlanScore(list);
