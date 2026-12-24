@@ -246,7 +246,7 @@ export default function App() {
   }, [view]);
 
   return (
-    <div className="app" data-bar={bar} data-sec-tabs={spec.tabs.some((x) => x.only !== (bar === 'section' ? 'desk' : 'phone')) ? '' : undefined} data-sec-act={spec.action ? '' : undefined}>
+    <div className="app" data-bar={bar} data-sec-tabs={spec.tabs.some((x) => bar === 'section' || !x.only) ? '' : undefined} data-sec-act={spec.action ? '' : undefined}>
       {view !== 'editor' && <Sidebar mini={mini} onMini={setMini} />}
       {view !== 'editor' && !wide && <BottomBar />}
       <main className="app-main">

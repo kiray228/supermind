@@ -86,7 +86,7 @@
   .tab-item:active { background: var(--fill-3); }
   .tab-item:active .nav-ico svg { transform: scale(.88); }
   .app-main { height: 100%; }
-  .page-body { padding-bottom: calc(100px + var(--safe-bottom)); }
+  .page-body { padding-bottom: calc(100px + var(--safe-bottom) + var(--toast-room, 0px)); }
   .icon-btn.phone-only { display: inline-flex; }
   /* заголовок в одной строке с кнопками: выход из раздела — внизу, в его панели, пустой строки сверху нет */
   .app[data-bar] .page-header:not(.cv-header) { padding-top: calc(6px + var(--safe-top)) !important; align-items: center; }

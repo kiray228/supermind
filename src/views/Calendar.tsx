@@ -2,7 +2,7 @@ import { LOCALE, lowerDate, more, t } from '../i18n/index';
 import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Columns3, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
@@ -497,12 +497,9 @@ export default function Calendar() {
     }
   };
 
-  // «3 дня» на телефоне открывают из меню — в панели при этом «Неделя», нажатие на неё возвращает неделю
-  const mid = narrow && view === '3day';
   useSectionNav('calendar', {
     tabs: CALENDAR_NAV,
-    active: mid ? 'week' : view,
-    deep: mid,
+    active: view,
     onSelect: setView,
     action: { label: t('Новая задача или событие'), run: () => addHere({ hintDate: cursor }) },
   });
@@ -586,9 +583,6 @@ export default function Calendar() {
         <Menu anchor={moreBtn} align="end" label={t('Ещё')} onClose={() => setMenu(false)}>
           {narrow && (
             <>
-              <MenuItem icon={<Columns3 />} checked={view === '3day'} onClick={() => setView(view === '3day' ? 'week' : '3day')}>
-                {t('3 дня')}
-              </MenuItem>
               <MenuItem icon={<ListTodo />} onClick={() => useApp.getState().go('tasks')}>
                 {t('Список задач')}
               </MenuItem>

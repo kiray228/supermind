@@ -40,6 +40,19 @@
   }
   :is(.sb-round, .sb-tab):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* разовая подсказка об удержании (HoldHint.tsx): хвостик показывает на кнопку */
+  .sb-tip {
+    position: absolute; bottom: calc(100% + 12px); display: flex; align-items: center; gap: 10px; max-width: min(270px, calc(100vw - 40px)); padding: 11px 16px 11px 13px;
+    border: none; border-radius: 18px; background: var(--toast); color: var(--dock-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-align: left;
+    box-shadow: 0 12px 22px rgba(11, 13, 18, .26); animation: sb-tip .22s var(--ease-out);
+  }
+  .sb-tip svg { flex: none; }
+  .sb-tip::after { content: ''; position: absolute; bottom: -5px; width: 14px; height: 14px; border-radius: 3px; background: inherit; transform: rotate(45deg); }
+  .sb-tip.is-voice { right: 0; }
+  .sb-tip.is-voice::after { right: calc(var(--sb) / 2 - 7px); }
+  .sb-tip.is-home { left: 0; }
+  .sb-tip.is-home::after { left: calc(var(--sb) / 2 - 7px); }
+
   /* микрофон вместо «+», если у раздела нет главного действия: стоит в ряду, не приподнят */
   .secbar .vc-fab { width: var(--sb); height: var(--sb); margin: 0 0 0 auto; transform: none; }
   .secbar .vc-fab.has-orb { box-shadow: 0 0 0 3px var(--bg), 0 8px 22px color-mix(in srgb, var(--orb-a) 40%, transparent); }
@@ -61,6 +74,7 @@
 @keyframes sb-add { from { transform: translateX(calc(31px - 50vw)) translateY(-10px) scale(1.06); } }
 @keyframes sb-caps { from { transform: scaleX(1.45); opacity: .35; } }
 @keyframes sb-in { from { opacity: 0; } }
+@keyframes sb-tip { from { opacity: 0; transform: translateY(6px); } }
 @keyframes tb-back { from { transform: scaleX(.62); opacity: .35; } }
 [dir='rtl'] .secbar.is-morph .sb-home { animation-name: sb-home-r; }
 [dir='rtl'] .secbar.is-morph :is(.sb-add, .vc-fab) { animation-name: sb-add-r; }
@@ -71,7 +85,9 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.secbar, .tabbar).is-morph, :is(.secbar, .tabbar).is-morph * { animation: none !important; }
   .sb-pill { transition: none; }
+  .sb-tip { animation: none; }
 }
+:root[data-motion='lite'] .sb-tip { animation: none; }
 
 /* ---------- Что уже есть в панели раздела, из шапки уходит ----------
    Раздел помечает такие кнопки классом nav-dup (вкладки) — на телефоне их заменяет нижняя панель, на компьютере — боковая. */

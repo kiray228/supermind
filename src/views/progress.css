@@ -163,12 +163,7 @@
 
 /* ---------- Как получать опыт ---------- */
 .pg-howto { gap: 0; }
-.pg-howto-head {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; border: none; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left;
-}
-.pg-howto-head h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; }
-.pg-howto-chev { color: var(--text-3); transition: transform .2s; }
-.pg-howto.open .pg-howto-chev { transform: rotate(180deg); }
+.pg-howto h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; }
 .pg-howto-body { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
 .pg-howto-body p { margin: 0; }
 .pg-rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 20px; }

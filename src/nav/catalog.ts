@@ -3,7 +3,7 @@
  * Раздел берёт свои вкладки отсюда и добавляет к ним живое: какая открыта и что делать по нажатию (useSectionNav).
  * Подписи короткие: на телефоне шириной 360 под значком помещается около 10 букв.
  */
-import { ArrowsLeftRight, CalendarBlank, CalendarDots, Cards, ChartBar, ChartDonut, ChartPieSlice, Columns, FolderSimple, Graph, Hourglass, ListBullets, ListChecks, Note as NoteIcon, NotePencil, PiggyBank, Planet, Rows, Sparkle, SquaresFour, Star, SunHorizon, Target, Timer, Trash, Trophy, Wallet } from '@phosphor-icons/react';
+import { ArrowsLeftRight, BookOpen, CalendarBlank, CalendarDots, Cards, ChartBar, ChartDonut, ChartPieSlice, Columns, FolderSimple, Graph, Heartbeat, Hourglass, ListBullets, ListChecks, Medal, Note as NoteIcon, NotePencil, PiggyBank, Planet, Rows, Sparkle, SquaresFour, Star, SunHorizon, Target, Timer, Trash, Trophy, Wallet } from '@phosphor-icons/react';
 import { t } from '../i18n/index';
 import type { View } from '../store/appStore';
 import type { FocusTab } from '../focus/tab';
@@ -45,11 +45,10 @@ export const MAPS_NAV: NavTab<MapsNav>[] = [
   { id: 'trash', label: t('Корзина'), icon: Trash },
 ];
 
-/** «3 дня» на телефоне — в меню «⋯»: туда заглядывают реже, а вкладок не больше четырёх */
 export const CALENDAR_NAV: NavTab<CalView>[] = [
   { id: 'month', label: t('Месяц'), icon: CalendarBlank },
   { id: 'week', label: t('Неделя'), icon: CalendarDots },
-  { id: '3day', label: t('3 дня'), icon: Columns, only: 'desk' },
+  { id: '3day', label: t('3 дня'), icon: Columns },
   { id: 'day', label: t('День'), icon: Rows },
   { id: 'agenda', label: t('Список'), icon: ListBullets },
 ];
@@ -78,6 +77,21 @@ export const FOCUS_NAV: NavTab<FocusTab>[] = [
   { id: 'countdown', label: t('Отсчёт'), icon: Hourglass },
 ];
 
+export type ProgressNav = 'overview' | 'activity' | 'awards' | 'rules';
+export const PROGRESS_NAV: NavTab<ProgressNav>[] = [
+  { id: 'overview', label: t('Обзор'), icon: Trophy },
+  { id: 'activity', label: t('Активность'), icon: ChartBar },
+  { id: 'awards', label: t('Награды'), icon: Medal },
+  { id: 'rules', label: t('Правила'), icon: BookOpen },
+];
+
+/** «Библиотека» — готовые привычки про здоровье и спорт */
+export type HealthNav = 'today' | 'library';
+export const HEALTH_NAV: NavTab<HealthNav>[] = [
+  { id: 'today', label: t('Сегодня'), icon: Heartbeat },
+  { id: 'library', label: t('Библиотека'), icon: Sparkle },
+];
+
 /** Что показать в панели, пока раздел не открылся: вкладки и подпись главного действия */
 export const CATALOG: Partial<Record<View, { tabs?: readonly NavTab[]; action?: string }>> = {
   finance: { tabs: FINANCE_NAV, action: t('Новая операция') },
@@ -88,5 +102,7 @@ export const CATALOG: Partial<Record<View, { tabs?: readonly NavTab[]; action?: 
   calendar: { tabs: CALENDAR_NAV, action: t('Новая задача или событие') },
   goals: { tabs: GOALS_NAV, action: t('Новая цель') },
   focus: { tabs: FOCUS_NAV },
+  health: { tabs: HEALTH_NAV, action: t('Новая привычка') },
+  progress: { tabs: PROGRESS_NAV },
   board: { action: t('Добавить карточку') },
 };

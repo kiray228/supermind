@@ -17,6 +17,7 @@ import { hapticSelection } from '../ui/haptics';
 import { t } from '../i18n/index';
 import { navSpec, openSections, runAction, selectTab, useNav } from './store';
 import type { NavTab } from './types';
+import { HoldHint, learnHold } from './HoldHint';
 import { useHold } from './useHold';
 import './nav.css';
 
@@ -83,17 +84,17 @@ function SectionBar({ view, morph }: { view: View; morph: boolean }) {
   const tabs = useApp((s) => s.tabs);
   const back = useApp((s) => s.backTab) ?? defaultHub(tabs);
   const spec = useNav((s) => navSpec(s, view));
-  const own = spec.tabs.filter((x) => x.only !== 'desk');
-  const home = useHold(() => go(back), openSections);
+  const home = useHold(() => go(back), () => (learnHold('home'), openSections()));
   const name = view === 'settings' ? t('Настройки') : (TAB_INFO[view as PhoneTab]?.title ?? '');
   if (spec.hidden) return null;
   return (
-    <nav className={`secbar${morph ? ' is-morph' : ''}${own.length ? '' : ' no-tabs'}`} aria-label={name}>
+    <nav className={`secbar${morph ? ' is-morph' : ''}${spec.tabs.length ? '' : ' no-tabs'}`} aria-label={name}>
       <button className="sb-round sb-home" {...home} aria-label={t('Главная: {name}. Удерживайте, чтобы выбрать раздел', { name: TAB_INFO[back].title })} aria-haspopup="dialog">
         <House size={25} weight="fill" />
       </button>
-      {own.length > 0 && <SectionTabs key={view} view={view} tabs={own} active={spec.active} />}
+      {spec.tabs.length > 0 && <SectionTabs key={view} view={view} tabs={spec.tabs} active={spec.active} />}
       {spec.action ? <SectionAction view={view} label={spec.action.label} icon={spec.action.icon ?? Plus} /> : <VoiceFab />}
+      <HoldHint key={'hint-' + view} action={!!spec.action} />
     </nav>
   );
 }
@@ -155,7 +156,7 @@ function SectionTabs({ view, tabs, active }: { view: View; tabs: readonly NavTab
 }
 
 function SectionAction({ view, label, icon: I }: { view: View; label: string; icon: Icon }) {
-  const hold = useHold(() => runAction(view), openVoice);
+  const hold = useHold(() => runAction(view), () => (learnHold('voice'), openVoice()));
   return (
     <button className="sb-round sb-add" {...hold} aria-label={t('{action}. Удерживайте, чтобы сказать голосом', { action: label })} title={label}>
       <I size={27} weight="bold" />

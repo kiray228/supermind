@@ -7,6 +7,7 @@ import './tsResolve.ts';
 const { NAV_GROUPS } = await import('../src/nav/groups.ts');
 const { TAB_BLOCKS } = await import('../src/store/phoneNav.ts');
 const { SETTINGS_INDEX, SETTINGS_PAGES, findSettings } = await import('../src/settings/pages.ts');
+const { nextHint } = await import('../src/nav/hint.ts');
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('группы разделов: каждый раздел ровно в одной', () => {
@@ -15,15 +16,14 @@ test('группы разделов: каждый раздел ровно в о�
   assert.deepEqual([...all].sort(), [...TAB_BLOCKS].sort());
 });
 
-test('панель раздела: на телефоне не больше четырёх вкладок, подписи короткие', () => {
+test('панель раздела: до четырёх вкладок (пять — только с самыми короткими подписями)', () => {
   const src = read('src/nav/catalog.ts');
   const lists = [...src.matchAll(/export const (\w+_NAV): [^=]+= \[([\s\S]*?)\n\];/g)];
   assert.ok(lists.length >= 5, 'каталог вкладок не прочитан');
   for (const [, name, body] of lists) {
     const rows = [...body.matchAll(/\{ id: '(\w+)', label: t\('([^']+)'\)[^}]*\}/g)];
-    const phone = rows.filter((r) => !r[0].includes("only: 'desk'"));
-    assert.ok(phone.length >= 2 && phone.length <= 4, `${name}: ${phone.length}`);
-    for (const r of phone) assert.ok(r[2].replace(/@@.*/, '').length <= 11, `${name}: «${r[2]}» не поместится`);
+    assert.ok(rows.length >= 2 && rows.length <= 5, `${name}: ${rows.length}`);
+    for (const r of rows) assert.ok(r[2].replace(/@@.*/, '').length <= (rows.length === 5 ? 6 : 11), `${name}: «${r[2]}» не поместится`);
   }
 });
 
@@ -32,6 +32,15 @@ test('каждый раздел с вкладками описывает пан�
   const views = readdirSync(new URL('../src/views', import.meta.url)).filter((f) => f.endsWith('.tsx')).map((f) => read(`src/views/${f}`)).join('\n');
   const catalog = src.slice(src.indexOf('export const CATALOG'));
   for (const [, view] of catalog.matchAll(/^ {2}(\w+): \{/gm)) assert.match(views, new RegExp(`useSectionNav(<\\w+>)?\\('${view}'`), view);
+});
+
+test('подсказки об удержании: сначала голос, потом «Главная», каждая один раз', () => {
+  assert.equal(nextHint([], true), 'voice');
+  assert.equal(nextHint([], false), 'home', 'сфера на виду — про голос не говорим');
+  assert.equal(nextHint(['voice'], true), 'home');
+  assert.equal(nextHint(['home'], true), 'voice');
+  assert.equal(nextHint(['voice', 'home'], true), null);
+  assert.equal(nextHint(['home'], false), null);
 });
 
 test('настройки: каждая строка указателя есть на своей странице', () => {
