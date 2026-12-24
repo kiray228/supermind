@@ -338,8 +338,6 @@ export interface BoardData {
 }
 
 export interface Settings {
-  apiKey: string;
-  model: string;
   theme: 'system' | 'light' | 'dark';
   language: 'ru';
   /** цвет акцента (ACCENTS в ui/appearance.ts) */

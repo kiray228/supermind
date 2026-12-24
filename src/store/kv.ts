@@ -10,7 +10,7 @@ import { clear as idbClear, createStore, del as idbDel, get as idbGet, keys as i
 export const DIRTY_KEY = 'sync:dirty';
 export const META_KEY = 'sync:meta';
 
-/** Что синхронизируется между устройствами (API-ключ из настроек — никогда; история версий карт и кэши — только на устройстве). */
+/** Что синхронизируется между устройствами (настройки этого устройства, история версий карт и кэши — нет). */
 export function isSynced(key: string): boolean {
   if (key.startsWith('sync:') || key.startsWith('hist:') || key.startsWith('cache:')) return false;
   return !['settings', 'calsync', 'welcomed'].includes(key);

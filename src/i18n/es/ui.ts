@@ -63,10 +63,7 @@ const d: Record<string, string> = {
   'изменение|изменения|изменений': "cambio|cambios",
   'объект|объекта|объектов': "elemento|elementos",
   // ── мелкие части интерфейса
-  'Что видит ассистент': "Qué ve el asistente",
-  'Чтобы отвечать про ваш день, ассистент получает сводку: задачи, привычки, цели, названия последних заметок — и то, что включено выше. Со своим ключом Claude она уходит прямо в Anthropic. Без ключа — через сервер SuperMind в Google Gemini или Groq (они могут использовать запросы для улучшения моделей); сервер текст не сохраняет, только считает запросы для дневного лимита. Без разрешения на отправку функции ИИ не работают.': "Para responder sobre tu día, el asistente recibe un resumen: tareas, hábitos, metas, títulos de las notas recientes y lo que esté activado arriba. Con tu propia clave de Claude, va directo a Anthropic. Sin clave, pasa por el servidor de SuperMind a Google Gemini o Groq (pueden usar las solicitudes para mejorar sus modelos); el servidor no guarda el texto, solo cuenta las solicitudes para el límite diario. Sin permiso para enviar datos, las funciones de IA no funcionan.",
   'Отправлять данные ИИ': "Enviar datos a la IA",
-  'В Anthropic (Claude) по вашему ключу': "A Anthropic (Claude) con tu clave",
   'Бесплатной модели Google Gemini или Groq': "A un modelo gratuito de Google Gemini o Groq",
   Финансы: "Finanzas",
   'Траты, доходы, счета, подписки': "Gastos, ingresos, cuentas, suscripciones",

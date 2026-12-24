@@ -263,20 +263,26 @@ export async function saveBoard(b: BoardData): Promise<BoardData> {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  apiKey: '',
-  model: 'claude-opus-5-5',
   theme: 'system',
   language: 'ru',
 };
 
 export async function loadSettings(): Promise<Settings> {
-  const s: Settings = { ...DEFAULT_SETTINGS, ...((await get<Settings>('settings')) ?? {}) };
+  const s: Settings & { apiKey?: unknown; model?: unknown } = { ...DEFAULT_SETTINGS, ...((await get<Settings>('settings')) ?? {}) };
+  let changed = false;
+  // 1.64: своего ИИ больше нет — стираем с устройства введённый раньше ключ Claude и выбранную модель
+  if ('apiKey' in s || 'model' in s) {
+    delete s.apiKey;
+    delete s.model;
+    changed = true;
+  }
   // цвет по умолчанию стал «Стандарт» (синий Apple): прежний стандартный изумрудный меняем один раз
   if (s.accentV !== 2) {
     if (!s.accent || s.accent === 'emerald') delete s.accent;
     s.accentV = 2;
-    await set('settings', s);
+    changed = true;
   }
+  if (changed) await set('settings', s);
   return s;
 }
 export async function saveSettings(s: Settings) {

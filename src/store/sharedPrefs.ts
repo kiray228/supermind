@@ -1,8 +1,8 @@
 /**
- * Одинаковые настройки на всех устройствах: тема, цвет, стекло, фон, модель ИИ, анимации, озвучка,
+ * Одинаковые настройки на всех устройствах: тема, цвет, стекло, фон, анимации, озвучка,
  * что видит ассистент. Хранятся в синхронизируемом ключе
  * 'ui-prefs': у каждой настройки своё время изменения — при слиянии побеждает более свежая (merge.ts).
- * API-ключ, код-пароль и защита экрана — только на этом устройстве и сюда не попадают.
+ * Код-пароль и защита экрана — только на этом устройстве и сюда не попадают.
  */
 import { get, set } from './kv';
 import type { Settings } from '../types';
@@ -16,8 +16,8 @@ export interface SharedPrefs {
   at: Record<string, number>;
 }
 
-/** Поля настроек приложения, общие для устройств */
-export const SHARED_SETTINGS = ['theme', 'accent', 'glass', 'backdrop', 'model'] as const satisfies readonly (keyof Settings)[];
+/** Поля настроек приложения, общие для устройств. «model» (модель Claude) больше не читается: запись от старой версии просто остаётся в списке */
+export const SHARED_SETTINGS = ['theme', 'accent', 'glass', 'backdrop'] as const satisfies readonly (keyof Settings)[];
 /** Настройки в localStorage (значение — строка как есть, null — не задано) */
 export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate'] as const;
 
