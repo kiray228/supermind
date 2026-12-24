@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import type {
   Boundary, FloatingTopic, ID, LineStyle, LockedDoc, MindDoc, Relationship, Sheet, StructureType, Summary, Topic, TopicStyle,
 } from '../types';
-import { clone, findInSheet, isAncestor, newTopic, reId, uid, visibleOrder, pathTo } from '../utils/tree';
+import { clone, findInSheet, findMany, isAncestor, newTopic, reId, uid, visibleOrder, pathTo, walkSheet } from '../utils/tree';
+import { retitle, writeText } from './mapTitle';
 import { focusSheet } from '../editor/focus';
 import { saveDoc, saveLocked } from './db';
 import { layoutSheet, mapSides } from '../layout/layout';
@@ -86,6 +87,10 @@ interface DocState {
   focusTopic(id: ID): void;
 
   setText(id: ID, text: string): void;
+  /** Создать следующую тему, не прерывая ввод: нетронутую потом уберёт dropChained */
+  chain(from: ID, kind: 'child' | 'sibling', text?: string): ID | null;
+  /** Ввод закончен, а в теме, созданной цепочкой, так ничего и не написали — убрать её (true — убрана) */
+  dropChained(id: ID): boolean;
   updateTopic(id: ID, patch: Partial<Topic>): void;
   updateTopics(ids: ID[], fn: (t: Topic) => void): void;
   updateStyle(ids: ID[], patch: Partial<TopicStyle>): void;
@@ -315,6 +320,12 @@ async function keepRemoteVersion(doc: MindDoc) {
 
 const HISTORY_LIMIT = 150;
 
+/**
+ * Тема, созданная цепочкой (Enter или «Рядом» прямо во время ввода): человек закончил список, ничего в ней
+ * не написав, — такая тема лишняя. from — где он был до неё, doc — карта сразу после создания.
+ */
+let chained: { id: ID; from: ID; beside: boolean; doc: MindDoc } | null = null;
+
 /** Только что добавленная тема: её первый текст — тот же шаг отмены, что и добавление */
 let freshId: ID | null = null;
 /** Тема, ввод в которой отменили «Отменить»/«Повторить»: поле закроется — набранное не записывать */
@@ -419,7 +430,7 @@ export const useDoc = create<DocState>((set, get) => {
       const prev = past[past.length - 1];
       droppedEdit = get().editingId;
       freshId = null;
-      set({ doc: prev, past: past.slice(0, -1), future: [doc, ...future], editingId: null, pendingText: null, selection: cleanSelection(prev, get().selection) });
+      set({ doc: stepped(prev), past: past.slice(0, -1), future: [doc, ...future], editingId: null, pendingText: null, selection: cleanSelection(prev, get().selection) });
       scheduleSave();
     },
     redo() {
@@ -428,7 +439,7 @@ export const useDoc = create<DocState>((set, get) => {
       const nxt = future[0];
       droppedEdit = get().editingId;
       freshId = null;
-      set({ doc: nxt, past: [...past, doc], future: future.slice(1), editingId: null, pendingText: null, selection: cleanSelection(nxt, get().selection) });
+      set({ doc: stepped(nxt), past: [...past, doc], future: future.slice(1), editingId: null, pendingText: null, selection: cleanSelection(nxt, get().selection) });
       scheduleSave();
     },
     setPassword(p) {
@@ -494,12 +505,36 @@ export const useDoc = create<DocState>((set, get) => {
       const merge = id === freshId;
       freshId = null;
       get().mutate(
-        (s) => {
-          const f = findInSheet(s, id);
-          if (f) f.topic.text = text;
-        },
+        (s, d) => writeText(d, s, id, text),
         { history: !merge },
       );
+    },
+    chain(from, kind, text) {
+      const c = chained;
+      // «Подтема» сразу после «Рядом»: в новой теме ещё пусто — значит, подтема нужна той, что перед ней
+      if (kind === 'child' && c?.id === from && c.beside && get().dropChained(from)) from = c.from;
+      const before = get().doc;
+      const id = kind === 'child' ? get().addChild(from, text) : get().addSibling(from, false, text);
+      const doc = get().doc;
+      const sh = get().sheet();
+      chained = id && doc && sh && doc !== before ? { id, from, beside: findInSheet(sh, id)?.parent?.id !== from, doc } : null;
+      return id;
+    },
+    dropChained(id) {
+      const c = chained;
+      if (c?.id !== id) return false;
+      chained = null;
+      const { doc, past } = get();
+      // после создания темы карту уже меняли — не трогаем
+      if (doc !== c.doc || !past.length) return false;
+      const prev = past[past.length - 1];
+      const sel = get().selection;
+      freshId = null;
+      // выбрали другую тему или сняли выделение — так и оставить
+      const next = sel.length === 1 && sel[0] === id ? [c.from] : sel;
+      set({ doc: stepped(prev), past: past.slice(0, -1), editingId: null, pendingText: null, selection: next.length ? cleanSelection(prev, next) : [] });
+      scheduleSave();
+      return true;
     },
     updateTopic(id, patch) {
       get().mutate((s) => {
@@ -509,17 +544,12 @@ export const useDoc = create<DocState>((set, get) => {
     },
     updateTopics(ids, fn) {
       get().mutate((s) => {
-        for (const id of ids) {
-          const f = findInSheet(s, id);
-          if (f) fn(f.topic);
-        }
+        for (const f of findMany(s, ids)) fn(f.topic);
       });
     },
     updateStyle(ids, patch) {
       get().mutate((s) => {
-        for (const id of ids) {
-          const f = findInSheet(s, id);
-          if (!f) continue;
+        for (const f of findMany(s, ids)) {
           const st = { ...f.topic.style, ...patch };
           for (const k of Object.keys(st) as (keyof TopicStyle)[]) if (st[k] === undefined) delete st[k];
           f.topic.style = st;
@@ -813,7 +843,9 @@ export const useDoc = create<DocState>((set, get) => {
       if (!f?.parent) return;
       const gp = findInSheet(s!, f.parent.id);
       if (!gp?.parent) return;
-      get().move(id, gp.parent.id, gp.index + 1);
+      // стала основной темой карты — на той же стороне, где была её ветка
+      const side = gp.parent.id === s!.root.id && s!.structure === 'map' ? topicSide(s!, gp.topic.id) : undefined;
+      get().move(id, gp.parent.id, gp.index + 1, side);
     },
     copy(cut) {
       const s = get().sheet();
@@ -1021,9 +1053,7 @@ export const useDoc = create<DocState>((set, get) => {
       scheduleSave();
     },
     setTitle(title) {
-      get().mutateDoc((d) => {
-        d.title = title;
-      });
+      get().mutateDoc((d) => retitle(d, title));
     },
     replaceRoot(root) {
       get().mutate((s) => {
@@ -1037,13 +1067,22 @@ export const useDoc = create<DocState>((set, get) => {
   };
 });
 
+/**
+ * Карта после «Отменить»/«Повторить» — самая новая версия, хотя содержимое прежнее: со старым временем
+ * другое устройство считало бы отменённую правку свежее и возвращало бы её при синхронизации.
+ */
+const stepped = (d: MindDoc): MindDoc => ({ ...d, updatedAt: Date.now() });
+
 /** Оставить в выделении только существующие и видимые темы */
 function cleanSelection(d: MindDoc, sel: ID[]): ID[] {
   const sh = d.sheets.find((x) => x.id === d.activeSheet) ?? d.sheets[0];
-  const ok = sel.filter((id) => {
-    const path = pathTo(sh, id);
-    return path.length > 0 && !path.slice(0, -1).some((p) => p.collapsed);
+  if (!sel.length) return [sh.root.id];
+  const seen = new Set<ID>();
+  walkSheet(sh, (x) => {
+    seen.add(x.id);
+    if (x.collapsed) return false;
   });
+  const ok = sel.filter((id) => seen.has(id));
   return ok.length ? ok : [sh.root.id];
 }
 

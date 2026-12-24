@@ -105,6 +105,26 @@ export function findIn(root: Topic, id: ID): Found | null {
   return res;
 }
 
+/** Все темы листа сразу: вместо findInSheet на каждую — когда нужны сотни тем (выделено всё) */
+export function indexSheet(s: Sheet): Map<ID, Found> {
+  const out = new Map<ID, Found>();
+  for (const root of sheetRoots(s)) {
+    const rec = (topic: Topic, parent: Topic | null, index: number, depth: number) => {
+      out.set(topic.id, { topic, parent, index, root, depth });
+      topic.children.forEach((c, i) => rec(c, topic, i, depth + 1));
+    };
+    rec(root, null, 0, 0);
+  }
+  return out;
+}
+
+/** Темы по списку id: одну-две ищем по дереву, больше — через общий указатель */
+export function findMany(s: Sheet, ids: readonly ID[]): Found[] {
+  if (ids.length < 4) return ids.map((id) => findInSheet(s, id)).filter((f) => f !== null);
+  const all = indexSheet(s);
+  return ids.map((id) => all.get(id)).filter((f) => f !== undefined);
+}
+
 export function isFloating(s: Sheet, id: ID): FloatingTopic | undefined {
   return s.floating.find((f) => f.id === id);
 }

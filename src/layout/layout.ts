@@ -230,20 +230,26 @@ function measure(n: LNode) {
   n.content = c;
 }
 
+/** Одинаковые списки строк (маркеры, метки): правка карты копирует её целиком, и сами массивы всегда новые */
+const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  a === b || ((a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((x, i) => x === b![i]));
+
 /** Размер темы уже посчитан в прошлой раскладке, и ничего из того, от чего он зависит, не изменилось */
 function sameSize(n: LNode, was: LNode): boolean {
   const a = n.topic;
   const b = was.topic;
   return (
-    n.level === was.level && a.text === b.text && a.markers === b.markers && a.task === b.task && a.note === b.note && a.link === b.link &&
-    a.labels === b.labels && a.image === b.image && n.style.fontSize === was.style.fontSize && n.style.bold === was.style.bold &&
-    n.style.italic === was.style.italic && n.style.shape === was.style.shape
+    n.level === was.level && a.text === b.text && !a.note === !b.note && !a.link === !b.link &&
+    n.style.fontSize === was.style.fontSize && n.style.bold === was.style.bold && n.style.italic === was.style.italic && n.style.shape === was.style.shape &&
+    !a.task === !b.task && a.task?.due === b.task?.due && a.task?.progress === b.task?.progress &&
+    !a.image === !b.image && a.image?.w === b.image?.w && a.image?.h === b.image?.h &&
+    sameList(a.markers, b.markers) && sameList(a.labels, b.labels)
   );
 }
 
 // ---------- Основная функция ----------
 
-/** reuse — прошлая раскладка этого же листа: размеры неизменившихся тем берутся из неё (предпросмотр переноса) */
+/** reuse — прошлая раскладка: размеры неизменившихся тем берутся из неё (правка карты, предпросмотр переноса) */
 export function layoutSheet(sheet: Sheet, reuse?: LayoutResult): LayoutResult {
   const theme = getTheme(sheet.themeId);
   const sp = sheet.spacing ?? 1;
@@ -255,6 +261,8 @@ export function layoutSheet(sheet: Sheet, reuse?: LayoutResult): LayoutResult {
   /** корни деревьев, где есть ветки на выбранных вручную местах */
   const free = new Set<ID>();
   const canFree = isFreeStructure(sheet.structure);
+  /** видимые подтемы каждой темы: обход дерева спрашивает их десятки раз */
+  const kidsOf = new Map<LNode, LNode[]>();
 
   const build = (t: Topic, parent: LNode | null, depth: number, index: number, rootLevel: Level, rootId: ID): LNode => {
     const level: Level = depth === 0 ? rootLevel : depth === 1 ? 'main' : 'sub';
@@ -308,15 +316,17 @@ export function layoutSheet(sheet: Sheet, reuse?: LayoutResult): LayoutResult {
     order.push(n);
     const inMap = rootLevel === 'central' && sheet.structure === 'map';
     if (canFree && parent && topicPos(t, depth === 1 && inMap)) free.add(rootId);
+    const own: LNode[] = [];
+    kidsOf.set(n, own);
     if (t.collapsed) {
       n.hidden = countDesc(t);
       // ветки на своих местах просто свёрнуты: кнопка свёртки не должна перескочить
       if (canFree && t.children.some((c) => topicPos(c, depth === 0 && inMap))) free.add(rootId);
-    } else t.children.forEach((c, i) => build(c, n, depth + 1, i, rootLevel, rootId));
+    } else t.children.forEach((c, i) => own.push(build(c, n, depth + 1, i, rootLevel, rootId)));
     return n;
   };
 
-  const kids = (n: LNode): LNode[] => (n.topic.collapsed ? [] : n.topic.children.map((c) => nodes.get(c.id)!));
+  const kids = (n: LNode): LNode[] => kidsOf.get(n)!;
 
   // ---------- построение рёбер ----------
   const lineStyleOf = (p: LNode): LineStyle => p.topic.style?.lineStyle ?? lineStyleDefault;

@@ -125,6 +125,9 @@
 .swatch.auto { font-size: 13px; font-weight: 700; color: var(--text-2); background: var(--surface-2); }
 .swatch.custom { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; cursor: pointer; }
 /* поля инспектора на деталях набора */
+.ins-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.ins-quick > .btn { flex: 1 1 auto; }
+.ins-image { max-width: 100%; border-radius: 10px; border: var(--hairline) solid var(--separator); }
 .ins-range { margin-top: 8px; }
 .ins-range-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .ins-range-top b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -495,6 +498,8 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
 }
 .edit-accessory button svg { width: 18px; height: 18px; color: var(--accent); }
 .edit-accessory button:active { background: var(--fill-3); }
+.edit-accessory button.only-icon { width: 44px; padding: 0; justify-content: center; }
+@media (max-width: 380px) { .edit-accessory button { padding: 0 10px; } }
 .edit-accessory button.done { background: var(--accent); color: #fff; font-weight: 600; }
 .edit-accessory button.done svg { color: #fff; }
 

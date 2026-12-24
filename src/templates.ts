@@ -1,6 +1,7 @@
 import type { MindDoc, StructureType } from './types';
 import { markdownToTopic } from './io/markdown';
 import { newDoc, newSheet } from './store/docStore';
+import { BLANK_ROOT, BLANK_TITLE } from './store/mapTitle';
 import { t } from './i18n/index';
 
 export interface Template {
@@ -55,10 +56,15 @@ export const TEMPLATES: Template[] = [
 
 export function docFromTemplate(tpl: Template): MindDoc {
   const root = markdownToTopic(tpl.md);
+  // пустая карта — одна центральная тема, её сразу и называют: четыре заготовки приходилось переписывать или удалять
+  if (tpl.id === 'blank-map') {
+    root.text = BLANK_ROOT;
+    root.children = [];
+  }
   const sheet = newSheet(t('Лист {n}', { n: 1 }), root.text, tpl.structure);
   sheet.root = root;
   sheet.themeId = tpl.themeId;
-  return newDoc(tpl.id.startsWith('blank') ? t('Новая карта') : tpl.name, sheet);
+  return newDoc(tpl.id.startsWith('blank') ? BLANK_TITLE : tpl.name, sheet);
 }
 
 export function docFromMarkdown(md: string, title?: string, structure: StructureType = 'map'): MindDoc {

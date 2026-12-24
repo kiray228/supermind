@@ -20,6 +20,8 @@
 .share-h { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
 .share-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .share-item .grow { display: flex; flex-direction: column; min-width: 0; }
+.share-files { display: flex; gap: 8px; }
+.share-files > .btn { flex: 1; min-height: 44px; }
 .share-sub { font-size: 13px; color: var(--text-2); }
 .share-item .btn { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-height: 44px; }
 

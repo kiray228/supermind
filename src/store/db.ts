@@ -11,8 +11,18 @@ export async function listDocs(): Promise<DocMeta[]> {
   return (await get<DocMeta[]>(INDEX)) ?? [];
 }
 
-async function saveIndex(list: DocMeta[]) {
-  await set(INDEX, list);
+/**
+ * Правка списка карт по очереди: прочитать, изменить, записать. Без очереди автосохранение карты, попавшее
+ * между чтением и записью соседней правки, возвращало прежнюю папку, звёздочку или корзину.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function editIndex(fn: (list: DocMeta[]) => DocMeta[] | null): Promise<void> {
+  const run = queue.then(async () => {
+    const next = fn(await listDocs());
+    if (next) await set(INDEX, next);
+  });
+  queue = run.catch(() => {});
+  return run;
 }
 
 export async function loadDoc(id: string): Promise<MindDoc | LockedDoc | undefined> {
@@ -60,17 +70,19 @@ export function previewOf(doc: MindDoc): DocPreview {
 export async function fillPreviews(list: DocMeta[]): Promise<boolean> {
   const missing = list.filter((m) => !m.preview && !m.locked && !m.trashed);
   if (!missing.length) return false;
-  const fresh = await listDocs();
-  let changed = false;
+  const built = new Map<string, DocPreview>();
   for (const m of missing) {
     const d = await loadDoc(m.id);
-    if (!d || 'locked' in d) continue;
-    const i = fresh.findIndex((x) => x.id === m.id);
-    if (i < 0) continue;
-    fresh[i] = { ...fresh[i], preview: previewOf(d) };
-    changed = true;
+    if (d && !('locked' in d)) built.set(m.id, previewOf(d));
   }
-  if (changed) await saveIndex(fresh);
+  if (!built.size) return false;
+  let changed = false;
+  await editIndex((list) => {
+    // пока строили, карту могли сохранить (миниатюра уже свежее нашей) или закрыть паролем
+    const next = list.map((m) => (built.has(m.id) && !m.preview && !m.locked ? { ...m, preview: built.get(m.id)! } : m));
+    changed = next.some((m, i) => m !== list[i]);
+    return changed ? next : null;
+  });
   return changed;
 }
 
@@ -87,38 +99,43 @@ function accentOf(themeId: string): string {
 
 export async function saveDoc(doc: MindDoc) {
   await set(docKey(doc.id), doc);
-  const list = await listDocs();
-  const i = list.findIndex((m) => m.id === doc.id);
-  const meta = metaFor(doc, list[i]);
-  if (i >= 0) list[i] = meta;
-  else list.unshift(meta);
-  await saveIndex(list);
+  await editIndex((list) => {
+    const i = list.findIndex((m) => m.id === doc.id);
+    const meta = metaFor(doc, list[i]);
+    if (i >= 0) list[i] = meta;
+    else list.unshift(meta);
+    return list;
+  });
 }
 
 export async function saveLocked(locked: LockedDoc, title: string) {
   await set(docKey(locked.id), locked);
-  const list = await listDocs();
-  const i = list.findIndex((m) => m.id === locked.id);
-  if (i >= 0) {
-    // превью (центральная тема и ветки) и число тем выдали бы содержимое — список карт синхронизируется открытым
-    const { preview: _p, topicCount: _n, accent: _a, ...rest } = list[i];
-    list[i] = { ...rest, title, locked: true, updatedAt: locked.updatedAt ?? Date.now() };
-  }
-  await saveIndex(list);
+  await editIndex((list) => {
+    const i = list.findIndex((m) => m.id === locked.id);
+    if (i >= 0) {
+      // превью (центральная тема и ветки) и число тем выдали бы содержимое — список карт синхронизируется открытым
+      const { preview: _p, topicCount: _n, accent: _a, ...rest } = list[i];
+      list[i] = { ...rest, title, locked: true, updatedAt: locked.updatedAt ?? Date.now() };
+    }
+    return list;
+  });
 }
 
-export async function updateMeta(id: string, patch: Partial<DocMeta>) {
-  const list = await listDocs();
-  const i = list.findIndex((m) => m.id === id);
-  if (i < 0) return;
-  list[i] = { ...list[i], ...patch, metaAt: Date.now() };
-  await saveIndex(list);
+export const updateMeta = (id: string, patch: Partial<DocMeta>) => updateMetas([id], patch);
+
+/** То же у нескольких карт сразу — одной записью списка (переименовать папку) */
+export async function updateMetas(ids: readonly string[], patch: Partial<DocMeta>) {
+  const now = Date.now();
+  await editIndex((list) => {
+    const next = list.map((m) => (ids.includes(m.id) ? { ...m, ...patch, metaAt: now } : m));
+    return next.some((m, i) => m !== list[i]) ? next : null;
+  });
 }
 
 export async function deleteDoc(id: string) {
   await del(docKey(id));
   await (await import('./mapHistory')).deleteHistory(id);
-  await saveIndex((await listDocs()).filter((m) => m.id !== id));
+  await editIndex((list) => list.filter((m) => m.id !== id));
 }
 
 /** Загрузить все незашифрованные документы (для доски задач и ежедневника) */

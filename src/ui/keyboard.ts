@@ -17,7 +17,8 @@ export function focusQuickInput() {
   else primeKeyboard();
 }
 
-export function primeKeyboard() {
+/** hold — сколько ждать поле ввода, мс (дольше — когда открывается целый экран) */
+export function primeKeyboard(hold = 900) {
   if (!window.matchMedia('(pointer: coarse)').matches) return;
   if (!proxy) {
     proxy = document.createElement('input');
@@ -35,7 +36,7 @@ export function primeKeyboard() {
   const el = proxy;
   setTimeout(() => {
     if (document.activeElement === el) el.blur();
-  }, 900);
+  }, hold);
 }
 
 /** Меньше этого клавиатуры не бывает: после скрытия iOS 26 оставляет около 24 px, панели браузера — до 70 */

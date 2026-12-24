@@ -3,17 +3,19 @@
  * У каждой роли одна действующая ссылка; её можно скопировать, отправить или отключить.
  */
 import { useEffect, useState } from 'react';
-import { Copy, Eye, LinkSimple, PencilSimple, ShareNetwork, Trash } from '@phosphor-icons/react';
+import { Copy, Eye, FilePdf, Image as ImageIcon, LinkSimple, PencilSimple, ShareNetwork, Trash } from '@phosphor-icons/react';
 import { useCloud, syncNow } from '../store/cloud';
 import { flushSave } from '../store/docStore';
 import { toast } from '../store/appStore';
+import { leaveEditor } from '../actions';
 import { isNative } from '../platform';
 import { Sheet } from '../ui/sheet/Sheet';
 import { t, tn } from '../i18n/index';
 import { createShare, listShares, revokeShare, shareUrl, type ShareLink, type ShareRole } from './api';
 import './share.css';
 
-export default function ShareDialog({ docId, title, locked, onClose }: { docId: string; title: string; locked?: boolean; onClose: () => void }) {
+/** onFile — отправить картинкой или PDF: только там, где карта открыта и её можно снять с экрана */
+export default function ShareDialog({ docId, title, locked, onClose, onFile }: { docId: string; title: string; locked?: boolean; onClose: () => void; onFile?: (kind: 'png' | 'pdf') => void }) {
   const account = useCloud((s) => s.account);
   const [role, setRole] = useState<ShareRole>('view');
   const [links, setLinks] = useState<ShareLink[] | null>(null);
@@ -117,11 +119,19 @@ export default function ShareDialog({ docId, title, locked, onClose }: { docId: 
               disabled: links === null,
               busy,
             }
-          : undefined
+          : !account
+            ? {
+                label: t('Войти в аккаунт'),
+                onClick: () => {
+                  onClose();
+                  void leaveEditor('settings');
+                },
+              }
+            : undefined
       }
     >
       {!account ? (
-        <p className="share-note">{t('Войдите в аккаунт, чтобы делиться картами по ссылке: Настройки → «Аккаунт и синхронизация».')}</p>
+        <p className="share-note">{t('Ссылка на карту работает через аккаунт: он бесплатный, а карта у всех обновляется сама.')}</p>
       ) : locked ? (
         <p className="share-note">{t('Карту с паролем нельзя открыть по ссылке — сначала снимите пароль.')}</p>
       ) : (
@@ -168,6 +178,26 @@ export default function ShareDialog({ docId, title, locked, onClose }: { docId: 
             </div>
           )}
         </>
+      )}
+      {onFile && (
+        <div className="share-active">
+          <div className="share-h">{t('Или отправить файлом')}</div>
+          <div className="share-files">
+            {(['png', 'pdf'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onClose();
+                  onFile(kind);
+                }}
+              >
+                {kind === 'png' ? <ImageIcon size={18} aria-hidden="true" /> : <FilePdf size={18} aria-hidden="true" />} {kind === 'png' ? t('Картинка') : 'PDF'}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </Sheet>
   );

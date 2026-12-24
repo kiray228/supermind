@@ -161,6 +161,7 @@ export interface DocMeta {
   updatedAt: number;
   starred?: boolean;
   locked?: boolean;
+  /** имя папки в списке карт; пусто — без папки */
   folder?: string;
   topicCount?: number;
   /** цвет карточки (из темы) */

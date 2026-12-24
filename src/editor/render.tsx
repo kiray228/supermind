@@ -130,24 +130,25 @@ export interface NodeViewProps {
   highlight?: boolean;
 }
 
+const sameStyle = (a: LNode['style'], b: LNode['style']) =>
+  a.fill === b.fill && a.textColor === b.textColor && a.borderColor === b.borderColor && a.borderWidth === b.borderWidth && a.shape === b.shape &&
+  a.fontSize === b.fontSize && a.bold === b.bold && a.italic === b.italic && a.strike === b.strike;
+
 /**
- * Подпись темы для сравнения: раскладка после каждой правки выдаёт новые объекты всех тем — без сравнения
- * по содержимому перерисовывалась бы вся карта (тысячи узлов). Считается один раз на объект.
+ * Тема на экране выглядит так же: раскладка после каждой правки выдаёт новые объекты всех тем, и без сравнения
+ * по содержимому перерисовывалась бы вся карта. Строки и содержимое (маркеры, метки, срок) раскладка
+ * берёт из прошлой, если они не изменились, — поэтому их достаточно сравнить как объекты.
  */
-const nodeSigs = new WeakMap<LNode, string>();
-function nodeSig(n: LNode): string {
-  let s = nodeSigs.get(n);
-  if (s === undefined) {
-    const { children: _c, image, ...t } = n.topic;
-    // картинку целиком не сравниваем (может весить мегабайты): размер и начало данных
-    const img = image ? [image.w, image.h, image.src.length, image.src.slice(0, 80), image.src.slice(-40)] : null;
-    s = JSON.stringify([n.x, n.y, n.w, n.h, n.color, n.style, n.lines, n.content, n.hidden, n.side, n.vdir, n.level, n.depth, n.index, n.toggle, n.parentId, t, img, _c.length]);
-    nodeSigs.set(n, s);
-  }
-  return s;
+export function sameNode(a: LNode, b: LNode): boolean {
+  if (a === b) return true;
+  return (
+    a.id === b.id && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.color === b.color &&
+    a.lines === b.lines && a.content === b.content && sameStyle(a.style, b.style) &&
+    a.topic.task?.status === b.topic.task?.status && a.topic.image?.src === b.topic.image?.src
+  );
 }
 const sameNodeProps = (a: NodeViewProps, b: NodeViewProps) =>
-  a.selected === b.selected && a.editing === b.editing && a.dim === b.dim && a.dropHint === b.dropHint && a.highlight === b.highlight && (a.n === b.n || nodeSig(a.n) === nodeSig(b.n));
+  a.selected === b.selected && a.editing === b.editing && a.dim === b.dim && a.dropHint === b.dropHint && a.highlight === b.highlight && sameNode(a.n, b.n);
 
 export const NodeView = memo(function NodeView({ n, selected, editing, dim, dropHint, highlight }: NodeViewProps) {
   const s = n.style;
@@ -424,7 +425,7 @@ export function BoundaryView({ lay, b }: { lay: LayoutResult; b: Boundary }) {
     <g data-boundary={b.id}>
       <rect x={bb.x - pad} y={bb.y - pad} width={bb.w + pad * 2} height={bb.h + pad * 2} rx={14} fill={col} fillOpacity={0.07} stroke={col} strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="7 5" />
       {label && (
-        <g transform={`translate(${bb.x - pad},${bb.y - pad - 24})`}>
+        <g transform={`translate(${bb.x - pad},${bb.y - pad - 24})`} data-group={b.topicId} style={{ cursor: 'pointer' }}>
           <rect width={Math.min(240, label.length * 7.5 + 18)} height={22} rx={6} fill={col} />
           <text x={9} y={15.5} fontSize={12.5} fontWeight={700} fill="#fff" fontFamily={FONT_FAMILY}>
             {label}
@@ -452,7 +453,7 @@ export function SummaryView({ lay, s, vertical }: { lay: LayoutResult; s: Summar
     return (
       <g data-summary={s.id}>
         <path d={d} fill="none" stroke={col} strokeWidth={1.8} />
-        <g transform={`translate(${bb.x + bb.w / 2 - tw / 2},${s1 > 0 ? y + 26 : y - 54})`}>
+        <g transform={`translate(${bb.x + bb.w / 2 - tw / 2},${s1 > 0 ? y + 26 : y - 54})`} data-group={s.topicId} style={{ cursor: 'pointer' }}>
           <rect width={tw} height={28} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
           <text x={tw / 2} y={18.5} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{text}</text>
         </g>
@@ -466,7 +467,7 @@ export function SummaryView({ lay, s, vertical }: { lay: LayoutResult; s: Summar
   return (
     <g data-summary={s.id}>
       <path d={d} fill="none" stroke={col} strokeWidth={1.8} />
-      <g transform={`translate(${tx},${bb.y + bb.h / 2 - 14})`}>
+      <g transform={`translate(${tx},${bb.y + bb.h / 2 - 14})`} data-group={s.topicId} style={{ cursor: 'pointer' }}>
         <rect width={tw} height={28} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
         <text x={tw / 2} y={18.5} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{text}</text>
       </g>

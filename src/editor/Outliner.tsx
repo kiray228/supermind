@@ -73,7 +73,7 @@ function Row({ t, depth }: { t: Topic; depth: number }) {
     if (e.key === 'Enter') {
       e.preventDefault();
       if (val !== t.text) st.setText(t.id, val);
-      const id = depth === 0 ? st.addChild(t.id, '') : st.addSibling(t.id, false, '');
+      const id = st.chain(t.id, depth === 0 ? 'child' : 'sibling', '');
       focusOther(id);
     } else if (e.key === 'Tab') {
       e.preventDefault();
@@ -138,6 +138,8 @@ function Row({ t, depth }: { t: Topic; depth: number }) {
             if (e.target.value !== t.text && findInSheet(st.sheet()!, t.id)) st.setText(t.id, e.target.value);
             // ушли из поля (не на другую строку) — тема больше не «редактируется»
             if (useDoc.getState().editingId === t.id) useDoc.setState({ editingId: null });
+            // последний Enter создал строку, а писать в ней нечего — пустой темы на карте не остаётся
+            if (!e.target.value) st.dropChained(t.id);
           }}
           onKeyDown={onKey}
         />
