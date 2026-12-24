@@ -11,6 +11,7 @@
  * «kill-hidden» — у свёрнутого приложения), и приложение само возвращается на то же место.
  */
 import { Capacitor } from '@capacitor/core';
+import { t } from '../i18n/index';
 import { useApp, type View } from '../store/appStore';
 
 const SEED_KEY = 'sm-selftest-seed';
@@ -562,6 +563,10 @@ async function killRun(k: Kill) {
       assert(lowMemory() && m === 'lite', `режим ${m}`);
     });
     await shot('after-kill');
+    useApp.getState().go('settings');
+    await sleep(2500);
+    [...document.querySelectorAll<HTMLElement>('.page *')].find((e) => !e.children.length && e.textContent?.trim() === t('Движение'))?.scrollIntoView({ block: 'center' });
+    await shot('after-kill-settings');
     await check('заметка открыта перед тем, как свернуть приложение', async () => {
       useApp.getState().go('notes');
       await openNote(k.noteId);
