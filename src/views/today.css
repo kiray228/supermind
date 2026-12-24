@@ -177,6 +177,12 @@
 }
 
 /* перегрузка дня: дел больше, чем времени до конца дня */
+/* свои фильтры рядом с планом дня */
+.td-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.td-filter { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 36px; padding: 0 11px; border: none; border-radius: 11px; background: var(--fill-4); color: var(--text); font: inherit; font-size: 14px; }
+.td-filter i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.td-filter b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.td-filter:active { background: var(--fill-3); }
 .td-load { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 4px 6px 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.3; }
 .td-load > svg { flex-shrink: 0; color: var(--warn); }
 .td-load .grow { min-width: 0; }

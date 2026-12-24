@@ -26,7 +26,8 @@ import { DeadlineTag } from '../../tasks/ui/DeadlineTag';
 import { clockLabel, dayLoad, isOverloaded, placeable } from '../../ritual/load';
 import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
-import { openTasksSmart } from '../tasksNav';
+import { openTasksAt, openTasksSmart } from '../tasksNav';
+import { applyFilter } from '../../tasks/filter';
 import { datelessActive, dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
 import { SX } from '../../ui/dir';
 
@@ -131,6 +132,9 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   const [unload, setUnload] = useState(false);
   const [placing, setPlacing] = useState(false);
   const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
+  const filters = useTasks((s) => s.data?.filters);
+  // свои фильтры, которые человек вынес на «Сегодня»: сколько в них задач
+  const pinned = useMemo(() => (filters ?? []).filter((f) => f.onToday).map((f) => ({ f, n: tasks.filter((x) => applyFilter(x, f, today)).length })), [filters, tasks, today]);
   const [now, setNow] = useState(() => Date.now());
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const sel = pick ?? today;
@@ -281,6 +285,17 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
         </button>
       </div>
 
+      {isToday && pinned.length > 0 && (
+        <div className="td-filters">
+          {pinned.map(({ f, n }) => (
+            <button key={f.id} type="button" className="td-filter" onClick={() => openTasksAt({ k: 'filter', id: f.id })}>
+              <i style={{ background: f.color }} aria-hidden="true" />
+              <span className="ellipsis">{f.name}</span>
+              <b>{n}</b>
+            </button>
+          ))}
+        </div>
+      )}
       {heavy && load && (
         <div className="td-load" role="status">
           <WarningCircle size={18} weight="fill" aria-hidden="true" />

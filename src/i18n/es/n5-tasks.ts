@@ -28,5 +28,17 @@ const d: Record<string, string> = {
   'Напомнить накануне и в этот день': 'Avisar el día anterior y ese mismo día',
   'в 9:00': 'a las 9:00',
   'Скоро крайний срок': 'Fecha límite cercana',
+  'Показывать на «Сегодня»': 'Mostrar en Hoy',
+  'Действия с фильтром': 'Acciones del filtro',
+  'Фильтр «{name}» удалён': 'Filtro «{name}» eliminado',
+  'Ближайшие дни…': 'Próximos días…',
+  'За последние дни…': 'Últimos días…',
+  'второе касание — «кроме»': 'toca dos veces para excluir',
+  'Сколько дней вперёд': 'Días hacia adelante',
+  'Сколько дней назад': 'Días hacia atrás',
+  'Сколько дней': 'Número de días',
+  'до {time}': 'hasta {time}',
+  'Сколько задач в фильтре — рядом с планом дня': 'Cuántas tareas coinciden, junto al plan del día',
+  'кроме': 'excepto',
 };
 export default d;

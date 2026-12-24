@@ -2,7 +2,11 @@
 
 /* подпись группы в окне — как подпись поля набора (13/600 --ink-2) */
 .tk-sh-label { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tk-sh-label small { margin-left: 6px; font-size: 13px; font-weight: 450; }
 .tk-sh-gap { height: 16px; }
+.tk-sh-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 12px; }
+.tk-sh-row > span:first-child { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.35; }
+.tk-sh-row small { display: block; font-size: 13px; font-weight: 450; color: var(--ink-2); }
 
 /* разделы задач листом снизу (телефон) */
 .tk-nav-sheet .tk-nav-inner { margin: 0 calc(8px - var(--sh-pad)); }

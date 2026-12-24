@@ -119,6 +119,27 @@ export interface TaskFilter {
   priorities?: number[];
   when?: WhenFilter;
   query?: string;
+  /** «кроме» этих списков, тегов и приоритетов */
+  notLists?: ID[];
+  notTags?: string[];
+  notPriorities?: number[];
+  /** период вместо when: ближайшие или прошедшие n дней (when остаётся для старых версий) */
+  days?: { dir: 'next' | 'past'; n: number };
+  /** не дольше стольких минут (задачи с известной длительностью) */
+  maxMinutes?: number;
+  /** свой вид фильтра: группировка, порядок, список или канбан */
+  view?: TaskView;
+  /** счётчик на экране «Сегодня» */
+  onToday?: boolean;
+}
+
+export type GroupBy = 'date' | 'priority' | 'list' | 'none';
+
+/** Как показывать задачи; нет поля — как во всём разделе */
+export interface TaskView {
+  mode?: 'list' | 'kanban';
+  groupBy?: GroupBy;
+  sortBy?: TaskPrefs['sortBy'];
 }
 
 /** Запись о выполнении (для статистики и повторяющихся задач) */

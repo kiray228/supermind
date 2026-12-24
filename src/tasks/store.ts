@@ -10,6 +10,7 @@ import { rateTaskDone } from '../native/rateApp';
 import { playDoneSound, warmDoneSound } from './doneSound';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
 import { pastDeadline } from './deadline';
+import { dropFromFilter } from './filter';
 import type { QuickPreset } from './quickResolve';
 import {
   advanceRepeatSteps,
@@ -37,6 +38,7 @@ import {
   type TaskList,
   type TaskPrefs,
   type TasksData,
+  type TaskView,
 } from './model';
 import { planMove, undoMove, type MoveUndo } from './reschedule';
 import { endOrder, reorderTasks, seedOrder, type Place } from './order';
@@ -775,7 +777,7 @@ export function deleteList(id: ID) {
       t.listId = INBOX;
       t.deleted ??= now;
     }
-    for (const f of d.filters) if (f.lists) f.lists = f.lists.filter((x) => x !== id);
+    d.filters = d.filters.map((f) => dropFromFilter(f, 'list', id));
   });
 }
 
@@ -793,6 +795,15 @@ export function deleteFilter(id: ID) {
   });
 }
 
+/** Вернуть удалённый фильтр: время новее отметки об удалении, иначе слияние убрало бы его снова */
+export function restoreFilter(f: TaskFilter) {
+  mutateTasks((d) => {
+    if (d.filters.some((x) => x.id === f.id)) return;
+    d.filters.push({ ...f, updatedAt: Date.now() } as TaskFilter);
+    if (d.gone) delete d.gone[f.id];
+  });
+}
+
 export function allTags(d: TasksData): string[] {
   const s = new Set<string>();
   for (const t of d.tasks) if (!t.deleted) for (const g of t.tags) s.add(g);
@@ -805,14 +816,14 @@ export function renameTag(from: string, to: string) {
       d.tagColors[to] = d.tagColors[from];
       delete d.tagColors[from];
     }
-    for (const f of d.filters) if (f.tags) f.tags = f.tags.map((g) => (g === from ? to : g));
+    d.filters = d.filters.map((f) => dropFromFilter(f, 'tag', from, to));
   });
 }
 export function deleteTag(tag: string) {
   mutateTasks((d) => {
     for (const t of d.tasks) t.tags = t.tags.filter((g) => g !== tag);
     delete d.tagColors[tag];
-    for (const f of d.filters) if (f.tags) f.tags = f.tags.filter((g) => g !== tag);
+    d.filters = d.filters.map((f) => dropFromFilter(f, 'tag', tag));
   });
 }
 
@@ -877,11 +888,21 @@ export function reorderTask(movedId: ID, targetId: ID, place: Place, patch?: Par
 /** Выбрать порядок. При первом включении «Вручную» список остаётся таким, каким его видели (по дате) */
 export function setSortBy(by: TaskPrefs['sortBy']) {
   const d = useTasks.getState().data;
-  if (d && by === 'manual' && d.prefs.sortBy !== 'manual') {
-    const live = d.tasks.filter((x) => !x.deleted);
-    applyOrder(seedOrder(live, [...live].sort((a, b) => compareTasks(a, b, d.prefs.sortBy))));
-  }
+  if (d && by === 'manual' && d.prefs.sortBy !== 'manual') seedManual(d.prefs.sortBy);
   setPrefs({ sortBy: by });
+}
+
+/** Перед первым «Вручную»: запомнить порядок, который человек видел */
+export function seedManual(was: TaskPrefs['sortBy']) {
+  const live = (useTasks.getState().data?.tasks ?? []).filter((x) => !x.deleted);
+  applyOrder(seedOrder(live, [...live].sort((a, b) => compareTasks(a, b, was))));
+}
+
+/** Свой вид фильтра: группировка, порядок, список или канбан */
+export function setFilterView(id: ID, patch: Partial<TaskView>) {
+  mutateTasks((d) => {
+    d.filters = d.filters.map((f) => (f.id === id ? { ...f, view: { ...f.view, ...patch } } : f));
+  });
 }
 
 export function setPrefs(patch: Partial<TaskPrefs>) {
