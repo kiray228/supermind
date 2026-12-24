@@ -125,7 +125,9 @@ function ReviewStep({ goal, data, look, today, answer, onAnswer }: { goal: Goal;
   const pct = goalProgress(goal, look);
   const series = progressSeries(goal, look, today);
   const pace = goalPace(goal, goalProgressInfo(goal, look), today, recentRate(series, today));
+  // плана ещё нет — вместо процента, сколько сделано
   const loose = isUnplanned(goal);
+  const made = loose ? goalProgressInfo(goal, look).done : 0;
   const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   const week = seriesGain(series, 7, today);
   const stalled = stalledDays(goal, look, today);
@@ -148,7 +150,9 @@ function ReviewStep({ goal, data, look, today, answer, onAnswer }: { goal: Goal;
       </div>
       <div className={'small gl-rv-week' + (week !== null && week > 0.5 ? ' is-up' : '')}>
         {loose
-          ? t('сделано: {steps}', { steps: nw(goalProgressInfo(goal, look).done, 'шаг', 'шага', 'шагов') })
+          ? made
+            ? t('сделано: {steps}', { steps: nw(made, 'шаг', 'шага', 'шагов') })
+            : t('Начало пути')
           : week === null
           ? t('Цели меньше недели')
           : week > 0.5

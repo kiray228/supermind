@@ -741,7 +741,7 @@
 .gl-first p { max-width: 34ch; margin: 0; font-size: 17px; line-height: 1.4; color: var(--text); text-wrap: balance; }
 .gl-first-tpl { display: flex; flex-direction: column; gap: 8px; }
 /* на фоне страницы чипы видны только белыми */
-.gl-first-tpl .kt-chip { background: var(--surface); }
+.gl-first-tpl button.kt-chip.kt-chip-main { background: var(--surface); }
 
 /* ---------- Новая цель: два вопроса и первый шаг ---------- */
 .gl-quick { display: flex; flex-direction: column; gap: 14px; }
