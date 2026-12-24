@@ -19,6 +19,7 @@ export function LineChart({
   label,
   height = 132,
   zero,
+  axis,
   sel,
   onSel,
 }: {
@@ -28,6 +29,8 @@ export function LineChart({
   height?: number;
   /** шкала от нуля (иначе — от наименьшего значения с запасом) */
   zero?: boolean;
+  /** подписи под точками: номер точки → текст */
+  axis?: { i: number; text: string }[];
   sel: number | null;
   onSel: (i: number | null) => void;
 }) {
@@ -51,7 +54,8 @@ export function LineChart({
   const lo = lo0 < 0 ? lo0 - span * 0.04 : zero ? 0 : Math.max(0, lo0 - span * 0.25);
   const hi = Math.max(hi0, lo0 < 0 ? 0 : hi0) + span * 0.04;
   const iw = Math.max(1, w - PAD.l - PAD.r);
-  const ih = height - PAD.t - PAD.b;
+  const pb = axis ? 22 : PAD.b;
+  const ih = height - PAD.t - pb;
   const x = (i: number) => PAD.l + (n > 1 ? (i / (n - 1)) * iw : iw / 2);
   const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo || 1)) * ih;
   const base = y(lo < 0 ? 0 : lo);
@@ -111,9 +115,14 @@ export function LineChart({
             </g>
           )}
           {points.map((p, i) => p.dot && <circle key={p.id} cx={x(i)} cy={y(p.v)} r="4" className={`fn-line-dot is-${p.dot}${p.v < 0 ? ' is-under' : ''}`} />)}
+          {axis?.map((a) => (
+            <text key={a.i} x={x(a.i)} y={height - 3} textAnchor={a.i === 0 ? 'start' : a.i === n - 1 ? 'end' : 'middle'} className={'fn-line-tx' + (a.i === sel ? ' is-sel' : '')}>
+              {a.text}
+            </text>
+          ))}
           {cur && (
             <>
-              <line x1={x(sel!)} x2={x(sel!)} y1={PAD.t - 6} y2={height - 2} className="fn-line-cross" />
+              <line x1={x(sel!)} x2={x(sel!)} y1={PAD.t - 6} y2={height - pb + 2} className="fn-line-cross" />
               <circle cx={x(sel!)} cy={y(cur.v)} r="5.5" className={'fn-line-cur' + (cur.v < 0 ? ' is-under' : '')} />
             </>
           )}

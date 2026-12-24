@@ -21,5 +21,11 @@ const d: Record<string, string> = {
   '{limit} − {amount} перерасход прошлых месяцев': '{limit} − {amount} overspent in past months',
   'Переносить остаток': 'Roll over what’s left',
   'Не потратили — прибавится к следующему месяцу, перерасход вычтется': 'Unspent money is added to next month, overspending is taken off',
+  // деньги на счетах по месяцам и привычные операции
+  '{amount} за {months}': '{amount} over {months}',
+  'Всего на счетах по месяцам: {list}': 'Total in accounts by month: {list}',
+  'Другие валюты — по нынешнему курсу': 'Other currencies at today’s rate',
+  'Привычные доходы': 'Usual income',
+  'Привычные траты': 'Usual expenses',
 };
 export default d;

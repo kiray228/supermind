@@ -89,12 +89,10 @@ function Details({ f, main, today }: { f: Forecast; main: string; today: string 
         sel={sel}
         onSel={setSel}
         zero
+        height={148}
+        axis={[{ i: 0, text: t('сегодня') }, ...(pts.length > 1 ? [{ i: pts.length - 1, text: dateShort(f.to) }] : [])]}
         label={t('Остаток по дням: сегодня ≈ {from}, {date} ≈ {to}', { from: fmtMoney(approx(f.points[0].v), main), date: dateLong(f.to), to: fmtMoney(approx(f.left), main) })}
       />
-      <div className="fn-line-ax">
-        <span>{t('сегодня')}</span>
-        <span>{dateShort(f.to)}</span>
-      </div>
       <p className="tiny faint fn-m0">
         {t('Сейчас {start}, обычные траты ≈ {perDay} в день. Это оценка: сколько вы тратите в обычную неделю, без регулярных платежей.', { start: fmtMoney(f.start, main), perDay: fmtMoney(approx(f.perDay), main) })}
       </p>
