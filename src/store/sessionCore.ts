@@ -1,9 +1,10 @@
 /**
  * Прошлый сеанс: где был человек и не закрыла ли приложение система. Чистые правила; чтение и запись — session.ts.
  *
- * Как узнаём, что приложение закрыли посреди работы: пока экран открыт, в записи стоит on: true. Свернули приложение,
- * перезагрузили или закрыли страницу — система успевает сообщить об этом, и мы пишем on: false. Процесс, убитый из-за
- * нехватки памяти или сбоя, не сообщает ничего: при следующем запуске в записи остаётся on: true.
+ * Android сам говорит, чем закончился прошлый экран (LaunchPlugin). По одной записи страницы об этом судить нельзя:
+ * отметку «человек вышел» (on: false) телефон пишет на диск с задержкой в несколько секунд, и приложение, которое
+ * смахнули сразу после выхода, выглядит как вылет. Поэтому там, где система молчит (iPhone), запись — лишь подозрение:
+ * по нему не возвращаемся в место, где приложение закрылось дважды подряд, но лёгкий режим не включаем.
  */
 
 export interface Place {
@@ -27,6 +28,10 @@ export interface SessionRecord extends Place {
   /** сколько раз подряд приложение закрывалось, не проработав и минуты */
   quick: number;
 }
+
+/** Чем закончился прошлый экран, по словам системы: gone — закрыла открытый экран, memory — всё приложение из-за памяти,
+    crash — приложение упало или зависло, пусто — ничего плохого */
+export type Ended = '' | 'gone' | 'memory' | 'crash';
 
 export interface Launch {
   /** прошлый сеанс оборвала система (нехватка памяти, сбой) прямо при открытом экране */
@@ -75,14 +80,14 @@ export function parseSession(raw: string | null): SessionRecord | null {
   }
 }
 
-/** Что случилось с прошлым сеансом. native — приложение на телефоне: только там система убивает экран молча */
-export function judge(prev: SessionRecord | null, now: number, build: string, native: boolean): Launch {
-  const none: Launch = { killed: false, quick: 0, place: null, lastView: '' };
+/** Что случилось с прошлым сеансом. native — приложение на телефоне; ended — ответ системы, undefined — она не говорит */
+export function judge(prev: SessionRecord | null, now: number, build: string, native: boolean, ended?: Ended): Launch {
+  const killed = ended === 'gone' || ended === 'memory';
   // часы перевели назад — запись «из будущего» ничего не значит
-  if (!prev || prev.at > now + 60_000) return none;
+  if (!prev || prev.at > now + 60_000) return { killed, quick: 0, place: null, lastView: '' };
   const gap = now - prev.at;
-  const killed = native && prev.on && prev.build === build && gap < FRESH_KILL;
-  const quick = killed && now - prev.start < SHORT ? prev.quick + 1 : 0;
+  const bad = ended === undefined ? native && prev.on && prev.build === build && gap < FRESH_KILL : ended !== '';
+  const quick = bad && now - prev.start < SHORT ? prev.quick + 1 : 0;
   const { view, doc, note, goal, task } = prev;
   const place: Place = {};
   if (view) place.view = view;

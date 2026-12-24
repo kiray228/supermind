@@ -545,6 +545,8 @@ async function killRun(k: Kill) {
   out('phase', { phase: 3, step: k.step, launch });
 
   if (k.step === 0) {
+    // CI остановил открытое приложение, как «Остановить» в настройках телефона
+    await check('приложение остановил человек — это не вылет', () => assert(!launch.killed && !launch.quick && !lowMemory(), JSON.stringify(launch)));
     await check('карта открыта перед закрытием экрана', async () => {
       const { openDoc } = await import('../actions');
       await openDoc(k.docId);

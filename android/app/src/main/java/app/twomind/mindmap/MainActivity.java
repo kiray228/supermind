@@ -43,6 +43,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FocusGuardPlugin.class);
         registerPlugin(StoreUpdatePlugin.class);
         registerPlugin(StoreReviewPlugin.class);
+        registerPlugin(LaunchPlugin.class);
         CrashLog.install(this);
         restored = savedInstanceState != null;
         if (restored) forgetLink();

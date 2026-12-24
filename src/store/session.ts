@@ -4,7 +4,7 @@
  * Телефон — localStorage (экран, закрытый системой, открывается новым окном). Сайт — sessionStorage: у каждой вкладки своё место.
  */
 import { Capacitor } from '@capacitor/core';
-import { BEAT, judge, parseKill, parseSession, type Launch, type Place, type SessionRecord } from './sessionCore';
+import { BEAT, judge, parseKill, parseSession, type Ended, type Launch, type Place, type SessionRecord } from './sessionCore';
 
 const KEY = 'sm-session';
 /** когда систему последний раз поймали на закрытии открытого экрана */
@@ -29,9 +29,19 @@ const read = (s: Storage | null, k: string) => {
   }
 };
 
+/** Ответ Android о прошлом экране (LaunchPlugin.java); на остальных системах спросить некого */
+function ended(): Ended | undefined {
+  if (Capacitor.getPlatform() !== 'android') return undefined;
+  try {
+    return (window as { smLaunch?: { ended(): Ended } }).smLaunch?.ended() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 const now = Date.now();
 /** Как закончился прошлый сеанс — до того, как его запись перепишет этот */
-export const launch: Launch = judge(parseSession(read(store(), KEY)), now, BUILD, native);
+export const launch: Launch = judge(parseSession(read(store(), KEY)), now, BUILD, native, ended());
 if (launch.killed) {
   try {
     localStorage.setItem(KILL_KEY, String(now));

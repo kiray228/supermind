@@ -28,6 +28,9 @@ import java.util.List;
 final class CrashLog {
     static final String FILE = "last-crash.txt";
     private static boolean installed = false;
+    /** Чем закончился прошлый экран — для странички при её запуске (LaunchPlugin). Отдаётся один раз */
+    private static String ended = "";
+    private static boolean asked = false;
 
     private CrashLog() {}
 
@@ -61,10 +64,62 @@ final class CrashLog {
      * сам и это обычное дело, а открытое — значит, памяти не хватило или WebView упал.
      */
     static void screenGone(Context context, boolean visible, String why, int again) {
+        if (visible) synchronized (CrashLog.class) {
+            ended = "gone";
+        }
         // про открытый экран узнать важнее: не затирать такую запись фоновой
         if (!visible && new File(context.getFilesDir(), FILE).exists()) return;
         write(context, "webview", "WebView renderer gone in " + (visible ? "foreground" : "background") + why
             + "\n\n\n\n" + "reopened " + again + " in a minute\n" + memory(context) + "\n" + webView(context));
+    }
+
+    /**
+     * Чем закончился прошлый экран: gone — система закрыла открытый экран, memory — закрыла всё приложение из-за памяти,
+     * crash — приложение упало или зависло, пусто — ничего плохого. Страница сама этого знать не может: её запись
+     * «человек вышел» телефон пишет на диск с задержкой, и смахнутое сразу после выхода приложение выглядело бы вылетом.
+     */
+    static synchronized String ended(Context app) {
+        String was = ended;
+        ended = "";
+        boolean first = !asked;
+        asked = true;
+        // экран пересоздан или перезагружен в том же приложении: само оно не закрывалось
+        if (!was.isEmpty() || !first || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return was;
+        try {
+            return lastEnd(app);
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private static String lastEnd(Context app) {
+        ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+        for (ApplicationExitInfo x : am.getHistoricalProcessExitReasons(app.getPackageName(), 0, 5)) {
+            // у приложения бывают и другие процессы; список — от свежих к старым, важен только последний запуск
+            if (!app.getPackageName().equals(x.getProcessName())) continue;
+            SharedPreferences prefs = app.getSharedPreferences("sm_exits", Context.MODE_PRIVATE);
+            long seen = prefs.getLong("ended", -1);
+            prefs.edit().putLong("ended", x.getTimestamp()).apply();
+            if (seen < 0 || x.getTimestamp() <= seen) return "";
+            return endName(x.getReason(), x.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE);
+        }
+        return "";
+    }
+
+    /** Только то, что случилось на открытом экране и точно не по воле человека */
+    static String endName(int reason, boolean onScreen) {
+        if (!onScreen) return "";
+        switch (reason) {
+            case ApplicationExitInfo.REASON_LOW_MEMORY:
+                return "memory";
+            case ApplicationExitInfo.REASON_CRASH:
+            case ApplicationExitInfo.REASON_CRASH_NATIVE:
+            case ApplicationExitInfo.REASON_ANR:
+                return "crash";
+            default:
+                return "";
+        }
     }
 
     private static String memory(Context context) {

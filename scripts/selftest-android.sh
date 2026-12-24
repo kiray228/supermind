@@ -15,12 +15,6 @@ for p in POST_NOTIFICATIONS RECORD_AUDIO READ_CALENDAR WRITE_CALENDAR; do
 done
 
 launch() { adb shell monkey -p "$BUNDLE" -c android.intent.category.LAUNCHER 1 >/dev/null; }
-# закрыть приложение, как человек: сначала свернуть — иначе запуск примет остановку за вылет
-stop_app() {
-  adb shell input keyevent KEYCODE_HOME
-  sleep 2
-  adb shell am force-stop "$BUNDLE"
-}
 app_pid() { adb shell pidof "$BUNDLE" | tr -d '\r' | awk '{print $1}'; }
 
 # Процесс экрана (WebView). Его закрывает система, когда телефону не хватает памяти; kill -9 — то же самое:
@@ -105,7 +99,8 @@ run_phase 2
 
 # Третий запуск: система закрывает экран (нехватка памяти) — на глазах, у свёрнутого приложения и раз за разом
 sleep 3
-stop_app
+# прямо с открытого экрана: страница не успевает записать, что её закрыли, — приложение не должно принять это за вылет
+adb shell am force-stop "$BUNDLE"
 adb root
 sleep 3
 adb wait-for-device
@@ -113,7 +108,7 @@ run_phase 3
 
 ask_screen() {
   local old i ui xy
-  stop_app
+  adb shell am force-stop "$BUNDLE"
   sleep 2
   launch
   old=""

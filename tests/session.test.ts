@@ -8,31 +8,40 @@ const NOW = 1_800_000_000_000;
 const rec = (p: Partial<SessionRecord> = {}): SessionRecord => ({ start: NOW - 600_000, at: NOW - 5000, on: true, build: 'b1', quick: 0, view: 'today', ...p });
 
 describe('закрыла ли приложение система', () => {
-  test('экран был открыт и никто не сообщил о закрытии — да', () => {
-    assert.equal(judge(rec(), NOW, 'b1', true).killed, true);
+  test('Android сказал, что закрыл открытый экран или всё приложение из-за памяти, — да', () => {
+    assert.equal(judge(rec(), NOW, 'b1', true, 'gone').killed, true);
+    assert.equal(judge(rec(), NOW, 'b1', true, 'memory').killed, true);
+    assert.equal(judge(null, NOW, 'b1', true, 'gone').killed, true);
   });
-  test('свернули, перезагрузили или закрыли — нет', () => {
-    assert.equal(judge(rec({ on: false }), NOW, 'b1', true).killed, false);
+  test('смахнули сразу после выхода: отметка «вышел» не успела записаться, но Android говорит — не вылет', () => {
+    const r = judge(rec({ start: NOW - 20_000, quick: 1, view: 'editor', doc: 'd1' }), NOW, 'b1', true, '');
+    assert.deepEqual(r, { killed: false, quick: 0, place: { view: 'editor', doc: 'd1' }, lastView: 'editor' });
   });
-  test('на сайте — нет: вкладку закрывают как угодно', () => {
-    assert.equal(judge(rec(), NOW, 'b1', false).killed, false);
+  test('приложение упало — это не память: лёгкий режим не нужен, но повторы считаем', () => {
+    const r = judge(rec({ start: NOW - 20_000 }), NOW, 'b1', true, 'crash');
+    assert.deepEqual([r.killed, r.quick], [false, 1]);
   });
-  test('поставили обновление поверх открытого приложения — нет', () => {
-    assert.equal(judge(rec(), NOW, 'b2', true).killed, false);
-  });
-  test('телефон сел: отметка старая — нет', () => {
-    assert.equal(judge(rec({ at: NOW - 6 * 60_000 }), NOW, 'b1', true).killed, false);
+  test('iPhone молчит: одна запись страницы лёгкий режим не включает', () => {
+    assert.equal(judge(rec(), NOW, 'b1', true).killed, false);
   });
   test('первый запуск, мусор и часы, переведённые назад, — нет', () => {
     assert.deepEqual(judge(null, NOW, 'b1', true), { killed: false, quick: 0, place: null, lastView: '' });
-    assert.equal(judge(rec({ at: NOW + 3_600_000 }), NOW, 'b1', true).killed, false);
+    assert.equal(judge(rec({ at: NOW + 3_600_000 }), NOW, 'b1', true).quick, 0);
     for (const x of [null, '', '{', 'null', '1', '{}', '{"at":"1","start":2}']) assert.equal(parseSession(x), null);
   });
   test('несколько раз подряд сразу после запуска — считаем; проработало больше минуты — с нуля', () => {
-    assert.equal(judge(rec({ start: NOW - 20_000 }), NOW, 'b1', true).quick, 1);
-    assert.equal(judge(rec({ start: NOW - 20_000, quick: 1 }), NOW, 'b1', true).quick, 2);
-    assert.equal(judge(rec({ start: NOW - 120_000, quick: 3 }), NOW, 'b1', true).quick, 0);
-    assert.equal(judge(rec({ start: NOW - 20_000, quick: 1, on: false }), NOW, 'b1', true).quick, 0);
+    for (const ended of ['gone', undefined] as const) {
+      assert.equal(judge(rec({ start: NOW - 20_000 }), NOW, 'b1', true, ended).quick, 1);
+      assert.equal(judge(rec({ start: NOW - 20_000, quick: 1 }), NOW, 'b1', true, ended).quick, 2);
+      assert.equal(judge(rec({ start: NOW - 120_000, quick: 3 }), NOW, 'b1', true, ended).quick, 0);
+    }
+  });
+  test('система молчит: свернули, обновили, телефон сел или это сайт — повторы не считаем', () => {
+    const s = { start: NOW - 20_000, quick: 1 };
+    assert.equal(judge(rec({ ...s, on: false }), NOW, 'b1', true).quick, 0);
+    assert.equal(judge(rec(s), NOW, 'b2', true).quick, 0);
+    assert.equal(judge(rec({ ...s, at: NOW - 6 * 60_000 }), NOW, 'b1', true).quick, 0);
+    assert.equal(judge(rec(s), NOW, 'b1', false).quick, 0);
   });
 });
 
