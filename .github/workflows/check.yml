@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# тесты написаны для русской системы в Казахстане: от языка и пояса зависят валюта и даты
+env:
+  LANG: ru_RU.UTF-8
+  LC_ALL: ru_RU.UTF-8
+  TZ: Asia/Almaty
+
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
