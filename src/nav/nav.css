@@ -27,7 +27,8 @@
   }
   .sb-tab {
     position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 4px;
-    border: none; background: none; border-radius: 999px; color: var(--text); font-size: 10px; font-weight: 600; letter-spacing: -0.02em; transition: color .2s;
+    border: none; background: none; border-radius: 999px; color: var(--text); font-size: calc(10px * var(--sb-fit, 1)); font-weight: 600; letter-spacing: -0.02em; transition: color .2s;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   }
   .sb-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb-tab svg { flex: none; transition: transform .25s var(--ease-spring); }

@@ -139,7 +139,10 @@ function PageList({ current }: { current: SettingsPage | null }) {
       <ListSection>
         {q.trim() ? (
           found.length ? (
-            found.map((x) => <ListRow key={x.page + x.title} icon={<PageTile id={x.page} />} title={x.title} subtitle={SETTINGS_PAGES.find((p) => p.id === x.page)?.title} chevron onClick={() => pick(x)} />)
+            found.map((x) => {
+              const p = SETTINGS_PAGES.find((y) => y.id === x.page);
+              return <ListRow key={x.page + x.title} icon={<PageTile id={x.page} />} title={x.title} subtitle={p?.title === x.title ? p.hint : p?.title} chevron onClick={() => pick(x)} />;
+            })
           ) : (
             <ListRow title={t('Ничего не найдено')} subtitle={t('Попробуйте другое слово')} />
           )

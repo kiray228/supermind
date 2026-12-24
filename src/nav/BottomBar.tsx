@@ -107,6 +107,12 @@ function SectionTabs({ view, tabs, active }: { view: View; tabs: readonly NavTab
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    // крупный шрифт в системе или длинные слова: подписи чуть мельче, но целиком
+    const fit = () => {
+      el.style.removeProperty('--sb-fit');
+      const over = Math.max(1, ...[...el.querySelectorAll<HTMLElement>('.sb-tab > span')].map((s) => s.scrollWidth / Math.max(1, s.clientWidth)));
+      if (over > 1.01) el.style.setProperty('--sb-fit', Math.max(0.82, 0.98 / over).toFixed(3));
+    };
     const place = () => {
       const b = el.querySelectorAll<HTMLElement>('.sb-tab')[index];
       const p = pill.current;
@@ -117,8 +123,9 @@ function SectionTabs({ view, tabs, active }: { view: View; tabs: readonly NavTab
       p.style.width = `${b.offsetWidth}px`;
       p.style.transform = `translate3d(${b.offsetLeft}px, 0, 0)`;
     };
+    fit();
     place();
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(() => (fit(), place()));
     ro.observe(el);
     return () => ro.disconnect();
   }, [index, labels]);
