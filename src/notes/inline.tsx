@@ -8,7 +8,7 @@ import { parseWiki } from './links';
  * [[ссылка на заметку]] и подсвеченные упоминания названий других заметок.
  */
 
-const SRC = '\\[\\[([^\\[\\]\\n]+?)\\]\\]|`([^`\\n]+)`|\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|\\*\\*(.+?)\\*\\*|~~(.+?)~~|==(.+?)==|\\*([^*\\s][^*\\n]*?)\\*|(https?:\\/\\/[^\\s<>()]+[^\\s<>().,;:!?"\'»])';
+export const INLINE_SRC = '\\[\\[([^\\[\\]\\n]+?)\\]\\]|`([^`\\n]+)`|\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|\\*\\*(.+?)\\*\\*|~~(.+?)~~|==(.+?)==|\\*([^*\\s][^*\\n]*?)\\*|(https?:\\/\\/[^\\s<>()]+[^\\s<>().,;:!?"\'»])';
 
 /** Упоминание: часть текста [start, end) — название единицы id */
 export interface InlineMention {
@@ -82,7 +82,7 @@ function plainWithMentions(s: string, offset: number, opts: InlineOpts | undefin
 export function renderInline(text: string, depth = 0, opts?: InlineOpts): ReactNode[] {
   const out: ReactNode[] = [];
   if (depth > 4) return [text];
-  const re = new RegExp(SRC, 'g');
+  const re = new RegExp(INLINE_SRC, 'g');
   let last = 0;
   let k = 0;
   let m: RegExpExecArray | null;

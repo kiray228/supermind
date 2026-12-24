@@ -248,6 +248,11 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 }
 .nt-remind svg { color: var(--mark); }
 @media (pointer: coarse) { .nt-remind { min-height: 36px; } }
+/* общая запись дня в заметке дня — та же, что в «Привычках» */
+.nt-day-journal { display: block; margin: 4px 0 12px; padding: 10px 14px 12px; border-radius: 14px; background: var(--fill-4); cursor: text; }
+.nt-day-journal:focus-within { box-shadow: inset 0 0 0 1.5px var(--mark, var(--accent)); }
+.nt-day-journal-k { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.nt-day-journal .nt-ta { display: block; width: 100%; min-height: 1.6em; overflow: hidden; resize: none; }
 /* пункт — он же задача: метка справа открывает её */
 .nt-b-task {
   display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; align-self: flex-start; margin: 3px 0 0 8px; min-height: 26px; max-width: 45%;

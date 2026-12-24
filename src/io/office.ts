@@ -55,12 +55,13 @@ function relsXml(rels: Rel[]): string {
   );
 }
 
-function contentTypes(overrides: [string, string][]): string {
+function contentTypes(overrides: [string, string][], images: string[] = []): string {
   return (
     XML_DECL +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
+    images.map((x) => `<Default Extension="${x}" ContentType="image/${x}"/>`).join('') +
     overrides.map(([p, t]) => `<Override PartName="${p}" ContentType="${t}"/>`).join('') +
     '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
     '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
@@ -159,8 +160,7 @@ const DOCX_STYLES =
   '</w:styles>';
 
 export async function exportDocx(doc: MindDoc): Promise<Blob> {
-  const zip = await newZip();
-  const rels: Rel[] = [{ id: 'rId1', type: RT.styles, target: 'styles.xml' }];
+  const rels: Rel[] = [];
   const body: string[] = [];
 
   const para = (style: string | null, content: string, opts: { indent?: number; pageBreak?: boolean } = {}) => {
@@ -177,8 +177,8 @@ export async function exportDocx(doc: MindDoc): Promise<Blob> {
     if (prefix || task) s += wRun(prefix + task);
     const text = t.text || ' ';
     if (t.link && isSafeUrl(t.link)) {
-      const id = `rId${rels.length + 1}`;
-      rels.push({ id, type: RT.hyperlink, target: t.link, external: true });
+      const id = `rId${rels.length + 2}`;
+      rels.push(docxHyperlink(id, t.link));
       s += `<w:hyperlink r:id="${id}" w:history="1">${wRun(text, '<w:rStyle w:val="Hyperlink"/>')}</w:hyperlink>`;
     } else {
       s += wRun(text);
@@ -218,25 +218,44 @@ export async function exportDocx(doc: MindDoc): Promise<Blob> {
     for (const f of sheet.floating) rec(f, 1);
   });
 
+  return packDocx(doc.title, body.join(''), rels);
+}
+
+export type DocxRel = Rel;
+export interface DocxMedia {
+  /** image1.jpeg */
+  name: string;
+  data: Uint8Array;
+}
+export const docxHyperlink = (id: string, target: string): Rel => ({ id, type: RT.hyperlink, target, external: true });
+export const docxImageRel = (id: string, name: string): Rel => ({ id, type: `${NS_REL}/image`, target: `media/${name}` });
+
+/** Собрать .docx из готовых абзацев: стили, поля страницы, свойства. rId1 занят стилями */
+export async function packDocx(title: string, body: string, rels: Rel[], media: DocxMedia[] = []): Promise<Blob> {
+  const zip = await newZip();
   const documentXml =
     XML_DECL +
     `<w:document xmlns:w="${W_NS}" xmlns:r="${NS_REL}"><w:body>` +
-    body.join('') +
+    body +
     '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
     '<w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/>' +
     '</w:sectPr></w:body></w:document>';
 
   zip.file(
     '[Content_Types].xml',
-    contentTypes([
-      ['/word/document.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'],
-      ['/word/styles.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml'],
-    ]),
+    contentTypes(
+      [
+        ['/word/document.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'],
+        ['/word/styles.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml'],
+      ],
+      [...new Set(media.map((m) => m.name.split('.').pop()!))],
+    ),
   );
-  addDocProps(zip, doc.title, 'word/document.xml');
+  addDocProps(zip, title, 'word/document.xml');
   zip.file('word/document.xml', documentXml);
   zip.file('word/styles.xml', DOCX_STYLES);
-  zip.file('word/_rels/document.xml.rels', relsXml(rels));
+  zip.file('word/_rels/document.xml.rels', relsXml([{ id: 'rId1', type: RT.styles, target: 'styles.xml' }, ...rels]));
+  for (const m of media) zip.file(`word/media/${m.name}`, m.data);
   return generate(zip, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 

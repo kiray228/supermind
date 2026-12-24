@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../../i18n/index';
 import {
   AudioLines,
@@ -7,7 +7,9 @@ import {
   Bold,
   ChevronDown,
   Code,
+  FileCode,
   FileText,
+  FileType,
   Highlighter,
   History,
   IndentDecrease,
@@ -49,19 +51,23 @@ import {
 import type { ID } from '../../types';
 import { toast, useApp } from '../../store/appStore';
 import { AIError } from '../../ai/claude';
-import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
+import { pickFile, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
 import { ensureTasks, openTask, useTasks } from '../../tasks/store';
 import { whenLabel } from '../../tasks/model';
 import { askNoteReminder, clearNoteReminder, settleOpen, taskFromBlock } from '../taskLink';
 import { tasksByBlock } from '../taskLinkCore';
 import { keepVersion } from '../history';
+import { blocksWithJournal } from '../dayJournal';
+import { resultsHeading } from '../dailyCore';
+import type { NoteFile } from '../exportFile';
 import { useReminderLabels } from './useReminders';
 import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown } from '../model';
 import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
+import { DayJournal } from './DayJournal';
 import { canShift, cloneBlocks, convertBlock, detectShortcut, nextTypeAfter, shiftLevel, wrapSelection } from './editorOps';
 import { BLOCK_ICONS, BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
 import { FolderPickItems } from './ListParts';
@@ -79,7 +85,7 @@ import { TEMPLATE_VARS } from '../templatesCore';
 
 const NoteHistory = lazy(() => import('./NoteHistory'));
 
-type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style' | 'remind'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
+type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style' | 'remind' | 'export'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
 /** noteId — заметка, в которой начали запись (запись идёт туда, даже если открыли другую) */
 type RecState = { r: Recording; noteId: ID; after: ID | null; final: string; recog: Recognizer | null; ended?: () => void };
 
@@ -1022,8 +1028,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   // ---------- Заметка целиком ----------
 
-  async function share() {
+  /** Текст целиком: у заметки дня — вместе с общей записью дня */
+  async function whole(): Promise<NoteBody | null> {
     const b = useNotes.getState().openBody;
+    return b && meta?.day ? { ...b, blocks: await blocksWithJournal(b.blocks, meta.day) } : b;
+  }
+
+  async function share() {
+    const b = await whole();
     if (!b) return;
     const text = noteToMarkdown(b);
     if (typeof navigator.share === 'function') {
@@ -1038,7 +1050,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   }
 
   async function copyText() {
-    const b = useNotes.getState().openBody;
+    const b = await whole();
     if (!b) return;
     try {
       await navigator.clipboard.writeText(noteToMarkdown(b));
@@ -1048,10 +1060,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     }
   }
 
-  function exportMd() {
+  async function exportAs(kind: NoteFile) {
     const b = useNotes.getState().openBody;
     if (!b) return;
-    void downloadText(noteToMarkdown(b, { media: true }), safeFilename(b.title || t('Заметка')) + '.md', 'text/markdown').catch(() => toast(t('Не удалось сохранить файл')));
+    try {
+      await (await import('../exportFile')).exportNote(kind, b, meta?.day);
+    } catch {
+      toast(t('Не удалось сохранить файл'));
+    }
   }
 
   async function newFolderAndMove() {
@@ -1146,6 +1162,8 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   const levels = listLevels(body.blocks);
   const nums = listNumbers(body.blocks, levels);
+  /** под каким блоком общая запись дня: «Итоги дня», а если раздел убрали — в конце */
+  const journalAt = meta.day ? resultsHeading(body.blocks) : -1;
   const isTpl = isTemplateNote(meta, templateFolderIds(data));
   const menuBlock = menu?.blockId ? body.blocks.find((b) => b.id === menu.blockId) : undefined;
   const menuBlockIdx = menuBlock ? body.blocks.indexOf(menuBlock) : -1;
@@ -1311,8 +1329,12 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           </div>
           <div className="nt-blocks">
             {body.blocks.map((b, i) => (
-              <BlockView key={b.id} b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} task={linked.has(b.id) ? whenLabel(linked.get(b.id)!) : undefined} ctx={ctx} />
+              <Fragment key={b.id}>
+                <BlockView b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} task={linked.has(b.id) ? whenLabel(linked.get(b.id)!) : undefined} ctx={ctx} />
+                {i === journalAt && <DayJournal key={meta.day} ymd={meta.day!} />}
+              </Fragment>
             ))}
+            {!!meta.day && journalAt < 0 && <DayJournal key={meta.day} ymd={meta.day} />}
           </div>
           <div
             className="nt-tail"
@@ -1474,6 +1496,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <MenuItem icon={<BellOff size={17} />} label={t('Убрать напоминание')} onClick={() => clearNoteReminder(meta.id)} />
         </NtMenu>
       )}
+      {menu?.kind === 'export' && (
+        <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuLabel>{t('Сохранить файлом')}</MenuLabel>
+          <MenuItem icon={<FileText size={17} />} label="PDF" onClick={() => void exportAs('pdf')} />
+          <MenuItem icon={<FileType size={17} />} label="Word" onClick={() => void exportAs('docx')} />
+          <MenuItem icon={<FileCode size={17} />} label="Markdown" onClick={() => void exportAs('md')} />
+        </NtMenu>
+      )}
       {menu?.kind === 'note' && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon={<Bell size={17} />} label={remind ? t('Изменить напоминание') : t('Напомнить')} onClick={() => void askNoteReminder(meta.id)} />
@@ -1483,7 +1513,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <MenuItem icon={zen ? <Minimize2 size={17} /> : <Maximize2 size={17} />} label={zen ? t('Выйти из полноэкранного режима') : t('На весь экран')} onClick={() => setZen()} />
           <MenuItem icon={<Share2 size={17} />} label={t('Поделиться')} onClick={() => void share()} />
           <MenuItem icon={<Copy size={17} />} label={t('Копировать текст')} onClick={() => void copyText()} />
-          <MenuItem icon={<Download size={17} />} label={t('Экспорт в Markdown')} onClick={exportMd} />
+          <MenuItem icon={<Download size={17} />} label={t('Сохранить файлом')} onClick={() => setTimeout(() => setMenu({ kind: 'export', anchor: menu.anchor }), 0)} />
           <MenuItem icon={<History size={17} />} label={t('История версий')} onClick={() => setHistory(true)} />
           <MenuItem icon={<ScanText size={17} />} label={t('Вставить текст с фото')} onClick={() => photoText(anchorId() ?? null)} />
           <MenuSep />

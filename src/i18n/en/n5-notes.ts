@@ -28,5 +28,6 @@ const d: Record<string, string> = {
   'Фото не сохранилось': 'The photo was not kept',
   'Выберите версию, чтобы посмотреть, какой была заметка.': 'Pick a version to see how the note looked.',
   'изменено: {n}': 'changed: {n}',
+  'Сохранить файлом': 'Save as a file',
 };
 export default d;

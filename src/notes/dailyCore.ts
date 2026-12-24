@@ -90,6 +90,12 @@ export function insertIntoSection(blocks: Block[], heading: string, add: Block[]
   return [...blocks.slice(0, h + 1), ...section, ...add, ...blocks.slice(end)];
 }
 
+/** Где в заметке дня заголовок «Итоги дня»; −1 — его убрали */
+export function resultsHeading(blocks: Block[]): number {
+  const names = [DAILY_SECTIONS.results, ...(DAILY_OLD.results ?? [])].map((s) => s.trim().toLowerCase());
+  return blocks.findIndex((b) => /^h[1-3]$/.test(b.type) && names.includes((b.text ?? '').trim().toLowerCase()));
+}
+
 /** «14:05 · текст» — запись в дневник с временем */
 export function journalLine(text: string, at = new Date()): string {
   return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} · ${text.trim()}`;

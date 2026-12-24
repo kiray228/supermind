@@ -5,6 +5,7 @@
 import type { ID } from '../types';
 import { todayYmd } from '../utils/mapTasks';
 import { DAILY_FOLDER, DAILY_OLD, DAILY_SECTIONS, dailyBlocks, dailyTitle, insertIntoSection, journalLine } from './dailyCore';
+import { addToDayJournal, dropFromDayJournal } from './dayJournal';
 import { type Block, newBlock } from './model';
 import { addFolder, createNote, editOpenBody, ensureNotes, flushNotes, loadNoteBody, openNote, saveNoteBody, useNotes } from './store';
 
@@ -79,18 +80,30 @@ export async function openDailyNote(ymd = todayYmd()): Promise<void> {
   await nav('notes');
 }
 
+export interface DailyAdded {
+  noteId: ID;
+  blockIds: string[];
+  /** дописано в общую запись дня, а не блоком заметки */
+  day?: { ymd: string; line: string };
+}
+
 /** Раздел заметки дня, куда дописывать */
 export type DailySection = 'thoughts' | 'results';
 
 /**
- * Дописать запись в заметку дня (создав её): в «Мысли» или «Итоги дня», с временем.
- * Возвращает id заметки и блока — для «Отменить».
+ * Дописать запись в заметку дня (создав её), с временем: в «Мысли» — строкой заметки, в «Итоги дня» — в общую запись дня
+ * (она же «Как прошёл день» в «Привычках»). Возвращает, что дописано, — для «Отменить» (undoDaily).
  */
-export async function appendToDaily(text: string, section: DailySection = 'thoughts', ymd = todayYmd(), extra: Block[] = []): Promise<{ noteId: ID; blockIds: string[] } | null> {
+export async function appendToDaily(text: string, section: DailySection = 'thoughts', ymd = todayYmd(), extra: Block[] = []): Promise<DailyAdded | null> {
   const t = text.trim();
   if (!t && !extra.length) return null;
   const id = await ensureDailyNote(ymd);
   if (!id) return null;
+  if (section === 'results' && t && !extra.length) {
+    const line = journalLine(t.replace(/\s*\n\s*/g, ' '));
+    await addToDayJournal(ymd, line);
+    return { noteId: id, blockIds: [], day: { ymd, line } };
+  }
   await flushNotes();
   const add = [...(t ? [newBlock('p', { text: journalLine(t) })] : []), ...extra];
   const heading = DAILY_SECTIONS[section];
@@ -123,6 +136,12 @@ export async function appendToNote(noteId: ID, add: Block[]): Promise<boolean> {
   }
   await flushNotes();
   return true;
+}
+
+/** Отменить appendToDaily */
+export async function undoDaily(a: DailyAdded): Promise<void> {
+  if (a.day) await dropFromDayJournal(a.day.ymd, a.day.line);
+  if (a.blockIds.length) await removeBlocks(a.noteId, a.blockIds);
 }
 
 /** Убрать дописанное (отмена) */
