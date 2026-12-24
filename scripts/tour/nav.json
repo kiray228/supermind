@@ -1,5 +1,5 @@
 [
-  {"name": "01-today", "view": "today"},
+  {"name": "01-today", "view": "today", "js": "const c = await import('/src/ui/celebrate.ts'); c.setCelebrations(false); const css = document.createElement('style'); css.textContent = '.toast, .lu-card { visibility: hidden !important }'; document.head.append(css);"},
   {"name": "02-more", "view": "more"},
   {"name": "03-sheet", "view": "finance", "js": "const nav = await import('/src/nav/store.ts'); nav.openSections();"},
   {"name": "04-sheet-closed", "js": "const nav = await import('/src/nav/store.ts'); nav.closeSections();", "wait": 500},
