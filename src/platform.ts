@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { isPhoneTab, phoneTab, useApp } from './store/appStore';
+import { defaultHub, isHub, useApp } from './store/appStore';
 import { useDoc, flushSave } from './store/docStore';
 import { leaveEditor } from './actions';
 import { runBack } from './ui/dialogs';
@@ -159,9 +159,10 @@ export function setupPlatform() {
         if (app.view === 'editor') {
           if (doc.editingId) doc.setEditing(null);
           else await leaveEditor('home');
-        } else if (!isPhoneTab(app.view, app.tabs)) app.go(app.backTab ?? phoneTab(app.view, app.tabs));
-        // с любой вкладки — на первую вкладку панели, с неё — выход
-        else if (app.view !== app.tabs[0]) app.go(app.tabs[0]);
+        }
+        // из раздела — на главный экран, с которого его открыли; из «Ещё» — на «Сегодня»; с него — выход
+        else if (!isHub(app.view, app.tabs)) app.go(app.backTab ?? defaultHub(app.tabs));
+        else if (app.view !== defaultHub(app.tabs)) app.go(defaultHub(app.tabs));
         else {
           await flushSave();
           App.exitApp();

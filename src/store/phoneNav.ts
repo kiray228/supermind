@@ -1,5 +1,5 @@
 /**
- * Телефон: вкладки нижней панели и к какой вкладке относится раздел (без зависимостей — проверяется тестами).
+ * Телефон: вкладки главной панели и куда раздел возвращает «Главная» (без зависимостей — проверяется тестами).
  * Панель: три раздела на выбор пользователя · (микрофон посередине) · «Ещё» (всегда последняя).
  */
 import type { View } from './appStore';
@@ -14,7 +14,7 @@ export const TAB_BLOCKS: TabBlock[] = ['today', 'home', 'notes', 'tasks', 'board
 export const TAB_SLOTS = 3;
 export const DEFAULT_TABS: TabBlock[] = ['today', 'home', 'finance'];
 
-/** Подписи: на вкладке — коротко; title — над кнопкой «назад» и в настройке панели */
+/** Подписи: на вкладке и плитке — коротко; title — в настройке панели и для диктора */
 export const TAB_INFO: Record<PhoneTab, { label: string; title: string; hint: string }> = {
   today: { label: t('Сегодня'), title: t('Сегодня'), hint: t('Задачи, привычки, календарь и траты дня') },
   home: { label: t('Карты'), title: t('Карты'), hint: t('Интеллект-карты') },
@@ -45,26 +45,22 @@ export function normTabs(x: unknown): TabBlock[] {
   return out.slice(0, TAB_SLOTS);
 }
 
-/** Разделы блока «Сегодня» (если сами не стоят в панели) */
-const TODAY_PARTS: View[] = ['tasks', 'calendar', 'habits', 'focus', 'planner'];
+/**
+ * Главные экраны — с главной панелью внизу: «Сегодня» (если стоит в ней) и «Ещё».
+ * Все остальные разделы открываются как отдельное приложение, со своей панелью (src/nav).
+ */
+export const isHub = (v: View, tabs: TabBlock[] = DEFAULT_TABS): v is PhoneTab => v === 'more' || (v === 'today' && tabs.includes('today'));
 
-/** К какой вкладке телефона относится раздел (подсветка панели и «назад») */
-export function phoneTab(v: View, tabs: TabBlock[] = DEFAULT_TABS): PhoneTab {
-  const w: View = v === 'planner' ? 'habits' : v === 'editor' ? 'home' : v;
-  if ((tabs as View[]).includes(w)) return w as TabBlock;
-  if (TODAY_PARTS.includes(w) && tabs.includes('today')) return 'today';
-  return 'more';
-}
-export const isPhoneTab = (v: View, tabs: TabBlock[] = DEFAULT_TABS): v is PhoneTab => v === 'more' || (tabs as View[]).includes(v);
+/** Куда ведёт «Главная», если раздел открыт не с главного экрана (приложение запустили сразу в нём) */
+export const defaultHub = (tabs: TabBlock[] = DEFAULT_TABS): PhoneTab => (tabs.includes('today') ? 'today' : 'more');
 
 /**
- * Вкладка, к которой ведёт «назад» после перехода cur → view: раздел внутри вкладки помнит, откуда пришли
- * (Финансы с «Сегодня» — назад на «Сегодня»); переход между разделами внутри вкладки её не меняет.
+ * Главный экран, к которому ведёт «Главная» после перехода cur → view: раздел помнит, откуда пришли
+ * (Финансы с «Сегодня» — назад на «Сегодня», из «Ещё» — в «Ещё»); переход между разделами её не меняет.
  */
 export function nextBackTab(cur: View, view: View, prev: PhoneTab | null, tabs: TabBlock[] = DEFAULT_TABS): PhoneTab | null {
-  if (isPhoneTab(view, tabs)) return null;
-  if (isPhoneTab(cur, tabs)) return cur;
-  if (cur === 'editor') return prev ?? phoneTab('editor', tabs);
+  if (isHub(view, tabs)) return null;
+  if (isHub(cur, tabs)) return cur;
   return prev;
 }
 

@@ -5,12 +5,12 @@ import { shareSettings } from './sharedPrefs';
 
 export type View = 'today' | 'more' | 'home' | 'editor' | 'board' | 'planner' | 'settings' | 'tasks' | 'calendar' | 'focus' | 'notes' | 'goals' | 'finance' | 'assistant' | 'progress' | 'habits' | 'health';
 
-export { phoneTab, isPhoneTab, type PhoneTab, type TabBlock } from './phoneNav';
+export { defaultHub, isHub, type PhoneTab, type TabBlock } from './phoneNav';
 import { DEFAULT_TABS, migrateBrainTab, nextBackTab, normTabs, type PhoneTab, type TabBlock } from './phoneNav';
 
 interface AppState {
   view: View;
-  /** телефон: вкладка, с которой открыли раздел (Финансы с «Сегодня» — назад на «Сегодня») */
+  /** телефон: главный экран, с которого открыли раздел (Финансы с «Сегодня» — назад на «Сегодня») */
   backTab: PhoneTab | null;
   /** телефон: разделы нижней панели (выбирает пользователь; «Ещё» — всегда) */
   tabs: TabBlock[];

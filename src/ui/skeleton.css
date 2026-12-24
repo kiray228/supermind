@@ -23,8 +23,6 @@
 @media (max-width: 760px) {
   .skl-page { padding: calc(14px + var(--safe-top)) 16px 0; }
   .skl-title { height: 32px; margin-bottom: 20px; }
-  /* раздел внутри вкладки: слева вверху кнопка «назад», заголовок под ней */
-  .app:has(> .phone-back) .skl-title { margin-top: 44px; }
 }
 :root[data-motion='lite'] .skl-in { animation: none; }
 @media (prefers-reduced-motion: reduce) { .skl-in { animation: none; } }

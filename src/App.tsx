@@ -1,7 +1,5 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { isPhoneTab, phoneTab, useApp, type PhoneTab, type View } from './store/appStore';
-import { TAB_INFO } from './store/phoneNav';
-import { tabIcon } from './ui/tabIcons';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { isHub, useApp, type View } from './store/appStore';
 import { listDocs, loadSettings, saveDoc } from './store/db';
 import { get as idbGet, set as idbSet } from './store/kv';
 import { welcomeDoc } from './templates';
@@ -13,19 +11,16 @@ import { flushSave } from './store/docStore';
 import { ensureTasks, flushTasks, useTasks } from './tasks/store';
 import { UpdatePrompt } from './ui/UpdateDialog';
 import { initAppUpdates } from './ui/appUpdate';
-import { isActive } from './tasks/model';
-import { todayYmd } from './utils/mapTasks';
-import { SearchHost, SearchNavButton } from './search/SearchHost';
+import { SearchHost } from './search/SearchHost';
 import { applyAppearance } from './ui/appearance';
 import { initMotion } from './ui/motionMode';
 import { Skeleton } from './ui/Skeleton';
 import { initLargeTitles } from './ui/navbar';
-import { VoiceFab, VoiceNavButton } from './voice/VoiceButton';
-import { SyncDot, SyncNavButton } from './ui/SyncBadge';
 import { useVoice } from './voice/state';
-import { SectionIcon, type SectionId } from './ui/icons';
-import { SidebarSimple, type Icon } from '@phosphor-icons/react';
-import { CaretLeft } from './ui/dirIcons';
+import { BottomBar } from './nav/BottomBar';
+import { Sidebar } from './nav/Sidebar';
+import { navSpec, useNav } from './nav/store';
+import { useWide } from './nav/useWide';
 import './ui/appearance.css';
 import './app.css';
 import './ui/devices.css';
@@ -81,34 +76,6 @@ if (strictOnStart) void import('./focus/FocusLayer').catch(() => {});
 const SupportHost = lazy(() => import('./ui/Support').then((m) => ({ default: m.SupportHost })));
 const ReminderStack = lazy(() => import('./tasks/ui/Reminders').then((m) => ({ default: m.ReminderStack })));
 
-/** Широкий экран (боковая панель видна целиком) */
-const WIDE = '(min-width: 761px)';
-const subscribeWide = (cb: () => void) => {
-  const mq = window.matchMedia(WIDE);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
-const isWide = () => window.matchMedia(WIDE).matches;
-
-/** Боковая панель компьютера: все разделы */
-const NAV: { id: Extract<View, SectionId>; label: string }[] = [
-  { id: 'today', label: t('Сегодня') },
-  { id: 'home', label: t('Карты') },
-  { id: 'tasks', label: t('Задачи') },
-  { id: 'calendar', label: t('Календарь') },
-  { id: 'habits', label: t('Привычки') },
-  { id: 'health', label: t('Здоровье') },
-  { id: 'assistant', label: t('Ассистент') },
-  { id: 'notes', label: t('Заметки') },
-  { id: 'goals', label: t('Цели') },
-  { id: 'finance', label: t('Финансы') },
-  { id: 'progress', label: t('Прогресс') },
-  { id: 'focus', label: t('Фокус') },
-  { id: 'board', label: t('Доска') },
-  { id: 'settings', label: t('Настройки') },
-];
-
-
 /** Разделы из карточек: у остальных заготовка на время загрузки — список */
 const CARD_VIEWS = new Set<View>(['today', 'home', 'board', 'habits', 'focus', 'goals', 'finance', 'progress', 'health']);
 
@@ -118,7 +85,6 @@ let deferredStarted = false;
 
 export default function App() {
   const view = useApp((s) => s.view);
-  const go = useApp((s) => s.go);
   const voiceOpen = useVoice((s) => s.open);
   const theme = useApp((s) => s.settings.theme);
   const accent = useApp((s) => s.settings.accent);
@@ -134,20 +100,14 @@ export default function App() {
       return false;
     }
   });
-  const miniLabel = mini ? t('Развернуть панель') : t('Свернуть панель');
-  const wide = useSyncExternalStore(subscribeWide, isWide);
+  const wide = useWide();
   const taskOpen = useTasks((s) => !!s.openTaskId);
   // нужен только до отложенного запуска (потом окно быстрого ввода и так в DOM): иначе каждое его открытие перерисовывало бы весь экран
   const quickAdd = useTasks((s) => !deferred && !!s.quickAdd);
-  const backTab = useApp((s) => s.backTab);
   const tabs = useApp((s) => s.tabs);
-  const tab = backTab ?? phoneTab(view, tabs);
-  // панель телефона: три раздела на выбор · (микрофон после второго) · «Ещё»
-  const phoneTabs: PhoneTab[] = [...tabs, 'more'];
-  const todayCount = useTasks((s) => {
-    const t = todayYmd();
-    return s.data ? s.data.tasks.filter((x) => isActive(x) && !!x.date && x.date <= t).length : 0;
-  });
+  // что сейчас ведёт по разделу: по этим меткам стили убирают из шапок то, что уже есть в панели
+  const spec = useNav((s) => navSpec(s, view));
+  const bar = view === 'editor' ? 'none' : wide ? (mini ? 'mini' : 'side') : isHub(view, tabs) ? 'main' : spec.hidden ? 'none' : 'section';
 
   useEffect(() => {
     mark('app-mounted');
@@ -287,54 +247,9 @@ export default function App() {
   }, [view]);
 
   return (
-    <div className="app">
-      {view !== 'editor' && (
-        <nav className={`sidebar ${mini ? 'mini' : ''}`}>
-          <div className="brand">
-            <img src="./icon.svg" alt="" width={30} height={30} />
-            <span>SuperMind</span>
-            <button className="side-toggle" onClick={() => setMini(!mini)} title={miniLabel} aria-label={miniLabel} aria-expanded={!mini}>
-              <SidebarSimple size={20} />
-            </button>
-          </div>
-          <SearchNavButton />
-          <VoiceNavButton />
-          {/* неотправленные в облако изменения — только когда есть повод */}
-          <SyncNavButton />
-          {NAV.map((n) => (
-            <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => go(n.id)} title={n.label} aria-label={n.label} aria-current={view === n.id ? 'page' : undefined}>
-              <span className="nav-ico">
-                <SectionIcon section={n.id} size={24} weight={view === n.id ? 'fill' : 'regular'} />
-                {n.id === 'tasks' && todayCount > 0 && <i className="nav-badge">{todayCount > 99 ? '99+' : todayCount}</i>}
-              </span>
-              <span>{n.label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-      {view !== 'editor' && !wide && (
-        <nav className="tabbar" aria-label={t('Разделы')}>
-          {phoneTabs.map((id, i) => (
-            <PhoneTabButton
-              key={id}
-              label={TAB_INFO[id].label}
-              icon={tabIcon(id)}
-              active={tab === id}
-              badge={id === 'today' || (id === 'tasks' && !tabs.includes('today')) ? todayCount : 0}
-              sync={id === 'more'}
-              onClick={() => go(id)}
-              after={i === 1 ? <VoiceFab /> : null}
-            />
-          ))}
-        </nav>
-      )}
-      {/* раздел внутри вкладки (задачи, финансы, цели…) — назад к вкладке */}
-      {view !== 'editor' && !wide && !isPhoneTab(view, tabs) && (
-        <button className="phone-back" onClick={() => go(tab)}>
-          <CaretLeft size={17} weight="bold" />
-          {TAB_INFO[tab].title}
-        </button>
-      )}
+    <div className="app" data-bar={bar} data-sec-tabs={spec.tabs.length ? '' : undefined} data-sec-act={spec.action ? '' : undefined}>
+      {view !== 'editor' && <Sidebar mini={mini} onMini={setMini} />}
+      {view !== 'editor' && !wide && <BottomBar />}
       <main className="app-main">
         <ViewBoundary key={view}>
         {/* карта открывается сразу холстом — ей заготовка не подходит */}
@@ -408,21 +323,5 @@ export default function App() {
       <UpdatePrompt />
       <Toast />
     </div>
-  );
-}
-
-function PhoneTabButton({ label, icon: I, active, badge, sync, onClick, after }: { label: string; icon: Icon; active: boolean; badge: number; sync: boolean; onClick: () => void; after: ReactNode }) {
-  return (
-    <>
-      <button className={`tab-item${active ? ' active' : ''}`} onClick={onClick} aria-current={active ? 'page' : undefined}>
-        <span className="nav-ico">
-          <I size={26} weight={active ? 'fill' : 'regular'} />
-          {badge > 0 && <i className="nav-badge">{badge > 99 ? '99+' : badge}</i>}
-          {sync && <SyncDot />}
-        </span>
-        <span>{label}</span>
-      </button>
-      {after}
-    </>
   );
 }
