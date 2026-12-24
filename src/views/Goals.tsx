@@ -1,4 +1,4 @@
-import { t, tn } from '../i18n/index';
+import { t } from '../i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CalendarCheck, ChartPieSlice, Plus, SlidersHorizontal, Sparkle, X } from '@phosphor-icons/react';
@@ -8,20 +8,15 @@ import { useFinance } from '../finance/store';
 import { todayYmd } from '../utils/mapTasks';
 import {
   compareGoals,
-  deadlineInfo,
-  goalPace,
   goalProgress,
-  goalProgressInfo,
   PERIODS,
-  reviewDue,
   sortedAreas,
   wheelDue,
   type Goal,
   type GoalsData,
   type GoalsView,
-  type TaskLookup,
 } from '../goals/model';
-import { ensureGoalPlanner, ensureGoals, openGoal, openReview, setGoalsPrefs, snoozeReview, useGoals } from '../goals/store';
+import { ensureGoalPlanner, ensureGoals, openGoal, openReview, setGoalsPrefs, useGoals } from '../goals/store';
 import { GoalCard } from '../goals/ui/GoalCard';
 import { GoalDetail } from '../goals/ui/GoalDetail';
 import { GoalEditor } from '../goals/ui/GoalEditor';
@@ -29,9 +24,12 @@ import { AreasModal } from '../goals/ui/AreasModal';
 import { Celebration } from '../goals/ui/Celebration';
 import { GoalReview } from '../goals/ui/GoalReview';
 import { WheelTab } from '../goals/ui/Wheel';
-import { areaOf, ProgressRing, useTaskLookup } from '../goals/ui/parts';
+import { WeekStrip } from '../goals/ui/WeekStrip';
+import { GOAL_TEMPLATES } from '../goals/templates';
+import { areaOf, useTaskLookup } from '../goals/ui/parts';
 import './goals.css';
 import { IconTile } from '../ui/icons';
+import { Chip } from '../ui/kit/Chip';
 import { SystemsSheet, SystemTiles } from '../systems/SystemsSheet';
 import type { LifeSystem } from '../systems/systems';
 
@@ -46,7 +44,7 @@ function readTab(): Tab {
   }
 }
 
-type EditorState = { goal?: Goal; preset?: Partial<Goal> } | null;
+type EditorState = { goal?: Goal; preset?: Partial<Goal>; template?: string } | null;
 
 export default function Goals() {
   const data = useGoals((s) => s.data);
@@ -77,7 +75,7 @@ export default function Goals() {
   };
 
   const opened = data && openId ? data.goals.find((g) => g.id === openId) : undefined;
-  const newGoal = (preset?: Partial<Goal>) => setEditor({ preset });
+  const newGoal = (preset?: Partial<Goal>, template?: string) => setEditor({ preset, template });
 
   return (
     <div className="page gl-page">
@@ -118,7 +116,7 @@ export default function Goals() {
       )}
       {data && opened && <GoalDetail data={data} goal={opened} onClose={() => openGoal(null)} onEdit={() => setEditor({ goal: opened })} />}
       {data && reviewOpen && <GoalReview data={data} onClose={() => openReview(false)} />}
-      {data && editor && <GoalEditor data={data} goal={editor.goal} preset={editor.preset} onClose={() => setEditor(null)} />}
+      {data && editor && <GoalEditor data={data} goal={editor.goal} preset={editor.preset} template={editor.template} onClose={() => setEditor(null)} />}
       {data && areasOpen && <AreasModal data={data} onClose={() => setAreasOpen(false)} />}
       <Celebration />
     </div>
@@ -136,7 +134,7 @@ interface Group {
   areaId?: string;
 }
 
-function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p?: Partial<Goal>) => void; onWheel: () => void; onTab: (t: Tab) => void }) {
+function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p?: Partial<Goal>, tpl?: string) => void; onWheel: () => void; onTab: (t: Tab) => void }) {
   const look = useTaskLookup();
   // средний прогресс учитывает копилки — пересчитываем при изменении финансов
   useFinance((s) => (data.goals.some((g) => g.mode === 'savings') ? s.data : null));
@@ -174,24 +172,53 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
     <div className="gl-list-page">
       <ViewTabs view={view} saved={view} onTab={onTab} />
 
-      {view === 'active' && <Summary data={data} look={look} today={today} />}
+      {view === 'active' && <WeekStrip data={data} look={look} today={today} />}
 
-      {/* обзор недели: раз в неделю; крестик — «позже» (на три дня) */}
-      {view === 'active' && reviewDue(data, today) && (
-        <div className="gl-wheel-tip">
-          <button className="gl-wheel-tip-main" onClick={() => openReview(true)}>
-            <CalendarCheck size={18} weight="duotone" className="gl-wheel-tip-ic is-review" />
-            <span className="ellipsis">{t('Обзор недели: как идут цели? Пара минут')}</span>
-            <CaretRight size={13} weight="bold" className="gl-wheel-tip-chev" />
-          </button>
-          <button className="gl-wheel-tip-x" onClick={() => snoozeReview()} aria-label={t('Напомнить позже')} title={t('Напомнить позже')}>
-            <X size={15} weight="bold" />
-          </button>
-        </div>
-      )}
+      {groups.length === 0 &&
+        (view === 'done' ? (
+          <div className="empty">
+            <IconTile section="progress" size="lg" />
+            <div>{t('Здесь появятся достигнутые цели')}</div>
+          </div>
+        ) : (
+          <FirstGoal onNew={onNew} onSystem={setSys} />
+        ))}
 
+      {sys && <SystemsSheet initial={sys === 'list' ? undefined : sys} onClose={() => setSys(null)} />}
+
+      {groups.map((gr) => (
+        <section key={gr.key} className="gl-group" style={gr.color ? ({ '--c': gr.color } as CSSProperties) : undefined}>
+          {/* список один — заголовок ничего не объясняет, только отодвигает цели вниз */}
+          {(groups.length > 1 || view !== 'active' || gr.key === 'paused') && (
+            <div className="gl-group-head">
+              {gr.emoji && <span className="gl-group-emoji">{gr.emoji}</span>}
+              <h2 className="grow ellipsis">{gr.title}</h2>
+              {gr.goals.length > 0 && view === 'areas' && (
+                <span className="gl-group-avg">{Math.round(gr.goals.reduce((s, g) => s + goalProgress(g, look), 0) / gr.goals.length)}%</span>
+              )}
+              {view !== 'areas' && <span className="gl-group-count">{gr.goals.length}</span>}
+              {view === 'areas' && gr.areaId && (
+                <button className="icon-btn gl-mini-btn gl-group-add" onClick={() => onNew({ areaId: gr.areaId })} aria-label={t('Новая цель: {area}', { area: gr.title })}>
+                  <Plus size={18} weight="bold" />
+                </button>
+              )}
+            </div>
+          )}
+          <div className="gl-grid">
+            {gr.goals.length === 0 ? (
+              <button className="gl-group-empty" onClick={() => onNew({ areaId: gr.areaId })}>
+                <Plus size={17} weight="bold" /> {t('Добавить цель')}
+              </button>
+            ) : (
+              gr.goals.map((g) => <GoalCard key={g.id} goal={g} area={areaOf(data, g.areaId)} look={look} today={today} hidePeriod={view === 'active'} />)
+            )}
+          </div>
+        </section>
+      ))}
+
+      {/* всё, что не про сами цели, — под списком */}
       {/* напоминание о колесе — одна строка; крестик скрывает до следующего месяца */}
-      {view === 'active' && wheelDue(data, today) && (
+      {view === 'active' && groups.length > 0 && wheelDue(data, today) && (
         <div className="gl-wheel-tip">
           <button className="gl-wheel-tip-main" onClick={onWheel}>
             <ChartPieSlice size={18} weight="duotone" className="gl-wheel-tip-ic" />
@@ -213,58 +240,41 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
           </button>
         </div>
       )}
-
-      {groups.length === 0 && (
-        <div className="empty">
-          {view === 'done' ? <IconTile section="progress" size="lg" /> : <IconTile section="goals" size="lg" />}
-          <div>{view === 'done' ? t('Здесь появятся достигнутые цели') : t('Поставьте первую цель — разбейте её на этапы и двигайтесь шаг за шагом')}</div>
-          {view !== 'done' && (
-            <button className="btn btn-primary" onClick={() => onNew()}>
-              <Plus size={16} weight="bold" /> {t('Новая цель')}
-            </button>
-          )}
-        </div>
-      )}
-
-      {view === 'active' && groups.length === 0 && (
-        <div className="gl-sys">
-          <div className="gl-sys-head">
-            <b>{t('Или готовая система')}</b>
-            <small>{t('цель, привычки и задачи сразу')}</small>
-          </div>
-          <SystemTiles onPick={setSys} />
-        </div>
-      )}
-
-      {sys && <SystemsSheet initial={sys === 'list' ? undefined : sys} onClose={() => setSys(null)} />}
-
-      {groups.map((gr) => (
-        <section key={gr.key} className="gl-group" style={gr.color ? ({ '--c': gr.color } as CSSProperties) : undefined}>
-          <div className="gl-group-head">
-            {gr.emoji && <span className="gl-group-emoji">{gr.emoji}</span>}
-            <h2 className="grow ellipsis">{gr.title}</h2>
-            {gr.goals.length > 0 && view === 'areas' && (
-              <span className="gl-group-avg">{Math.round(gr.goals.reduce((s, g) => s + goalProgress(g, look), 0) / gr.goals.length)}%</span>
-            )}
-            {view !== 'areas' && <span className="gl-group-count">{gr.goals.length}</span>}
-            {view === 'areas' && gr.areaId && (
-              <button className="icon-btn gl-mini-btn gl-group-add" onClick={() => onNew({ areaId: gr.areaId })} aria-label={t('Новая цель: {area}', { area: gr.title })}>
-                <Plus size={18} weight="bold" />
-              </button>
-            )}
-          </div>
-          <div className="gl-grid">
-            {gr.goals.length === 0 ? (
-              <button className="gl-group-empty" onClick={() => onNew({ areaId: gr.areaId })}>
-                <Plus size={17} weight="bold" /> {t('Добавить цель')}
-              </button>
-            ) : (
-              gr.goals.map((g) => <GoalCard key={g.id} goal={g} area={areaOf(data, g.areaId)} look={look} today={today} hidePeriod={view === 'active'} />)
-            )}
-          </div>
-        </section>
-      ))}
     </div>
+  );
+}
+
+/** Целей ещё нет: одна фраза, зачем раздел, и одна кнопка. Ниже — готовое для тех, кому трудно начать с пустого листа */
+function FirstGoal({ onNew, onSystem }: { onNew: (p?: Partial<Goal>, tpl?: string) => void; onSystem: (s: LifeSystem) => void }) {
+  return (
+    <>
+      <div className="empty gl-first">
+        <IconTile section="goals" size="lg" />
+        <p>{t('Запишите, чего хотите, — и каждый день делайте к этому один маленький шаг.')}</p>
+        <button className="btn btn-primary" onClick={() => onNew()}>
+          <Plus size={16} weight="bold" /> {t('Поставить первую цель')}
+        </button>
+      </div>
+      <div className="gl-first-tpl">
+        <div className="gl-sys-head">
+          <b>{t('Например')}</b>
+        </div>
+        <div className="gl-first-chips">
+          {GOAL_TEMPLATES.slice(0, 6).map((x) => (
+            <Chip key={x.id} icon={<span aria-hidden>{x.emoji}</span>} onClick={() => onNew(undefined, x.id)}>
+              {x.title}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="gl-sys">
+        <div className="gl-sys-head">
+          <b>{t('Или готовая система')}</b>
+          <small>{t('цель, привычки и задачи сразу')}</small>
+        </div>
+        <SystemTiles onPick={onSystem} />
+      </div>
+    </>
   );
 }
 
@@ -298,47 +308,6 @@ function ViewTabs({ view, saved, onTab }: { view: GoalsView | null; saved: Goals
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function Summary({ data, look, today }: { data: GoalsData; look: TaskLookup; today: string }) {
-  const active = data.goals.filter((g) => g.status === 'active');
-  if (!active.length) return null;
-  const avg = Math.round(active.reduce((s, g) => s + goalProgress(g, look), 0) / active.length);
-  const overdue = active.filter((g) => deadlineInfo(g, today).state === 'overdue').length;
-  // отстают от линии темпа (просроченные считаются выше)
-  const behind = active.filter((g) => goalPace(g, goalProgressInfo(g, look), today).state === 'behind').length;
-  const year = today.slice(0, 4);
-  const doneYear = data.goals.filter((g) => g.status === 'done' && g.completedAt && new Date(g.completedAt).getFullYear() === Number(year)).length;
-  const mood = avg >= 70 ? t('Отличный темп — финиш близко') : avg >= 35 ? t('Хороший темп — продолжайте') : t('Начало пути — маленькие шаги каждый день');
-  // одна компактная строка (как сводка в «Привычках»): кольцо и числа рядом
-  return (
-    <div className="gl-summary" title={mood}>
-      <ProgressRing pct={avg} size={52} stroke={6} className="gl-sum-ring">
-        <span className="gl-sum-pct">{avg}%</span>
-      </ProgressRing>
-      <div className="gl-sum-text">
-        <div className="gl-sum-label">{t('Средний прогресс')}</div>
-        <div className="gl-sum-chips">
-          <span className="gl-sum-chip">
-            <b>{active.length}</b> {t('в работе')}
-          </span>
-          {overdue > 0 && (
-            <span className="gl-sum-chip is-danger">
-              <b>{overdue}</b> {t('просрочено')}
-            </span>
-          )}
-          {behind > 0 && (
-            <span className="gl-sum-chip is-warn">
-              <b>{behind}</b> {tn(behind, 'отстаёт', 'отстают', 'отстают')}
-            </span>
-          )}
-          <span className="gl-sum-chip">
-            <b>{doneYear}</b> {t('за {year}', { year })}
-          </span>
-        </div>
-      </div>
     </div>
   );
 }
