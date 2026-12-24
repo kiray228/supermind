@@ -9,7 +9,8 @@ import { toast } from '../store/appStore';
 import { t, nw } from '../i18n/index';
 import { todayYmd, updateMapTask } from '../utils/mapTasks';
 import { planBulkWhen, type BulkSkipped, type BulkWhen } from './bulkWhen';
-import { undoMove } from './reschedule';
+import { planPlaces, type Place } from './placeDay';
+import { undoMove, type MoveUndo } from './reschedule';
 import { getTask, mapHide, mapShow, mutateTasks, restoreSnapshot, snapshotOf, tasksData, toggleDone, updateTask } from './store';
 
 interface BulkState {
@@ -79,6 +80,38 @@ export function bulkComplete(ids: ID[]): number {
   return list.length;
 }
 
+/** Записать правку «когда»; в уведомлении — одна кнопка на все задачи, кроме тех, которые с тех пор изменили */
+function writeMoves(tasks: TaskItem[], undo: MoveUndo, msg: string, back: string) {
+  mutateTasks((d) => void (d.tasks = tasks));
+  let used = false;
+  toast(msg, {
+    label: back,
+    run: () => {
+      if (used) return;
+      used = true;
+      let kept = 0;
+      mutateTasks((d) => {
+        const now = Date.now();
+        const r = undoMove(d.tasks, undo, now);
+        kept = r.kept;
+        d.tasks = r.tasks;
+        d.gone = { ...(d.gone ?? {}), ...Object.fromEntries(r.gone.map((id) => [id, now])) };
+      });
+      // чуть позже: после нажатия «Отменить» текущее уведомление закрывается
+      if (kept) setTimeout(() => toast(t('Оставлены как есть, вы их уже изменили: {n}', { n: kept })), 50);
+    },
+  });
+}
+
+/** «Разложить по времени»: записать предложение placeDay. Возвращает, сколько дел получили время */
+export function placeTasks(places: Place[]): number {
+  const cur = tasksData();
+  if (!cur) return 0;
+  const { tasks, undo } = planPlaces(cur.tasks, places, { timed: cur.prefs.timedReminders, allDay: cur.prefs.allDayReminders });
+  if (undo.length) writeMoves(tasks, undo, t('Время поставлено: {n}', { n: tasksWord(undo.length) }), t('Вернуть'));
+  return undo.length;
+}
+
 /**
  * Дата, время, повтор, напоминания выбранных задач: меняется только то, что есть в change.
  * skipped — что и почему осталось как есть (покажите человеку). Отменяется целиком одной кнопкой,
@@ -96,25 +129,7 @@ export function bulkWhen(ids: ID[], change: BulkWhen, msg: string): { changed: n
     if (skipped.repeating) toast(t('У повторяющихся переносится только этот повтор, остальные — по расписанию. «Без даты» для них недоступно: от даты считаются повторы.'));
     return { changed: 0, skipped };
   }
-  mutateTasks((d) => void (d.tasks = tasks));
-  let used = false;
-  toast(`${msg}: ${tasksWord(undo.length)}`, {
-    label: t('Отменить'),
-    run: () => {
-      if (used) return;
-      used = true;
-      let kept = 0;
-      mutateTasks((d) => {
-        const now = Date.now();
-        const r = undoMove(d.tasks, undo, now);
-        kept = r.kept;
-        d.tasks = r.tasks;
-        d.gone = { ...(d.gone ?? {}), ...Object.fromEntries(r.gone.map((id) => [id, now])) };
-      });
-      // чуть позже: после нажатия «Отменить» текущее уведомление закрывается
-      if (kept) setTimeout(() => toast(t('Оставлены как есть, вы их уже изменили: {n}', { n: kept })), 50);
-    },
-  });
+  writeMoves(tasks, undo, `${msg}: ${tasksWord(undo.length)}`, t('Отменить'));
   return { changed: undo.length, skipped };
 }
 

@@ -169,12 +169,13 @@ export async function openExactAlarmSettings() {
 }
 
 /** При первом напоминании — спросить разрешение (по нажатию пользователя) */
-export async function askNotifyIfNeeded() {
+/** quiet — без слов об отказе: на экране уведомление с «Вернуть», его нельзя перебивать */
+export async function askNotifyIfNeeded(quiet = false) {
   const d = tasksData();
   if (!d?.prefs.notify) return;
   if ((await notifyPermission()) === 'prompt') {
     const r = await requestNotifyPermission();
-    if (r === 'denied') toast(t('Уведомления запрещены — напоминания будут видны только в приложении'));
+    if (r === 'denied' && !quiet) toast(t('Уведомления запрещены — напоминания будут видны только в приложении'));
   }
 }
 

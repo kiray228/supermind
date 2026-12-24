@@ -20,6 +20,7 @@ import { activate, openCalendarAt } from '../Calendar';
 import type { Item } from '../Calendar';
 import { OverdueSheet } from './OverdueSheet';
 import { DayUnloadSheet } from './UnloadSheet';
+import { placeable, PlaceSheet } from './PlaceSheet';
 import { clockLabel, dayLoad, isOverloaded } from '../../ritual/load';
 import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
@@ -126,6 +127,7 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   const [month, setMonth] = useState(loadMonth);
   const [sorting, setSorting] = useState(false);
   const [unload, setUnload] = useState(false);
+  const [placing, setPlacing] = useState(false);
   const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
   const [now, setNow] = useState(() => Date.now());
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -162,6 +164,8 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   // перегрузка: хватит ли времени до конца дня (прошедшие дни не считаем)
   const load = useMemo(() => (sel >= today ? dayLoad(by[sel] ?? [], nowMin, dayEnd) : null), [by, sel, today, nowMin, dayEnd]);
   const heavy = !!load && isOverloaded(load);
+  // «Разложить по времени»: сегодня и дальше, когда есть дела без времени
+  const canPlace = useMemo(() => sel >= today && placeable(by[sel] ?? []).length > 0, [by, sel, today]);
 
   const setMonthOpen = (v: boolean) => {
     setMonth(v);
@@ -316,7 +320,16 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
       )}
       {untimed.length > 0 && (
         <div className="td-group" data-lm="">
-          {(timed.length > 0 || late.length > 0) && <div className="td-sub">{t('Без времени')}</div>}
+          {(canPlace || timed.length > 0 || late.length > 0) && (
+            <div className="td-late-h">
+              <span className="td-sub">{t('Без времени')}</span>
+              {canPlace && (
+                <button className="td-link" onClick={() => setPlacing(true)}>
+                  {t('Разложить по времени')}
+                </button>
+              )}
+            </div>
+          )}
           {untimed.map(row)}
         </div>
       )}
@@ -349,6 +362,7 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
         </button>
       </div>
       {sorting && <OverdueSheet tasks={late} onClose={() => setSorting(false)} />}
+      {placing && <PlaceSheet day={sel} items={by[sel] ?? []} nowMin={nowMin} onClose={() => setPlacing(false)} />}
       {unload && load && <DayUnloadSheet day={sel} items={by[sel] ?? []} load={load} nowMin={nowMin} onClose={() => setUnload(false)} />}
       <ListMotion root={around} turn={`${sel} ${month}`} />
     </section>

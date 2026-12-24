@@ -1,10 +1,7 @@
 /** Занятость дней: дела по дням (точки в календаре) и занятые промежутки выбранного дня. Чистая логика */
 import type { ID } from '../types';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
-import { daysBetween, isLive, minutesOf, occurrences, type TaskItem } from './model';
-
-/** Без длительности задача занимает столько же, сколько в календаре */
-const DEFAULT_MINUTES = 30;
+import { daysBetween, DEFAULT_MINUTES, isLive, minutesOf, occurrences, taskMinutes, type TaskItem } from './model';
 
 export interface BusyOptions {
   today?: string;
@@ -64,7 +61,7 @@ export function busyIntervals(tasks: TaskItem[], date: string, o: BusyOptions = 
   for (const x of tasks) {
     if (!x.time || x.id === o.exclude) continue;
     const at = minutesOf(x.time);
-    const dur = x.duration || DEFAULT_MINUTES;
+    const dur = taskMinutes(x);
     const back = Math.floor((at + dur - 1) / 1440);
     // то, что началось вчера, ещё идёт — даже если сам вчерашний день уже прошёл
     const alive = back ? addDaysYmd(today, -back) : today;

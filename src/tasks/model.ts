@@ -691,6 +691,12 @@ export function whenLabel(t: Pick<TaskItem, 'date' | 'time' | 'duration'>, today
   return s;
 }
 
+/** Без длительности дело занимает полчаса — столько же, сколько в календаре */
+export const DEFAULT_MINUTES = 30;
+
+/** Сколько минут займёт дело */
+export const taskMinutes = (t: Pick<TaskItem, 'duration'>): number => t.duration || DEFAULT_MINUTES;
+
 export function durationLabel(min: number): string {
   if (min < 60) return t('{n} мин', { n: min });
   const h = Math.floor(min / 60);

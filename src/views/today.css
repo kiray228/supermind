@@ -190,6 +190,16 @@
 .uls-sheet .kt-chiprow { margin-top: 10px; }
 .ovs-text small.uls-meta { color: var(--ink-2); }
 
+/* лист «Разложить по времени»: слева отметка, название и время, справа — сколько займёт */
+.pls-row { padding: 0 0 0 8px; gap: 4px; }
+.pls-row:active { background: none; }
+.pls-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border: none; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; }
+.pls-main small { font-variant-numeric: tabular-nums; }
+.pls-main[aria-checked='false'] b { color: var(--ink-2); }
+.pls-len { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 72px; min-height: 44px; padding: 0 10px; border: none; border-radius: 12px; background: none; color: var(--ink-2); font: inherit; font-size: 14.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pls-len:active, .pls-len[aria-expanded='true'] { background: var(--well); color: var(--ink); }
+.pls-h { margin: 8px 2px 0; }
+
 /* карточка денег: доступно + сводка месяца */
 .td-fin { display: flex; flex-direction: column; gap: 8px; padding: 11px 14px 12px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); color: var(--text); text-align: left; cursor: pointer; }
 .td-fin-t { display: inline-flex; align-items: center; gap: 6px; color: #0b8f86; }
