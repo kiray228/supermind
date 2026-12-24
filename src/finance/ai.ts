@@ -2,6 +2,7 @@
  * «ИИ-разбор месяца»: краткая сводка месяца → советы ИИ на языке интерфейса.
  */
 import { streamText } from '../ai/claude';
+import { inLang } from '../ai/lang';
 import { fromYmd } from '../utils/mapTasks';
 import {
   addMonthsYmd,
@@ -62,7 +63,7 @@ export function monthSummaryText(d: FinanceData, anyDayOfMonth: string): string 
 export function runFinanceAi(d: FinanceData, anyDayOfMonth: string, onText: (s: string) => void, signal?: AbortSignal): Promise<string> {
   return streamText({
     system:
-      'Ты — внимательный финансовый помощник в приложении личных финансов. По сводке месяца дай понятный разбор на русском: ' +
+      `Ты — внимательный финансовый помощник в приложении личных финансов. По сводке месяца дай понятный разбор ${inLang()}: ` +
       '1) главное за месяц в 2–3 предложениях; 2) на что ушло больше всего и что изменилось к прошлому месяцу; ' +
       '3) как дела с бюджетами; 4) 3–5 конкретных практичных советов, как сэкономить или улучшить привычки (с примерными суммами). ' +
       'Пиши кратко, дружелюбно, без воды, используй заголовки «## » и списки «- ». Не давай инвестиционных рекомендаций по конкретным ценным бумагам.',

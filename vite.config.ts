@@ -67,7 +67,7 @@ self.addEventListener('push', (e) => {
     vibrate: data.alarm === '1' ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
     icon: './icon-192.png',
     badge: './icon-192.png',
-    actions: data.taskId ? [{ action: 'done', title: '✓ Выполнено' }, { action: 'snooze', title: 'Отложить 10 мин' }] : data.spend ? [{ action: 'spend', title: data.btn || '+ трата' }] : [],
+    actions: data.taskId ? (data.ev ? [] : [{ action: 'done', title: '✓ Выполнено' }]).concat([{ action: 'snooze', title: 'Отложить 10 мин' }]) : data.spend ? [{ action: 'spend', title: data.btn || '+ трата' }] : [],
   }));
 });
 // нажатие на напоминание или кнопку в нём («Выполнено», «Отложить»)

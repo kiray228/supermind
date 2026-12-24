@@ -22,6 +22,15 @@ test('просьба к ИИ: свой текст модели на языке �
   assert.deepEqual(readSupportAnswer(`**АССИСТЕНТ**: ${uk}`, 'ru'), { text: uk, assistant: true });
   const en = 'This form goes to the SuperMind developers. For a yearly plan, open "More" → "Assistant".';
   assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n\n${en}`, 'en'), { text: en, assistant: true });
+  // название как в «Ещё» на телефоне — «ИИ-ассистент», «AI assistant», «ЖИ-көмекші», «Asistente de IA»
+  const ru = 'Эту форму читают разработчики SuperMind. С планом поможет ИИ-ассистент: «Ещё» → «ИИ-ассистент».';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n${ru}`, 'ru'), { text: ru, assistant: true });
+  const en2 = 'This form goes to the SuperMind developers. Open "More" → "AI assistant" and ask there.';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n${en2}`, 'en'), { text: en2, assistant: true });
+  const kk = 'Бұл форманы әзірлеушілер оқиды. «Тағы» → «ЖИ-көмекші» ашыңыз.';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n${kk}`, 'kk'), { text: kk, assistant: true });
+  const es = 'Este formulario llega a los desarrolladores. Abre “Más” → “Asistente de IA”.';
+  assert.deepEqual(readSupportAnswer(`АССИСТЕНТ\n${es}`, 'es'), { text: es, assistant: true });
 });
 
 test('просьба к ИИ: без текста, без названия «Ассистента» как в интерфейсе или слишком длинно — готовый ответ', () => {
@@ -37,10 +46,10 @@ test('просьба к ИИ: без текста, без названия «А�
 
 test('готовые ответы называют путь к «Ассистенту» как в интерфейсе', () => {
   for (const l of LANGS) assert.ok(ASSISTANT_REPLY[l].includes(ASSISTANT_WHERE[l]), l);
-  assert.match(ASSISTANT_WHERE.ru, /«Ещё» → «Ассистент»/);
-  assert.match(ASSISTANT_WHERE.kk, /«Тағы» → «Көмекші»/);
-  assert.match(ASSISTANT_WHERE.en, /"More" → "Assistant"/);
-  assert.match(ASSISTANT_WHERE.es, /“Más” → “Asistente”/);
+  assert.match(ASSISTANT_WHERE.ru, /«Ещё» → «ИИ-ассистент» \(на компьютере — «Ассистент» в меню слева\)/);
+  assert.match(ASSISTANT_WHERE.kk, /«Тағы» → «ЖИ-көмекші»/);
+  assert.match(ASSISTANT_WHERE.en, /"More" → "AI assistant"/);
+  assert.match(ASSISTANT_WHERE.es, /“Más” → “Asistente de IA”/);
   // русский готовый ответ не уходит в чужие языки
   for (const l of LANGS.filter((x) => x !== 'ru')) assert.doesNotMatch(ASSISTANT_REPLY[l], /разработчики|Ещё/);
 });

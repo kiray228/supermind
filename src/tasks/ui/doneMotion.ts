@@ -26,7 +26,8 @@ export function registerRow(id: string, ref: RefObject<HTMLElement | null>) {
 /** Видимая строка задачи: сюда летит перетащенная */
 export const rowsOf = (id: string) => [...(rows.get(id) ?? [])].map((r) => r.current).filter((el) => !!el?.isConnected && !!el.offsetHeight) as HTMLElement[];
 
-export const doneQueue = createDoneQueue({ get: getTask, mark: toggleDone, hold: CHECK_MS, around: (id, apply) => moveAround(rowsOf(id), apply) });
+// звук выполнения играет при касании (TaskRow), а не через долю секунды, когда меняются данные
+export const doneQueue = createDoneQueue({ get: getTask, mark: (id) => toggleDone(id, true), hold: CHECK_MS, around: (id, apply) => moveAround(rowsOf(id), apply) });
 
 if (typeof window !== 'undefined') {
   // сворачивают или закрывают — записать раньше общего сохранения (App.tsx), поэтому capture

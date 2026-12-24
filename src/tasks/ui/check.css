@@ -12,6 +12,10 @@
 .tk-check.on { background: var(--pc); border-color: var(--pc); }
 .tk-check.on:not([style]) { --pc: var(--accent); }
 .tk-check.wont { background: repeating-linear-gradient(45deg, var(--fill), var(--fill) 3px, transparent 3px, transparent 6px); }
+.tk-evmark {
+  flex-shrink: 0; width: 22px; height: 22px; margin-top: -1px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--pc, var(--accent));
+}
 .tk-check.static { --pc: var(--ok); background: var(--ok); border-color: var(--ok); cursor: default; }
 /* галочка рисуется по линии (и в строке «Сегодня») */
 .tkd-tick { display: block; flex-shrink: 0; }

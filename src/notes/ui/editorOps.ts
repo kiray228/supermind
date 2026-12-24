@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import { uid } from '../../utils/tree';
 import { t } from '../../i18n/index';
-import { type Block, type BlockType, isTextBlock, LIST_TYPES } from '../model';
+import { type Block, type BlockType, blockLevel, isListBlock, isTextBlock, LIST_TYPES, listLevels, MAX_LEVEL, withLevel } from '../model';
 
 /** Быстрые сокращения в начале пустого абзаца: «# », «- », «[] »… */
 const SHORTCUTS: { re: RegExp; type: BlockType; checked?: boolean }[] = [
@@ -32,23 +33,39 @@ export function detectShortcut(prev: string, next: string): { type: BlockType; t
 /** Тип нового блока после Enter */
 export const nextTypeAfter = (t: BlockType): BlockType => (LIST_TYPES.includes(t) ? t : 'p');
 
-/** Сменить тип блока с сохранением текста */
+/** Сменить тип блока с сохранением текста; подпункт, ставший другим видом списка, остаётся подпунктом */
 export function convertBlock(b: Block, type: BlockType): Block {
   const next: Block = { id: b.id, type };
   if (isTextBlock({ id: '', type })) next.text = b.text ?? b.transcript ?? b.caption ?? '';
   if (type === 'todo') next.checked = b.type === 'todo' ? !!b.checked : false;
+  const lv = blockLevel(b);
+  if (lv && LIST_TYPES.includes(type)) next.level = lv;
   return next;
 }
 
-/** Номера для нумерованных списков */
-export function listNumbers(blocks: Block[]): number[] {
-  const out: number[] = [];
-  let n = 0;
-  for (const b of blocks) {
-    n = b.type === 'number' ? n + 1 : 0;
-    out.push(n);
-  }
+/**
+ * Сдвинуть пункт списка на уровень вправо (dir 1) или влево (-1) вместе с его подпунктами — как в Obsidian и Notion.
+ * Вправо — не глубже предыдущего пункта + 1 (первый пункт списка сдвинуть нельзя). null — сдвигать некуда
+ */
+export function shiftLevel(blocks: Block[], id: string, dir: 1 | -1): Block[] | null {
+  const i = blocks.findIndex((b) => b.id === id);
+  if (i < 0 || !isListBlock(blocks[i])) return null;
+  const lv = listLevels(blocks);
+  const cur = lv[i];
+  const max = i > 0 && isListBlock(blocks[i - 1]) ? Math.min(MAX_LEVEL, lv[i - 1] + 1) : 0;
+  const to = dir > 0 ? Math.min(cur + 1, max) : cur - 1;
+  if (to < 0 || to === cur) return null;
+  const out = blocks.slice();
+  out[i] = withLevel(blocks[i], to);
+  // подпункты этого пункта едут вместе с ним
+  for (let j = i + 1; j < blocks.length && isListBlock(blocks[j]) && lv[j] > cur; j++) out[j] = withLevel(blocks[j], lv[j] + (to - cur));
   return out;
+}
+
+/** Можно ли сдвинуть пункт: [влево, вправо] */
+export function canShift(blocks: Block[], id: string | null | undefined): [boolean, boolean] {
+  if (!id) return [false, false];
+  return [!!shiftLevel(blocks, id, -1), !!shiftLevel(blocks, id, 1)];
 }
 
 /** Обернуть выделение маркерами (**…**). Без выделения — вставить пару и поставить курсор внутрь */
@@ -72,3 +89,6 @@ export function wrapSelection(text: string, start: number, end: number, open: st
 export function cloneBlocks(blocks: Block[]): Block[] {
   return blocks.map((b) => ({ ...b, id: uid() }));
 }
+
+/** Класс и отступ подпункта (--lvl — уровень для CSS) */
+export const levelProps = (lvl: number): { cls: string; style?: CSSProperties } => (lvl > 0 ? { cls: ` nt-lvl nt-lvl-${lvl % 3}`, style: { '--lvl': lvl } as CSSProperties } : { cls: '' });

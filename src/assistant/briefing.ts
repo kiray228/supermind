@@ -6,7 +6,7 @@ import { streamText } from '../ai/claude';
 import { get } from '../store/kv';
 import { useCloud } from '../store/cloud';
 import { ensureTasks, useTasks } from '../tasks/store';
-import { isActive, longDate, type TaskItem, type TasksData } from '../tasks/model';
+import { isActive, isEvent, isLive, longDate, occurrences, type TaskItem, type TasksData } from '../tasks/model';
 import { ensureGoals, useGoals } from '../goals/store';
 import { goalsDueBetween, makeTaskLookup, type GoalDue, type GoalsData } from '../goals/model';
 import { ensureFinance, upcomingPayments, useFinance } from '../finance/store';
@@ -14,7 +14,8 @@ import { fmtMoney, type FinanceData, type UpcomingPayment } from '../finance/mod
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import type { Habit, PlannerData } from '../types';
 import { activeHabits, compareByTime, countOn, doneOn, dueOn, targetOf } from '../habits/model';
-import { t, tn } from '../i18n/index';
+import { lang as uiLang, t, tn, type Lang } from '../i18n/index';
+import { LANG_NAME } from '../ai/lang';
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -43,8 +44,10 @@ export interface BriefingData {
   todayTasks: TaskItem[];
   /** главное: первые 5 задач на сегодня */
   top: TaskItem[];
-  /** задачи на сегодня со временем — по времени */
+  /** задачи и события на сегодня со временем — по времени */
   scheduled: TaskItem[];
+  /** события на сегодня (без отметки выполнения) — по времени, без времени — первыми */
+  events: TaskItem[];
   doneToday: number;
   habits: BriefHabit[];
   goals: GoalDue[];
@@ -130,7 +133,9 @@ export function computeBriefing({ tasks, goals, finance, planner, name, now = ne
   const list = (tasks?.tasks ?? []).filter(isActive);
   const overdue = list.filter((t) => !!t.date && t.date < today).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || byPriorityThenTime(a, b));
   const todayTasks = list.filter((t) => t.date === today).sort(byPriorityThenTime);
-  const scheduled = todayTasks.filter((t) => !!t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  // события (№13): повторяющееся стоит на дате начала серии — сегодняшний повтор ищем по правилу
+  const events = (tasks?.tasks ?? []).filter((t) => isEvent(t) && isLive(t) && occurrences(t, today, today, 1).length > 0).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  const scheduled = [...todayTasks, ...events].filter((t) => !!t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 
   const dayStart = fromYmd(today).getTime();
   const yStart = fromYmd(yesterday).getTime();
@@ -154,6 +159,7 @@ export function computeBriefing({ tasks, goals, finance, planner, name, now = ne
     todayTasks,
     top: todayTasks.slice(0, 5),
     scheduled,
+    events,
     doneToday,
     habits: habitsForDay(planner, today),
     goals: goals ? goalsDueBetween(goals, today, addDaysYmd(today, 7), makeTaskLookup(tasks?.tasks)) : [],
@@ -209,8 +215,15 @@ export function formatBriefing(b: BriefingData): { title: string; body: string }
   parts.push(first);
   const main = b.top[0];
   if (main) parts.push(main.time ? t('Главное: {title} в {time}', { title: cut(main.title, 40), time: main.time }) : t('Главное: {title}', { title: cut(main.title, 40) }));
-  const firstTimed = b.scheduled[0];
+  // «первая задача» — именно задача; события — отдельной строкой
+  const firstTimed = b.scheduled.find((x) => !isEvent(x));
   if (firstTimed && firstTimed !== main) parts.push(t('Первая задача в {time}', { time: firstTimed.time ?? '' }));
+  const ev = b.events[0];
+  if (ev) {
+    const more = b.events.length - 1;
+    const what = ev.time ? t('{title} в {time}', { title: cut(ev.title, 34), time: ev.time }) : cut(ev.title, 40);
+    parts.push(more ? t('События: {what} и ещё {n}', { what, n: more }) : t('Событие: {what}', { what }));
+  }
   const habitsLeft = b.habits.filter((h) => !h.done).length;
   if (habitsLeft) parts.push(t('Привычки: {n}', { n: habitsLeft }));
   const g = b.goals[0];
@@ -244,52 +257,103 @@ export async function buildBriefing(): Promise<{ title: string; body: string; da
 
 const AI_CACHE = 'sm-assistant-brief';
 
-export function cachedAiBrief(today = todayYmd()): string | null {
+/** План из кэша — только того же дня и того же языка интерфейса (записи без языка — из версий до 1.63, они русские) */
+export function cachedAiBrief(today = todayYmd(), l: Lang = uiLang): string | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(AI_CACHE) ?? 'null') as { date?: string; text?: string } | null;
-    return raw && raw.date === today && typeof raw.text === 'string' ? raw.text : null;
+    const raw = JSON.parse(localStorage.getItem(AI_CACHE) ?? 'null') as { date?: string; text?: string; lang?: string } | null;
+    return raw && raw.date === today && (raw.lang ?? 'ru') === l && typeof raw.text === 'string' ? raw.text : null;
   } catch {
     return null;
   }
 }
 
-function saveAiBrief(text: string, today: string) {
+function saveAiBrief(text: string, today: string, l: Lang) {
   try {
-    localStorage.setItem(AI_CACHE, JSON.stringify({ date: today, text }));
+    localStorage.setItem(AI_CACHE, JSON.stringify({ date: today, text, lang: l }));
   } catch {
     /* хранилище недоступно — просто без кэша */
   }
 }
 
-export function briefingAsText(b: BriefingData): string {
-  // текст для ИИ — по-русски (промпт), язык ответа задаёт системная подсказка
-  const line = (x: TaskItem) => `${x.time ? x.time + ' ' : ''}${x.title}${x.priority ? ` (приоритет ${x.priority === 1 ? 'высокий' : x.priority === 2 ? 'средний' : 'низкий'})` : ''}`;
-  const lines = [`Сегодня: ${b.dateLabel}. Сейчас ${new Date().toTimeString().slice(0, 5)}.`];
-  lines.push(b.todayTasks.length ? `Задачи на сегодня (${b.todayTasks.length}):\n${b.todayTasks.slice(0, 15).map((x) => '- ' + line(x)).join('\n')}` : 'Задач на сегодня нет.');
-  if (b.overdue.length) lines.push(`Просрочено (${b.overdue.length}):\n${b.overdue.slice(0, 8).map((x) => `- ${x.title} (срок ${x.date})`).join('\n')}`);
-  if (b.habits.length) lines.push(`Привычки на сегодня: ${b.habits.map((h) => `${h.name}${h.done ? ' ✓' : ''}`).join(', ')}`);
-  if (b.goals.length) lines.push(`Сроки целей на неделе: ${b.goals.map((g) => `${g.title} — ${g.date}`).join('; ')}`);
-  if (b.payments.length) lines.push(`Платежи и поступления на неделе: ${b.payments.slice(0, 5).map((p) => `${p.title} ${p.income ? '+' : '−'}${fmtMoney(p.amount, p.currency)} — ${p.date}`).join('; ')}`);
-  lines.push(`Вчера выполнено задач: ${b.yesterday.count}${b.yesterday.titles.length ? ` (${b.yesterday.titles.join(', ')})` : ''}.`);
-  if (b.moods.length) lines.push(`Настроение за последние дни: ${b.moods.map((m) => m.mood).join(' ')}`);
+/** Подписи данных для ИИ: русские — для русского интерфейса, английские — для остальных (язык ответа задаёт подсказка) */
+const BRIEF_WORDS = {
+  ru: {
+    now: (date: string, _ymd: string, time: string) => `Сегодня: ${date}. Сейчас ${time}.`,
+    tasks: 'Задачи на сегодня',
+    noTasks: 'Задач на сегодня нет.',
+    prio: (p: number) => `приоритет ${p === 1 ? 'высокий' : p === 2 ? 'средний' : 'низкий'}`,
+    overdue: 'Просрочено',
+    due: 'срок',
+    habits: 'Привычки на сегодня',
+    goals: 'Сроки целей на неделе',
+    payments: 'Платежи и поступления на неделе',
+    yesterday: 'Вчера выполнено задач',
+    moods: 'Настроение за последние дни',
+  },
+  other: {
+    now: (date: string, ymd: string, time: string) => `Today: ${date} (${ymd}). Current time: ${time}.`,
+    tasks: 'Tasks for today',
+    noTasks: 'No tasks for today.',
+    prio: (p: number) => `priority ${p === 1 ? 'high' : p === 2 ? 'medium' : 'low'}`,
+    overdue: 'Overdue',
+    due: 'due',
+    habits: 'Habits for today (✓ = done)',
+    goals: 'Goal deadlines this week',
+    payments: 'Payments and income this week',
+    yesterday: 'Tasks completed yesterday',
+    moods: 'Mood over the last days',
+  },
+};
+
+/** Данные дня текстом для ИИ: подписи на русском (русский интерфейс) или английском (остальные) */
+export function briefingAsText(b: BriefingData, l: Lang = uiLang, now = new Date()): string {
+  const w = l === 'ru' ? BRIEF_WORDS.ru : BRIEF_WORDS.other;
+  const line = (x: TaskItem) => `${x.time ? x.time + ' ' : ''}${x.title}${x.priority ? ` (${w.prio(x.priority)})` : ''}`;
+  const lines = [w.now(b.dateLabel, b.today, now.toTimeString().slice(0, 5))];
+  lines.push(b.todayTasks.length ? `${w.tasks} (${b.todayTasks.length}):\n${b.todayTasks.slice(0, 15).map((x) => '- ' + line(x)).join('\n')}` : w.noTasks);
+  if (b.overdue.length) lines.push(`${w.overdue} (${b.overdue.length}):\n${b.overdue.slice(0, 8).map((x) => `- ${x.title} (${w.due} ${x.date})`).join('\n')}`);
+  if (b.habits.length) lines.push(`${w.habits}: ${b.habits.map((h) => `${h.name}${h.done ? ' ✓' : ''}`).join(', ')}`);
+  if (b.goals.length) lines.push(`${w.goals}: ${b.goals.map((g) => `${g.title} — ${g.date}`).join('; ')}`);
+  if (b.payments.length) lines.push(`${w.payments}: ${b.payments.slice(0, 5).map((p) => `${p.title} ${p.income ? '+' : '−'}${fmtMoney(p.amount, p.currency)} — ${p.date}`).join('; ')}`);
+  lines.push(`${w.yesterday}: ${b.yesterday.count}${b.yesterday.titles.length ? ` (${b.yesterday.titles.join(', ')})` : ''}.`);
+  if (b.moods.length) lines.push(`${w.moods}: ${b.moods.map((m) => m.mood).join(' ')}`);
   return lines.join('\n\n');
 }
 
-/** Попросить Claude о коротком мотивирующем плане на день (ответ кэшируется до конца дня) */
-export async function aiBrief(b: BriefingData, opts: { onText?: (s: string) => void; signal?: AbortSignal } = {}): Promise<string> {
-  const text = await streamText({
-    system: `Ты — тёплый и практичный личный ассистент в приложении SuperMind. По данным пользователя составь короткий мотивирующий план на день.
+/**
+ * Подсказка для ИИ-плана на день на языке интерфейса. Русская — для русского интерфейса;
+ * для английского, казахского и испанского — английская с явным языком ответа: русская подсказка
+ * с «Пиши по-русски» и русскими подписями данных перебивала правило языка, и план приходил по-русски (обращение №20).
+ */
+export function aiBriefPrompt(b: BriefingData, l: Lang = uiLang, now = new Date()): { system: string; user: string } {
+  const system =
+    l === 'ru'
+      ? `Ты — тёплый и практичный личный ассистент в приложении SuperMind. По данным пользователя составь короткий мотивирующий план на день.
 Формат (Markdown, без заголовков и таблиц):
 - одна живая фраза-приветствие${b.name ? ` (имя: ${b.name})` : ''};
 - 3–5 пунктов плана «- **время или блок дня** — что сделать», самое важное — первым, учитывай задачи со временем и просрочку;
 - в конце одна строка с советом или поддержкой.
-Не больше 110 слов. Пиши по-русски, конкретно, без воды и без выдуманных задач.`,
-    messages: [{ role: 'user', content: briefingAsText(b) }],
+Не больше 110 слов. Пиши по-русски, конкретно, без воды и без выдуманных задач.`
+      : `You are a warm and practical personal assistant in the SuperMind app. Using the user's data, write a short motivating plan for the day.
+Format (Markdown, no headings or tables):
+- one lively greeting line${b.name ? ` (name: ${b.name})` : ''};
+- 3–5 plan items «- **time or part of the day** — what to do», the most important first; take into account tasks with a set time and overdue tasks;
+- one closing line with a tip or encouragement.
+At most 110 words. Write in ${LANG_NAME[l]}, concretely, without filler and without inventing tasks. Keep the titles of the user's tasks as they are written.`;
+  return { system, user: briefingAsText(b, l, now) };
+}
+
+/** Попросить ИИ о коротком мотивирующем плане на день на языке интерфейса (ответ кэшируется до конца дня) */
+export async function aiBrief(b: BriefingData, opts: { onText?: (s: string) => void; signal?: AbortSignal } = {}): Promise<string> {
+  const p = aiBriefPrompt(b);
+  const text = await streamText({
+    system: p.system,
+    messages: [{ role: 'user', content: p.user }],
     effort: 'low',
     onText: opts.onText,
     signal: opts.signal,
   });
   const clean = text.trim();
-  if (clean) saveAiBrief(clean, b.today);
+  if (clean) saveAiBrief(clean, b.today, uiLang);
   return clean;
 }

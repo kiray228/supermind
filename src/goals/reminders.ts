@@ -1,10 +1,12 @@
 /**
  * Напоминания о сроках целей и этапов: за неделю, накануне и в сам день (в 09:00) — с прогрессом.
+ * И раз в неделю, в воскресенье, — обзор целей (если на этой неделе его ещё не делали).
  * Модуль чистый — тесты гоняют его в Node; расписание собирает tasks/sync.ts.
  */
-import { addDaysYmd } from '../utils/mapTasks';
-import { goalProgress, goalsDueBetween, type GoalsData, type TaskLookup } from './model';
-import { t } from '../i18n/index';
+import { addDaysYmd, fromYmd } from '../utils/mapTasks';
+import { daysBetween } from '../tasks/model';
+import { goalProgress, goalsDueBetween, REVIEW_ID, stalledDays, type GoalsData, type TaskLookup } from './model';
+import { nw, t } from '../i18n/index';
 
 export interface GoalReminder {
   /** ключ для id уведомления */
@@ -50,5 +52,26 @@ export function goalReminders(d: GoalsData | null | undefined, look: TaskLookup,
       out.push({ key: `goal|${due.id}|${due.date}|${off}`, day, goalId: due.goalId, title: `${due.emoji || '🎯'} ${WHEN[off]}: ${due.title}`, body });
     }
   }
+  out.push(...reviewReminders(d, look, from, to));
   return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+/** Обзор недели: по воскресеньям, если есть активные цели, обзор не выключен и на этой неделе его не было */
+export function reviewReminders(d: GoalsData, look: TaskLookup, from: string, to: string): GoalReminder[] {
+  const out: GoalReminder[] = [];
+  if (d.prefs.reviewOff) return out;
+  // достигнутые (100%), но не отмеченные цели обзора не требуют
+  const active = d.goals.filter((g) => g.status === 'active' && goalProgress(g, look) < 100);
+  if (!active.length) return out;
+  const stalled = active.filter((g) => stalledDays(g, look, from) !== null).length;
+  for (let day = from; day <= to; day = addDaysYmd(day, 1)) {
+    if (fromYmd(day).getDay() !== 0) continue;
+    // уже подводили итоги на этой неделе (с понедельника)
+    if (d.prefs.reviewAt && daysBetween(d.prefs.reviewAt, day) < 7 && d.prefs.reviewAt <= day) continue;
+    const body = stalled
+      ? t('{n} без движения больше двух недель — решите, что с ними', { n: nw(stalled, 'цель', 'цели', 'целей') })
+      : t('Как идут цели? Отметьте прогресс и что мешает — пара минут');
+    out.push({ key: `goal-review|${day}`, day, goalId: REVIEW_ID, title: `🗓 ${t('Обзор целей за неделю')}`, body });
+  }
+  return out;
 }

@@ -22,13 +22,14 @@ export function guessLang(text: string): UiLang {
   return 'ru';
 }
 
-/** Где ИИ-ассистент — так, как это видно в интерфейсе на каждом языке */
+/** Где ИИ-ассистент — так, как это видно в интерфейсе на каждом языке (сверяется без учёта регистра: «ИИ-ассистент» тоже годится) */
 const ASSISTANT: Record<UiLang, string> = { ru: 'Ассистент', kk: 'Көмекші', en: 'Assistant', es: 'Asistente', ...moreMap((r) => r.assistant) };
+/** На телефоне в «Ещё» → «Разделы» он называется «ИИ-ассистент» (src/store/phoneNav.ts), в меню компьютера — «Ассистент» */
 export const ASSISTANT_WHERE: Record<UiLang, string> = {
-  ru: '«Ещё» → «Ассистент» (на компьютере — «Ассистент» в меню слева)',
-  kk: '«Тағы» → «Көмекші» (компьютерде — сол жақ мәзірдегі «Көмекші»)',
-  en: '"More" → "Assistant" (on a computer, "Assistant" in the left menu)',
-  es: '“Más” → “Asistente” (en la computadora, “Asistente” en el menú de la izquierda)',
+  ru: '«Ещё» → «ИИ-ассистент» (на компьютере — «Ассистент» в меню слева)',
+  kk: '«Тағы» → «ЖИ-көмекші» (компьютерде — сол жақ мәзірдегі «Көмекші»)',
+  en: '"More" → "AI assistant" (on a computer, "Assistant" in the left menu)',
+  es: '“Más” → “Asistente de IA” (en la computadora, “Asistente” en el menú de la izquierda)',
   ...moreMap((r) => r.where),
 };
 
@@ -80,7 +81,7 @@ export function readSupportAnswer(out: string, lang: UiLang): SupportReply | und
   if (m) {
     // свой текст модели — только если он короткий и называет «Ассистент» как в интерфейсе; иначе готовый
     const text = s.slice(m[0].length).trim();
-    const ok = text.length >= 20 && text.length <= 1200 && !/НЕ_ЗНАЮ|АССИСТЕНТ/.test(text) && text.includes(ASSISTANT[lang]);
+    const ok = text.length >= 20 && text.length <= 1200 && !/НЕ_ЗНАЮ|АССИСТЕНТ/.test(text) && text.toLowerCase().includes(ASSISTANT[lang].toLowerCase());
     return { text: ok ? text : ASSISTANT_REPLY[lang], assistant: true };
   }
   if (!s || /НЕ_ЗНАЮ/.test(s)) return;
