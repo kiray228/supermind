@@ -7,34 +7,12 @@
 import { t } from '../i18n/index';
 import { isNative } from '../platform';
 import { toast, useApp } from '../store/appStore';
+import { fieldKey, MIN, parseTyped, type Typed } from './typedCore';
 
 const KEY = 'sm-typed';
-/** короче — не жалко набрать заново */
-const MIN = 3;
-/** вернулись позже — текст уже не к месту */
-const KEEP = 60 * 60_000;
 const SKIP = '.nt-editor, .kt-qa-root, .auth-gate, .lock-screen, [data-autosave]';
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
-export interface Typed {
-  at: number;
-  /** поле → текст */
-  f: Record<string, string>;
-}
-
-export function parseTyped(raw: string | null, now: number): Record<string, string> {
-  try {
-    const v = JSON.parse(raw ?? 'null') as Typed | null;
-    if (!v || !Number.isFinite(v.at) || now - v.at > KEEP || v.at > now + 60_000 || !v.f || typeof v.f !== 'object') return {};
-    return Object.fromEntries(Object.entries(v.f).filter(([k, s]) => k && typeof s === 'string' && s.trim().length >= MIN));
-  } catch {
-    return {};
-  }
-}
-
-/** Имя поля: раздел и подпись. Без подписи поле не узнать — его не запоминаем */
-export const fieldKey = (view: string, label: string | null | undefined) => (label?.trim() ? `${view}|${label.trim().slice(0, 80)}` : '');
-
 const storage = () => (isNative() ? localStorage : sessionStorage);
 
 function keyOf(el: Field): string {

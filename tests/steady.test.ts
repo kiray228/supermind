@@ -1,9 +1,9 @@
 // База на iPhone оборвала связь: повторить один раз; переводчик страниц поменял узлы: React не падает; набранный текст
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import './tsResolve.ts';
 import { steady } from '../src/store/steady.ts';
 import { installDomGuard } from '../src/ui/domGuard.ts';
+import { fieldKey, parseTyped } from '../src/ui/typedCore.ts';
 
 const fail = (name: string) => Object.assign(new Error('x'), { name });
 
@@ -82,8 +82,7 @@ test('узел React уехал в обёртку переводчика: убр
   assert.deepEqual(p.kids.map((k) => k.name), ['x', 'font', 'y']);
 });
 
-test('набранный текст: свежий возвращается, старый и мусор — нет', async () => {
-  const { fieldKey, parseTyped } = await import('../src/ui/typed.ts');
+test('набранный текст: свежий возвращается, старый и мусор — нет', () => {
   const now = 1_800_000_000_000;
   const raw = (at: number, f: unknown) => JSON.stringify({ at, f });
   assert.deepEqual(parseTyped(raw(now - 1000, { 'goals|Название': 'Выучить казахский', 'goals|Зачем': 'да' }), now), { 'goals|Название': 'Выучить казахский' });
