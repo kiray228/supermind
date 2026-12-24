@@ -12,7 +12,7 @@
  *   GET /admin/errors · PATCH /admin/errors/:id
  *     — входящие поддержки для владельца (ADMIN_EMAILS)
  *   POST /telegram — вебхук Telegram-бота поддержки: обращения в чат владельца, ответ реплаем → пользователю (src/telegram.ts)
- *   POST /ai/command — голосовая команда → действия · POST /ai/chat — текстовый ответ без своего ключа Claude
+ *   POST /ai/command — голосовая команда → действия · POST /ai/chat — текстовый ответ ИИ
  *   POST /ai/ocr — «Текст с фото»: снимок → распознанный текст
  *     (бесплатная модель Gemini/Groq, общий лимит запросов в день на пользователя)
  *   GET /sync?since=N · POST /sync
@@ -573,7 +573,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  // ---------- Бесплатный ИИ: голосовые команды и ИИ-функции без своего ключа Claude ----------
+  // ---------- Бесплатный ИИ: голосовые команды и ИИ-функции приложения ----------
 
   /** Лимит на пользователя в день: бесплатная квота модели общая на всех */
   async function spendAi(userId: string) {
@@ -585,7 +585,7 @@ export function createApp(deps: Deps) {
     if (Number(used[0]?.[0] ?? 0) > aiDailyLimit) throw new HttpError(429, 'Лимит ИИ на сегодня исчерпан');
     // общий лимит: бесплатная квота модели одна на всех
     const all = await sql.query(`SELECT coalesce(sum(count), 0) FROM ai_usage WHERE day = current_date`);
-    if (Number(all[0]?.[0] ?? 0) > aiGlobalLimit) throw new HttpError(429, 'Бесплатный ИИ на сегодня занят — попробуйте завтра или подключите свой ключ Claude');
+    if (Number(all[0]?.[0] ?? 0) > aiGlobalLimit) throw new HttpError(429, 'Бесплатный ИИ на сегодня занят — попробуйте завтра');
   }
 
   /** Страница по ссылке для «Сохранить статью» (только публичные сайты; считается в дневной лимит ИИ) */
@@ -604,7 +604,7 @@ export function createApp(deps: Deps) {
     }
   }
 
-  /** Текстовый ответ (ассистент, карты, сводки) — для тех, у кого нет своего ключа Claude */
+  /** Текстовый ответ (ассистент, карты, сводки) */
   async function aiChat(request: Request) {
     const user = await userOf(request);
     if (!ai) throw new HttpError(503, 'ИИ на сервере не подключён');

@@ -151,11 +151,11 @@ export function fromAi(raw: unknown): VoiceAction | null {
   }
 }
 
-/** Разложить мысль ИИ (свой ключ Claude или модель на сервере). Не получилось — [] */
+/** Разложить мысль ИИ (модель на сервере). Не получилось — [] */
 async function splitDictation(text: string): Promise<{ acts: VoiceAction[]; failed: boolean }> {
   try {
-    const { hasOwnKey, streamText } = await import('../ai/claude');
-    if (!hasOwnKey() && !useCloud.getState().account) return { acts: [], failed: true };
+    if (!useCloud.getState().account) return { acts: [], failed: true };
+    const { streamText } = await import('../ai/claude');
     const answer = await streamText({ system: SPLIT_SYSTEM, messages: [{ role: 'user', content: buildSplitPrompt(text) }], effort: 'low', signal: AbortSignal.timeout(30000) });
     return { acts: parseSplit(answer), failed: false };
   } catch {
@@ -190,7 +190,7 @@ export async function interpret(text: string): Promise<{ actions: VoiceAction[];
   // «выпил стакан воды» — если похоже на привычку, отмечаем без ИИ
   const md = local.actions[0];
   if (md?.type === 'mark_done' && (await findDone(md.query, false, md.kind))) return { actions: local.actions, via: 'local' };
-  if (!aiOff && useCloud.getState().account && (await (await import('../ai/consent')).askAiConsent('server'))) {
+  if (!aiOff && useCloud.getState().account && (await (await import('../ai/consent')).askAiConsent())) {
     try {
       const now = new Date();
       const r = await api<{ actions: unknown[] }>('/ai/command', {

@@ -16,7 +16,7 @@
 - **Notes** — folders, templates, `[[wiki links]]`, daily note, save articles, text from photo, Obsidian import/export. [More →](https://supermind.kz/en/notes/)
 - **Focus** — Pomodoro and stopwatch, background sounds, statistics, Live Activity on iPhone. [More →](https://supermind.kz/en/focus/)
 - **Personal finance** — accounts, budgets, debts, subscriptions, multi-currency, analytics, CSV import. [More →](https://supermind.kz/en/finance/)
-- **AI assistant** — a mind map from one sentence, break a task into steps, plan your day, spending review. Free built-in AI or your own Claude key. [More →](https://supermind.kz/en/ai/)
+- **AI assistant** — a mind map from one sentence, break a task into steps, plan your day, spending review. Free built-in AI. [More →](https://supermind.kz/en/ai/)
 - Widgets, Siri & Shortcuts, share sheet, passcode / Face ID, hourly cloud backups.
 
 ---
@@ -60,4 +60,4 @@ cd android && gradlew.bat assembleRelease
 
 APK появится в `android/app/build/outputs/apk/release/`. Ключ подписи — `android/2mind-release.jks`, пароли — `android/keystore.properties` (не публикуйте их и сохраните копию: без ключа нельзя выпустить обновление поверх установленного приложения).
 
-Стек: React 19, TypeScript, Vite, Zustand, IndexedDB, Capacitor 8, Anthropic SDK.
+Стек: React 19, TypeScript, Vite, Zustand, IndexedDB, Capacitor 8.

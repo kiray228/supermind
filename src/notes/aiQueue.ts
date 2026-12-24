@@ -59,11 +59,11 @@ export function dropQueued(match: (x: QueueItem) => boolean) {
   if (items.some(match)) write(items.filter((x) => !match(x)));
 }
 
-/** ИИ сейчас можно спросить: есть сеть и свой ключ или вход в аккаунт */
+/** ИИ сейчас можно спросить: есть сеть и вход в аккаунт */
 export async function aiReady(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  const [{ hasOwnKey }, { useCloud }] = await Promise.all([import('../ai/claude'), import('../store/cloud')]);
-  return hasOwnKey() || !!useCloud.getState().account;
+  const { useCloud } = await import('../store/cloud');
+  return !!useCloud.getState().account;
 }
 
 /** Через сколько повторить: 1, 5, 15, 60 минут… */
@@ -84,7 +84,7 @@ export function processQueue(now = Date.now()): Promise<QueueResult> {
 
 async function run(now: number): Promise<QueueResult> {
   const res: QueueResult = { done: 0, messages: [] };
-  // неделя прошла — уже не ждём (даже если ИИ так и не стал доступен: нет ни ключа, ни аккаунта)
+  // неделя прошла — уже не ждём (даже если ИИ так и не стал доступен: например, не вошли в аккаунт)
   const all = useAiQueue.getState().items;
   const fresh = all.filter((x) => now - x.savedAt < MAX_AGE);
   if (fresh.length !== all.length) write(fresh);
