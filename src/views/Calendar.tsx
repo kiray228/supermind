@@ -2,7 +2,7 @@ import { LOCALE, lowerDate, more, t } from '../i18n/index';
 import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Columns3, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
@@ -25,7 +25,9 @@ import './calendar.css';
 import { IconTile } from '../ui/icons';
 import { ensureNotes, useNotes } from '../notes/store';
 import { hapticSelect } from '../ui/haptics';
-import { Menu, MenuItem } from '../ui/menu/Menu';
+import { Menu, MenuItem, MenuSep } from '../ui/menu/Menu';
+import { CALENDAR_NAV } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
 import { SX } from '../ui/dir';
@@ -34,13 +36,6 @@ import { SX } from '../ui/dir';
 
 export type CalView = 'month' | 'week' | '3day' | 'day' | 'agenda';
 
-const VIEWS: { id: CalView; label: string }[] = [
-  { id: 'month', label: t('Месяц') },
-  { id: 'week', label: t('Неделя') },
-  { id: '3day', label: t('3 дня') },
-  { id: 'day', label: t('День') },
-  { id: 'agenda', label: t('Список') },
-];
 /** шаг навигации ‹ › в днях (месяц листается отдельно) */
 const STEP: Record<CalView, number> = { month: 0, week: 7, '3day': 3, day: 1, agenda: 30 };
 const VIEW_KEY = 'sm-cal-view';
@@ -54,7 +49,7 @@ const NARROW = '(max-width: 760px)';
 function loadView(): CalView {
   try {
     const v = localStorage.getItem(VIEW_KEY);
-    if (v && VIEWS.some((x) => x.id === v)) return v as CalView;
+    if (v && CALENDAR_NAV.some((x) => x.id === v)) return v as CalView;
   } catch {
     /* хранилище недоступно */
   }
@@ -502,6 +497,16 @@ export default function Calendar() {
     }
   };
 
+  // «3 дня» на телефоне открывают из меню — в панели при этом «Неделя», нажатие на неё возвращает неделю
+  const mid = narrow && view === '3day';
+  useSectionNav('calendar', {
+    tabs: CALENDAR_NAV,
+    active: mid ? 'week' : view,
+    deep: mid,
+    onSelect: setView,
+    action: { label: t('Новая задача или событие'), run: () => addHere({ hintDate: cursor }) },
+  });
+
   const shift = (dir: number) => {
     if (view !== 'month') return setCursor((c) => addDaysYmd(c, dir * STEP[view]));
     setCursor((c) => {
@@ -554,10 +559,7 @@ export default function Calendar() {
           {t('Сегодня')}
         </button>
         <div className="grow cv-spacer" />
-        <Segmented className="cv-views" label={t('Вид')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} />
-        <button className="icon-btn phone-only cv-list-btn" onClick={() => useApp.getState().go('tasks')} aria-label={t('Список задач')} title={t('Список задач')}>
-          <ListTodo />
-        </button>
+        <Segmented className="cv-views nav-dup" label={t('Вид')} value={view} onChange={setView} options={CALENDAR_NAV.map((v) => ({ value: v.id, label: v.label }))} />
         <button ref={moreBtn} className="icon-btn cv-more-btn" onClick={() => setMenu(true)} aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu}>
           <MoreHorizontal />
         </button>
@@ -582,6 +584,17 @@ export default function Calendar() {
 
       {menu && (
         <Menu anchor={moreBtn} align="end" label={t('Ещё')} onClose={() => setMenu(false)}>
+          {narrow && (
+            <>
+              <MenuItem icon={<Columns3 />} checked={view === '3day'} onClick={() => setView(view === '3day' ? 'week' : '3day')}>
+                {t('3 дня')}
+              </MenuItem>
+              <MenuItem icon={<ListTodo />} onClick={() => useApp.getState().go('tasks')}>
+                {t('Список задач')}
+              </MenuItem>
+              <MenuSep />
+            </>
+          )}
           <MenuItem icon={<Download />} onClick={() => data && void exportTasksIcs(data.tasks)}>
             {t('Экспорт .ics')}
           </MenuItem>

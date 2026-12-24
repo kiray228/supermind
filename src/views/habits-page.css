@@ -510,5 +510,5 @@
 
 /* вкладки раздела: «Дневник» на телефоне — отдельной страницей, «Мои» и «Библиотека» — страницей вместо окна */
 .hp-sum.is-week { padding-top: 4px; padding-bottom: 6px; }
-.hp-manage { max-width: 760px; }
+.hp-manage { max-width: 760px; padding: 6px 14px 14px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
 @media (max-width: 760px) { .hp-aside.is-side { display: none; } }

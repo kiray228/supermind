@@ -3,7 +3,7 @@ import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
-import { askText, confirmDialog } from '../ui/dialogs';
+import { askText, confirmDialog, onBack } from '../ui/dialogs';
 import { toast } from '../store/appStore';
 import { isBodyEmpty, type Folder, type NoteMeta, type NotesSort } from '../notes/model';
 import {
@@ -35,8 +35,12 @@ import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
 import './notes.css';
 import { IconTile } from '../ui/icons';
+import { CaretLeft } from '../ui/dirIcons';
+import { NOTES_NAV, type NotesNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
+import { useWide } from '../nav/useWide';
 
-type Sel = { k: 'all' } | { k: 'pinned' } | { k: 'trash' } | { k: 'folder'; id: ID };
+type Sel = { k: 'all' } | { k: 'daily' } | { k: 'pinned' } | { k: 'trash' } | { k: 'folder'; id: ID };
 type MenuState = { kind: 'note' | 'move'; id: ID; anchor: MenuAnchor } | { kind: 'page' | 'sections'; anchor: MenuAnchor } | { kind: 'folder' | 'nest'; id: ID; anchor: MenuAnchor } | null;
 
 const TRASH_DAYS = 30;
@@ -111,7 +115,10 @@ export default function Notes() {
   const [sort, setSortState] = useState<NotesSort>(() => readLS<NotesSort>('sm-notes-sort', 'updated'));
   const [query, setQuery] = useState<string | null>(null);
   const [found, setFound] = useState<Set<ID> | null>(null);
+  /** открыты «Папки»: на телефоне — страница раздела, на компьютере (когда колонка скрыта) — окно */
   const [drawer, setDrawer] = useState(false);
+  const wide = useWide();
+  const browsing = drawer && !wide;
   const [menu, setMenu] = useState<MenuState>(null);
   const [folderDlg, setFolderDlg] = useState<{ id?: ID } | null>(null);
   // свёрнутые папки (их вложенные не видны в списке папок)
@@ -230,6 +237,29 @@ export default function Notes() {
     return c;
   }, [data]);
 
+  // папка (закреплённые, корзина), открытая на телефоне со страницы «Папки», — «назад» возвращает туда
+  const inFolder = !wide && !browsing && (sel.k === 'folder' || sel.k === 'pinned' || sel.k === 'trash');
+  const toFolders = () => (setQuery(null), setDrawer(true));
+  useEffect(() => {
+    if (!inFolder || openId) return;
+    return onBack(() => (toFolders(), true));
+  }, [inFolder, openId]);
+  const newNote = () => {
+    if (sel.k === 'daily') return void openDaily();
+    const m = createNote({ folderId: sel.k === 'folder' && !browsing ? sel.id : undefined, pinned: sel.k === 'pinned' && !browsing });
+    if (sel.k === 'trash') setSel({ k: 'all' });
+    setQuery(null);
+    if (m) void openNote(m.id);
+  };
+  useSectionNav<NotesNav>('notes', {
+    tabs: NOTES_NAV,
+    active: browsing || inFolder ? 'folders' : sel.k === 'daily' ? 'daily' : 'all',
+    deep: inFolder || query !== null,
+    onSelect: (id) => (id === 'folders' ? toFolders() : setSel({ k: id })),
+    action: { label: sel.k === 'daily' ? t('Заметка дня') : t('Новая заметка'), run: newNote },
+    hidden: !!openId,
+  });
+
   const open = useCallback((id: ID) => {
     const n = useNotes.getState().data?.notes.find((x) => x.id === id);
     if (!n) return;
@@ -267,13 +297,14 @@ export default function Notes() {
   // тетрадь: открытая папка — её раздел (или она сама), вкладки — разделы
   const nb = q ? undefined : notebookOf(data.folders, curFolder?.id);
   const titleFolder = nb?.book ?? curFolder;
-  const title = q ? t('Поиск') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : titleFolder ? (titleFolder.emoji ? titleFolder.emoji + ' ' : '') + titleFolder.name : t('Заметки');
+  const title = q ? t('Поиск') : browsing ? t('Папки') : sel.k === 'daily' ? t('Дневник') : sel.k === 'pinned' ? t('Закреплённые') : sel.k === 'trash' ? t('Корзина') : titleFolder ? (titleFolder.emoji ? titleFolder.emoji + ' ' : '') + titleFolder.name : t('Заметки');
 
   const tplFolders = templateFolderIds(data);
   const inSel = (n: NoteMeta) => {
     if (sel.k === 'trash') return !!n.trashed;
     if (n.trashed) return false;
     if (sel.k === 'all' && isTemplateNote(n, tplFolders)) return false;
+    if (sel.k === 'daily') return !!n.day;
     if (sel.k === 'pinned') return !!n.pinned;
     if (sel.k === 'folder') return n.folderId === sel.id;
     return true;
@@ -282,17 +313,12 @@ export default function Notes() {
     data.notes.filter((n) => (q ? !n.trashed && !!found?.has(n.id) : inSel(n))),
     sort,
   );
+  // дневник — по дням, новые сверху
+  if (sel.k === 'daily' && !q) list.sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''));
   const groupPinned = !q && (sel.k === 'all' || sel.k === 'folder');
   const pinned = groupPinned ? list.filter((n) => n.pinned) : [];
   const rest = groupPinned ? list.filter((n) => !n.pinned) : list;
   const folderOf = (n: NoteMeta) => (sel.k === 'folder' && !q ? undefined : data.folders.find((f) => f.id === n.folderId));
-
-  const create = () => {
-    const m = createNote({ folderId: sel.k === 'folder' ? sel.id : undefined, pinned: sel.k === 'pinned' });
-    if (sel.k === 'trash') setSel({ k: 'all' });
-    setQuery(null);
-    if (m) void openNote(m.id);
-  };
 
   const hasTemplates = listTemplates(data).length > 0;
   const fromTemplate = () => {
@@ -317,11 +343,11 @@ export default function Notes() {
 
   const nav = (
     <div className="nt-nav-inner">
-      {navItem('all', { k: 'all' }, <StickyNote size={18} />, t('Все заметки'), counts.all, 'var(--accent)')}
+      {!browsing && navItem('all', { k: 'all' }, <StickyNote size={18} />, t('Все заметки'), counts.all, 'var(--accent)')}
       {navItem('pinned', { k: 'pinned' }, <Pin size={18} />, t('Закреплённые'), counts.pinned, '#f59e0b')}
       <div className="nt-nav-sec">
         <span>{t('Папки')}</span>
-        <button className="icon-btn" onClick={() => (drawer ? void askNewFolder() : setFolderDlg({}))} aria-label={t('Новая папка')}>
+        <button className="icon-btn" onClick={() => (drawer && wide ? void askNewFolder() : setFolderDlg({}))} aria-label={t('Новая папка')}>
           <Plus />
         </button>
       </div>
@@ -429,7 +455,7 @@ export default function Notes() {
               <button className="icon-btn" onClick={() => setCol('pages', false)} title={t('Развернуть список страниц')} aria-label={t('Развернуть список страниц')}>
                 <ChevronsRight size={18} />
               </button>
-              <button className="icon-btn" onClick={create} title={t('Новая страница')} aria-label={t('Новая страница')}>
+              <button className="icon-btn" onClick={newNote} title={t('Новая страница')} aria-label={t('Новая страница')}>
                 <Plus size={18} />
               </button>
               {hideSections && (
@@ -476,7 +502,7 @@ export default function Notes() {
                 ))}
               </div>
             )}
-            <button className="nt-page-add" onClick={create}>
+            <button className="nt-page-add" onClick={newNote}>
               <Plus size={16} /> {t('Страница')}
             </button>
             {pages.length === 0 && <div className="nt-pages-empty small faint">{t('В разделе пока нет страниц')}</div>}
@@ -504,7 +530,7 @@ export default function Notes() {
             <div className="nt-book-empty nt-desk-only">
               <BookOpen size={40} />
               <div>{pages.length ? t('Выберите страницу слева или начните новую') : t('Начните первую страницу раздела')}</div>
-              <button className="btn btn-primary" onClick={create}>
+              <button className="btn btn-primary" onClick={newNote}>
                 <Plus size={16} /> {t('Новая страница')}
               </button>
             </div>
@@ -528,9 +554,10 @@ export default function Notes() {
           {hideFolders ? <PanelLeftOpen /> : <PanelLeftClose />}
         </button>
         <IconTile section="notes" size="sm" className="ph-tile" />
-        <button className="nt-title-btn" onClick={() => setDrawer(true)}>
+        <button className="nt-title-btn" onClick={() => (wide || inFolder) && toFolders()} aria-label={inFolder ? t('{name}: назад, {to}', { name: title, to: t('Папки') }) : undefined}>
+          {inFolder && <CaretLeft size={22} weight="bold" className="tk-title-back" aria-hidden="true" />}
           <h1 className="ellipsis">{title}</h1>
-          <ChevronDown size={18} className={`nt-mobile-only${hideFolders ? ' nt-title-chev' : ''}`} />
+          <ChevronDown size={18} className={`nt-title-more${hideFolders ? ' nt-title-chev' : ''}`} />
         </button>
         <div className="grow" />
         <button className="icon-btn nt-desk-only" onClick={() => void openDaily()} aria-label={t('Заметка дня')} title={t('Заметка дня')}>
@@ -556,8 +583,10 @@ export default function Notes() {
 
       <div className="nt-layout">
         <aside className="nt-nav">{nav}</aside>
-        <div className={`nt-main${openId ? ' has-editor' : ''}${book ? ' nt-book' : ''}`}>
-          {book || (
+        <div className={`nt-main${openId ? ' has-editor' : ''}${book && !browsing ? ' nt-book' : ''}`}>
+          {browsing ? (
+            <div className="page-body nt-list nt-browse">{nav}</div>
+          ) : book || (
           <>
           <div className="page-body nt-list">
             {curFolder && !q && (curPath.length > 1 || subs.length > 0) && (
@@ -596,10 +625,10 @@ export default function Notes() {
             {list.length === 0 ? (
               <div className="empty">
                 {isTrash ? <Trash2 size={40} /> : q ? <Search size={40} /> : <IconTile section="notes" size="lg" />}
-                <div>{isTrash ? t('Корзина пуста') : q ? (found ? t('Ничего не найдено') : t('Ищу…')) : sel.k === 'pinned' ? t('Закрепите важные заметки — они будут здесь') : t('Здесь пока нет заметок. Нажмите «+», чтобы создать первую')}</div>
+                <div>{isTrash ? t('Корзина пуста') : q ? (found ? t('Ничего не найдено') : t('Ищу…')) : sel.k === 'daily' ? t('Заметка дня — задачи, цели и мысли одного дня. Здесь соберутся все') : sel.k === 'pinned' ? t('Закрепите важные заметки — они будут здесь') : t('Здесь пока нет заметок. Нажмите «+», чтобы создать первую')}</div>
                 {!isTrash && !q && (
-                  <button className="btn btn-primary" onClick={create}>
-                    <Plus size={16} /> {t('Новая заметка')}
+                  <button className="btn btn-primary" onClick={newNote}>
+                    <Plus size={16} /> {sel.k === 'daily' ? t('Заметка дня') : t('Новая заметка')}
                   </button>
                 )}
               </div>
@@ -621,7 +650,7 @@ export default function Notes() {
       </div>
 
       {!openId && (
-        <button className={`nt-fab${book ? ' nt-book-fab' : ''}`} onClick={create} aria-label={book ? t('Новая страница') : t('Новая заметка')}>
+        <button className={`nt-fab${book ? ' nt-book-fab' : ''}`} onClick={newNote} aria-label={book ? t('Новая страница') : t('Новая заметка')}>
           <Plus size={26} />
         </button>
       )}
@@ -631,7 +660,7 @@ export default function Notes() {
         </button>
       )}
 
-      {drawer && (
+      {drawer && wide && (
         <Sheet title={t('Папки')} onClose={() => setDrawer(false)} width={420} className="nt-drawer">
           {nav}
         </Sheet>

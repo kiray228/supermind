@@ -215,7 +215,6 @@ html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { pa
   .cv-period { flex: 1; min-width: 0; font-size: 17px; }
   .cv-today { order: 2; }
   .cv-more-btn { order: 3; }
-  .cv-list-btn { order: 3; }
   .cv-views.kt-seg { order: 4; display: grid; width: 100%; }
   html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 14px; }
   .cv-fab { right: 16px; bottom: calc(96px + var(--safe-bottom)); }

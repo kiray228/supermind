@@ -3,10 +3,12 @@
  * Раздел берёт свои вкладки отсюда и добавляет к ним живое: какая открыта и что делать по нажатию (useSectionNav).
  * Подписи короткие: на телефоне шириной 360 под значком помещается около 10 букв.
  */
-import { ArrowsLeftRight, CalendarDots, Cards, ChartBar, ChartDonut, Graph, Hourglass, ListBullets, ListChecks, NotePencil, PiggyBank, Planet, Sparkle, SquaresFour, Star, SunHorizon, Timer, Trash, Wallet } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CalendarBlank, CalendarDots, Cards, ChartBar, ChartDonut, ChartPieSlice, Columns, FolderSimple, Graph, Hourglass, ListBullets, ListChecks, Note as NoteIcon, NotePencil, PiggyBank, Planet, Rows, Sparkle, SquaresFour, Star, SunHorizon, Target, Timer, Trash, Trophy, Wallet } from '@phosphor-icons/react';
 import { t } from '../i18n/index';
 import type { View } from '../store/appStore';
 import type { FocusTab } from '../focus/tab';
+import type { GoalsView } from '../goals/model';
+import type { CalView } from '../views/Calendar';
 import type { NavTab } from './types';
 
 /** «Аналитика» — внутри «Обзора», долги, подписки и категории — внутри «Счетов» */
@@ -27,12 +29,37 @@ export const TASKS_NAV: NavTab<TasksNav>[] = [
   { id: 'matrix', label: t('Матрица'), icon: SquaresFour, only: 'phone' },
 ];
 
+export type GoalsNav = GoalsView | 'wheel';
+export const GOALS_NAV: NavTab<GoalsNav>[] = [
+  { id: 'active', label: t('Активные'), icon: Target },
+  { id: 'areas', label: t('Сферы'), icon: SquaresFour },
+  { id: 'done', label: t('Готово'), icon: Trophy },
+  { id: 'wheel', label: t('Колесо'), icon: ChartPieSlice },
+];
+
 export type MapsNav = 'recent' | 'starred' | 'templates' | 'trash';
 export const MAPS_NAV: NavTab<MapsNav>[] = [
   { id: 'recent', label: t('Карты'), icon: Graph },
   { id: 'starred', label: t('Избранные'), icon: Star },
   { id: 'templates', label: t('Шаблоны'), icon: Cards },
   { id: 'trash', label: t('Корзина'), icon: Trash },
+];
+
+/** «3 дня» на телефоне — в меню «⋯»: туда заглядывают реже, а вкладок не больше четырёх */
+export const CALENDAR_NAV: NavTab<CalView>[] = [
+  { id: 'month', label: t('Месяц'), icon: CalendarBlank },
+  { id: 'week', label: t('Неделя'), icon: CalendarDots },
+  { id: '3day', label: t('3 дня'), icon: Columns, only: 'desk' },
+  { id: 'day', label: t('День'), icon: Rows },
+  { id: 'agenda', label: t('Список'), icon: ListBullets },
+];
+
+/** На компьютере папки и так видны колонкой слева. «Дневник» — заметки дня */
+export type NotesNav = 'all' | 'folders' | 'daily';
+export const NOTES_NAV: NavTab<NotesNav>[] = [
+  { id: 'all', label: t('Записи'), icon: NoteIcon, only: 'phone' },
+  { id: 'folders', label: t('Папки'), icon: FolderSimple, only: 'phone' },
+  { id: 'daily', label: t('Дневник'), icon: NotePencil, only: 'phone' },
 ];
 
 /** «Дневник» — настроение и записи дня: на компьютере они и так рядом с привычками */
@@ -57,6 +84,9 @@ export const CATALOG: Partial<Record<View, { tabs?: readonly NavTab[]; action?: 
   tasks: { tabs: TASKS_NAV, action: t('Новая задача') },
   home: { tabs: MAPS_NAV, action: t('Новая карта') },
   habits: { tabs: HABITS_NAV, action: t('Новая привычка') },
+  notes: { tabs: NOTES_NAV, action: t('Новая заметка') },
+  calendar: { tabs: CALENDAR_NAV, action: t('Новая задача или событие') },
+  goals: { tabs: GOALS_NAV, action: t('Новая цель') },
   focus: { tabs: FOCUS_NAV },
   board: { action: t('Добавить карточку') },
 };

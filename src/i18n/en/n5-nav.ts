@@ -9,5 +9,7 @@ const d: Record<string, string> = {
   'Жизнь': 'Life',
   'Все разделы': 'All sections',
   'Помощь и идеи': 'Help & ideas',
+  'Записи': 'Notes',
+  'Заметка дня — задачи, цели и мысли одного дня. Здесь соберутся все': 'A daily note holds one day’s tasks, goals and thoughts. They will all be collected here',
 };
 export default d;

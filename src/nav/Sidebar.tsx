@@ -28,16 +28,19 @@ export function Sidebar({ mini, onMini }: { mini: boolean; onMini: (mini: boolea
       <VoiceNavButton />
       {/* неотправленные в облако изменения — только когда есть повод */}
       <SyncNavButton />
-      {NAV_GROUPS.map((g) => (
-        <div key={g.id} className="side-group" role="group" aria-label={g.label}>
-          <div className="side-group-h" aria-hidden="true">
-            <span>{g.label}</span>
+      {/* прокручиваются только разделы: «Настройки» внизу всегда на виду */}
+      <div className="side-scroll">
+        {NAV_GROUPS.map((g) => (
+          <div key={g.id} className="side-group" role="group" aria-label={g.label}>
+            <div className="side-group-h" aria-hidden="true">
+              <span>{g.label}</span>
+            </div>
+            {g.items.map((id) => (
+              <SideItem key={id} id={id} label={id === 'assistant' ? t('Ассистент') : TAB_INFO[id].label} badge={id === 'tasks' ? todayCount : 0} mini={mini} />
+            ))}
           </div>
-          {g.items.map((id) => (
-            <SideItem key={id} id={id} label={id === 'assistant' ? t('Ассистент') : TAB_INFO[id].label} badge={id === 'tasks' ? todayCount : 0} mini={mini} />
-          ))}
-        </div>
-      ))}
+        ))}
+      </div>
       <div className="side-end">
         <SideItem id="settings" label={t('Настройки')} badge={0} mini={mini} />
       </div>

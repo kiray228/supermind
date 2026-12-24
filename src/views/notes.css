@@ -7,7 +7,7 @@
 .nt-header { gap: 6px; }
 .nt-title-btn { display: flex; align-items: center; gap: 4px; border: none; background: none; padding: 0; min-width: 0; color: var(--text); }
 .nt-title-btn h1 { cursor: default; }
-.nt-mobile-only { display: none; }
+.nt-title-more { display: none; }
 .nt-search {
   display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 0 0 10px; border-radius: 10px;
   background: var(--surface-2); color: var(--text-3); min-width: 0; width: min(320px, 100%);
@@ -579,8 +579,20 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 /* ================= Телефон ================= */
 @media (max-width: 760px) {
   .nt-nav { display: none; }
-  .nt-mobile-only { display: inline-block; color: var(--text-3); }
-  .nt-title-btn h1 { cursor: pointer; }
+  /* вкладка «Папки» — страницей: закреплённые, папки, корзина */
+  .nt-browse .nt-nav-inner { padding: 0 0 12px; }
+  .nt-browse .nt-nav-item, .nt-browse .nt-nav-item.active { background: var(--surface); border-radius: 0; }
+  .nt-browse .nt-nav-item + .nt-nav-item { box-shadow: inset 0 var(--hairline) 0 var(--separator); }
+  .nt-browse .nt-nav-item:first-child, .nt-browse :not(.nt-nav-item) + .nt-nav-item { border-top-left-radius: 18px; border-top-right-radius: 18px; }
+  .nt-browse .nt-nav-item:last-child, .nt-browse .nt-nav-item:has(+ :not(.nt-nav-item)) { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+  .nt-browse .nt-nav-btn { height: 50px; font-size: 16px; }
+  .nt-browse .nt-nav-item.active .nt-nav-btn { font-weight: inherit; }
+  .nt-browse .nt-nav-fold { width: 32px; height: 44px; margin-inline-end: -10px; }
+  .nt-browse :is(.nt-nav-more, .nt-nav-sec .icon-btn) { width: 44px; height: 44px; }
+  .nt-browse .nt-nav-more { opacity: 1; }
+  .nt-browse .nt-nav-sec { font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--text-2); }
+  .nt-browse .nt-nav-count { font-size: 14px; color: var(--text-2); }
+  .nt-browse .nt-nav-sep { background: none; margin: 8px 0; }
   .nt-search { flex: 1; width: auto; }
   .nt-search input { font-size: 16px; }
   .nt-fab { position: fixed; right: 18px; bottom: calc(96px + var(--safe-bottom)); }

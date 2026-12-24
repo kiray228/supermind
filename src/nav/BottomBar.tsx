@@ -15,7 +15,8 @@ import { VoiceFab } from '../voice/VoiceButton';
 import { openVoice } from '../voice/state';
 import { hapticSelection } from '../ui/haptics';
 import { t } from '../i18n/index';
-import { navSpec, openSections, runAction, selectTab, useNav, type NavSpec } from './store';
+import { navSpec, openSections, runAction, selectTab, useNav } from './store';
+import type { NavTab } from './types';
 import { useHold } from './useHold';
 import './nav.css';
 
@@ -82,26 +83,27 @@ function SectionBar({ view, morph }: { view: View; morph: boolean }) {
   const tabs = useApp((s) => s.tabs);
   const back = useApp((s) => s.backTab) ?? defaultHub(tabs);
   const spec = useNav((s) => navSpec(s, view));
+  const own = spec.tabs.filter((x) => x.only !== 'desk');
   const home = useHold(() => go(back), openSections);
   const name = view === 'settings' ? t('Настройки') : (TAB_INFO[view as PhoneTab]?.title ?? '');
   if (spec.hidden) return null;
   return (
-    <nav className={`secbar${morph ? ' is-morph' : ''}${spec.tabs.length ? '' : ' no-tabs'}`} aria-label={name}>
+    <nav className={`secbar${morph ? ' is-morph' : ''}${own.length ? '' : ' no-tabs'}`} aria-label={name}>
       <button className="sb-round sb-home" {...home} aria-label={t('Главная: {name}. Удерживайте, чтобы выбрать раздел', { name: TAB_INFO[back].title })} aria-haspopup="dialog">
         <House size={25} weight="fill" />
       </button>
-      {spec.tabs.length > 0 && <SectionTabs key={view} view={view} spec={spec} />}
+      {own.length > 0 && <SectionTabs key={view} view={view} tabs={own} active={spec.active} />}
       {spec.action ? <SectionAction view={view} label={spec.action.label} icon={spec.action.icon ?? Plus} /> : <VoiceFab />}
     </nav>
   );
 }
 
 /** Вкладки раздела: ширина — по подписи, под открытой — стеклянная подложка, которая переезжает */
-function SectionTabs({ view, spec }: { view: View; spec: NavSpec }) {
+function SectionTabs({ view, tabs, active }: { view: View; tabs: readonly NavTab[]; active?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
-  const index = spec.tabs.findIndex((x) => x.id === spec.active);
-  const labels = spec.tabs.map((x) => x.label).join('|');
+  const index = tabs.findIndex((x) => x.id === active);
+  const labels = tabs.map((x) => x.label).join('|');
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -123,7 +125,7 @@ function SectionTabs({ view, spec }: { view: View; spec: NavSpec }) {
   return (
     <div ref={box} className="sb-caps">
       <span ref={pill} className="sb-pill" aria-hidden="true" />
-      {spec.tabs.map((x, i) => {
+      {tabs.map((x, i) => {
         const on = i === index;
         const I = x.icon;
         return (
