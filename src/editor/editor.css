@@ -50,7 +50,7 @@
   position: absolute; z-index: 10; resize: none; overflow: hidden; outline: none; border: 2px solid var(--accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent), var(--shadow-lg);
   text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Arial, sans-serif; white-space: pre-wrap;
-  max-width: 480px; field-sizing: content;
+  max-width: 480px; margin-right: 12px; field-sizing: content;
 }
 
 /* ---------- Нижняя панель инструментов ---------- */
@@ -495,6 +495,8 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
   box-shadow: var(--lg-highlight), var(--lg-shadow); animation: qa-in .2s ease;
   -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
+/* сплошной фон: тёмное стекло над светлой картой становилось серым, и подписи с синими значками терялись */
+.edit-accessory.glass { background: var(--lg-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .edit-accessory button {
   height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: none; border-radius: 999px;
   background: transparent; color: var(--text); font-size: 15px; font-weight: 500;
