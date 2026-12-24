@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { ArrowLeft } from '../ui/dirIcons';
 import type { Habit, PlannerData } from '../types';
 import { addDaysYmd } from '../utils/mapTasks';
-import { doneOn, frozenOn, pausedOn } from './model';
+import { doneOn, durationLabel, frozenOn, pausedOn } from './model';
+import { dayNoteOf } from './dayNotes';
 import { freezeStatus, hasPauseAhead, shortDay } from './freezeActions';
 import type { FreezeHandlers } from './freezeActions';
 import { lowerDate, t } from '../i18n/index';
@@ -25,6 +26,8 @@ export function FreezeSheet({
   initial = 'menu',
   handlers,
   onOpen,
+  onNote,
+  onTimer,
   onDone,
   onDelete,
   onClose,
@@ -38,6 +41,10 @@ export function FreezeSheet({
   handlers: FreezeHandlers;
   /** «Статистика и настройки»; нет — пункта нет */
   onOpen?: () => void;
+  /** «Записать»: пара слов к отметке за этот день */
+  onNote?: () => void;
+  /** «Начать с таймером»; нет длительности — пункта нет */
+  onTimer?: () => void;
   /** «Всё-таки выполнено» для замороженного дня; нет — пункта нет */
   onDone?: () => void;
   /** «Удалить привычку»; нет — пункта нет */
@@ -109,6 +116,16 @@ export function FreezeSheet({
     <Sheet title={`${h.icon ?? '🔥'} ${h.name}`} width={440} className="fz-sheet" onClose={onClose}>
       <p className="fz-msg">{status ?? (isToday ? t('Сегодня') : shortDay(date))}</p>
       <div className="sh-items">
+        {onTimer && (
+          <button type="button" className="sh-item" onClick={() => act(onTimer)}>
+            {t('⏱ Начать с таймером · {time}', { time: durationLabel(h.duration!) })}
+          </button>
+        )}
+        {onNote && (
+          <button type="button" className="sh-item" onClick={() => act(onNote)}>
+            {dayNoteOf(days[date], h.id) ? t('✎ Изменить запись') : t('✎ Записать пару слов')}
+          </button>
+        )}
         {fz === 'skip' ? (
           <button type="button" className="sh-item" onClick={() => act(() => handlers.skip(h, date, false))}>
             {t('Отменить пропуск')}

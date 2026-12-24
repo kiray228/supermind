@@ -29,4 +29,4 @@
 :root[data-theme='dark'] .hb-cell.frozen.pause::after { color: #cbd5e1; }
 :root[data-theme='dark'] .hb-freeze { background: rgba(56, 189, 248, 0.14); }
 .hb-freeze-actions { margin-top: 14px; }
-.hb-freeze-actions + .hb-actions { margin-top: 8px; }
+.hb-actions + .hb-actions { margin-top: 8px; }

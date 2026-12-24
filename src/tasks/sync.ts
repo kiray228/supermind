@@ -616,7 +616,11 @@ async function handleAction(action: string, ex: Record<string, string>) {
         syncSoon(500);
         toast(MSG.habitDone());
       }
-    } else useApp.getState().go('planner');
+    } else {
+      useApp.getState().go('habits');
+      // в этой части дня ждут и другие привычки — сразу проход подряд, начиная с этой
+      await import('../habits/routineStore').then((m) => m.openRoutineFor(ex.habitId, ex.date)).catch(() => false);
+    }
     return;
   }
   if (ex.saver) {

@@ -215,8 +215,32 @@ export function withDone(day: PlannerDay, h: Habit, done: boolean): PlannerDay {
   return withCount(day, h, done ? targetOf(h) : 0);
 }
 
-/** Убрать все отметки привычки за день */
+/** У привычки в этот день есть след: отметка, счётчик, пропуск, срыв или запись */
+export const touchedOn = (d: PlannerDay, id: string): boolean =>
+  !!(d.habits?.includes(id) || d.skipped?.includes(id) || d.slips?.includes(id) || d.habitNotes?.[id]) || d.habitCounts?.[id] != null;
+
+/** Убрать всё, что записано о привычке за день (её удаляют) */
 export function withoutHabit(day: PlannerDay, id: string): PlannerDay {
+  const out = withoutMarks(day, id);
+  if (out.habitNotes?.[id]) out.habitNotes = { ...out.habitNotes, [id]: '' };
+  return out;
+}
+
+/** Вернуть всё, что было записано о привычке в старой версии дня («Вернуть» после удаления) */
+export function withHabitBack(cur: PlannerDay, old: PlannerDay, id: string): PlannerDay {
+  const out: PlannerDay = { ...cur };
+  if (old.habits?.includes(id)) out.habits = [...new Set([...(cur.habits ?? []), id])];
+  if (old.skipped?.includes(id)) out.skipped = [...new Set([...(cur.skipped ?? []), id])];
+  if (old.slips?.includes(id)) out.slips = [...new Set([...(cur.slips ?? []), id])];
+  const n = old.habitCounts?.[id];
+  if (n != null) out.habitCounts = { ...cur.habitCounts, [id]: n };
+  const note = old.habitNotes?.[id];
+  if (note) out.habitNotes = { ...cur.habitNotes, [id]: note };
+  return out;
+}
+
+/** Снять отметки привычки за день; запись остаётся: «болел» объясняет и пропуск */
+function withoutMarks(day: PlannerDay, id: string): PlannerDay {
   const out: PlannerDay = { ...day };
   if (day.habits?.includes(id)) out.habits = day.habits.filter((x) => x !== id);
   if (day.skipped?.includes(id)) setSkipped(out, day.skipped.filter((x) => x !== id));
@@ -250,7 +274,7 @@ export const skipMarked = (day: PlannerDay | undefined, h: Habit) => !!day?.skip
  */
 export function withSkip(day: PlannerDay, h: Habit, on: boolean): PlannerDay {
   const partial = isCounter(h) && countOn(day, h) < targetOf(h);
-  const out = !on ? { ...day } : partial ? { ...day, habits: (day.habits ?? []).filter((x) => x !== h.id) } : withoutHabit(day, h.id);
+  const out = !on ? { ...day } : partial ? { ...day, habits: (day.habits ?? []).filter((x) => x !== h.id) } : withoutMarks(day, h.id);
   const rest = (day.skipped ?? []).filter((x) => x !== h.id);
   setSkipped(out, on ? [...rest, h.id] : rest);
   return out;
@@ -559,7 +583,7 @@ function countScheduledDone(days: Days, h: Habit, from: string, to: string): num
 /** Дни, где у привычки есть след: отметка, счётчик или пропуск */
 export function historyDays(days: Days, h: Habit): number {
   let n = 0;
-  for (const d of Object.values(days)) if (d.habits?.includes(h.id) || (d.habitCounts?.[h.id] ?? 0) > 0 || d.skipped?.includes(h.id) || d.slips?.includes(h.id)) n++;
+  for (const d of Object.values(days)) if (d.habits?.includes(h.id) || (d.habitCounts?.[h.id] ?? 0) > 0 || d.skipped?.includes(h.id) || d.slips?.includes(h.id) || d.habitNotes?.[h.id]) n++;
   return n;
 }
 
@@ -647,10 +671,8 @@ export function cleanHabit(h: Habit): Habit {
     if (out.times && out.times.length > 1) delete out.target;
     delete out.times;
   }
-  if (!out.time) {
-    delete out.time;
-    delete out.duration;
-  }
+  // длительность живёт и без времени: «Прогулка, 30 минут» — по ней идёт таймер
+  if (!out.time) delete out.time;
   if (!out.duration) delete out.duration;
   if (targetOf(out) <= 1) {
     delete out.target;
@@ -666,6 +688,17 @@ export function cleanHabit(h: Habit): Habit {
   if (pauses.length) out.pauses = pauses;
   else delete out.pauses;
   return out;
+}
+
+/** Единицы из библиотеки в нужной форме: «5 / 8 стаканов». Свои — как написал человек */
+const UNIT_WORDS: [string, (n: number) => string][] = [
+  [t('стакан'), (n) => tn(n, 'стакан', 'стакана', 'стаканов')],
+  [t('порция'), (n) => tn(n, 'порция', 'порции', 'порций')],
+  [t('подход'), (n) => tn(n, 'подход', 'подхода', 'подходов')],
+];
+export function unitText(h: Habit): string {
+  const u = h.unit?.trim() ?? '';
+  return UNIT_WORDS.find(([w]) => w.toLowerCase() === u.toLowerCase())?.[1](targetOf(h)) ?? u;
 }
 
 /** «Бросить»: нет частоты, цели, времени, длительности и части дня; есть дата начала, «сколько тратили» и напоминание-поддержка */
@@ -689,6 +722,32 @@ export function compareByTime(a: Habit, b: Habit): number {
   if (a.time) return -1;
   if (b.time) return 1;
   return compareByOrder(a, b);
+}
+
+// ---------- План дня: какие привычки показывать и в каком порядке ----------
+
+/** Привычка уже существовала в этот день (до создания — не входит в план и в счёт дня) */
+export const existedOn = (h: Habit, ymd: string) => !h.createdAt || toYmd(new Date(h.createdAt)) <= ymd;
+
+/** По плану на этот день и уже существовала */
+export const isDueOn = (days: Days, h: Habit, ymd: string) => existedOn(h, ymd) && dueOn(days, h, ymd);
+
+/** План дня по порядку: по времени («несколько раз в день» — по времени следующего приёма), без времени — как расставлено */
+export function dueInOrder(days: Days, habits: Habit[], ymd: string): Habit[] {
+  const at = (h: Habit) => nextSlot(h, countOn(days[ymd], h)) ?? h.time;
+  return habits.filter((h) => isDueOn(days, h, ymd)).sort((a, b) => compareByTime({ ...a, time: at(a) }, { ...b, time: at(b) }));
+}
+
+export interface DayPart {
+  id: HabitPart;
+  label: string;
+  icon: string;
+  list: Habit[];
+}
+
+/** План дня по частям дня — ровно так, как он стоит в разделе; пустые части пропущены */
+export function dayParts(days: Days, due: Habit[], ymd: string): DayPart[] {
+  return PARTS.map((p) => ({ ...p, list: due.filter((h) => partNow(h, countOn(days[ymd], h)) === p.id) })).filter((g) => g.list.length);
 }
 
 /** Порядок, заданный вручную; без него — как в списке (сортировка устойчивая) */

@@ -14,6 +14,7 @@ import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { agoPreview, useOnThisDay, yearsAgoLabel } from './ago';
 import { snippet, type YearAgo } from './yearsAgo';
 import { moodName } from './moods';
+import { factorNames } from './MoodFactors';
 import { openOnThisDay } from './openers';
 import './journal.css';
 
@@ -107,7 +108,7 @@ function YearBlock({ e }: { e: YearAgo }) {
       {e.mood && (
         <div className="jr-year-mood">
           <span aria-hidden="true">{e.mood}</span>
-          {name && <span>{name}</span>}
+          {name && <span>{[name, factorNames(e.factors)].filter(Boolean).join(' · ')}</span>}
         </div>
       )}
       {e.journal && <p className="jr-year-text">{e.journal}</p>}
@@ -128,6 +129,15 @@ function YearBlock({ e }: { e: YearAgo }) {
           <span className="jr-year-k">{t('Привычек отмечено: {n}', { n: e.habitCount })}</span>
         </div>
       )}
+      {e.habitNotes?.map((x, i) => (
+        <div key={i} className="jr-year-row">
+          <span className="jr-year-k">
+            {x.icon ? `${x.icon} ` : ''}
+            {x.name}
+          </span>
+          <span>{x.text}</span>
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,0 +1,148 @@
+[
+ {
+  "name": "01-today-start",
+  "view": "today",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);await s.editDay(T,(d)=>M.withDone(M.withDone(d,h(1),false),h(2),false));await wait(700);document.querySelector('.td-habits-go')?.scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "02-habits",
+  "view": "habits",
+  "js": "document.querySelector('.hp-go')?.scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "03-run",
+  "js": "document.querySelector('.hp-go').click();",
+  "wait": 1600
+ },
+ {
+  "name": "04-run-note",
+  "js": "document.querySelector('.rn-write').click();await wait(900);const ta=[...document.querySelectorAll('textarea')].filter((e)=>e.offsetParent).pop();Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,\"12 минут, 3 × 15 приседаний\");ta.dispatchEvent(new Event('input',{bubbles:true}));await wait(200);"
+ },
+ {
+  "name": "05-run-next",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();",
+  "wait": 1200
+ },
+ {
+  "name": "06-run-paused",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"+1 мин\").pop();if(!b)throw new Error('нет кнопки '+\"+1 мин\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Пауза\").pop();if(!b)throw new Error('нет кнопки '+\"Пауза\");b.click();await wait(900);})();"
+ },
+ {
+  "name": "07-run-continue",
+  "view": "habits",
+  "reload": true,
+  "js": "document.querySelector('.hp-go')?.scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "08-run-skip-finish",
+  "js": "document.querySelector('.hp-go').click();await wait(1200);await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Пропустить\").pop();if(!b)throw new Error('нет кнопки '+\"Пропустить\");b.click();await wait(900);})();",
+  "wait": 1300
+ },
+ {
+  "name": "09-run-finish",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"К пропущенным\").pop();if(!b)throw new Error('нет кнопки '+\"К пропущенным\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();",
+  "wait": 2600
+ },
+ {
+  "name": "10-habits-noted",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Закрыть\").pop();if(!b)throw new Error('нет кнопки '+\"Закрыть\");b.click();await wait(900);})();document.querySelector('.hp-written')?.scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "11-menu",
+  "js": "const c=document.querySelector('.hp-written').closest('.hp-card');const r=c.getBoundingClientRect();c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.x+90,clientY:r.y+20}));"
+ },
+ {
+  "name": "12-note-log",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);const kg=[30,32.5,32.5,35,35,37.5,40,40,42.5];kg.forEach((k,i)=>{const y=U.addDaysYmd(T,-2*(kg.length-i));const d=p.days[y];if(d)p.days[y]={...d,habitNotes:{...(d.habitNotes??{}),'demo-h1':'3 × 12, '+String(k).replace('.',',')+' кг'},updatedAt:Date.now()};});await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelector('.part-morning .hp-card-main').click();await wait(900);document.querySelector('.hn')?.scrollIntoView({block:'center'});"
+ },
+ {
+  "name": "13-mood",
+  "view": "habits",
+  "reload": true,
+  "js": "document.querySelector('.hp-daycard').scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "14-mood-factors",
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);for(let i=0;i<30;i++){const y=U.addDaysYmd(T,-i);const d=p.days[y];if(!d)continue;const sport=i%3===0;const work=i%4===1;p.days[y]={...d,mood:sport?'😄':work?'😕':i%2?'🙂':'😐',factors:[...(sport?['f:sport','f:friends']:[]),...(work?['f:work']:[]),...(i%5===0?['дорога']:[])],updatedAt:Date.now()};}await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelector('.hp-daycard').scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "15-pixels",
+  "js": "document.querySelector('.mf-line').click();await wait(1500);document.querySelector('.ml').scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "16-pixels-cell",
+  "js": "document.querySelector('.ml').scrollIntoView({block:'end'});"
+ },
+ {
+  "name": "17-on-this-day",
+  "view": "today",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);const y=(Number(T.slice(0,4))-1)+T.slice(4);p.days[y]={...(p.days[y]??{journal:'',tasks:[]}),mood:'🤩',factors:['f:friends','f:rest'],habitNotes:{'demo-h1':'3 × 12, 30 кг'},updatedAt:Date.now()};await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);const o=await import('/src/journal/openers.tsx');o.openOnThisDay(T);",
+  "wait": 1600
+ },
+ {
+  "name": "18-yesterday",
+  "view": "habits",
+  "reload": true,
+  "js": "const d=[...document.querySelectorAll('.hp-day')];const i=d.findIndex((e)=>e.classList.contains('today'));(d[i-1]??d[0]).click();"
+ },
+ {
+  "name": "19-long-360",
+  "view": "habits",
+  "reload": true,
+  "width": 360,
+  "height": 640,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>x.id==='demo-h1'?{...x,name:'Силовая тренировка в зале с гантелями и растяжкой',note:'Сначала разминка',updatedAt:Date.now()}:x.id==='demo-h2'?{...x,part:'any',duration:10,updatedAt:Date.now()}:x);p.days[T]={...p.days[T],habits:[],updatedAt:Date.now()};await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);localStorage.removeItem('sm-routine');document.querySelector('.hp-go')?.scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "20-any-360",
+  "width": 360,
+  "height": 640,
+  "js": "document.querySelector('.part-any')?.scrollIntoView({block:'start'});"
+ },
+ {
+  "name": "21-run-360",
+  "width": 360,
+  "height": 640,
+  "js": "document.querySelector('.part-morning .hp-go, .hp-go').click();",
+  "wait": 1500
+ },
+ {
+  "name": "22-health",
+  "view": "health",
+  "reload": true
+ },
+ {
+  "name": "23-empty",
+  "view": "habits",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>({id:x.id,name:x.name,color:x.color,deleted:true,archived:true,updatedAt:Date.now()}));await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);"
+ },
+ {
+  "name": "24-empty-360",
+  "view": "habits",
+  "reload": true,
+  "width": 360,
+  "height": 640
+ },
+ {
+  "name": "25-first",
+  "view": "habits",
+  "reload": true,
+  "js": "document.querySelector('.hp-quick-item').click();",
+  "wait": 1200
+ },
+ {
+  "name": "26-first-yesterday",
+  "js": "const d=[...document.querySelectorAll('.hp-day')];const i=d.findIndex((e)=>e.classList.contains('today'));(d[i-1]??d[0]).click();"
+ },
+ {
+  "name": "27-today-empty",
+  "view": "today",
+  "reload": true,
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>({id:x.id,name:x.name,color:x.color,deleted:true,archived:true,updatedAt:Date.now()}));await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelector('.td-habits-empty')?.scrollIntoView({block:'center'});"
+ }
+]

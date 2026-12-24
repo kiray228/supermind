@@ -16,6 +16,8 @@ import { todayYmd } from '../utils/mapTasks';
 import type { PlannerData } from '../types';
 import { loadPlannerData } from './data';
 import { moodName } from './moods';
+import { factorsOf } from './factors';
+import { factorNames, MoodLinksBlock } from './MoodFactors';
 import { MOOD_COLORS, MOOD_ORDER, cellCaption, moodYears, yearPixels, type PixelCell } from './pixels';
 import { monthName, shareYearPixels, summaryLine } from './pixelsImage';
 import './journal.css';
@@ -23,11 +25,11 @@ import './journal.css';
 const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('мая@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
 
 /** Ежедневник для сетки; перечитывается при изменениях (отметили настроение, пришла синхронизация) */
-function useDays(): PlannerData['days'] | null {
-  const [days, setDays] = useState<PlannerData['days'] | null>(null);
+function usePlannerData(): PlannerData | null {
+  const [data, setData] = useState<PlannerData | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () => void loadPlannerData().then((p) => alive && setDays(p.days)).catch(() => alive && setDays((d) => d ?? {}));
+    const load = () => void loadPlannerData().then((p) => alive && setData(p)).catch(() => alive && setData((d) => d ?? { days: {}, habits: [] }));
     load();
     window.addEventListener('sm-planner-changed', load);
     return () => {
@@ -35,7 +37,7 @@ function useDays(): PlannerData['days'] | null {
       window.removeEventListener('sm-planner-changed', load);
     };
   }, []);
-  return days;
+  return data;
 }
 
 export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; onClose: () => void }) {
@@ -44,7 +46,8 @@ export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; o
   const [year, setYear] = useState(startYear ?? nowYear);
   const [sel, setSel] = useState<PixelCell | null>(null);
   const [busy, setBusy] = useState(false);
-  const days = useDays();
+  const planner = usePlannerData();
+  const days = planner?.days ?? null;
   const data = useMemo(() => yearPixels(days ?? {}, year, today), [days, year, today]);
   const minYear = useMemo(() => Math.min(nowYear, year, ...moodYears(days ?? {})), [days, nowYear, year]);
 
@@ -65,6 +68,7 @@ export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; o
   };
   const cap = sel && days ? cellCaption(sel, days) : null;
   const name = sel ? moodName(sel.mood) : '';
+  const factors = sel && days ? factorNames(factorsOf(days[sel.ymd])) : '';
 
   return (
     <Sheet
@@ -81,6 +85,7 @@ export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; o
                 <b>{dailyTitle(sel.ymd)}</b>
                 <span>
                   {sel.mood ? `${sel.mood} ${name}` : t('Без отметки')}
+                  {factors ? ` · ${factors}` : ''}
                   {cap?.text ? ` · ${cap.text}` : ''}
                 </span>
               </>
@@ -145,6 +150,7 @@ export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; o
           </span>
         ))}
       </div>
+      {planner && <MoodLinksBlock days={planner.days} habits={planner.habits} today={today} />}
     </Sheet>
   );
 }

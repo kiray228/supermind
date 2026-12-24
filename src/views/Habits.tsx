@@ -9,7 +9,7 @@ import { fmtDate } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
-import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, Plant, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
+import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, PencilSimpleLine, Plant, Play, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
 import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import type { Icon } from '@phosphor-icons/react';
 import { NEW_HABIT_EVENT } from '../ui/createActions';
@@ -23,21 +23,20 @@ import {
   activeHabits,
   activeQuitHabits,
   cleanHabit,
-  compareByTime,
   countOn,
   currentStreak,
+  dayParts,
   doneOn,
-  dueOn,
+  dueInOrder,
   durationLabel,
   freqLabel,
   freqOf,
   frozenOn,
+  existedOn,
   isCounter,
+  isDueOn as isDue,
   mondayOf,
-  nextSlot,
-  partNow,
   timesOf,
-  PARTS,
   reminderTimeOf,
   streakText,
   targetOf,
@@ -46,14 +45,21 @@ import {
   weekGoal,
   withCount,
   withDone,
+  withHabitBack,
   withoutHabit,
   historyDays,
+  touchedOn,
+  unitText,
 } from '../habits/model';
 import type { Streak } from '../habits/model';
-import { noteHabitDone } from '../habits/store';
+import { dropNewHabit, noteHabitDone, OPEN_HABIT_EVENT } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
 import { NoteLine } from '../habits/sheetParts';
+import { HabitNoteSheet } from '../habits/dayNoteUi';
+import { dayNoteOf, withDayNote } from '../habits/dayNotes';
+import { unfinished, worthStarting } from '../habits/routine';
+import { openRoutine, useRun } from '../habits/routineStore';
 import { FreezeSheet } from '../habits/freeze';
 import { QuitCard } from '../habits/quitUi';
 import { useMainCurrency } from '../habits/quitText';
@@ -67,6 +73,8 @@ import { hapticSelect, hapticSuccess } from '../ui/haptics';
 import { MOODS } from '../journal/moods';
 import { PromptChips } from '../journal/PromptChips';
 import { focusAt } from '../journal/focus';
+import { factorsOf, withFactor } from '../journal/factors';
+import { FactorChips, MoodLinkLine } from '../journal/MoodFactors';
 import type { Inserted } from '../journal/prompts';
 import { YearAgoLink } from '../journal/OnThisDay';
 import { openYearPixels } from '../journal/openers';
@@ -113,11 +121,6 @@ function weekLabel(mon: string, today: string): string {
     ? t('{from}–{to} {month}', { from: a.getDate(), to: b.getDate(), month: MONTHS_SHORT[b.getMonth()] })
     : t('{from} {fromMonth} – {to} {toMonth}', { from: a.getDate(), fromMonth: MONTHS_SHORT[a.getMonth()], to: b.getDate(), toMonth: MONTHS_SHORT[b.getMonth()] });
 }
-
-/** Привычка уже существовала в этот день (до создания — не входит в план и в счёт дня) */
-const existedOn = (h: Habit, ymd: string) => !h.createdAt || toYmd(new Date(h.createdAt)) <= ymd;
-
-const isDue = (days: Days, h: Habit, ymd: string) => existedOn(h, ymd) && dueOn(days, h, ymd);
 
 /** Заморожена в этот день (пропуск или пауза) — среди тех, что уже существовали */
 const isFrozen = (days: Days, h: Habit, ymd: string) => existedOn(h, ymd) && !!frozenOn(days, h, ymd);
@@ -277,19 +280,29 @@ export default function Habits() {
   const [weekPin, setWeekPin] = useState<string | null>(null);
   const weekStart = weekPin ?? mondayOf(date);
   const [weekDir, setWeekDir] = useState<'l' | 'r' | ''>('');
-  const [showOff, setShowOff] = useState(false);
+  /** «Не по плану»: null — само (раскрыто, когда по плану пусто: например, вчера для привычек, заведённых сегодня) */
+  const [showOff, setShowOff] = useState<boolean | null>(null);
   const [manager, setManager] = useState<false | 'mine' | 'library'>(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Habit | 'new' | null>(null);
   // «Создать → Привычка» из меню микрофона
   useEffect(() => {
     const onNew = () => setEditing('new');
+    // «Здоровье» и поиск ведут сразу в карточку привычки
+    const onOpen = (e: Event) => setDetailId((e as CustomEvent<string>).detail);
     window.addEventListener(NEW_HABIT_EVENT, onNew);
-    return () => window.removeEventListener(NEW_HABIT_EVENT, onNew);
+    window.addEventListener(OPEN_HABIT_EVENT, onOpen);
+    return () => {
+      window.removeEventListener(NEW_HABIT_EVENT, onNew);
+      window.removeEventListener(OPEN_HABIT_EVENT, onOpen);
+    };
   }, []);
   const [burst, setBurst] = useState<string | null>(null);
   /** лист заморозки: меню привычки или сразу «Пауза…» */
   const [sheet, setSheet] = useState<{ id: string; stage: 'menu' | 'pause' } | null>(null);
+  /** окно записи к отметке: какая привычка и за какой день */
+  const [noting, setNoting] = useState<{ id: string; ymd: string } | null>(null);
+  const run = useRun();
   /** вопрос об удалении привычки с историей */
   const [askDel, setAskDel] = useState<Habit | null>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -313,11 +326,7 @@ export default function Habits() {
   };
 
   // ----- сводка -----
-  const due = useMemo(() => {
-    // «несколько раз в день» — по времени следующего приёма
-    const at = (h: Habit) => nextSlot(h, countOn(days[date], h)) ?? h.time;
-    return habits.filter((h) => isDue(days, h, date)).sort((a, b) => compareByTime({ ...a, time: at(a) }, { ...b, time: at(b) }));
-  }, [habits, days, date]);
+  const due = useMemo(() => dueInOrder(days, habits, date), [habits, days, date]);
   const frozen = useMemo(() => habits.filter((h) => isFrozen(days, h, date)), [habits, days, date]);
   const off = useMemo(() => habits.filter((h) => !isDue(days, h, date) && !isFrozen(days, h, date)), [habits, days, date]);
   const doneCount = due.filter((h) => doneOn(days, h, date)).length;
@@ -396,13 +405,25 @@ export default function Habits() {
   // ----- заморозка серии -----
   const freeze = freezeHandlers(() => ({ updateHabits, updateDay, today, feedback: haptic }));
 
+  /** одна привычка с таймером */
+  const startOne = (h: Habit) => {
+    setDetailId(null);
+    void openRoutine('one', h);
+  };
+
   const addPreset = (h: Habit) => {
     saveHabit(h);
-    toast(t('{icon} «{name}» добавлена', { icon: h.icon ?? '', name: h.name }).trim());
+    toast(t('{icon} «{name}» добавлена', { icon: h.icon ?? '', name: h.name }).trim(), { label: t('Отменить'), run: () => void dropNewHabit(h.id) });
   };
   const archiveHabit = (h: Habit, archived: boolean) => {
     saveHabit(cleanHabit({ ...h, archived }));
-    toast(archived ? t('Привычка в архиве — история сохранена') : t('Привычка снова активна'));
+    toast(archived ? t('Привычка в архиве — история сохранена') : t('Привычка снова активна'), {
+      label: archived ? t('Вернуть') : t('Отменить'),
+      run: () => {
+        const cur = ref.current?.habits.find((x) => x.id === h.id && !x.deleted);
+        if (cur) saveHabit(cleanHabit({ ...cur, archived: !archived }));
+      },
+    });
     if (archived) setDetailId(null);
   };
   /** Удалить: привычку с историей — после вопроса с деревом последствий, без истории — сразу (тост «Вернуть») */
@@ -422,7 +443,7 @@ export default function Habits() {
     const touched: Record<string, PlannerDay> = {};
     const nextDays = { ...p.days };
     for (const [k, d] of Object.entries(p.days)) {
-      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && !d.slips?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
+      if (!touchedOn(d, h.id)) continue;
       touched[k] = d;
       nextDays[k] = withoutHabit(d, h.id);
     }
@@ -437,7 +458,7 @@ export default function Habits() {
         const c = ref.current;
         if (!c) return;
         const days = { ...c.days };
-        for (const [k, old] of Object.entries(touched)) days[k] = withHabitMarks(days[k] ?? emptyDay(), old, h.id);
+        for (const [k, old] of Object.entries(touched)) days[k] = withHabitBack(days[k] ?? emptyDay(), old, h.id);
         // свежая отметка времени — восстановленная привычка побеждает удаление и на других устройствах
         commit({ ...c, habits: c.habits.map((x) => (x.id === h.id ? { ...orig, updatedAt: Date.now() } : x)), days });
         syncSoon(300);
@@ -462,11 +483,30 @@ export default function Habits() {
 
   const day = data.days[date] ?? emptyDay();
   const detail = detailId ? data.habits.find((h) => h.id === detailId && !h.deleted) : undefined;
+  const notingHabit = noting ? data.habits.find((h) => h.id === noting.id && !h.deleted) : undefined;
   const sheetHabit = sheet ? data.habits.find((h) => h.id === sheet.id && !h.deleted) : undefined;
   const pausedNow = habits.filter((h) => hasPauseAhead(h, today));
-  const groups = PARTS.map((p) => ({ ...p, list: due.filter((h) => partNow(h, countOn(days[date], h)) === p.id) })).filter((g) => g.list.length);
+  const groups = dayParts(days, due, date);
+  const offOpen = showOff ?? (due.length === 0 && frozen.length === 0);
+  const names = new Set([...habits, ...quitList].map((h) => h.name.toLowerCase()));
+  // первый день: быстрый старт не пропадает после первой же привычки
+  const starting = date === today && habits.length + quitList.length <= 3 && [...habits, ...quitList].every((h) => h.createdAt && toYmd(new Date(h.createdAt)) === today);
   const isToday = date === today;
   const future = date > today;
+  // настроение и дневник нужны и тем, у кого нет ни одной привычки
+  const dayCard = (
+    <DayCard
+      key={date}
+      date={date}
+      today={today}
+      day={day}
+      days={days}
+      habits={data.habits}
+      onMood={(m) => updateDay(date, (d) => ({ ...d, mood: d.mood === m ? undefined : m }))}
+      onFactor={(id, on) => updateDay(date, (d) => withFactor(d, id, on))}
+      onJournal={(ymd, text) => updateDay(ymd, (d) => ({ ...d, journal: text }))}
+    />
+  );
   const card = (h: Habit, isOff?: boolean) => (
     <HabitCard
       key={h.id}
@@ -479,6 +519,7 @@ export default function Habits() {
       onMinus={() => tap(h, -1)}
       onOpen={() => setDetailId(h.id)}
       onMenu={() => setSheet({ id: h.id, stage: 'menu' })}
+      onNote={() => setNoting({ id: h.id, ymd: date })}
       onDelete={() => deleteHabit(h)}
     />
   );
@@ -508,12 +549,10 @@ export default function Habits() {
           </header>
 
           {habits.length === 0 && quitList.length === 0 ? (
-            <EmptyState
-              names={new Set(data.habits.filter((h) => !h.deleted && !h.archived).map((h) => h.name.toLowerCase()))}
-              onLibrary={() => setManager('library')}
-              onCreate={() => setEditing('new')}
-              onQuick={addPreset}
-            />
+            <>
+              <EmptyState names={names} onLibrary={() => setManager('library')} onCreate={() => setEditing('new')} onQuick={addPreset} />
+              <div className="hp-empty-day">{dayCard}</div>
+            </>
           ) : (
             <>
               {/* ----- сводка дня и неделя — одна компактная карточка ----- */}
@@ -609,6 +648,9 @@ export default function Habits() {
                   {groups.map((g) => {
                     const PartIcon = PART_ICONS[g.id];
                     const done = g.list.filter((h) => doneOn(days, h, date)).length;
+                    // «Начать»: пройти часть дня подряд, с таймером; начатое сегодня — «Продолжить»
+                    const going = isToday && run?.part === g.id && unfinished(run, days, habits, today);
+                    const start = going || (isToday && worthStarting(g.list.filter((h) => !doneOn(days, h, date))));
                     return (
                       <section key={g.id} className={`hp-group part-${g.id}`} data-lm="">
                         <div className="hp-group-head">
@@ -616,6 +658,11 @@ export default function Habits() {
                             <PartIcon size={22} weight="duotone" />
                           </span>
                           <h2>{g.label}</h2>
+                          {start && (
+                            <button className="hp-today-btn hp-go" onClick={() => void openRoutine(g.id)} aria-label={`${going ? t('Продолжить') : t('Начать@@habit')}: ${g.label}`} title={t('Привычки подряд, с таймером')}>
+                              <Play size={14} weight="fill" /> {going ? t('Продолжить') : t('Начать@@habit')}
+                            </button>
+                          )}
                           <span className={`hp-count${done === g.list.length ? ' full' : ''}`}>
                             {done === g.list.length && <Check size={14} weight="bold" />}
                             {done}/{g.list.length}
@@ -659,26 +706,18 @@ export default function Habits() {
                   )}
                   {off.length > 0 && (
                     <section className="hp-group hp-off">
-                      <button className={`hp-off-toggle${showOff ? ' open' : ''}`} onClick={() => setShowOff((v) => !v)} aria-expanded={showOff}>
+                      <button className={`hp-off-toggle${offOpen ? ' open' : ''}`} onClick={() => setShowOff(!offOpen)} aria-expanded={offOpen}>
                         <CaretDown size={20} weight="bold" className="hp-off-caret" />
                         <span className="grow">{isToday ? t('Не по плану сегодня') : t('Не по плану в этот день')}</span>
                         <span className="hp-count">{off.length}</span>
                       </button>
-                      {showOff && <div className="hp-list">{off.map((h) => card(h, true))}</div>}
+                      {offOpen && <div className="hp-list">{off.map((h) => card(h, true))}</div>}
                     </section>
                   )}
+                  {starting && <QuickStart title={t('Добавить ещё')} names={names} hideAdded onQuick={addPreset} />}
                 </main>
 
-                <aside className="hp-aside">
-                  <DayCard
-                    key={date}
-                    date={date}
-                    today={today}
-                    day={day}
-                    onMood={(m) => updateDay(date, (d) => ({ ...d, mood: d.mood === m ? undefined : m }))}
-                    onJournal={(ymd, text) => updateDay(ymd, (d) => ({ ...d, journal: text }))}
-                  />
-                </aside>
+                <aside className="hp-aside">{dayCard}</aside>
               </div>
             </>
           )}
@@ -713,6 +752,8 @@ export default function Habits() {
           onArchive={(a) => archiveHabit(detail, a)}
           onDelete={() => deleteHabit(detail)}
           onToggleDay={(ymd) => toggleHabitDay(detail, ymd)}
+          onNote={(ymd) => setNoting({ id: detail.id, ymd })}
+          onTimer={detail.duration ? () => startOne(detail) : undefined}
           onSlipToday={() => void slipFlow(detail, today, today, data.days[today], updateDay)}
           freeze={{
             onSkip: (on) => freeze.skip(detail, today, on),
@@ -731,6 +772,8 @@ export default function Habits() {
           initial={sheet.stage}
           handlers={freeze}
           onOpen={detail ? undefined : () => setDetailId(sheetHabit.id)}
+          onNote={date <= today ? () => setNoting({ id: sheetHabit.id, ymd: detail ? today : date }) : undefined}
+          onTimer={sheetHabit.duration && date === today && !doneOn(days, sheetHabit, today) ? () => startOne(sheetHabit) : undefined}
           onDelete={detail ? undefined : () => deleteHabit(sheetHabit)}
           onDone={() => {
             const ymd = detail ? today : date;
@@ -738,6 +781,17 @@ export default function Habits() {
             if (ymd === today) syncSoon(1500);
           }}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {noting && notingHabit && (
+        <HabitNoteSheet
+          key={`${noting.id}|${noting.ymd}`}
+          h={notingHabit}
+          ymd={noting.ymd}
+          today={today}
+          value={dayNoteOf(data.days[noting.ymd], noting.id)}
+          onSave={(text) => updateDay(noting.ymd, (d) => withDayNote(d, noting.id, text))}
+          onClose={() => setNoting(null)}
         />
       )}
       {editing && (
@@ -772,17 +826,6 @@ export default function Habits() {
       )}
     </div>
   );
-}
-
-/** Вернуть отметки привычки из старой версии дня в текущую */
-function withHabitMarks(cur: PlannerDay, old: PlannerDay, id: string): PlannerDay {
-  const out: PlannerDay = { ...cur };
-  if (old.habits?.includes(id)) out.habits = [...new Set([...(cur.habits ?? []), id])];
-  if (old.skipped?.includes(id)) out.skipped = [...new Set([...(cur.skipped ?? []), id])];
-  if (old.slips?.includes(id)) out.slips = [...new Set([...(cur.slips ?? []), id])];
-  const n = old.habitCounts?.[id];
-  if (n != null) out.habitCounts = { ...cur.habitCounts, [id]: n };
-  return out;
 }
 
 function heroHint(done: number, total: number, isToday: boolean, future: boolean): string {
@@ -963,6 +1006,7 @@ function HabitCard({
   onMinus,
   onOpen,
   onMenu,
+  onNote,
   onDelete,
 }: {
   h: Habit;
@@ -975,6 +1019,8 @@ function HabitCard({
   onOpen: () => void;
   /** долгое нажатие / правая кнопка: пропуск, пауза, удаление */
   onMenu: () => void;
+  /** запись к отметке: «3 × 15, 40 кг» */
+  onNote: () => void;
   /** свайп влево — «Удалить» */
   onDelete: () => void;
 }) {
@@ -986,6 +1032,7 @@ function HabitCard({
   const ice = freezeStatus(days, h, date);
   const fz = frozenOn(days, h, date);
   const on = on0;
+  const note = dayNoteOf(days[date], h.id);
   const target = targetOf(h);
   const count = countOn(days[date], h);
   const counter = target > 1;
@@ -1021,8 +1068,7 @@ function HabitCard({
             )}
             {counter && !slots.length && (
               <span className="hp-meta-count">
-                {count} / {target}
-                {h.unit ? ` ${h.unit}` : ''}
+                {`${count} / ${target} ${unitText(h)}`.trim()}
               </span>
             )}
             {time && (
@@ -1047,9 +1093,21 @@ function HabitCard({
               </span>
             )}
           </span>
-          <NoteLine note={h.note} />
+          {note ? (
+            <span className="hp-written">
+              <PencilSimpleLine size={14} aria-hidden="true" />
+              <span>{note}</span>
+            </span>
+          ) : (
+            <NoteLine note={h.note} />
+          )}
         </span>
       </button>
+      {on && (
+        <button className="hp-write" onClick={onNote} aria-label={note ? t('{name}: изменить запись', { name: h.name }) : t('{name}: записать пару слов', { name: h.name })} title={t('Записать@@habit')}>
+          <PencilSimpleLine size={19} />
+        </button>
+      )}
       {counter && count > 0 && !on && !fz && (
         <button className="hp-minus" onClick={onMinus} aria-label={`${h.name}: −1`}>
           <Minus size={18} weight="bold" />
@@ -1083,23 +1141,36 @@ function HabitCard({
 // ---------- Пусто ----------
 
 function EmptyState({ names, onLibrary, onCreate, onQuick }: { names: Set<string>; onLibrary: () => void; onCreate: () => void; onQuick: (h: Habit) => void }) {
-  const quick = QUICK.map((n) => HABIT_LIBRARY.find((p) => p.name === n || p.name === t(n))).filter((p) => p !== undefined);
   return (
     <section className="hp-empty">
       <span className="hp-empty-art">
-        <Plant size={64} weight="duotone" />
+        <Plant size={46} weight="duotone" />
       </span>
       <h2>{t('Начните с одной привычки')}</h2>
       <p>{t('Маленькие шаги каждый день дают большой результат. Отмечайте выполнение одним касанием и следите за сериями 🔥')}</p>
+      {/* одно касание — раньше кнопок с окнами: видно без прокрутки и на маленьком телефоне */}
+      <QuickStart title={t('Быстрый старт — одно касание')} names={names} onQuick={onQuick} />
       <div className="hp-empty-actions">
-        <button className="hp-btn hp-btn-primary" onClick={onLibrary}>
+        <button className="hp-btn" onClick={onLibrary}>
           <Sparkle size={22} weight="fill" /> {t('Из библиотеки')}
         </button>
         <button className="hp-btn" onClick={onCreate}>
           <Plus size={22} weight="bold" /> {t('Своя привычка')}
         </button>
       </div>
-      <div className="hp-quick-title">{t('Быстрый старт — одно касание')}</div>
+    </section>
+  );
+}
+
+/** Готовые привычки в одно касание: на пустом экране и в первый день под списком */
+function QuickStart({ title, names, hideAdded, onQuick }: { title: string; names: Set<string>; hideAdded?: boolean; onQuick: (h: Habit) => void }) {
+  const quick = QUICK.map((n) => HABIT_LIBRARY.find((p) => p.name === n || p.name === t(n)))
+    .filter((p) => p !== undefined)
+    .filter((p) => !hideAdded || !names.has(p.name.toLowerCase()));
+  if (!quick.length) return null;
+  return (
+    <section className="hp-quickstart">
+      <div className="hp-quick-title">{title}</div>
       <div className="hp-quick">
         {quick.map((p) => {
           const added = names.has(p.name.toLowerCase());
@@ -1128,13 +1199,20 @@ function DayCard({
   date,
   today,
   day,
+  days,
+  habits,
   onMood,
+  onFactor,
   onJournal,
 }: {
   date: string;
   today: string;
   day: PlannerDay;
+  days: Days;
+  habits: Habit[];
   onMood: (m: string) => void;
+  /** метка «что повлияло»: включить или снять */
+  onFactor: (id: string, on: boolean) => void;
   onJournal: (ymd: string, text: string) => void;
 }) {
   const mood = MOODS.find((m) => m.e === day.mood);
@@ -1157,6 +1235,8 @@ function DayCard({
           </button>
         ))}
       </div>
+      {(day.mood || factorsOf(day).length > 0) && <FactorChips day={day} days={days} ymd={date} onChange={onFactor} />}
+      {date === today && <MoodLinkLine days={days} habits={habits} today={today} onOpen={() => void openYearPixels()} />}
       <YearAgoLink date={date} />
       <Journal date={date} initial={day.journal} onSave={onJournal} />
       <button type="button" className="jr-pixels-btn" onClick={() => void openYearPixels(Number(date.slice(0, 4)))}>

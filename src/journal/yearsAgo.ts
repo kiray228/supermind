@@ -4,6 +4,7 @@
  */
 import type { Habit, PlannerData } from '../types';
 import { doneOn } from '../habits/model';
+import { dayNoteOf } from '../habits/dayNotes';
 
 /** Сделанная задача: id, название, когда отметили (мс) */
 export interface DoneTask {
@@ -36,6 +37,10 @@ export interface YearAgo {
   /** первые названия сделанных задач */
   tasks: string[];
   habitCount: number;
+  /** что повлияло на настроение — метки дня (factors.ts) */
+  factors?: string[];
+  /** записи к отметкам привычек: «🏋️ Тренировка — 40 кг» */
+  habitNotes?: { name: string; icon?: string; text: string }[];
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -75,6 +80,15 @@ export function habitsDone(day: PlannerData['days'][string] | undefined, ymd: st
   return habits.filter((h) => !h.deleted && doneOn(days, h, ymd)).length;
 }
 
+/** Записи к отметкам привычек за день (удалённых привычек нет) */
+export function habitNotesOf(day: PlannerData['days'][string] | undefined, habits?: Habit[]): { name: string; icon?: string; text: string }[] {
+  if (!day?.habitNotes || !habits) return [];
+  return habits.flatMap((h) => {
+    const text = h.deleted ? '' : dayNoteOf(day, h.id);
+    return text ? [{ name: h.name, ...(h.icon ? { icon: h.icon } : {}), text }] : [];
+  });
+}
+
 /** Сделанные задачи по дням (один id — одна запись в день) */
 export function doneByDay(done: DoneTask[] | undefined): Map<string, DoneTask[]> {
   const out = new Map<string, DoneTask[]>();
@@ -103,8 +117,10 @@ export function onThisDay(src: OnThisDaySource, ymd: string, maxYears = 40, done
     const done = doneMap.get(day) ?? [];
     const habitCount = habitsDone(d, day, src.days, src.habits);
     const taskCount = done.length || src.archive?.[day] || 0;
-    if (!mood && !journal && !note && !taskCount && !habitCount) continue;
-    out.push({ years: n, ymd: day, mood, journal, note, taskCount, tasks: done.slice(0, 3).map((x) => x.title.trim()), habitCount });
+    const habitNotes = habitNotesOf(d, src.habits);
+    const factors = d?.factors?.length ? d.factors : undefined;
+    if (!mood && !journal && !note && !taskCount && !habitCount && !habitNotes.length) continue;
+    out.push({ years: n, ymd: day, mood, journal, note, taskCount, tasks: done.slice(0, 3).map((x) => x.title.trim()), habitCount, ...(factors ? { factors } : {}), ...(habitNotes.length ? { habitNotes } : {}) });
   }
   return out;
 }

@@ -29,7 +29,7 @@ export function mergeValues(key: string, local: unknown, remote: unknown): unkno
       const r = days[d];
       if (!isObj(r) || !isObj(v)) days[d] = v;
       // день с отметкой времени: побеждает свежая версия целиком (снятые отметки не возвращаются)
-      else if (r.updatedAt || v.updatedAt) days[d] = (Number(r.updatedAt) || 0) > (Number(v.updatedAt) || 0) ? r : v;
+      else if (r.updatedAt || v.updatedAt) days[d] = (Number(r.updatedAt) || 0) > (Number(v.updatedAt) || 0) ? keepDayNotes(r, v) : keepDayNotes(v, r);
       else days[d] = { ...r, ...v, habits: [...new Set([...((r.habits as string[]) ?? []), ...((v.habits as string[]) ?? [])])] };
     }
     return { ...remote, ...local, days, habits: mergeArray((local.habits as Obj[]) ?? [], (remote.habits as Obj[]) ?? [], {}, 'habit') };
@@ -38,6 +38,19 @@ export function mergeValues(key: string, local: unknown, remote: unknown): unkno
   if (key === 'ui-prefs') return mergePrefs(local, remote);
   if (isObj(local) && isObj(remote)) return mergeBlob(local, remote);
   return local;
+}
+
+/**
+ * День целиком — от более свежей версии, но то, о чём она не знает, берём из старой: записи к привычкам и метки
+ * настроения. Стёртое хранится пустым ('' и []), поэтому не возвращается. Нечего добавить — тот же объект.
+ */
+function keepDayNotes(newer: Obj, older: Obj): Obj {
+  const a = isObj(newer.habitNotes) ? newer.habitNotes : {};
+  const b = isObj(older.habitNotes) ? older.habitNotes : {};
+  const lost = Object.keys(b).some((id) => !(id in a));
+  const factors = !Array.isArray(newer.factors) && Array.isArray(older.factors);
+  if (!lost && !factors) return newer;
+  return { ...newer, ...(lost ? { habitNotes: { ...b, ...a } } : {}), ...(factors ? { factors: older.factors } : {}) };
 }
 
 /** Отметки об удалении живут год: устройство, не выходившее в сеть дольше, может вернуть удалённое */

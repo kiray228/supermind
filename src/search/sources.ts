@@ -14,6 +14,8 @@ import type { MindDoc, Topic } from '../types';
 import { norm } from './match';
 import { ensureTasks, openTask } from '../tasks/store';
 import { dayLabel, INBOX, isEvent } from '../tasks/model';
+import { habitNotesOf } from '../journal/yearsAgo';
+import { openHabit } from '../habits/store';
 import { ensureNotes, loadNoteBody, openNote } from '../notes/store';
 import { bodyPlainText } from '../notes/model';
 import { ensureGoals, openGoal } from '../goals/store';
@@ -253,12 +255,14 @@ async function plannerSource(): Promise<Entry[]> {
         emoji: h.icon || undefined,
         sub: [t('Привычка'), h.time ?? '', h.unit && h.target && h.target > 1 ? `${h.target} ${h.unit}` : ''].filter(Boolean).join(' · '),
         at: h.updatedAt,
-        run: () => nav('planner'),
+        run: () => openHabit(h.id),
       }),
     );
   }
   for (const [ymd, day] of Object.entries(p.days ?? {})) {
-    const text = day?.journal?.trim();
+    // записи к отметкам привычек ищутся вместе с дневником дня: «Тренировка: 40 кг»
+    const marks = habitNotesOf(day, p.habits).map((x) => `${x.name}: ${x.text}`);
+    const text = [day?.journal?.trim(), ...marks].filter(Boolean).join('\n');
     if (!text) continue;
     out.push(
       entry({

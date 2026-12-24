@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, HeartCrack, Minus, Pause, Plus, Snowflake, Trash2, Trophy } from 'lucide-react';
+import { Archive, ArchiveRestore, Bell, BellOff, Check, ChevronDown, ChevronRight, ChevronUp, Flame, HeartCrack, Minus, Pause, PenLine, Plus, Snowflake, Timer as TimerIcon, Trash2, Trophy } from 'lucide-react';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Button } from '../ui/kit/Button';
 import { Chip, ChipRow } from '../ui/kit/Chip';
@@ -11,6 +11,8 @@ import { Stepper } from '../ui/kit/Stepper';
 import { TimeField } from '../ui/kit/time/TimeField';
 import { DeleteAsk, FormLabel, NoteLine } from './sheetParts';
 import { NOTE_MAX } from './note';
+import { HabitNotes } from './dayNoteUi';
+import { dayNoteOf } from './dayNotes';
 import type { Habit, HabitFreq, HabitPart, PlannerData } from '../types';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -262,6 +264,8 @@ export function HabitDetail({
   onArchive,
   onDelete,
   onToggleDay,
+  onNote,
+  onTimer,
   freeze,
   onSlipToday,
 }: {
@@ -274,6 +278,10 @@ export function HabitDetail({
   onDelete: () => void;
   /** клик по дню карты: отметка выполнения, а у «бросить» — срыв */
   onToggleDay: (ymd: string) => void;
+  /** запись за день: открыть окно «пара слов» */
+  onNote?: (ymd: string) => void;
+  /** начать эту привычку с таймером */
+  onTimer?: () => void;
   /** заморозка серии: пропуск сегодня, пауза, возобновление */
   freeze?: { onSkip: (on: boolean) => void; onPause: () => void; onResume: () => void };
   /** «бросить»: кнопка «Отметить срыв сегодня» (с вопросом) */
@@ -383,6 +391,8 @@ export function HabitDetail({
           </>
         )}
 
+        {onNote && <HabitNotes h={h} days={days} today={today} onEdit={onNote} />}
+
         <div className="hq-range">
           <Segmented
             label={t('Период карты')}
@@ -430,6 +440,20 @@ export function HabitDetail({
         )}
         {range === 'year' && <MonthBars h={h} days={days} today={today} quit={quit} />}
 
+        {!h.archived && (onNote || onTimer) && (
+          <div className="hb-actions hb-freeze-actions">
+            {onNote && (
+              <Button kind="secondary" icon={<PenLine size={17} />} onClick={() => onNote(today)}>
+                {dayNoteOf(days[today], h.id) ? t('Запись за сегодня') : t('Записать@@habit')}
+              </Button>
+            )}
+            {onTimer && !doneOn(days, h, today) && (
+              <Button kind="secondary" icon={<TimerIcon size={17} />} onClick={onTimer}>
+                {t('С таймером')}
+              </Button>
+            )}
+          </div>
+        )}
         {freeze && !h.archived && !quit && (
           <div className="hb-actions hb-freeze-actions">
             {!fzToday && !doneOn(days, h, today) && (
@@ -594,7 +618,6 @@ export function HabitEditor({
 
   const setTime = (time: string) => {
     const patch: Partial<Habit> = { time: time || undefined };
-    if (!time) patch.duration = undefined;
     if (!partTouched) patch.part = undefined;
     up(patch);
   };
