@@ -77,7 +77,7 @@
  },
  {
   "name": "12-style",
-  "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-toolbar [title^=\"Стиль темы\"]').click();",
+  "js": "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-toolbar [title^=\"Стиль темы\"]').click();",
   "wait": 1000
  },
  {
@@ -112,7 +112,7 @@
  },
  {
   "name": "18-share",
-  "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-top [title=\"Ещё\"]').click(); await wait(500); click('Поделиться ссылкой');",
+  "js": "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-top [title=\"Ещё\"]').click(); await wait(500); click('Поделиться ссылкой');",
   "wait": 1200
  },
  {

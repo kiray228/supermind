@@ -546,8 +546,11 @@ export default function Editor() {
     });
   };
 
-  // при смене режима не оставлять «висящее» редактирование из «Структуры»
+  // при смене режима не оставлять «висящее» редактирование из «Структуры» (новая карта открывается уже с вводом)
+  const shownMode = useRef(mode);
   useEffect(() => {
+    if (shownMode.current === mode) return;
+    shownMode.current = mode;
     useDoc.setState({ editingId: null, pendingText: null });
   }, [mode]);
 
