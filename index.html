@@ -42,14 +42,30 @@
           document.documentElement.style.background = t === 'dark' ? '#0f1115' : '#f6f7f9';
         }
       } catch (e) {}
-      // файл приложения не нашёлся (страница из кэша старая, а на сайте уже новая версия) — один раз перечитать страницу
+      // файл приложения не нашёлся (страница из кэша старая, а на сайте уже новая версия) — один раз перечитать страницу;
+      // не помогло или нет сети — кнопка. Словарей здесь ещё нет, поэтому подпись — прямо тут, на остальных языках — английская
       window.addEventListener('error', function (e) {
-        if (!e.target || e.target.tagName !== 'SCRIPT' || navigator.onLine === false) return;
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
         try {
-          if (Date.now() - (+sessionStorage.getItem('sm-reload-entry') || 0) < 600000) return;
-          sessionStorage.setItem('sm-reload-entry', Date.now());
-          location.reload();
+          if (navigator.onLine !== false && !(Date.now() - (+sessionStorage.getItem('sm-reload-entry') || 0) < 600000)) {
+            sessionStorage.setItem('sm-reload-entry', Date.now());
+            return location.reload();
+          }
         } catch (_) {}
+        var show = function () {
+          var box = document.querySelector('.boot');
+          if (!box || box.querySelector('button')) return;
+          var saved = '';
+          try { saved = localStorage.getItem('sm-lang') || ''; } catch (_) {}
+          var words = { ru: 'Попробовать ещё раз', kk: 'Қайталап көру', es: 'Intentar de nuevo' };
+          var again = document.createElement('button');
+          again.textContent = words[(words[saved] || saved === 'en' ? saved : navigator.language || '').slice(0, 2)] || 'Try again';
+          again.style.cssText = 'min-height: 48px; padding: 0 24px; border: 0; border-radius: 14px; background: #007aff; color: #fff; font: inherit';
+          again.onclick = function () { location.reload(); };
+          box.appendChild(again);
+        };
+        if (document.querySelector('.boot')) show();
+        else document.addEventListener('DOMContentLoaded', show);
       }, true);
     </script>
     <div id="root"><div class="boot"><img src="./icon-192.png" alt="" /><span>SuperMind</span></div></div>
