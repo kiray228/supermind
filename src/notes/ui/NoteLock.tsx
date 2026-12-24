@@ -23,13 +23,15 @@ async function lockNote(id: ID) {
   if (useNotes.getState().openId === id) await openNote(null);
   await setNoteLocked(id, true);
   closeNotes();
-  toast(t('Заметка закрыта кодом'), { label: t('Отменить'), run: () => void setNoteLocked(id, false) });
+  // без «Отменить»: такая кнопка сняла бы замок без кода
+  toast(t('Заметка закрыта кодом'));
 }
 
 /** «Закрыть кодом»: что скрывается, что нет; кода на устройстве ещё нет — придумать */
 function LockNoteSheet({ noteId, onClose }: { noteId: ID; onClose: () => void }) {
   const [setup, setSetup] = useState(false);
-  const has = !!lockConfig();
+  const cfg = lockConfig();
+  const has = !!cfg;
   const daily = useNotes((s) => !!s.data?.notes.find((n) => n.id === noteId)?.day);
   const linked = useTasks((s) => tasksByBlock(s.data?.tasks, noteId).size > 0);
   const lock = () => {
@@ -54,7 +56,7 @@ function LockNoteSheet({ noteId, onClose }: { noteId: ID; onClose: () => void })
           <li>{t('В версиях приложения до 1.64 замок не действует')}</li>
           <li>{t('Код на каждом устройстве свой. Где его ещё нет, заметку откроет тот, кто первым его придумает')}</li>
         </ul>
-        <p>{has ? t('Откроется тем же кодом, что и приложение.') : t('Сначала придумаем код. При запуске приложения он не спрашивается.')}</p>
+        <p>{cfg ? (cfg.notesOnly ? t('Откроется кодом, который вы уже придумали.') : t('Откроется тем же кодом, что и приложение.')) : t('Сначала придумаем код. При запуске приложения он не спрашивается.')}</p>
       </div>
     </Sheet>
   );

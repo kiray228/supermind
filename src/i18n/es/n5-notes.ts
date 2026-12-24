@@ -49,5 +49,6 @@ const d: Record<string, string> = {
   'На этом устройстве кода ещё нет. От 4 до 6 цифр': 'Este dispositivo aún no tiene código. De 4 a 6 cifras',
   'Замок снят': 'Bloqueo quitado',
   'Код-пароль выключен. Закрытые заметки по-прежнему открываются кодом': 'Código desactivado. Las notas bloqueadas se siguen abriendo con él',
+  'Откроется кодом, который вы уже придумали.': 'Se abre con el código que ya creaste.',
 };
 export default d;

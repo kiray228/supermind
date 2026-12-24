@@ -52,5 +52,6 @@ const d: Record<string, string> = {
   'На этом устройстве кода ещё нет. От 4 до 6 цифр': 'This device has no passcode yet. 4 to 6 digits',
   'Замок снят': 'Lock removed',
   'Код-пароль выключен. Закрытые заметки по-прежнему открываются кодом': 'Passcode turned off. Locked notes still open with it',
+  'Откроется кодом, который вы уже придумали.': 'It opens with the passcode you already created.',
 };
 export default d;
