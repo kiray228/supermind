@@ -230,6 +230,8 @@ export default function Editor() {
     setInspTab('topic');
   };
 
+  /** свойства темы уже открыты: срок и подпись видны сразу, предлагать их не нужно */
+  const topicPanel = panel === 'inspector' && inspTab === 'topic';
   /** Обвести ветку границей или добавить итог; повторное нажатие убирает */
   const toggleGroup = (kind: 'boundary' | 'summary', id: string | undefined = selId) => {
     const sh = useDoc.getState().sheet();
@@ -241,15 +243,14 @@ export default function Editor() {
     } else {
       if (kind === 'boundary') st.addBoundary(id);
       else st.addSummary(id);
-      // на компьютере поле подписи — в панели справа, на телефоне она закрыта
-      if (panel !== 'inspector') toast(kind === 'boundary' ? t('Граница добавлена') : t('Итог добавлен'), { label: t('Подписать'), run: openNote });
+      if (!topicPanel) toast(kind === 'boundary' ? t('Граница добавлена') : t('Итог добавлен'), { label: t('Подписать'), run: openNote });
     }
     haptic();
   };
   const makeTask = (ids: string[]) => {
     st.updateTopics(ids, (x) => void (x.task ??= { status: 'todo' }));
     haptic();
-    toast(ids.length > 1 ? t('Темы стали задачами') : t('Тема стала задачей'), { label: t('Указать срок'), run: openNote });
+    if (!topicPanel) toast(ids.length > 1 ? t('Темы стали задачами') : t('Тема стала задачей'), { label: t('Указать срок'), run: openNote });
   };
 
   /** после «Копировать» из приложения уходили: в буфере уже может быть чужой текст */
