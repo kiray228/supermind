@@ -13,7 +13,9 @@ import { inLang } from '../../ai/lang';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';
 import { openDoc } from '../../actions';
-import { isEvent, isOverdue, kidCounts, whenLabel, type ChecklistItem, type TaskItem } from '../model';
+import { durationLabel, isEvent, isOverdue, kidCounts, POMO_MINUTES, whenLabel, type ChecklistItem, type TaskItem } from '../model';
+import { focusNotes, pomosDone, POMOS_MAX } from '../pomos';
+import { sectionOf } from '../sections';
 import {
   childTasks,
   duplicateTask,
@@ -38,12 +40,14 @@ import { hapticSelection, hapticSuccess } from '../../ui/haptics';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Chip } from '../../ui/kit/Chip';
+import { Stepper } from '../../ui/kit/Stepper';
 import { usePress } from '../../ui/kit/usePress';
 import { Segmented } from '../../ui/kit/Segmented';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 import { WhenRow, type WhenSlot } from './detail/WhenRow';
 import { DeadlinePage } from './when/DeadlinePage';
+import { PomoTag } from './PomoTag';
 import { deadlineLabel, deadlineOf, deadlineTone } from '../deadline';
 import { MapPage } from './pages/MapPage';
 import { placeInMap, removeFromMap } from '../mapLink';
@@ -77,7 +81,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const [slot, setSlot] = useState<WhenSlot>(null);
   const [page, setPage] = useState<DockPage>(null);
   /** раскрыто под строкой «когда»: крайний срок */
-  const [extra, setExtra] = useState<'deadline' | null>(null);
+  const [extra, setExtra] = useState<'deadline' | 'pomos' | null>(null);
   const [menu, setMenu] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [flash, setFlash] = useState(0);
@@ -143,10 +147,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const children = childTasks(data, task.id);
   const parent = task.parentId ? data.tasks.find((x) => x.id === task.parentId && !x.deleted) : undefined;
   const list = data.lists.find((l) => l.id === task.listId);
+  const section = sectionOf(task, list);
+  const did = focusNotes(task.id, data.focus);
   const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id }), [data.tasks, draft.date, ctx.today, task.id]);
   const closed = task.done || task.wontDo;
   const deadline = deadlineOf(task);
-  const openExtra = (x: 'deadline') => {
+  const openExtra = (x: NonNullable<typeof extra>) => {
     setSlot(null);
     setPage(null);
     setExtra(extra === x ? null : x);
@@ -221,6 +227,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         value={task.listId}
         onChange={(id) => {
           save({ listId: id });
+          // у списка есть разделы — страница остаётся: выбрать раздел
+          if (!data.lists.find((l) => l.id === id)?.sections?.length) setPage(null);
+        }}
+        section={task.sectionId}
+        onSection={(id) => {
+          save({ sectionId: id ?? undefined });
           setPage(null);
         }}
       />
@@ -244,9 +256,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         return true;
       }}
       head={
-        <button type="button" className="tdx-crumb" onClick={() => setPage(page === 'list' ? null : 'list')} aria-label={`${t('Список')}: ${list?.name ?? ''}`}>
+        <button type="button" className="tdx-crumb" onClick={() => setPage(page === 'list' ? null : 'list')} aria-label={`${t('Список')}: ${list?.name ?? ''}${section ? ` › ${section.name}` : ''}`}>
           <u style={{ background: list?.color ?? 'var(--ink-3)' }} aria-hidden="true" />
-          <span>{list ? (list.emoji ? `${list.emoji} ${list.name}` : list.name) : t('Входящие')}</span>
+          <span>
+            {list ? (list.emoji ? `${list.emoji} ${list.name}` : list.name) : t('Входящие')}
+            {section && ` › ${section.name}`}
+          </span>
         </button>
       }
       trail={
@@ -312,9 +327,9 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         />
 
         <div ref={rest} className="tdx-rest">
-          {!ev && !task.deleted && !task.repeat && (
+          {!ev && !task.deleted && (
             <div className="tdx-extras">
-              <Chip
+              {!task.repeat && <Chip
                 kind={deadline ? 'value' : 'suggest'}
                 selected={extra === 'deadline'}
                 icon={<FlagPennant weight={deadline ? 'fill' : 'regular'} className={deadline ? `dl-ico is-${closed ? 'far' : deadlineTone(deadline, ctx.today)}` : undefined} aria-hidden="true" />}
@@ -323,10 +338,40 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
                 clearLabel={t('Убрать срок')}
               >
                 {deadline ? deadlineLabel(deadline, ctx.today) : t('Крайний срок')}
+              </Chip>}
+              <Chip
+                kind={task.pomos ? 'value' : 'suggest'}
+                selected={extra === 'pomos'}
+                icon={task.pomos ? undefined : <Timer aria-hidden="true" />}
+                onClick={() => {
+                  // первое касание сразу ставит один помидор — дальше только «+»
+                  if (!task.pomos) save({ pomos: 1 });
+                  openExtra('pomos');
+                }}
+                onClear={task.pomos ? () => (save({ pomos: undefined }), setExtra(null)) : undefined}
+                clearLabel={t('Убрать помидоры')}
+              >
+                {task.pomos ? <PomoTag done={pomosDone(task, data.focus, data.log)} of={task.pomos} /> : t('Помидоры')}
               </Chip>
             </div>
           )}
           {extra === 'deadline' && !task.repeat && <DeadlinePage task={task} onChange={saved} />}
+          {extra === 'pomos' && !!task.pomos && (
+            <div className="tdx-dl">
+              <div className="tdx-dl-rem">
+                <span>
+                  {t('Сколько помидоров займёт')}
+                  <small>{t('по 25 минут, всего {time}', { time: durationLabel(task.pomos * POMO_MINUTES) })}</small>
+                </span>
+                <Stepper value={task.pomos} min={1} max={POMOS_MAX} onChange={(n) => save({ pomos: n })} label={t('Помидоры')} />
+              </div>
+              {!closed && (
+                <button type="button" className="btn tdx-pomo-go" onClick={() => void startFocus()}>
+                  <Timer weight="fill" aria-hidden="true" /> {t('Начать фокус')}
+                </button>
+              )}
+            </div>
+          )}
           {/* у события подзадачи — только если они уже есть (событие не выполняют) */}
           {(!ev || task.checklist.length > 0 || children.length > 0) && <Subtasks
             list={task.checklist}
@@ -391,6 +436,22 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               </span>
               <CaretRight aria-hidden="true" />
             </button>
+          )}
+
+          {did.length > 0 && (
+            <section aria-label={t('Что успели')}>
+              <h3 className="tdx-sec">{t('Что успели')}</h3>
+              <ul className="tdx-did">
+                {did.slice(0, 10).map((s) => (
+                  <li key={s.id}>
+                    {s.note}
+                    <small>
+                      {stamp(s.start)} · {durationLabel(s.minutes)}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <p className="tdx-hist">

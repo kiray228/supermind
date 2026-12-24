@@ -4,7 +4,7 @@
  * (для периода в when лежит ближайшее, что она знает) и хранит их как есть.
  */
 import { addDaysYmd } from '../utils/mapTasks';
-import { matchesWhen, type TaskFilter, type TaskItem } from './model';
+import { knownMinutes, matchesWhen, type TaskFilter, type TaskItem } from './model';
 
 /** Период фильтра: next — просроченные и ближайшие n дней (как «Ближайшие 7 дней»), past — сегодня и n−1 день до него */
 export type DaysFilter = NonNullable<TaskFilter['days']>;
@@ -25,7 +25,7 @@ export function applyFilter(x: TaskItem, f: TaskFilter, today: string): boolean 
   if (f.priorities?.length && !f.priorities.includes(x.priority)) return false;
   if (f.notPriorities?.includes(x.priority)) return false;
   if (f.days ? !inDays(x, f.days, today) : f.when && !matchesWhen(x, f.when, today)) return false;
-  if (f.maxMinutes && !(x.duration && x.duration <= f.maxMinutes)) return false;
+  if (f.maxMinutes && !((knownMinutes(x) ?? Infinity) <= f.maxMinutes)) return false;
   if (f.query && !(x.title + ' ' + (x.notes ?? '')).toLowerCase().includes(f.query.toLowerCase())) return false;
   return true;
 }

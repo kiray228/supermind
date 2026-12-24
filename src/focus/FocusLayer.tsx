@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { ArrowClockwise, CaretDown, Check, Coffee, Flag, LockSimple, Pause, Planet, Play, PushPin, ShieldCheck, Sparkle, SpeakerHigh, SpeakerSlash, Stop, X } from '@phosphor-icons/react';
 import { durationLabel, isActive } from '../tasks/model';
-import { toggleDone, updateChecklist, useTasks } from '../tasks/store';
+import { setFocusNote, toggleDone, updateChecklist, useTasks } from '../tasks/store';
 import {
   dropResult,
   elapsedMs,
@@ -430,6 +430,37 @@ function CloseButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** «Что успели?» — одна строка, по желанию: сохраняется сама, пропустить — просто нажать любую кнопку */
+function NoteLine({ start: at }: { start: number }) {
+  const [text, setText] = useState('');
+  const live = useRef(text);
+  const save = () => {
+    const s = useTasks.getState().data?.focus.find((x) => x.start === at);
+    if (s && live.current.trim()) setFocusNote(s.id, live.current);
+  };
+  useEffect(() => {
+    live.current = text;
+    const id = setTimeout(save, 600);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  // экран закрыли, не дождавшись паузы
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => save, []);
+  return (
+    // форма: Enter приходит сюда событием submit (нажатия клавиш слой не выпускает — useTrap)
+    <form
+      className="foz-note-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+    >
+      <input className="foz-note" value={text} maxLength={200} placeholder={t('Что успели?')} aria-label={t('Что успели?')} enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+    </form>
+  );
+}
+
 function Done({ r }: { r: FocusResult }) {
   const size = useSyncExternalStore(onResize, stageSize);
   const type = r.planet as PlanetId;
@@ -479,6 +510,7 @@ function Done({ r }: { r: FocusResult }) {
             <Sparkle size={16} weight="fill" /> {t('Новый тип планет: {name}', { name: opened.map((x) => x.name).join(', ') })}
           </div>
         )}
+        <NoteLine start={r.start} />
       </div>
       <div className="foz-foot">
         {canBreak ? (

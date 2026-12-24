@@ -140,6 +140,13 @@ body:has(.foz-layer) .rm-stack:has(.rm-alarm) { z-index: 9100; }
   background: rgba(255, 206, 112, .15); animation: foz-up .6s ease .7s backwards;
 }
 .foz-new svg { flex-shrink: 0; }
+.foz-note-box { width: 100%; max-width: 340px; margin-top: 8px; }
+.foz-note {
+  width: 100%; height: 48px; padding: 0 16px; box-sizing: border-box; border: none; border-radius: 14px;
+  background: var(--foz-fill); color: var(--foz-text); font: inherit; font-size: 16px; text-align: center;
+}
+.foz-note::placeholder { color: var(--foz-dim); }
+.foz-note:focus { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: 0; }
 .foz-stage.is-born .pl-canvas { animation: foz-born 1.5s cubic-bezier(.2, .9, .25, 1) backwards, foz-float 11s ease-in-out 1.5s infinite alternate; }
 .foz-flare {
   position: absolute; inset: -12%; border-radius: 50%; pointer-events: none; animation: foz-flare 2.6s ease-out forwards;

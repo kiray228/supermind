@@ -17,6 +17,7 @@ import { playDoneSound } from '../doneSound';
 import { hideSwipeHint, SwipeHint } from './SwipeHint';
 import { EventMark, TaskCheck, Tick } from './TaskCheck';
 import { DeadlineTag } from './DeadlineTag';
+import { TaskPomos } from './PomoTag';
 import { deadlineOf } from '../deadline';
 import { DeadlineSheet } from './when/DeadlinePage';
 import './tasks.css';
@@ -390,7 +391,7 @@ export function TaskRow({
               {task.pinned && <Pin size={12} className="tk-pin" />}
               {task.title || <span className="faint">{t('Без названия')}</span>}
             </div>
-            {(when || deadlineOf(task) || task.repeat || task.reminders.length > 0 || prog || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
+            {(when || deadlineOf(task) || task.pomos || task.repeat || task.reminders.length > 0 || prog || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
               <div className="tk-meta">
                 {parentTitle !== undefined && (
                   <span className="tk-mi-text tk-parent">
@@ -399,6 +400,7 @@ export function TaskRow({
                 )}
                 {showDate && when && <span className={`tk-when${overdue ? ' overdue' : task.date === today ? ' today' : ''}`}>{when}</span>}
                 <DeadlineTag task={task} today={today} />
+                <TaskPomos task={task} />
                 {task.repeat && <Repeat size={12} className="tk-mi" />}
                 {task.date && task.reminders.length > 0 && !task.done && <Bell size={12} className="tk-mi" />}
                 {prog && (
