@@ -11,5 +11,7 @@ const d: Record<string, string> = {
   'Помощь и идеи': 'Ayuda e ideas',
   'Записи': 'Notas',
   'Заметка дня — задачи, цели и мысли одного дня. Здесь соберутся все': 'La nota del día reúne las tareas, metas e ideas de un día. Todas aparecerán aquí',
+  'Нет курса {cur} — укажите его: Финансы → Счета → Валюты и курсы': 'Falta el tipo de cambio de {cur}. Indícalo en Finanzas → Cuentas → Monedas y tipos de cambio',
+  'Нет курса {from} → {to} — укажите его: Финансы → Счета → Валюты и курсы': 'Falta el tipo de cambio {from} → {to}. Indícalo en Finanzas → Cuentas → Monedas y tipos de cambio',
 };
 export default d;
