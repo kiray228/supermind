@@ -1,0 +1,82 @@
+name: Shots
+
+# Снимки экранов ветки на серверах GitHub: компьютер разработчика не занят ни dev-сервером, ни браузером.
+#   gh workflow run shots.yml -f branch=<ветка> -f what=goals,today
+#   gh workflow run shots.yml -f branch=<ветка> -f what=scripts/tour/<файл>.json
+#   gh run list --workflow shots.yml --limit 3     (в названии запуска — ветка)
+#   gh run download <id> -D <папка>
+# what — разделы через запятую или сценарий из ветки (формат — в scripts/tour/tour.mjs); пусто — все разделы.
+# Сам скрипт берётся из main, поэтому подходит любая ветка.
+run-name: Снимки ${{ inputs.branch || github.ref_name }} ${{ inputs.what }}
+on:
+  push:
+    branches: [chore/cloud-shots]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Ветка
+        default: main
+      what:
+        description: Разделы через запятую или файл сценария
+        default: ''
+      lang:
+        description: Язык
+        default: ru
+
+permissions:
+  contents: read
+
+env:
+  LANG: ru_RU.UTF-8
+  LC_ALL: ru_RU.UTF-8
+  TZ: Asia/Almaty
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        view: [phone light, phone dark, desk light, desk dark]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
+          path: app
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: sudo apt-get install -y -q fonts-noto-color-emoji fonts-noto-core > /dev/null
+      - name: Снимки
+        env:
+          VITE_SELFTEST: '1'
+          TOUR_LANG: ${{ inputs.lang }}
+          WHAT: ${{ inputs.what }}
+          VIEW: ${{ matrix.view }}
+          SM_EDGE: /usr/bin/google-chrome
+        working-directory: app
+        run: |
+          npx vite --port 5217 --strictPort --host 127.0.0.1 > ../vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5217/ > /dev/null && break; sleep 1; done
+          node ../tools/scripts/tour/tour.mjs ../shots $VIEW "$WHAT"
+      - name: Имя архива
+        if: always()
+        env:
+          VIEW: ${{ matrix.view }}
+        run: echo "NAME=${VIEW// /-}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            shots
+            vite.log
+          retention-days: 5
