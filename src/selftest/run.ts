@@ -484,6 +484,18 @@ async function secondRun(seed: Seed) {
   out('phase', { phase: 2 });
   await shot('restart');
 
+  // Машина GitHub с симулятором бывает так занята, что база просыпается полминуты (запуск 51659933119): это не пропажа данных.
+  // Ждём её отдельно и пишем сколько — остальные проверки говорят только о том, на месте ли данные
+  await check(
+    'после перезапуска: база отвечает',
+    async () => {
+      const t0 = Date.now();
+      const { listDocs } = await import('../store/db');
+      await listDocs();
+      return `за ${((Date.now() - t0) / 1000).toFixed(1)} с`;
+    },
+    60000,
+  );
   await check('после перезапуска: карта', async () => {
     const { loadDoc } = await import('../store/db');
     const d = await loadDoc(seed.docId);
