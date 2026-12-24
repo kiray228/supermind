@@ -69,7 +69,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
 
   { page: 'privacy', title: t('Код-пароль'), words: 'pin пин защита замок отпечаток face id' },
   { page: 'privacy', title: t('Прятать в недавних'), words: 'скриншот экран', need: 'android' },
-  { page: 'privacy', title: t('Что видит ассистент'), words: 'ии ai искусственный интеллект данные финансы настроение' },
+  { page: 'privacy', title: t('Искусственный интеллект'), words: 'ии ai что видит ассистент данные финансы настроение' },
   { page: 'privacy', title: t('Отправлять отчёты об ошибках'), words: 'сбой журнал' },
   { page: 'privacy', title: t('Политика конфиденциальности'), words: 'privacy данные' },
 
