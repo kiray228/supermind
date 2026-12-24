@@ -66,4 +66,9 @@
   .app:has(> .phone-back) .page.tk-page:has(> .page-header > .kt-seg) { --nb-zone: 100px; }
   .page.is-scrolled .page-header:not(.cv-header):has(> .kt-seg) > .tk-title-btn { display: none; }
   .page.is-scrolled .page-header:not(.cv-header) > .kt-seg.tk-mode { order: 0; flex: 1 1 auto; margin: 4px 0; }
+  /* поиск: слева в верхней строке — кнопка «назад», поэтому поле встаёт на место заголовка; прокрутили — в полосу вместо сегментов */
+  .app:has(> .phone-back) .tk-header:has(> .tk-search) > .tk-title-btn { display: none; }
+  .app:has(> .phone-back) .tk-header > .tk-search { order: 10; flex: 1 0 100%; height: 44px; margin-top: 2px; box-sizing: border-box; }
+  .page.is-scrolled .tk-header:has(> .tk-search) > .kt-seg.tk-mode { display: none; }
+  .app:has(> .phone-back) .page.is-scrolled .tk-header > .tk-search { order: 0; flex: 1 1 0; margin: 0; }
 }

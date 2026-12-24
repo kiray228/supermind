@@ -63,6 +63,7 @@ import {
   type TaskPrefs,
   type TaskSection,
   type TasksData,
+  whenLabel,
   type WhenFilter,
 } from '../tasks/model';
 import { applyFilter, DAYS_MAX, filterPreset, nextPick, oldWhen, pickOf } from '../tasks/filter';
@@ -253,7 +254,8 @@ export default function Tasks() {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
-  const [showDone, setShowDone] = useState(false);
+  /** «Выполненные» раскрыты; не трогали (null) — закрыты, а в поиске открыты, если нашлись только они */
+  const [showDone, setShowDone] = useState<boolean | null>(null);
   const [mapTasks, setMapTasks] = useState<MapTask[]>([]);
   const [listDlg, setListDlgState] = useState<{ id?: string } | null>(null);
   // новый список — сразу клавиатура (на iPhone — только из того же касания); правка — без неё: чаще меняют цвет
@@ -294,7 +296,7 @@ export default function Tasks() {
     setSelState(s);
     writeLS('sm-tasks-sel', s);
     setDrawer(false);
-    setShowDone(false);
+    setShowDone(null);
   };
   // «Без даты» с экрана «Сегодня» или календаря, когда раздел уже открыт
   useEffect(() => {
@@ -395,6 +397,7 @@ export default function Tasks() {
 
   const { q, all, active, done, effectiveGroup, groups, listById } = listView;
   const isTrash = sel.k === 'smart' && sel.id === 'trash';
+  const doneOpen = showDone ?? (!!q && !active.length);
   const isCompleted = sel.k === 'smart' && sel.id === 'completed';
 
   const preset: Partial<TaskItem> =
@@ -510,6 +513,13 @@ export default function Tasks() {
       <SectionHead listId={curList.id} section={g.section} all={sections} count={g.tasks.length} open={open} onToggle={onToggle} onAdd={onToggle && (() => openQuickAdd({ ...preset, sectionId: g.key }))} />
     ) : undefined;
 
+  /** Задача ушла в другой день или список, здесь её не видно: сказать, где она */
+  const sayWhere = (x: TaskItem) => {
+    if (isEvent(x) || (!q && inSelection(data, sel, x, today, true))) return;
+    const list = data.lists.find((l) => l.id === x.listId);
+    toast(t('Добавлено: {n}', { n: [whenLabel(x, today), list?.name].filter(Boolean).join(' · ') }), { label: t('Открыть'), run: () => openTask(x.id) });
+  };
+
   const content = () => {
     if (sel.k === 'matrix' && !q) return <Matrix data={data} />;
     if (isTrash && !q) {
@@ -532,7 +542,7 @@ export default function Tasks() {
       <>
         {!isTrash && (
           <div className="tk-inline-add">
-            <SmartInput key={JSON.stringify(sel)} preset={preset} compact />
+            <SmartInput key={JSON.stringify(sel)} preset={preset} compact onAdded={sayWhere} />
           </div>
         )}
         {mode === 'kanban' ? (
@@ -594,15 +604,17 @@ export default function Tasks() {
                 ))}
               </Collapsible>
             )}
-            {active.length === 0 && mapList.length === 0 && !groups.length && <Empty icon={<Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />}
-            {done.length > 0 && !data.prefs.hideCompleted && (
+            {active.length === 0 && mapList.length === 0 && !groups.length && !(q && done.length) && (
+              <Empty icon={q ? <Search /> : <Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />
+            )}
+            {done.length > 0 && (q || !data.prefs.hideCompleted) && (
               <section className="tk-group tk-done-group" data-lm="box">
-                <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!showDone)}>
-                  <ChevronDown size={16} className={`tk-caret${showDone ? '' : ' shut'}`} />
+                <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!doneOpen)} aria-expanded={doneOpen}>
+                  <ChevronDown size={16} className={`tk-caret${doneOpen ? '' : ' shut'}`} />
                   <span className="tk-group-title">{t('Выполненные')}</span>
                   <span className="tk-group-count">{done.length}</span>
                 </button>
-                {showDone && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
+                {doneOpen && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
               </section>
             )}
             {curList && !q && <AddSection listId={curList.id} />}
@@ -614,7 +626,7 @@ export default function Tasks() {
 
   // выбор нескольких: в обычных списках (не в матрице, корзине и выполненных)
   const canBulk = !(sel.k === 'matrix' && !q) && !isTrash && !isCompleted;
-  const shownIds = [...groups.flatMap((g) => g.tasks.map((t) => t.id)), ...(showDone && !data.prefs.hideCompleted ? done.slice(0, 100).map((t) => t.id) : [])];
+  const shownIds = [...groups.flatMap((g) => g.tasks.map((t) => t.id)), ...(doneOpen && (q || !data.prefs.hideCompleted) ? done.slice(0, 100).map((t) => t.id) : [])];
 
   const exportCurrent = () => void exportTasksIcs(sel.k === 'matrix' ? data.tasks.filter(isActive) : active);
 
