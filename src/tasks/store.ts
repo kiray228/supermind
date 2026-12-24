@@ -737,7 +737,7 @@ export function duplicateTask(id: ID): TaskItem | null {
   if (!t) return null;
   const copy: Partial<TaskItem> = { ...structuredClone(t), title: MSG.copy(t.title), done: false };
   // копия — новая задача: без отметок выполнения, истории повторов, фокуса и корзины
-  for (const k of ['id', 'cal', 'completedAt', 'wontDo', 'repeatDone', 'focusMinutes', 'deleted', 'createdAt', 'updatedAt', 'order'] as const) delete copy[k];
+  for (const k of ['id', 'cal', 'completedAt', 'wontDo', 'repeatDone', 'focusMinutes', 'deleted', 'createdAt', 'updatedAt', 'order', 'noteRef'] as const) delete copy[k];
   copy.checklist = (copy.checklist ?? []).map((c) => ({ ...c, id: uid() }));
   return addTask(copy);
 }
@@ -885,6 +885,15 @@ export function setPrefs(patch: Partial<TaskPrefs>) {
 // ---------- Окна ----------
 
 export function openTask(id: ID | null) {
+  // напоминание о заметке открывает саму заметку: в календаре, на «Сегодня», в поиске и из уведомления
+  const ref = id ? getTask(id)?.noteRef : undefined;
+  if (ref && !ref.block) {
+    void import('../notes/taskLink')
+      .then((m) => m.openNoteOf(ref))
+      .catch(() => false)
+      .then((ok) => !ok && useTasks.setState({ openTaskId: id }));
+    return;
+  }
   useTasks.setState({ openTaskId: id });
 }
 export function openQuickAdd(p: QuickPreset = {}) {

@@ -131,6 +131,32 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 }
 .nt-card-todo { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nt-card-todo.done { color: var(--ok); }
+.nt-card-remind { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; font-weight: 600; color: var(--accent-text, var(--accent)); }
+.nt-card-remind svg { flex-shrink: 0; }
+
+/* ---------- Строка быстрой записи ---------- */
+.nt-quick {
+  display: flex; align-items: flex-end; gap: 4px; margin-bottom: 16px; padding: 4px 6px 4px 16px; min-height: 52px;
+  background: var(--surface); border-radius: var(--radius-group); box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .15s;
+}
+.nt-quick:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.nt-quick-ta {
+  flex: 1; min-width: 0; align-self: center; resize: none; border: none; outline: none; background: none; padding: 9px 0; margin: 0;
+  font: inherit; font-size: 17px; line-height: 1.4; color: var(--text); max-height: 38vh; overflow-y: auto; field-sizing: content;
+}
+.nt-quick-ta::placeholder { color: var(--text-2); }
+.nt-quick-acts { display: flex; align-items: center; gap: 0; flex-shrink: 0; height: 44px; }
+.nt-quick-acts .icon-btn { width: 40px; height: 40px; background: none; box-shadow: none; color: var(--text-2); }
+.nt-quick-acts .icon-btn svg { width: 21px; height: 21px; }
+.nt-quick-acts .icon-btn.is-on { color: var(--on-go); background: var(--go); }
+.nt-quick-go {
+  width: 36px; height: 36px; margin-inline: 4px 2px; border: none; border-radius: 50%; background: var(--go); color: var(--on-go);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.nt-quick-go:active { transform: scale(.92); }
+/* листом из «Создать»: поле на подложке окна */
+.nt-quick-sheet .nt-quick { background: var(--well); margin-bottom: 8px; }
+.nt-quick-hint { margin: 0 4px 6px; }
 
 /* ---------- Кнопка «+» ---------- */
 .nt-fab {
@@ -214,7 +240,23 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
   font-size: 28px; font-weight: 750; line-height: 1.25; letter-spacing: -.015em; color: var(--text); field-sizing: content;
 }
 .nt-title::placeholder { color: var(--text-3); }
-.nt-info { margin: 6px 0 14px; }
+.nt-info { margin: 6px 0 14px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+/* напоминание о заметке: под заголовком, касание — изменить или убрать */
+.nt-remind {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 11px; border: none; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 600; background: var(--tint); color: var(--ink);
+}
+.nt-remind svg { color: var(--mark); }
+@media (pointer: coarse) { .nt-remind { min-height: 36px; } }
+/* пункт — он же задача: метка справа открывает её */
+.nt-b-task {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; align-self: flex-start; margin: 3px 0 0 8px; min-height: 26px; max-width: 45%;
+  padding: 0 9px; border: none; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  background: var(--tint); color: var(--ink);
+}
+.nt-b-task svg { color: var(--mark); flex-shrink: 0; }
+.nt-b.is-checked .nt-b-task { opacity: .6; }
+@media (pointer: coarse) { .nt-b-task { position: relative; } .nt-b-task::after { content: ''; position: absolute; inset: -9px -4px; } }
 .nt-tail { min-height: 40vh; cursor: text; }
 
 /* связанные заметки — под текстом заметки */
@@ -653,7 +695,7 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 .nt-card-meta { color: var(--text-2); font-size: 13px; }
 @media (max-width: 760px) {
   /* список заметок — одна сгруппированная таблица, как в iOS */
-  .nt-grid { display: flex; flex-direction: column; gap: 0; background: var(--surface); border-radius: var(--radius-group); overflow: hidden; }
+  .nt-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; background: var(--surface); border-radius: var(--radius-group); overflow: hidden; }
   .nt-cell { position: relative; }
   .nt-cell + .nt-cell::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: var(--hairline); background: var(--separator); z-index: 1; }
   .nt-card { border-radius: 0; min-height: 0; padding: 11px 16px 12px; gap: 3px; background: transparent; }

@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEv
 import { t } from '../../i18n/index';
 import {
   AudioLines,
+  Bell,
+  BellOff,
   Bold,
   ChevronDown,
   Code,
@@ -48,8 +50,12 @@ import { toast, useApp } from '../../store/appStore';
 import { AIError } from '../../ai/claude';
 import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
-import { addTask, ensureTasks, openTask } from '../../tasks/store';
-import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
+import { ensureTasks, openTask, useTasks } from '../../tasks/store';
+import { whenLabel } from '../../tasks/model';
+import { askNoteReminder, clearNoteReminder, settleOpen, taskFromBlock } from '../taskLink';
+import { tasksByBlock } from '../taskLinkCore';
+import { useReminderLabels } from './useReminders';
+import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown } from '../model';
 import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
@@ -69,7 +75,7 @@ import { takeSection } from './wikiNav';
 import { createFromTemplate, isTemplateNote, openTemplates, templateFolderIds } from '../templates';
 import { TEMPLATE_VARS } from '../templatesCore';
 
-type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
+type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style' | 'remind'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
 /** noteId — заметка, в которой начали запись (запись идёт туда, даже если открыли другую) */
 type RecState = { r: Recording; noteId: ID; after: ID | null; final: string; recog: Recognizer | null; ended?: () => void };
 
@@ -182,6 +188,16 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const meta = useNotes((s) => s.data?.notes.find((n) => n.id === s.openId));
   const data = useNotes((s) => s.data);
   const folder = data?.folders.find((f) => f.id === meta?.folderId);
+  const tasks = useTasks((s) => s.data?.tasks);
+  /** задачи, сделанные из пунктов этой заметки */
+  const linked = useMemo(() => (openId ? tasksByBlock(tasks, openId) : new Map<ID, never>()), [tasks, openId]);
+  const remind = useReminderLabels().get(openId ?? '');
+  // задачи нужны и там, где раздел «Задачи» ещё не открывали; отметки пунктов и задач — к общему виду
+  const ready = !!body && !!tasks;
+  useEffect(() => void ensureTasks().catch(() => undefined), []);
+  useEffect(() => {
+    if (ready) settleOpen();
+  }, [ready, openId]);
 
   const [menu, setMenu] = useState<MenuState>(null);
   /** «весь экран»: только лист (выход — Esc, кнопка, «назад» на Android) */
@@ -598,10 +614,10 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   async function makeTask(id: ID) {
     const b = blocksNow().find((x) => x.id === id);
-    const title = stripInline(b?.text ?? '').trim();
-    if (!title) return toast(t('Пункт пустой'));
-    await ensureTasks().catch(() => undefined);
-    const task = addTask({ title });
+    if (!b?.text?.trim() || !openId) return toast(t('Пункт пустой'));
+    const have = linked.get(id);
+    if (have) return openTask(have.id);
+    const task = await taskFromBlock(openId, b);
     if (task) toast(t('Задача создана во «Входящих»'), { label: t('Открыть'), run: () => openTask(task.id) });
     else toast(t('Не удалось создать задачу'));
   }
@@ -1068,6 +1084,10 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     },
     transcriptToText,
     viewImage: (src) => setViewer(src),
+    openTask: (id) => {
+      const x = linked.get(id);
+      if (x) openTask(x.id);
+    },
   };
   const ctx = useMemo<BlockCtx>(
     () => ({
@@ -1082,6 +1102,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       select: (id) => api.current.select(id),
       transcriptToText: (id) => api.current.transcriptToText(id),
       viewImage: (src) => api.current.viewImage(src),
+      openTask: (id) => api.current.openTask(id),
     }),
     [],
   );
@@ -1276,10 +1297,15 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
             {noteDate(meta.updatedAt)}
             {!!meta.wordCount && ` · ${t('{n} сл.', { n: meta.wordCount })}`}
             {!!meta.todoTotal && ` · ✓ ${meta.todoDone ?? 0}/${meta.todoTotal}`}
+            {remind && (
+              <button type="button" className="nt-remind" onClick={(e) => setMenu({ kind: 'remind', anchor: e.currentTarget })} aria-label={t('Напоминание') + ': ' + remind}>
+                <Bell size={13} aria-hidden="true" /> {remind}
+              </button>
+            )}
           </div>
           <div className="nt-blocks">
             {body.blocks.map((b, i) => (
-              <BlockView key={b.id} b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} ctx={ctx} />
+              <BlockView key={b.id} b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} task={linked.has(b.id) ? whenLabel(linked.get(b.id)!) : undefined} ctx={ctx} />
             ))}
           </div>
           <div
@@ -1414,6 +1440,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
             first={menuBlockIdx === 0}
             last={menuBlockIdx === body.blocks.length - 1}
             shift={canShift(body.blocks, menuBlock.id)}
+            hasTask={linked.has(menuBlock.id)}
             a={{
               indent: (dir) => shiftBlock(menuBlock.id, dir),
               convert: (t) => convert(menuBlock.id, t),
@@ -1435,8 +1462,16 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <MenuItem icon={<FolderPlus size={17} />} label={t('Новая папка…')} onClick={() => void newFolderAndMove()} />
         </NtMenu>
       )}
+      {menu?.kind === 'remind' && (
+        <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuItem icon={<Bell size={17} />} label={t('Изменить напоминание')} onClick={() => void askNoteReminder(meta.id)} />
+          <MenuItem icon={<BellOff size={17} />} label={t('Убрать напоминание')} onClick={() => clearNoteReminder(meta.id)} />
+        </NtMenu>
+      )}
       {menu?.kind === 'note' && (
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuItem icon={<Bell size={17} />} label={remind ? t('Изменить напоминание') : t('Напомнить')} onClick={() => void askNoteReminder(meta.id)} />
+          {remind && <MenuItem icon={<BellOff size={17} />} label={t('Убрать напоминание')} onClick={() => clearNoteReminder(meta.id)} />}
           <MenuItem icon={meta.pinned ? <PinOff size={17} /> : <Pin size={17} />} label={meta.pinned ? t('Открепить') : t('Закрепить')} onClick={() => togglePin(meta.id)} />
           <MenuItem icon={<FolderInput size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'folder', anchor: menu.anchor }), 0)} />
           <MenuItem icon={zen ? <Minimize2 size={17} /> : <Maximize2 size={17} />} label={zen ? t('Выйти из полноэкранного режима') : t('На весь экран')} onClick={() => setZen()} />

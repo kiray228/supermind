@@ -105,8 +105,8 @@ export function moveOne(x: TaskItem, to: string | null, today: string, now: numb
   const copy: TaskItem = { ...structuredClone(x), id: newId(), date: to, createdAt: now, updatedAt: now };
   // у копии свои id пунктов: удаление пункта в ней не должно задеть серию
   copy.checklist = copy.checklist.map((c) => ({ ...c, id: newId() }));
-  // связь с темой карты, событие календаря и минуты фокуса остаются у серии
-  for (const k of ['repeat', 'repeatDone', 'cal', 'source', 'focusMinutes'] as const) delete copy[k];
+  // связь с темой карты и заметкой, событие календаря и минуты фокуса остаются у серии
+  for (const k of ['repeat', 'repeatDone', 'cal', 'source', 'focusMinutes', 'noteRef'] as const) delete copy[k];
   return done(SPLIT, copy);
 }
 

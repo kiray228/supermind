@@ -306,6 +306,13 @@ function closeCurrent() {
   else void writeBody(openId);
 }
 
+/** Кто следит за отметками пунктов открытой заметки (связанные задачи — taskLink.ts) */
+type ChecksWatch = (noteId: ID, prev: NoteBody, next: NoteBody) => void;
+let checksWatch: ChecksWatch | null = null;
+export function onChecksChanged(fn: ChecksWatch) {
+  checksWatch = fn;
+}
+
 /**
  * Изменить тело открытой заметки. fn не должен менять блоки на месте — только заменять
  * (редактор перерисовывает блоки по ссылке). kind 'type' — набор текста: шаги отмены группируются.
@@ -325,6 +332,7 @@ export function editOpenBody(fn: (b: NoteBody) => NoteBody | void, kind: 'struct
   const next = fn(draft) ?? draft;
   useNotes.setState({ openBody: next, canUndo: true, canRedo: false });
   saveNoteBody(s.openId, next);
+  if (kind === 'struct') checksWatch?.(s.openId, s.openBody, next);
 }
 
 export function undoOpenBody() {
@@ -335,6 +343,7 @@ export function undoOpenBody() {
   if (s.openBody) redo.push(s.openBody);
   useNotes.setState({ openBody: prev, canUndo: undo.length > 0, canRedo: redo.length > 0 });
   saveNoteBody(s.openId, prev);
+  if (s.openBody) checksWatch?.(s.openId, s.openBody, prev);
 }
 
 /** Повторить отменённое */
@@ -346,6 +355,7 @@ export function redoOpenBody() {
   if (s.openBody) undo.push(s.openBody);
   useNotes.setState({ openBody: next, canUndo: true, canRedo: redo.length > 0 });
   saveNoteBody(s.openId, next);
+  if (s.openBody) checksWatch?.(s.openId, s.openBody, next);
 }
 
 // ---------- Заметки ----------

@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../../i18n/index';
-import { Image as ImageIcon, Mic, MoreHorizontal, Pin, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
+import { Bell, Image as ImageIcon, Mic, MoreHorizontal, Pin, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
 import type { ID } from '../../types';
 import { confirmDialog } from '../../ui/dialogs';
 import { Sheet } from '../../ui/sheet/Sheet';
@@ -56,11 +56,14 @@ export function useLongPress(onLong: (p: { x: number; y: number }) => void, ms =
 export const NoteCard = memo(function NoteCard({
   n,
   folder,
+  remind,
   onOpen,
   onMenu,
 }: {
   n: NoteMeta;
   folder?: Folder;
+  /** когда напомнить: «Завтра, 9:00» */
+  remind?: string;
   onOpen: (id: ID) => void;
   onMenu: (id: ID, anchor: HTMLElement | { x: number; y: number }) => void;
 }) {
@@ -106,6 +109,11 @@ export const NoteCard = memo(function NoteCard({
             <span className="nt-card-folder" style={{ '--fc': folder.color } as CSSProperties}>
               {folder.emoji ? folder.emoji + ' ' : ''}
               {folder.name}
+            </span>
+          )}
+          {remind && !n.trashed && (
+            <span className="nt-card-remind">
+              <Bell size={13} aria-label={t('Напоминание')} /> {remind}
             </span>
           )}
           <span className="grow" />

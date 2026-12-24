@@ -50,6 +50,7 @@ import { ListPage } from './pages/ListPage';
 import { PriorityPage } from './pages/PriorityPage';
 import { TagsPage } from './pages/TagsPage';
 import { repEnd, repShort } from './when/timeWords';
+import { FromNote } from '../../notes/ui/FromNote';
 import './detail/detail.css';
 
 /** Окно задачи поверх любого раздела */
@@ -331,6 +332,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               <ArrowElbowLeftUp /> {t('Из задачи «{title}»', { title: parent.title || t('Без названия') })}
             </button>
           )}
+          {task.noteRef?.block && <FromNote id={task.noteRef.id} onOpen={() => openTask(null)} />}
 
           <h3 className="tdx-sec">{t('Заметки')}</h3>
           <AutoText className="tdx-notes" value={notes} placeholder={t('Описание, заметки, ссылки…')} label={t('Заметки')} onChange={setNotes} multiline />
