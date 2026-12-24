@@ -2,7 +2,7 @@
  * Финансы: типы данных, значения по умолчанию и расчёты (балансы, бюджеты, подписки, долги).
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
-import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
+import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { DEC, intlDates, isEn, isEs, isRtl, LOCALE, more, sysLangs, t, tn } from '../i18n/index';
 import { fmtDate, monthYear } from '../i18n/dates';
 
@@ -65,6 +65,17 @@ export interface Budget {
   updatedAt: number;
 }
 
+/**
+ * Перенос остатка бюджета. Лежит в настройках, а не в самом бюджете: версии до 1.64 при правке лимита
+ * собирают бюджет заново и потеряли бы поле, а настройки сохраняют целиком.
+ */
+export interface BudgetCarry {
+  /** с какого месяца копится остаток: «2026-12» */
+  from: string;
+  /** прежние лимиты: месяц → лимит, действовавший по этот месяц включительно */
+  was?: Record<string, number>;
+}
+
 export type SubPeriod = 'week' | 'month' | 'year';
 
 export interface Subscription {
@@ -122,6 +133,8 @@ export interface FinancePrefs {
   lastAccountId?: string;
   /** о каких бюджетах уже предупредили в этом месяце: id бюджета → месяц «2026-12» (время настроек не трогает) */
   budgetWarned?: Record<string, string>;
+  /** остаток переходит на следующий месяц: id бюджета → с какого месяца (limitOf) */
+  budgetCarry?: Record<string, BudgetCarry>;
   /** «Не подписка»: ключи повторяющихся платежей, которые не предлагать как подписку (subsDetect.ts) */
   subsDismissed?: string[];
   updatedAt: number;
@@ -467,17 +480,24 @@ export function monthTitle(ymd: string): string {
   return d.getFullYear() !== new Date().getFullYear() ? monthYear(d, name) : name;
 }
 
+/** Год в дате: у чужого года, кроме ближайшего полугодия вперёд — в декабре «8 января» понятно и без «2027» */
+function needYear(d: Date): boolean {
+  const now = new Date();
+  const ahead = d.getTime() - now.getTime();
+  return d.getFullYear() !== now.getFullYear() && !(ahead > 0 && ahead < 183 * 86400000);
+}
+
 /** «5 октября» / «5 октября 2025» / «2025 ж. 5 қазан» */
 export function dateLong(ymd: string): string {
   const d = fromYmd(ymd);
-  const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  const y = needYear(d) ? ` ${d.getFullYear()}` : '';
   if (intlDates) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_GEN[d.getMonth()]} ${d.getDate()}${y && ',' + y}`;
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${y}`;
 }
 export function dateShort(ymd: string): string {
   const d = fromYmd(ymd);
-  const y = d.getFullYear() !== new Date().getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : '';
+  const y = needYear(d) ? ` ${String(d.getFullYear()).slice(2)}` : '';
   if (intlDates) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${y && ` '${y.trim()}`}`;
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${y}`;
@@ -692,12 +712,92 @@ export function budgetLevel(spent: number, limit: number): BudgetLevel {
 export const totalBudget = (d: FinanceData) => d.budgets.find((b) => !b.categoryId);
 export const categoryBudget = (d: FinanceData, catId: string) => d.budgets.find((b) => b.categoryId === catId);
 
+/** Лимит месяца: обычный, перенос с прошлых месяцев (минус — перерасход) и вместе; меньше нуля лимит не бывает */
+export interface BudgetMonth {
+  base: number;
+  carry: number;
+  limit: number;
+}
+
+const nextMonth = (m: string) => (m.slice(5) === '12' ? `${Number(m.slice(0, 4)) + 1}-01` : `${m.slice(0, 5)}${String(Number(m.slice(5)) + 1).padStart(2, '0')}`);
+
+/**
+ * Лимиты бюджетов по месяцам — единственное место, где считается перенос остатка.
+ * Лимит месяца = лимит + всё, что не потратили с месяца включения, минус перерасход. Траты по месяцам
+ * собираются один раз, поэтому для многих бюджетов и месяцев берите одну функцию на набор данных.
+ * Месяц, в котором не записали ни одной операции, пропускается: это перерыв в записях, а не экономия.
+ * Будущие месяцы — без переноса: нынешний ещё не закончен.
+ */
+export function budgetLimits(d: FinanceData, today = todayYmd()): (b: Budget, month: string) => BudgetMonth {
+  const cfg = d.prefs.budgetCarry ?? {};
+  let sums: { used: Set<string>; spent: Map<string, number> } | null = null;
+  const load = () => {
+    if (sums) return sums;
+    const accs = accountMap(d);
+    const from = Object.values(cfg).reduce((a, c) => (c.from < a ? c.from : a), '9999-99');
+    sums = { used: new Set(), spent: new Map() };
+    for (const t of d.transactions) {
+      const m = t.date.slice(0, 7);
+      if (m < from) continue;
+      sums.used.add(m);
+      if (t.type !== 'expense') continue;
+      const v = txMain(d, t, accs);
+      sums.spent.set(m, (sums.spent.get(m) ?? 0) + v);
+      if (t.categoryId) sums.spent.set(`${m}|${t.categoryId}`, (sums.spent.get(`${m}|${t.categoryId}`) ?? 0) + v);
+    }
+    return sums;
+  };
+  return (b, ymd) => {
+    const month = monthKey(ymd);
+    const c = cfg[b.id];
+    if (!c?.from) return { base: b.limit, carry: 0, limit: b.limit };
+    const past = Object.keys(c.was ?? {}).sort();
+    const baseAt = (m: string) => {
+      const k = past.find((x) => x >= m);
+      return k ? c.was![k] : b.limit;
+    };
+    const base = baseAt(month);
+    let carry = 0;
+    if (month > c.from && month <= monthKey(today)) {
+      const { used, spent } = load();
+      // 600 месяцев — предохранитель от испорченной даты начала
+      for (let m = c.from, i = 0; m < month && i < 600; m = nextMonth(m), i++) if (used.has(m)) carry += baseAt(m) - (spent.get(b.categoryId ? `${m}|${b.categoryId}` : m) ?? 0);
+    }
+    carry = r2(carry);
+    return { base, carry, limit: r2(Math.max(0, base + carry)) };
+  };
+}
+
+/** Лимит бюджета в месяце с переносом остатка: это число видно везде — «Обзор», «Сегодня», виджет, предупреждения */
+export const budgetMonth = (d: FinanceData, b: Budget, month: string, today?: string): BudgetMonth => budgetLimits(d, today)(b, month);
+export const limitOf = (d: FinanceData, b: Budget, month: string, today?: string): number => budgetMonth(d, b, month, today).limit;
+
+/**
+ * Новое значение prefs.budgetCarry при сохранении бюджета b (в нём ещё прежний лимит): включить, выключить перенос,
+ * сменить лимит. Прежний лимит остаётся у прошлых месяцев, иначе вся накопленная сумма пересчиталась бы по новому
+ */
+export function carryPatch(all: FinancePrefs['budgetCarry'], b: Budget, on: boolean, limit: number, month: string): FinancePrefs['budgetCarry'] {
+  const cur = all?.[b.id];
+  if (!on) {
+    if (!cur) return all;
+    const { [b.id]: _, ...rest } = all!;
+    return rest;
+  }
+  if (!cur) return { ...all, [b.id]: { from: month } };
+  const prev = addMonthsYmd(`${month}-01`, -1).slice(0, 7);
+  if (limit === b.limit || prev < cur.from || cur.was?.[prev] !== undefined) return all;
+  return { ...all, [b.id]: { ...cur, was: { ...cur.was, [prev]: b.limit } } };
+}
+
 /** Сколько можно тратить в день до конца месяца (включая сегодня) */
 export function perDayLeft(limit: number, spent: number, today: string, month: string): number | null {
   if (monthKey(today) !== monthKey(month)) return null;
   const left = daysInMonth(today) - fromYmd(today).getDate() + 1;
   return r2(Math.max(0, limit - spent) / Math.max(1, left));
 }
+
+/** «N в день» словами: без копеек и без завышения — «4 714 ₸», а не «4 714,29 ₸»; мелкие суммы («3,40 $») — как есть */
+export const fmtPerDay = (x: number, cur: string, opts?: { compact?: boolean }): string => fmtMoney(x >= 20 ? Math.floor(x) : x, cur, opts);
 
 /**
  * Предупреждение «потрачено 82% бюджета»: сколько осталось и сколько в день.
@@ -736,18 +836,20 @@ export function budgetAlerts(d: FinanceData, tx: Transaction, today: string): { 
   const over: string[] = [];
   const warn: string[] = [];
   const cats = categoryMap(d);
+  const limits = budgetLimits(d, today);
   for (const b of d.budgets) {
+    const { limit } = limits(b, month);
     const was = b.categoryId ? (before.byCat.get(b.categoryId) ?? 0) : before.expense;
     const now = b.categoryId ? (after.byCat.get(b.categoryId) ?? 0) : after.expense;
     if (now <= was) continue;
     const name = b.categoryId ? (cats.get(b.categoryId)?.name ?? t('Категория')) : null;
-    const lvl = budgetLevel(now, b.limit);
+    const lvl = budgetLevel(now, limit);
     if (lvl === 'over') {
-      const amount = fmtMoney(now - b.limit, main);
+      const amount = fmtMoney(now - limit, main);
       over.push(name ? t('бюджет «{name}» превышен на {amount}', { name, amount }) : t('бюджет на месяц превышен на {amount}', { amount }));
       warned[b.id] = month;
     } else if (lvl === 'warn' && done[b.id] !== month) {
-      warn.push(budgetWarnText(name, now, b.limit, today, month, main));
+      warn.push(budgetWarnText(name, now, limit, today, month, main));
       warned[b.id] = month;
     }
   }

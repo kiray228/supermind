@@ -3,6 +3,7 @@ import {
   balances,
   categoryMap,
   convertedTotal,
+  limitOf,
   monthEnd,
   monthStart,
   perDayLeft,
@@ -42,7 +43,9 @@ export function todayMoney(d: FinanceData, today: string): TodayMoney {
   const month = summarize(d, { from: monthStart(today), to: monthEnd(today) });
   const spentToday = summarize(d, { from: today, to: today }).expense;
   const tb = totalBudget(d);
-  const budget = tb ? { limit: tb.limit, left: tb.limit - month.expense, perDay: perDayLeft(tb.limit, month.expense, today, today) } : null;
+  // лимит с переносом остатка — тот же, что в «Финансах» и виджете
+  const limit = tb ? limitOf(d, tb, today, today) : 0;
+  const budget = tb ? { limit, left: limit - month.expense, perDay: perDayLeft(limit, month.expense, today, today) } : null;
   let topCategory: TodayMoney['topCategory'] = null;
   const cats = categoryMap(d);
   for (const [id, amount] of month.byCat) {

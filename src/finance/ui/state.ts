@@ -24,6 +24,8 @@ interface FinUi {
   filter: OpsFilter;
   /** раздел внутри «Ещё» */
   more: string;
+  /** сразу открыть окно нового регулярного платежа или дохода («Добавить зарплату» из прогноза) */
+  sub: 'expense' | 'income' | null;
   /** окно долга: id — открыть карточку, kind — новый долг */
   debt: { id?: string; kind?: 'owe' | 'lent'; edit?: boolean } | null;
 }
@@ -34,7 +36,7 @@ const OLD_TAB_KEY = 'sm-fin-tab';
 let shown = false;
 let chosen = false;
 
-export const useFinUi = create<FinUi>(() => ({ tab: 'overview', sheet: null, filter: DEFAULT_FILTER, more: '', debt: null }));
+export const useFinUi = create<FinUi>(() => ({ tab: 'overview', sheet: null, filter: DEFAULT_FILTER, more: '', sub: null, debt: null }));
 
 export function setFinTab(tab: FinTab) {
   if (!shown) chosen = true;
@@ -76,6 +78,12 @@ export function setFilter(patch: Partial<OpsFilter>) {
 export function openMore(section: string) {
   setFinTab('more');
   useFinUi.setState({ more: section });
+}
+
+/** «Подписки и регулярные платежи» с открытым окном нового платежа или дохода */
+export function openSub(kind: 'expense' | 'income') {
+  openMore('subs');
+  useFinUi.setState({ sub: kind });
 }
 
 /** Долги: новый (kind) или карточка существующего (id) */

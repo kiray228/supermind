@@ -6,6 +6,7 @@ import { inLang } from '../ai/lang';
 import { fromYmd } from '../utils/mapTasks';
 import {
   addMonthsYmd,
+  budgetLimits,
   categoryMap,
   debtTotals,
   fmtMoney,
@@ -42,9 +43,10 @@ export function monthSummaryText(d: FinanceData, anyDayOfMonth: string): string 
   }
   if (d.budgets.length) {
     lines.push('Бюджеты (лимит → потрачено):');
+    const limits = budgetLimits(d);
     for (const b of d.budgets) {
       const spent = b.categoryId ? (s.byCat.get(b.categoryId) ?? 0) : s.expense;
-      lines.push(`- ${b.categoryId ? name(b.categoryId) : 'Общий'}: ${m(b.limit)} → ${m(spent)}`);
+      lines.push(`- ${b.categoryId ? name(b.categoryId) : 'Общий'}: ${m(limits(b, r.from).limit)} → ${m(spent)}`);
     }
   }
   const accs = accountMap(d);

@@ -5,9 +5,11 @@ import { t } from '../../i18n/index';
 import {
   addMonthsYmd,
   budgetLevel,
+  budgetLimits,
   categoryMap,
   curSymbol,
   fmtMoney,
+  fmtPerDay,
   monthEnd,
   monthKey,
   monthStart,
@@ -17,14 +19,22 @@ import {
   sortedCategories,
   summarize,
   totalBudget,
+  type BudgetMonth,
   type FinanceData,
   fmtInputNum
 } from '../model';
-import { setBudget } from '../store';
-import { CatIcon, DangerLine, Money, MoneyField, Progress, Sheet, Stepper, useToday } from './common';
+import { removeBudget, setBudget } from '../store';
+import { CatIcon, DangerLine, Money, MoneyField, Progress, Sheet, Stepper, SwitchLine, useToday } from './common';
 import { Tiles } from '../../ui/kit/Tiles';
 import { showOps } from './state';
 import { RateWarning } from './RateWarning';
+
+/** Из чего сложился лимит с переносом: «50 000 ₸ + 8 000 ₸ остаток прошлых месяцев»; переноса нет — пусто */
+export function carryText(b: BudgetMonth, cur: string): string {
+  if (!b.carry) return '';
+  const p = { limit: fmtMoney(b.base, cur), amount: fmtMoney(Math.abs(b.carry), cur) };
+  return b.carry > 0 ? t('{limit} + {amount} остаток прошлых месяцев', p) : t('{limit} − {amount} перерасход прошлых месяцев', p);
+}
 
 interface Edit {
   categoryId?: string;
@@ -42,16 +52,23 @@ export function BudgetTab({ data }: { data: FinanceData }) {
   const isCur = monthKey(month) === monthKey(today);
   const isPast = month < monthStart(today);
 
+  // лимиты месяца — с переносом остатка (budgetLimits), одни и те же во всём приложении
+  const limits = useMemo(() => budgetLimits(data, today), [data, today]);
+  const total = tb ? limits(tb, month) : null;
+  const totalLimit = total?.limit ?? 0;
+  const share = (spent: number, limit: number) => (limit > 0 ? spent / limit : spent > 0 ? Infinity : 0);
   const catBudgets = data.budgets
     .filter((b) => b.categoryId && cats.has(b.categoryId))
-    .map((b) => ({ b, c: cats.get(b.categoryId!)!, spent: s.byCat.get(b.categoryId!) ?? 0 }))
-    .sort((x, y) => y.spent / y.b.limit - x.spent / x.b.limit);
-  const sumLimits = catBudgets.reduce((a, x) => a + x.b.limit, 0);
+    .map((b) => ({ b, m: limits(b, month), c: cats.get(b.categoryId!)!, spent: s.byCat.get(b.categoryId!) ?? 0 }))
+    .map((x) => ({ ...x, limit: x.m.limit, part: share(x.spent, x.m.limit) }))
+    .sort((x, y) => (x.part === y.part ? x.c.order - y.c.order : y.part - x.part));
+  // «больше общего» — про сами лимиты, без остатков прошлых месяцев
+  const sumLimits = catBudgets.reduce((a, x) => a + x.m.base, 0);
   const noLimit = sortedCategories(data, 'expense')
     .filter((c) => !catBudgets.some((x) => x.c.id === c.id) && (s.byCat.get(c.id) ?? 0) > 0)
     .sort((a, b) => (s.byCat.get(b.id) ?? 0) - (s.byCat.get(a.id) ?? 0));
 
-  const perDay = tb ? perDayLeft(tb.limit, s.expense, today, month) : null;
+  const perDay = tb ? perDayLeft(totalLimit, s.expense, today, month) : null;
   const leftDays = isCur ? Math.max(1, Number(monthEnd(month).slice(8)) - Number(today.slice(8)) + 1) : 0;
 
   return (
@@ -72,18 +89,19 @@ export function BudgetTab({ data }: { data: FinanceData }) {
           <>
             <div className="fn-budget-big">
               <Money v={s.expense} cur={main} />
-              <span className="faint"> {t('из {amount}', { amount: fmtMoney(tb.limit, main) })}</span>
+              <span className="faint"> {t('из {amount}', { amount: fmtMoney(totalLimit, main) })}</span>
             </div>
-            <Progress spent={s.expense} limit={tb.limit} />
+            {total && total.carry !== 0 && <p className="tiny faint fn-m0 fn-carry">{carryText(total, main)}</p>}
+            <Progress spent={s.expense} limit={totalLimit} />
             <div className="fn-budget-stats">
               <div>
-                <span className="tiny faint">{tb.limit >= s.expense ? t('Осталось') : t('Перерасход')}</span>
-                <b className={tb.limit < s.expense ? 'fn-neg' : budgetLevel(s.expense, tb.limit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(Math.abs(tb.limit - s.expense), main)}</b>
+                <span className="tiny faint">{totalLimit >= s.expense ? t('Осталось') : t('Перерасход')}</span>
+                <b className={totalLimit < s.expense ? 'fn-neg' : budgetLevel(s.expense, totalLimit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(Math.abs(totalLimit - s.expense), main)}</b>
               </div>
               {isCur && (
                 <div>
                   <span className="tiny faint">{t('Осталось на день')}</span>
-                  <b>{fmtMoney(perDay ?? 0, main)}</b>
+                  <b>{fmtPerDay(perDay ?? 0, main)}</b>
                 </div>
               )}
               {isCur && (
@@ -95,7 +113,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
               {isPast && (
                 <div>
                   <span className="tiny faint">{t('Итог месяца')}</span>
-                  <b className={budgetLevel(s.expense, tb.limit) === 'over' ? 'fn-neg' : 'fn-pos'}>{budgetLevel(s.expense, tb.limit) === 'over' ? t('Бюджет превышен') : t('Уложились')}</b>
+                  <b className={budgetLevel(s.expense, totalLimit) === 'over' ? 'fn-neg' : 'fn-pos'}>{budgetLevel(s.expense, totalLimit) === 'over' ? t('Бюджет превышен') : t('Уложились')}</b>
                 </div>
               )}
             </div>
@@ -115,26 +133,27 @@ export function BudgetTab({ data }: { data: FinanceData }) {
           </button>
         </div>
         {catBudgets.length === 0 && <p className="small muted fn-m0">{t('Ограничьте траты, например, на кафе или такси — полоса покраснеет при превышении.')}</p>}
-        {catBudgets.map(({ b, c, spent }) => (
+        {catBudgets.map(({ b, c, m, limit, spent }) => (
           <button key={b.id} className="fn-cat-budget" onClick={() => setEdit({ categoryId: c.id })}>
             <CatIcon emoji={c.emoji} color={c.color} size={34} />
             <span className="grow fn-cat-budget-main">
               <span className="row">
                 <span className="grow ellipsis fn-tx-title">{c.name}</span>
                 <span className="small">
-                  <b className={spent > b.limit ? 'fn-neg' : budgetLevel(spent, b.limit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(spent, main)}</b>
-                  <span className="faint"> / {fmtMoney(b.limit, main)}</span>
+                  <b className={spent > limit ? 'fn-neg' : budgetLevel(spent, limit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(spent, main)}</b>
+                  <span className="faint"> / {fmtMoney(limit, main)}</span>
                 </span>
               </span>
-              <Progress spent={spent} limit={b.limit} thin />
+              <Progress spent={spent} limit={limit} thin />
               <span className="tiny faint">
-                {spent > b.limit ? t('Перерасход {amount}', { amount: fmtMoney(spent - b.limit, main) }) : t('Осталось {amount}', { amount: fmtMoney(b.limit - spent, main) })}
-                {isCur && spent < b.limit ? t(' · {amount} в день', { amount: fmtMoney(perDayLeft(b.limit, spent, today, month) ?? 0, main) }) : ''}
+                {spent > limit ? t('Перерасход {amount}', { amount: fmtMoney(spent - limit, main) }) : t('Осталось {amount}', { amount: fmtMoney(limit - spent, main) })}
+                {isCur && spent < limit ? t(' · {amount} в день', { amount: fmtPerDay(perDayLeft(limit, spent, today, month) ?? 0, main) }) : ''}
               </span>
+              {m.carry !== 0 && <span className="tiny faint">{carryText(m, main)}</span>}
             </span>
           </button>
         ))}
-        {tb && sumLimits > tb.limit && <p className="tiny fn-warn-text fn-m0">{t('Сумма лимитов по категориям ({amount}) больше общего бюджета.', { amount: fmtMoney(sumLimits, main) })}</p>}
+        {tb && sumLimits > (total?.base ?? 0) && <p className="tiny fn-warn-text fn-m0">{t('Сумма лимитов по категориям ({amount}) больше общего бюджета.', { amount: fmtMoney(sumLimits, main) })}</p>}
       </section>
 
       {noLimit.length > 0 && (
@@ -168,7 +187,10 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
   // в режиме выбора категории без выбранной категории — не общий бюджет (иначе «Убрать» удалит его)
   const existing = isTotal ? data.budgets.find((b) => !b.categoryId) : catId ? data.budgets.find((b) => b.categoryId === catId) : undefined;
   const [val, setVal] = useState(existing ? fmtInputNum(existing.limit) : '');
-  const [start] = useState(val);
+  // без правок сохраняется то, что было; у выбранной в списке категории лимита ещё нет
+  const hadCarry = !!existing && !!data.prefs.budgetCarry?.[existing.id];
+  const [carry, setCarry] = useState(hadCarry);
+  const [start] = useState(JSON.stringify([val, carry]));
   const main = data.prefs.mainCurrency;
   const free = sortedCategories(data, 'expense').filter((c) => c.id === catId || !data.budgets.some((b) => b.categoryId === c.id));
   const cat = data.categories.find((c) => c.id === catId);
@@ -177,15 +199,15 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
     const v = parseMoneyInput(val);
     if (!isTotal && !catId) return toast(t('Выберите категорию'));
     if (!(v > 0)) return toast(t('Введите сумму лимита'));
-    setBudget(isTotal ? undefined : catId, v);
+    setBudget(isTotal ? undefined : catId, v, carry);
     onClose();
   };
 
   const drop = () => {
-    const prev = existing?.limit;
-    setBudget(isTotal ? undefined : catId, 0);
+    if (!existing) return;
+    const undo = removeBudget(existing.id);
     onClose();
-    if (prev) toast(isTotal ? t('Бюджет на месяц убран') : t('Лимит убран'), { label: t('Вернуть'), run: () => setBudget(isTotal ? undefined : catId, prev) });
+    toast(isTotal ? t('Бюджет на месяц убран') : t('Лимит убран'), { label: t('Вернуть'), run: undo });
   };
 
   return (
@@ -194,7 +216,7 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
       onClose={onClose}
       width={480}
       size={edit.pick ? 'tall' : undefined}
-      held={val !== start || (!!edit.pick && !!catId)}
+      held={JSON.stringify([val, carry]) !== start || (!!edit.pick && !!catId)}
       onSave={save}
       primary={{ label: t('Сохранить'), onClick: save }}
     >
@@ -223,6 +245,12 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
                 ? t('Лимит действует на каждый месяц. Суммы в других валютах пересчитываются по курсам из настроек.')
                 : undefined
           }
+        />
+        <SwitchLine
+          title={t('Переносить остаток')}
+          sub={t('Не потратили — прибавится к следующему месяцу, перерасход вычтется')}
+          checked={carry}
+          onChange={setCarry}
         />
         {existing && <DangerLine onClick={drop}>{isTotal ? t('Убрать бюджет') : t('Убрать лимит')}</DangerLine>}
       </div>

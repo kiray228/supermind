@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Repeat } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
@@ -23,20 +23,24 @@ import {
   fmtInputNum
 } from '../model';
 import { addDetectedSubscription, deleteSubscription, dismissDetectedSubscription, paySubscription, saveSubscription, skipSubscription } from '../store';
-import { detectSubscriptions } from '../subsDetect';
+import { detectSubscriptions, lastSalary } from '../subsDetect';
 import { CatIcon, CurTotals, DangerLine, Money, MoneyField, Sheet, SwitchLine, useToday } from './common';
 import { Choice } from '../../ui/kit/Choice';
 import { DateField } from '../../ui/kit/date/DateField';
 import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
 import { Stepper } from '../../ui/kit/Stepper';
+import { useFinUi } from './state';
 import { LOCALE, t, tn } from '../../i18n/index';
 
 // ================= Подписки и регулярные платежи =================
 
 export function SubscriptionsSection({ data }: { data: FinanceData }) {
   const today = useToday();
-  const [edit, setEdit] = useState<Subscription | 'new' | null>(null);
+  // «Добавить зарплату» из прогноза: сразу окно нового дохода
+  const [ask] = useState(() => useFinUi.getState().sub);
+  useEffect(() => void (ask && useFinUi.setState({ sub: null })), [ask]);
+  const [edit, setEdit] = useState<Subscription | 'new' | null>(ask ? 'new' : null);
   const accs = useMemo(() => accountMap(data), [data]);
   const cats = useMemo(() => categoryMap(data), [data]);
   const list = [...data.subscriptions].sort((a, b) => Number(b.active) - Number(a.active) || (a.nextDate ?? '').localeCompare(b.nextDate ?? '') || a.name.localeCompare(b.name, LOCALE));
@@ -118,7 +122,7 @@ export function SubscriptionsSection({ data }: { data: FinanceData }) {
       <button className="btn btn-primary fn-self-start" onClick={() => setEdit('new')}>
         <Plus size={16} /> {t('Новый платёж')}
       </button>
-      {edit && <SubSheet data={data} sub={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {edit && <SubSheet data={data} sub={edit === 'new' ? null : edit} kind={ask ?? undefined} onClose={() => setEdit(null)} />}
     </div>
   );
 }
@@ -167,16 +171,19 @@ function DetectedSubs({ data, today }: { data: FinanceData; today: string }) {
 
 type PeriodOpt = 'week' | 'month' | 'months' | 'year';
 
-function SubSheet({ data, sub, onClose }: { data: FinanceData; sub: Subscription | null; onClose: () => void }) {
+function SubSheet({ data, sub, kind, onClose }: { data: FinanceData; sub: Subscription | null; kind?: 'expense' | 'income'; onClose: () => void }) {
   const accounts = sortedAccounts(data, true);
-  const [name, setName] = useState(sub?.name ?? '');
-  const [income, setIncome] = useState(!!sub?.income);
-  const [amount, setAmount] = useState(sub ? fmtInputNum(sub.amount) : '');
-  const [accountId, setAccountId] = useState(sub?.accountId ?? data.prefs.lastAccountId ?? accounts[0]?.id ?? '');
-  const [categoryId, setCategoryId] = useState(sub?.categoryId ?? (data.categories.some((c) => c.id === 'c-subs') ? 'c-subs' : ''));
+  // «Добавить зарплату»: сумма, счёт и дата — с последней записанной зарплаты, остаётся проверить и сохранить
+  const [pay] = useState(() => (!sub && kind === 'income' ? lastSalary(data, todayYmd()) : null));
+  const [name, setName] = useState(sub?.name ?? (pay ? pay.name : ''));
+  const [income, setIncome] = useState(sub ? !!sub.income : kind === 'income');
+  const [amount, setAmount] = useState(sub ? fmtInputNum(sub.amount) : fmtInputNum(pay?.amount));
+  const [accountId, setAccountId] = useState(sub?.accountId ?? pay?.accountId ?? data.prefs.lastAccountId ?? accounts[0]?.id ?? '');
+  const defCat = kind === 'income' && !sub ? 'i-salary' : 'c-subs';
+  const [categoryId, setCategoryId] = useState(sub ? (sub.categoryId ?? '') : data.categories.some((c) => c.id === defCat) ? defCat : '');
   const [period, setPeriod] = useState<PeriodOpt>(sub ? (sub.period === 'month' && sub.every > 1 ? 'months' : sub.period) : 'month');
   const [every, setEvery] = useState(Math.max(2, sub?.every ?? 3));
-  const [nextDate, setNextDate] = useState(sub?.nextDate ?? todayYmd());
+  const [nextDate, setNextDate] = useState(sub?.nextDate ?? pay?.nextDate ?? todayYmd());
   const [remindDays, setRemindDays] = useState(sub?.remindDays ?? 1);
   const [active, setActive] = useState(sub?.active ?? true);
   const [note, setNote] = useState(sub?.note ?? '');

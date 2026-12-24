@@ -19,7 +19,7 @@ import type { Habit, PlannerData } from '../types';
 import { habitsForDay, type BriefHabit } from '../assistant/briefing';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
 import { ensureFinance, useFinance } from '../finance/store';
-import { fmtMoney, summarize } from '../finance/model';
+import { fmtMoney, fmtPerDay, summarize } from '../finance/model';
 import { todayMoney, type TodayMoney } from '../finance/todayMoney';
 import { openTxSheet } from '../finance/ui/state';
 import { openSearch } from '../search/state';
@@ -357,7 +357,7 @@ function MoneyCard({ m }: { m: TodayMoney }) {
             {m.budget.left < 0
               ? t('Бюджет на месяц превышен на {amount}', { amount: fmtMoney(-m.budget.left, main, { compact: true }) })
               : t('Бюджет: осталось {amount}', { amount: fmtMoney(m.budget.left, main, { compact: true }) })}
-            {m.budget.perDay !== null && m.budget.left > 0 && ` · ${t('{amount} в день', { amount: fmtMoney(m.budget.perDay, main, { compact: true }) })}`}
+            {m.budget.perDay !== null && m.budget.left > 0 && ` · ${t('{amount} в день', { amount: fmtPerDay(m.budget.perDay, main, { compact: true }) })}`}
           </span>
         )}
         <span>{m.spentToday ? t('Сегодня потрачено {amount}', { amount: fmtMoney(m.spentToday, main, { compact: true }) }) : t('Сегодня трат нет')}</span>

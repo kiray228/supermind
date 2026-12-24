@@ -3,7 +3,7 @@
  * (задачи, привычки, цели, финансы месяца, настроение). Размеры ограничены.
  */
 import { goalProgress, makeTaskLookup, nextStep, type GoalsData } from '../goals/model';
-import { categoryMap, fmtMoney, monthEnd, monthStart, sortedAccounts, sortedCategories, summarize, type FinanceData } from '../finance/model';
+import { categoryMap, fmtMoney, limitOf, monthEnd, monthStart, sortedAccounts, sortedCategories, summarize, type FinanceData } from '../finance/model';
 import { ensureNotes } from '../notes/store';
 import { isActive, WEEKDAYS, type TaskItem, type TasksData } from '../tasks/model';
 import { addDaysYmd } from '../utils/mapTasks';
@@ -100,7 +100,7 @@ function financeBlock(f: FinanceData | null, today: string): string {
     .slice(0, 8)
     .map((t) => `- ${t.date} ${t.type === 'income' ? '+' : '−'}${t.amount} ${t.categoryId ? name(t.categoryId) : ''}${t.note ? ' «' + cut(t.note, 40) + '»' : ''}`);
   return [
-    `Финансы (основная валюта ${cur}). Этот месяц: расходы ${fmtMoney(s.expense, cur)}, доходы ${fmtMoney(s.income, cur)}${budget ? `, общий бюджет ${fmtMoney(budget.limit, cur)}` : ''}.`,
+    `Финансы (основная валюта ${cur}). Этот месяц: расходы ${fmtMoney(s.expense, cur)}, доходы ${fmtMoney(s.income, cur)}${budget ? `, общий бюджет ${fmtMoney(limitOf(f, budget, today, today), cur)}` : ''}.`,
     top.length ? `Расходы по категориям: ${top.join('; ')}` : 'Расходов в этом месяце нет',
     inc.length ? `Доходы по категориям: ${inc.join('; ')}` : '',
     recent.length ? `Последние операции:\n${recent.join('\n')}` : '',

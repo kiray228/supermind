@@ -3,7 +3,7 @@
  * Суммы приходят уже отформатированными (валюта, разряды — как в приложении); день и месяц — чтобы виджет
  * после полуночи не показывал вчерашние траты как сегодняшние.
  */
-import { budgetLevel, fmtMoney, monthEnd, monthStart, r2, sortedAccounts, sortedCategories, summarize, totalBudget, type FinanceData } from '../finance/model';
+import { budgetLevel, fmtMoney, limitOf, monthEnd, monthStart, r2, sortedAccounts, sortedCategories, summarize, totalBudget, type FinanceData } from '../finance/model';
 import { isActive, type TaskItem, type TaskTemplate } from '../tasks/model';
 import { t } from '../i18n/index';
 
@@ -86,13 +86,15 @@ export function financeWidget(d: FinanceData | null | undefined, today: string):
   const out: FinanceWidget = { d: today, m: today.slice(0, 7), cur, td, mo, tds: fmtMoney(td, cur), mos: fmtMoney(mo, cur), zs: fmtMoney(0, cur) };
   const b = totalBudget(d);
   if (b && b.limit > 0) {
-    const left = r2(b.limit - mo);
-    out.lim = b.limit;
-    out.lims = fmtMoney(b.limit, cur);
-    out.p = Math.round((mo / b.limit) * 1000) / 1000;
+    // с переносом остатка — то же число, что в «Финансах» и на «Сегодня»
+    const lim = limitOf(d, b, today, today);
+    const left = r2(lim - mo);
+    out.lim = lim;
+    out.lims = fmtMoney(lim, cur);
+    out.p = lim > 0 ? Math.round((mo / lim) * 1000) / 1000 : mo > 0 ? 1 : 0;
     out.lfs = fmtMoney(Math.abs(left), cur);
     if (left < 0) out.over = 1;
-    out.lv = budgetLevel(mo, b.limit);
+    out.lv = budgetLevel(mo, lim);
   }
   const add = financeAdd(d);
   if (add) out.add = add;

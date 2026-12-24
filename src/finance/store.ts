@@ -11,7 +11,9 @@ import {
   accountMap,
   advanceSub,
   budgetAlerts,
+  carryPatch,
   detachTransfers,
+  monthKey,
   normalizeFinance,
   r2,
   type Account,
@@ -389,19 +391,28 @@ export function moveCategory(id: string, dir: -1 | 1) {
 
 // ---------- Бюджеты ----------
 
-/** Задать месячный лимит (categoryId не указан — общий бюджет). limit ≤ 0 — удалить */
-export function setBudget(categoryId: string | undefined, limit: number) {
+/** Задать месячный лимит (categoryId не указан — общий бюджет). carry — переносить остаток на следующий месяц */
+export function setBudget(categoryId: string | undefined, limit: number, carry = false) {
+  if (!(limit > 0)) return;
   mutateFinance((d) => {
     const old = d.budgets.find((b) => (b.categoryId ?? '') === (categoryId ?? ''));
-    if (!(limit > 0)) {
-      if (old) removeIn(d, 'budgets', old.id);
-      return;
-    }
     // createdAt сохраняется при правке: от него считаются месяцы «бюджет соблюдён» (у старых записей — updatedAt)
     const createdAt = old ? (old.createdAt ?? old.updatedAt) : Date.now();
-    const b: Budget = clean({ id: old?.id ?? uid(), categoryId, limit: r2(limit), createdAt, updatedAt: 0 });
+    const b: Budget = clean({ ...old, id: old?.id ?? uid(), categoryId, limit: r2(limit), createdAt, updatedAt: 0 });
+    const next = carryPatch(d.prefs.budgetCarry, old ?? b, carry, b.limit, monthKey(todayYmd()));
+    if (next !== d.prefs.budgetCarry) d.prefs = { ...d.prefs, budgetCarry: next, updatedAt: Date.now() };
     upsertIn(d, 'budgets', b);
   });
+}
+
+/** Убрать лимит. Возвращает отмену: тот же бюджет с датой начала и накопленным переносом */
+export function removeBudget(id: string): () => void {
+  const b = useFinance.getState().data?.budgets.find((x) => x.id === id);
+  if (b) mutateFinance((d) => removeIn(d, 'budgets', id));
+  // перенос остаётся в настройках: без бюджета он ни на что не влияет, а при отмене всё возвращается как было
+  return () => {
+    if (b) mutateFinance((d) => upsertIn(d, 'budgets', b));
+  };
 }
 
 // ---------- Подписки ----------
