@@ -59,7 +59,7 @@
           try { saved = localStorage.getItem('sm-lang') || ''; } catch (_) {}
           var words = { ru: 'Попробовать ещё раз', kk: 'Қайталап көру', es: 'Intentar de nuevo' };
           var again = document.createElement('button');
-          again.textContent = words[(words[saved] || saved === 'en' ? saved : navigator.language || '').slice(0, 2)] || 'Try again';
+          again.textContent = words[(/^[a-z]{2}$/.test(saved) ? saved : navigator.language || '').slice(0, 2)] || 'Try again';
           again.style.cssText = 'min-height: 48px; padding: 0 24px; border: 0; border-radius: 14px; background: #007aff; color: #fff; font: inherit';
           again.onclick = function () { location.reload(); };
           box.appendChild(again);
