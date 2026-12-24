@@ -121,7 +121,7 @@
  },
  {
   "name": "35-editor-multi",
-  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Несколько раз\").pop();if(!b)throw new Error('нет кнопки '+\"Несколько раз\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"10 мин\").pop();if(!b)throw new Error('нет кнопки '+\"10 мин\");b.click();await wait(900);})();[...document.querySelectorAll('.hb-durs')].pop().scrollIntoView({block:'center'});"
+  "js": "const pick=(q)=>{const e=[...document.querySelectorAll('[role=radio],label,button')].filter((n)=>n.offsetParent&&(n.textContent??'').trim()===q).pop();if(!e)throw new Error('нет '+q);e.click();};pick('Несколько раз');await wait(500);pick('10 мин');await wait(500);[...document.querySelectorAll('.hb-durs')].pop().scrollIntoView({block:'center'});"
  },
  {
   "name": "36-manager",
