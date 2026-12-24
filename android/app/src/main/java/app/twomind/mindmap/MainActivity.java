@@ -118,7 +118,7 @@ public class MainActivity extends BridgeActivity {
         box.setBackgroundColor(dark ? Color.BLACK : 0xFFF2F2F7);
 
         TextView title = new TextView(this);
-        title.setText(Lang.t(this, "Телефону не хватило памяти", "Your phone ran out of memory", "Телефонның жады жетпеді", "El teléfono se quedó sin memoria"));
+        title.setText(Lang.t(this, "Приложение несколько раз закрылось", "The app closed several times", "Қолданба бірнеше рет жабылды", "La aplicación se cerró varias veces"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(ink);
@@ -127,10 +127,10 @@ public class MainActivity extends BridgeActivity {
 
         TextView text = new TextView(this);
         text.setText(Lang.t(this,
-            "Ваши записи на месте. Закройте лишние приложения и откройте SuperMind снова.",
-            "Your data is safe. Close some other apps and open SuperMind again.",
-            "Жазбаларыңыз сақтаулы. Артық қолданбаларды жауып, SuperMind-ты қайта ашыңыз.",
-            "Tus datos están a salvo. Cierra otras aplicaciones y vuelve a abrir SuperMind."));
+            "Ваши записи на месте. Чаще всего так бывает, когда телефону не хватает памяти: закройте лишние приложения и откройте SuperMind снова.",
+            "Your data is safe. This usually happens when the phone runs low on memory: close some other apps and open SuperMind again.",
+            "Жазбаларыңыз сақтаулы. Көбіне телефонның жады жетпегенде осылай болады: артық қолданбаларды жауып, SuperMind-ты қайта ашыңыз.",
+            "Tus datos están a salvo. Suele ocurrir cuando al teléfono le falta memoria: cierra otras aplicaciones y vuelve a abrir SuperMind."));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         text.setTextColor(ink);
         text.setAlpha(0.7f);

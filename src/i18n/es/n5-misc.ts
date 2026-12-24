@@ -1,6 +1,6 @@
 // 1.64: misc
 const d: Record<string, string> = {
-  'Сейчас лёгкий: телефону не хватало памяти, и он закрывал приложение': 'Ahora, ligero: al teléfono le faltó memoria y cerró la aplicación',
+  'Сейчас лёгкий: телефон недавно закрывал приложение, обычно так бывает из-за нехватки памяти': 'Ahora, ligero: el teléfono cerró la aplicación hace poco, casi siempre por falta de memoria',
   'Приложение не загрузилось. Проверьте интернет и попробуйте ещё раз.': 'La aplicación no se cargó. Comprueba tu conexión e inténtalo de nuevo.',
   'Попробовать ещё раз': 'Intentar de nuevo',
   'Часть приложения не загрузилась. Обновите страницу — всё сохранено': 'Una parte de la aplicación no se cargó. Actualiza la página: todo está guardado',

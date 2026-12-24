@@ -547,14 +547,14 @@ async function killRun(k: Kill) {
     await check('карта открыта перед закрытием экрана', async () => {
       const { openDoc } = await import('../actions');
       await openDoc(k.docId);
-      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId, 'карта не открылась');
+      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId && !!document.querySelector('.ed-stage'), 'карта не открылась');
     });
     await shot('before-kill');
     return next(1, 'kill');
   }
   if (k.step === 1) {
     await check('экран закрыла система: приложение вернулось к той же карте', async () => {
-      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId, `раздел ${useApp.getState().view}, карта ${useDoc.getState().doc?.id ?? 'не открыта'}, запуск ${JSON.stringify(launch)}`);
+      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId && !!document.querySelector('.ed-stage'), `раздел ${useApp.getState().view}, карта ${useDoc.getState().doc?.id ?? 'не открыта'}, запуск ${JSON.stringify(launch)}`);
     });
     await check('экран закрыла система: запуск это заметил', () => assert(launch.killed && launch.lastView === 'editor', JSON.stringify(launch)));
     await check('после нехватки памяти включился лёгкий режим', () => {
