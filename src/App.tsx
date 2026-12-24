@@ -32,7 +32,6 @@ import { mark, whenIdle } from './perf';
 import { initLock } from './ui/lock';
 import { LockScreen } from './ui/LockScreen';
 import { ViewBoundary } from './ui/ViewBoundary';
-import { t } from './i18n/index';
 
 // код-пароль — до первой отрисовки: содержимое не мелькнёт перед экраном блокировки
 initLock();
