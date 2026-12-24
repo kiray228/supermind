@@ -212,3 +212,23 @@
 /* привычки: пустое состояние */
 .td-habits-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .td-habits-empty p { margin: 0; font-size: 14px; color: var(--text-2); }
+
+/* ---------- Шаги к целям в плане дня (goals/ui/TodayGoals.tsx) ---------- */
+.td-goals { margin-top: 4px; }
+.td-goals .td-late-h .td-link { font-size: 13px; min-height: 32px; }
+.td-goal-e { align-items: center; font-size: 19px; line-height: 1; }
+.td-goal .td-ttl small { color: var(--text-3); text-decoration: none; }
+.td-row.td-goal.is-done .td-ttl { text-decoration: none; }
+.td-row.td-goal.is-done .td-ttl > span { text-decoration: line-through; }
+.td-goal-ask { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.td-goal-ask > small { font-size: 12px; color: var(--text-3); }
+.td-goal .gl-mv-check { margin-inline-start: 2px; }
+.td-goal-more {
+  position: relative; flex: none; width: 28px; height: 36px; display: grid; place-items: center; padding: 0; border: none; border-radius: 8px; background: none; color: var(--text-3);
+}
+.td-goal-more::after { content: ''; position: absolute; inset: -4px -6px -4px -8px; }
+@media (hover: hover) {
+  .td-goal-more { opacity: 0; transition: opacity var(--dur-1, .12s) var(--ease-out); }
+  .td-goal:hover .td-goal-more, .td-goal-more:focus-visible, .td-goal-more[aria-expanded='true'] { opacity: 1; }
+  .td-goal-more:hover { background: var(--fill-3); color: var(--text); }
+}

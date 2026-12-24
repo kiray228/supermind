@@ -4,7 +4,7 @@
  * синхронизация сливает массивы по id, удалённые запоминаются в gone.
  */
 import type { TaskItem } from '../tasks/model';
-import { daysBetween, mondayOf, MONTHS, shortDate } from '../tasks/model';
+import { daysBetween, isEvent, mondayOf, MONTHS, shortDate } from '../tasks/model';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { accountFlows, normalizeSavings, savingsFinance, savingsInfo, savingsNext } from './savings';
 import { findHabit, habitData, habitEvents, habitTargetValue } from './habitLink';
@@ -117,6 +117,12 @@ export interface Goal {
   habitIds?: string[];
   history: GoalHistoryEntry[];
   completedAt?: number;
+  /**
+   * План ещё не составлен: цель завели с одним «первым маленьким шагом», остальные добавляются по ходу.
+   * Доля «1 шаг из 1» тут ничего не значит, поэтому 100%, темпа и вех нет — цель завершает сам человек.
+   * Поле снимается, когда шагов стало достаточно (settlePlan). Старые версии его не знают и сохраняют.
+   */
+  unplanned?: boolean;
 }
 
 export interface WheelSnapshot {
@@ -240,6 +246,7 @@ export function normalizeGoal(g: Partial<Goal> & { id: string }): Goal {
   if (Array.isArray(g.habitIds)) out.habitIds = g.habitIds.filter((x) => typeof x === 'string' && x);
   else delete out.habitIds;
   if (typeof g.reward !== 'string' || !g.reward.trim()) delete out.reward;
+  if (g.unplanned !== true) delete out.unplanned;
   return out;
 }
 
@@ -386,6 +393,8 @@ export function goalPace(g: Goal, info: ProgressInfo, today = todayYmd(), rate?:
   const pct = info.pct;
   const none: PaceInfo = { state: 'none', expected: 0, diff: 0 };
   if (g.status !== 'active' || pct >= 100) return none;
+  // без плана темпа нет: неизвестно, сколько всего шагов. Прошедший срок — виден
+  if (isUnplanned(g)) return g.deadline && today > g.deadline ? { ...none, state: 'late' } : none;
   const from = paceFrom(g);
   if (today < from) return none;
   const days = daysBetween(from, today) + 1;
@@ -616,6 +625,15 @@ export interface ProgressInfo {
   total: number;
 }
 
+/** Цель без плана: шаги добавляются по одному, «сколько всего» неизвестно */
+export const isUnplanned = (g: Pick<Goal, 'mode' | 'unplanned'>) => g.mode === 'stages' && !!g.unplanned;
+
+/**
+ * Прогресс цели без плана: растёт с каждым шагом, никогда не падает от нового шага и не доходит до 100%
+ * (1 шаг — 20%, 4 — 50%, 12 — 75%). Это длина полосы, а не обещание: рядом показывается «3 шага сделано».
+ */
+const unplannedPct = (share: number) => (share / (share + 4)) * 100;
+
 export function goalProgressInfo(g: Goal, look: TaskLookup): ProgressInfo {
   switch (g.mode) {
     case 'manual':
@@ -652,6 +670,7 @@ export function goalProgressInfo(g: Goal, look: TaskLookup): ProgressInfo {
         total += u.total;
         share += u.share;
       }
+      if (isUnplanned(g)) return { pct: unplannedPct(share), done, total };
       return { pct: total ? (share / total) * 100 : 0, done, total };
     }
   }
@@ -787,6 +806,19 @@ function progressEvents(g: Goal, look: TaskLookup, today: string): ProgressEvent
   return out;
 }
 
+/** На сколько процентов цель продвинулась за день (у цели без плана процент условный — 0) */
+export function dayGain(g: Goal, look: TaskLookup, day: string): number {
+  if (isUnplanned(g)) return 0;
+  return progressEvents(g, look, day).reduce((s, e) => s + (e.d === day ? e.v : 0), 0);
+}
+
+/** Сколько раз цель двигали вперёд по дням с from по to: шаги, задачи и подзадачи, числа, проценты, пополнения */
+export function moveDays(g: Goal, look: TaskLookup, from: string, to: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of progressEvents(g, look, to)) if (e.v > 0 && e.d >= from && e.d <= to) out.set(e.d, (out.get(e.d) ?? 0) + 1);
+  return out;
+}
+
 /** С какого дня строить график: начало цели (не раньше создания) */
 export function seriesFrom(g: Goal): string {
   return paceFrom(g);
@@ -852,31 +884,90 @@ export function fmtNum(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toLocaleString(LOCALE, { maximumFractionDigits: 2 });
 }
 
-/** Следующий шаг для карточки цели */
-export function nextStep(g: Goal, look: TaskLookup): string | null {
+/** Ближайшее действие по цели — и то, чем его отметить (карточка цели, «Сегодня», план недели) */
+export type GoalMove =
+  /** шаг этапа; taskId — из него сделана задача */
+  | { kind: 'step'; id: string; stageId: string; taskId?: string; title: string }
+  /** этап без шагов и задач */
+  | { kind: 'stage'; id: string; title: string }
+  /** связанная задача */
+  | { kind: 'task'; id: string; title: string }
+  /** число: прибавить delta (не больше, чем осталось; у цели «вниз» — отрицательная) */
+  | { kind: 'number'; delta: number; left: string }
+  /** число считается само по привычке — отмечают привычку */
+  | { kind: 'habit'; left: string }
+  /** ручной процент: прибавить delta */
+  | { kind: 'percent'; delta: number }
+  /** копилка: пополнить */
+  | { kind: 'savings' }
+  /** шагов впереди нет — придумать следующий; any — какие-то уже сделаны */
+  | { kind: 'first'; any: boolean }
+  /** всё сделано — завершить цель */
+  | { kind: 'finish' };
+
+/** Сколько прибавляет к ручному проценту одно касание */
+const MANUAL_STEP = 10;
+
+/** Открытая задача, которую можно отметить (событие календаря — нельзя) */
+const canCheck = (t: TaskItem | undefined): t is TaskItem => !!t && !taskClosed(t) && !isEvent(t);
+
+/** Следующее действие по цели; null — цель не в работе или данные ещё не загружены */
+export function nextMove(g: Goal, look: TaskLookup): GoalMove | null {
   if (g.status === 'done') return null;
-  if (g.mode === 'savings') return savingsNext(g);
+  if (g.mode === 'savings') {
+    const s = savingsInfo(g);
+    if (s.loading) return null;
+    return s.reached ? { kind: 'finish' } : { kind: 'savings' };
+  }
   const tg = g.mode === 'target' ? targetNow(g) : undefined;
   if (tg) {
-    const left = tg.target - tg.current;
-    if ((tg.target >= tg.start && left > 0) || (tg.target < tg.start && left < 0))
-      return t('Осталось {amount}', { amount: `${fmtNum(Math.abs(left))}${tg.unit ? ' ' + tg.unit : ''}` });
-    return t('Цель по числу достигнута');
+    const up = tg.target >= tg.start;
+    const rest = Math.round((up ? tg.target - tg.current : tg.current - tg.target) * 1000) / 1000;
+    if (rest <= 0) return { kind: 'finish' };
+    const left = t('Осталось {amount}', { amount: `${fmtNum(rest)}${tg.unit ? ' ' + tg.unit : ''}` });
+    // «по привычке» — пока привычка есть; удалили её — снова считаем вручную
+    if (tg.habitId && habitTargetValue(g) !== null) return { kind: 'habit', left };
+    const step = Math.min(tg.step > 0 ? tg.step : 1, rest);
+    return { kind: 'number', delta: up ? step : -step, left };
   }
   if (g.mode === 'tasks') {
     for (const id of linkedTaskIds(g)) {
-      const t = look(id);
-      if (t && !taskClosed(t)) return t.title;
+      const tk = look(id);
+      if (canCheck(tk)) return { kind: 'task', id: tk.id, title: tk.title };
     }
   }
   for (const st of g.stages) {
     const s = st.steps.find((x) => !stepDone(x, look));
-    if (s) return s.title;
-    const t = st.taskIds.map(look).find((x) => x && !taskClosed(x));
-    if (t) return t.title;
-    if (!st.steps.length && !st.taskIds.length && !st.done) return st.title;
+    if (s) return { kind: 'step', id: s.id, stageId: st.id, ...(s.taskId && look(s.taskId) ? { taskId: s.taskId } : {}), title: s.title };
+    const tk = st.taskIds.map(look).find(canCheck);
+    if (tk) return { kind: 'task', id: tk.id, title: tk.title };
+    // этап без шагов (или задачи этапа удалены) отмечается целиком
+    if (!st.steps.length && !st.taskIds.some((id) => look(id)) && !st.done) return { kind: 'stage', id: st.id, title: st.title };
   }
-  return null;
+  const { pct, done } = goalProgressInfo(g, look);
+  if (pct >= 100) return { kind: 'finish' };
+  if (g.mode === 'manual') return { kind: 'percent', delta: Math.min(MANUAL_STEP, 100 - Math.round(pct)) };
+  return { kind: 'first', any: done > 0 };
+}
+
+/** Следующий шаг словами — для карточки отложенной цели и ассистента */
+export function nextStep(g: Goal, look: TaskLookup): string | null {
+  if (g.status === 'done') return null;
+  if (g.mode === 'savings') return savingsNext(g);
+  const m = nextMove(g, look);
+  switch (m?.kind) {
+    case 'step':
+    case 'stage':
+    case 'task':
+      return m.title;
+    case 'number':
+    case 'habit':
+      return m.left;
+    case 'finish':
+      return g.mode === 'target' && g.target ? t('Цель по числу достигнута') : null;
+    default:
+      return null;
+  }
 }
 
 /** Ближайший невыполненный этап со сроком */
@@ -1025,6 +1116,33 @@ export function weekSummary(d: GoalsData, look: TaskLookup, today = todayYmd()):
     if (stalledDays(g, look, today) !== null) stalled++;
   }
   return { active: active.length, moved, stalled };
+}
+
+/** Эта неделя (с понедельника): сколько шагов сделано, в какие дни и сколько целей стоит — строка вверху «Целей» */
+export interface WeekMoves {
+  /** понедельник … воскресенье: сколько раз двигали цели (будущие дни — 0) */
+  days: number[];
+  steps: number;
+  stalled: number;
+}
+
+export function weekMoves(d: GoalsData, look: TaskLookup, today = todayYmd()): WeekMoves {
+  const mon = mondayOf(today);
+  const days = Array.from({ length: 7 }, () => 0);
+  let stalled = 0;
+  for (const g of d.goals) {
+    // выполненная на этой неделе цель тоже двигалась
+    if (g.status !== 'active' && g.status !== 'done') continue;
+    for (const [day, n] of moveDays(g, look, mon, today)) days[daysBetween(mon, day)] += n;
+    if (stalledDays(g, look, today) !== null) stalled++;
+  }
+  return { days, steps: days.reduce((a, b) => a + b, 0), stalled };
+}
+
+/** День обзора: воскресенье (тогда же напоминание) и понедельник — если в выходной не дошли руки */
+export function isReviewDay(today = todayYmd()): boolean {
+  const wd = fromYmd(today).getDay();
+  return wd === 0 || wd === 1;
 }
 
 // ---------- Вехи ----------
