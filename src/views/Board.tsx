@@ -40,6 +40,8 @@ import './views.css';
 import { IconTile } from '../ui/icons';
 import { hapticSelect } from '../ui/haptics';
 import { SX } from '../ui/dir';
+import { ColumnsPlusRight } from '@phosphor-icons/react';
+import { useSectionNav } from '../nav/store';
 
 // ---------- Типы и константы ----------
 
@@ -509,6 +511,9 @@ export default function Board() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colCount]);
 
+  // «+» в панели: карточка в ту колонку, которая сейчас на экране
+  useSectionNav('board', { action: { label: t('Добавить карточку'), run: () => setAddingIn((board?.columns[activeCol] ?? board?.columns[0])?.id ?? null) } });
+
   // активная «таблетка» переключателя — всегда видна
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -795,7 +800,7 @@ export default function Board() {
             <RefreshCw className={loadingMaps ? 'spin' : undefined} />
           </button>
           <button className="btn btn-primary btn-sm" onClick={addColumn} title={t('Новая колонка')} aria-label={t('Новая колонка')}>
-            <Plus size={16} /> <span className="kb-hide-xs">{t('Колонка')}</span>
+            <ColumnsPlusRight size={18} weight="bold" /> <span className="kb-hide-xs">{t('Колонка')}</span>
           </button>
         </div>
       </div>

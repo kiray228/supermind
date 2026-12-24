@@ -3,9 +3,10 @@
  * Раздел берёт свои вкладки отсюда и добавляет к ним живое: какая открыта и что делать по нажатию (useSectionNav).
  * Подписи короткие: на телефоне шириной 360 под значком помещается около 10 букв.
  */
-import { ArrowsLeftRight, CalendarDots, ChartDonut, ListBullets, PiggyBank, SquaresFour, SunHorizon, Wallet } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CalendarDots, Cards, ChartBar, ChartDonut, Graph, Hourglass, ListBullets, ListChecks, NotePencil, PiggyBank, Planet, Sparkle, SquaresFour, Star, SunHorizon, Timer, Trash, Wallet } from '@phosphor-icons/react';
 import { t } from '../i18n/index';
 import type { View } from '../store/appStore';
+import type { FocusTab } from '../focus/tab';
 import type { NavTab } from './types';
 
 /** «Аналитика» — внутри «Обзора», долги, подписки и категории — внутри «Счетов» */
@@ -20,14 +21,42 @@ export const FINANCE_NAV: NavTab<FinanceNav>[] = [
 /** На компьютере все списки задач и так видны колонкой слева — там эти вкладки не нужны */
 export type TasksNav = 'today' | 'week' | 'lists' | 'matrix';
 export const TASKS_NAV: NavTab<TasksNav>[] = [
-  { id: 'today', label: t('Сегодня'), icon: SunHorizon, phoneOnly: true },
-  { id: 'week', label: t('Ближайшие'), icon: CalendarDots, phoneOnly: true },
-  { id: 'lists', label: t('Списки'), icon: ListBullets, phoneOnly: true },
-  { id: 'matrix', label: t('Матрица'), icon: SquaresFour, phoneOnly: true },
+  { id: 'today', label: t('Сегодня'), icon: SunHorizon, only: 'phone' },
+  { id: 'week', label: t('Ближайшие'), icon: CalendarDots, only: 'phone' },
+  { id: 'lists', label: t('Списки'), icon: ListBullets, only: 'phone' },
+  { id: 'matrix', label: t('Матрица'), icon: SquaresFour, only: 'phone' },
+];
+
+export type MapsNav = 'recent' | 'starred' | 'templates' | 'trash';
+export const MAPS_NAV: NavTab<MapsNav>[] = [
+  { id: 'recent', label: t('Карты'), icon: Graph },
+  { id: 'starred', label: t('Избранные'), icon: Star },
+  { id: 'templates', label: t('Шаблоны'), icon: Cards },
+  { id: 'trash', label: t('Корзина'), icon: Trash },
+];
+
+/** «Дневник» — настроение и записи дня: на компьютере они и так рядом с привычками */
+export type HabitsNav = 'day' | 'journal' | 'mine' | 'library';
+export const HABITS_NAV: NavTab<HabitsNav>[] = [
+  { id: 'day', label: t('Сегодня'), icon: SunHorizon },
+  { id: 'journal', label: t('Дневник'), icon: NotePencil, only: 'phone' },
+  { id: 'mine', label: t('Мои'), icon: ListChecks },
+  { id: 'library', label: t('Библиотека'), icon: Sparkle },
+];
+
+export const FOCUS_NAV: NavTab<FocusTab>[] = [
+  { id: 'pomo', label: t('Таймер'), icon: Timer },
+  { id: 'galaxy', label: t('Галактика'), icon: Planet },
+  { id: 'stats', label: t('Статистика'), icon: ChartBar },
+  { id: 'countdown', label: t('Отсчёт'), icon: Hourglass },
 ];
 
 /** Что показать в панели, пока раздел не открылся: вкладки и подпись главного действия */
 export const CATALOG: Partial<Record<View, { tabs?: readonly NavTab[]; action?: string }>> = {
   finance: { tabs: FINANCE_NAV, action: t('Новая операция') },
   tasks: { tabs: TASKS_NAV, action: t('Новая задача') },
+  home: { tabs: MAPS_NAV, action: t('Новая карта') },
+  habits: { tabs: HABITS_NAV, action: t('Новая привычка') },
+  focus: { tabs: FOCUS_NAV },
+  board: { action: t('Добавить карточку') },
 };

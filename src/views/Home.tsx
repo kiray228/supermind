@@ -12,7 +12,6 @@ import { TEMPLATES, docFromTemplate } from '../templates';
 import { StructureIcon } from '../editor/StructureIcon';
 import { askText, askPassword, confirmDialog } from '../ui/dialogs';
 import { Menu, MenuItem } from '../ui/menu/Menu';
-import { Sheet } from '../ui/sheet/Sheet';
 import { decryptDoc, encryptDoc } from '../utils/crypto';
 import { toast, useApp } from '../store/appStore';
 import { pickFile, downloadBlob, safeFilename } from '../io/download';
@@ -26,6 +25,8 @@ import { IconTile } from '../ui/icons';
 import { InstallAppButton } from '../ui/InstallAppButton';
 import { SharedMaps } from '../share/SharedMaps';
 import { askOpenLink } from '../share/open';
+import { MAPS_NAV, type MapsNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 
 const ShareDialog = lazy(() => import('../share/ShareDialog'));
 
@@ -33,7 +34,6 @@ const ShareDialog = lazy(() => import('../share/ShareDialog'));
 const AICreate = lazy(() => import('./HomeAI'));
 const loadIo = () => import('../io/index');
 
-type Tab = 'recent' | 'starred' | 'trash';
 type Sort = 'updated' | 'created' | 'title';
 const SORTS: { id: Sort; label: string }[] = [
   { id: 'updated', label: t('Недавно изменённые') },
@@ -50,11 +50,10 @@ const topicsLabel = (n: number) => `${nw(n, 'тема', 'темы', 'тем')}`;
 
 export default function Home() {
   const [docs, setDocs] = useState<DocMeta[]>([]);
-  const [tab, setTab] = useState<Tab>('recent');
+  const [tab, setTab] = useState<MapsNav>('recent');
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
-  const [tplOpen, setTplOpen] = useState(false);
   /** «Поделиться ссылкой» для карты из списка */
   const [shareDoc, setShareDoc] = useState<DocMeta | null>(null);
   const [sort, setSortState] = useState<Sort>(() => {
@@ -114,6 +113,9 @@ export default function Home() {
       .sort(cmp);
   }, [docs, tab, q, sort, latest]);
   const trashCount = docs.length - active.length;
+
+  const newMap = () => void createAndOpen(docFromTemplate(TEMPLATES[0]));
+  useSectionNav('home', { tabs: MAPS_NAV, active: tab, onSelect: setTab, action: { label: t('Новая карта'), run: newMap } });
 
   const doImport = async () => {
     const f = await pickFile(IMPORT_ACCEPT);
@@ -224,59 +226,45 @@ export default function Home() {
     <div className="page home-page">
       <div className="page-header">
         <IconTile section="home" size="sm" className="ph-tile" />
-        <h1>{t('Мои карты')}</h1>
+        <h1>{tab === 'recent' ? t('Мои карты') : MAPS_NAV.find((x) => x.id === tab)?.label}</h1>
         <div className="grow" />
         <InstallAppButton className="btn btn-tinted" wrap={(t) => <span className="hide-xs">{t}</span>} />
-        <button className="btn btn-primary" onClick={() => createAndOpen(docFromTemplate(TEMPLATES[0]))}><Plus size={16} /> <span className="hide-xs">{t('Новая')}</span></button>
+        <button className="btn btn-primary nav-act" onClick={newMap}><Plus size={16} /> <span className="hide-xs">{t('Новая')}</span></button>
       </div>
       <div className="page-body">
-        {/* ----- создать: компактная строка вместо большой ленты шаблонов ----- */}
-        <div className={`home-create${active.length === 0 && tab === 'recent' && !q ? ' is-first' : ''}`}>
-          <button className="home-chip home-chip-accent" onClick={() => createAndOpen(docFromTemplate(TEMPLATES[0]))}>
-            <Plus size={16} /> {t('Пустая карта')}
-          </button>
-          <button className="home-chip home-chip-ai" onClick={() => setAiOpen(true)}>
-            <Sparkles size={16} /> {t('С ИИ')}
-          </button>
-          <button className="home-chip" onClick={() => setTplOpen(true)}>
-            <LayoutTemplate size={16} /> {t('Шаблоны')}
-          </button>
-          <button className="home-chip" onClick={doImport} title={t('Импорт файла (.xmind, .mm, .md, .opml)')}>
-            <Upload size={16} /> {t('Импорт')}
-          </button>
-          <button className="home-chip" onClick={() => void askOpenLink()} title={t('Открыть карту, которой с вами поделились')}>
-            <Link2 size={16} /> {t('По ссылке')}
-          </button>
-        </div>
-
-        {/* телефон: одна строка — вкладки списка и действия (вместо двух рядов кнопок и переключателя) */}
-        {!(active.length === 0 && tab === 'recent' && !q) && (
-          <div className="home-phone-chips" role="toolbar" aria-label={t('Карты')}>
-            <button className={`home-chip${tab === 'recent' ? ' is-on' : ''}`} onClick={() => setTab('recent')} aria-pressed={tab === 'recent'}>
-              {t('Все')}
+        {/* ----- создать иначе: ИИ, файл, ссылка («+» и шаблоны — в панели раздела) ----- */}
+        {tab === 'recent' && (
+          <div className="home-create">
+            {(active.length > 0 || !!q) && (
+              <button className="home-chip home-chip-ai" onClick={() => setAiOpen(true)}>
+                <Sparkles size={16} /> {t('С ИИ')}
+              </button>
+            )}
+            <button className="home-chip nav-dup" onClick={() => setTab('templates')}>
+              <LayoutTemplate size={16} /> {t('Шаблоны')}
             </button>
-            <button className={`home-chip${tab === 'starred' ? ' is-on' : ''}`} onClick={() => setTab('starred')} aria-pressed={tab === 'starred'}>
-              <Star size={14} /> {t('Избранные')}
+            <button className="home-chip" onClick={doImport} title={t('Импорт файла (.xmind, .mm, .md, .opml)')}>
+              <Upload size={16} /> {t('Импорт')}
             </button>
-            <button className="home-chip home-chip-ai" onClick={() => setAiOpen(true)}>
-              <Sparkles size={15} /> {t('С ИИ')}
-            </button>
-            <button className="home-chip" onClick={() => setTplOpen(true)}>
-              <LayoutTemplate size={15} /> {t('Шаблоны')}
-            </button>
-            <button className="home-chip" onClick={doImport}>
-              <Upload size={15} /> {t('Импорт')}
-            </button>
-            <button className="home-chip" onClick={() => void askOpenLink()}>
-              <Link2 size={15} /> {t('По ссылке')}
-            </button>
-            <button className={`home-chip${tab === 'trash' ? ' is-on' : ''}`} onClick={() => setTab('trash')} aria-pressed={tab === 'trash'}>
-              <Trash2 size={14} /> {t('Корзина')}{trashCount > 0 ? ` · ${trashCount}` : ''}
+            <button className="home-chip" onClick={() => void askOpenLink()} title={t('Открыть карту, которой с вами поделились')}>
+              <Link2 size={16} /> {t('По ссылке')}
             </button>
           </div>
         )}
 
-        {active.length === 0 && tab === 'recent' && !q ? (
+        {tab === 'templates' ? (
+          <div className="tpl-grid">
+            {TEMPLATES.map((tp) => (
+              <button key={tp.id} type="button" className="tpl-card" onClick={() => void createAndOpen(docFromTemplate(tp))}>
+                <div className="tpl-thumb">
+                  <StructureIcon id={tp.structure} size={70} />
+                </div>
+                <div className="bold small ellipsis">{tp.name}</div>
+                <div className="tpl-desc ellipsis">{tp.desc}</div>
+              </button>
+            ))}
+          </div>
+        ) : active.length === 0 && tab === 'recent' && !q ? (
           <FirstMap onTemplate={(i) => createAndOpen(docFromTemplate(TEMPLATES[i]))} onAi={() => setAiOpen(true)} />
         ) : (
           <>
@@ -299,9 +287,10 @@ export default function Home() {
                 <ArrowUpDown size={18} />
               </button>
             </div>
-            <div className="segmented home-tabs">
+            <div className="segmented home-tabs nav-dup">
               <button className={tab === 'recent' ? 'active' : ''} onClick={() => setTab('recent')}><Clock size={13} /> {t('Все')}</button>
               <button className={tab === 'starred' ? 'active' : ''} onClick={() => setTab('starred')}><Star size={13} /> {t('Избранное')}</button>
+              <button onClick={() => setTab('templates')}><LayoutTemplate size={13} /> {t('Шаблоны')}</button>
               <button className={tab === 'trash' ? 'active' : ''} onClick={() => setTab('trash')}>
                 <Trash2 size={13} /> {t('Корзина')}{trashCount > 0 ? ` · ${trashCount}` : ''}
               </button>
@@ -364,29 +353,6 @@ export default function Home() {
         <Suspense fallback={null}>
           <ShareDialog docId={shareDoc.id} title={shareDoc.title} locked={!!shareDoc.locked} onClose={() => setShareDoc(null)} />
         </Suspense>
-      )}
-      {tplOpen && (
-        <Sheet title={t('Шаблоны')} onClose={() => setTplOpen(false)} width={760} size="tall" className="tpl-sheet">
-          <div className="tpl-grid">
-            {TEMPLATES.map((tp) => (
-              <button
-                key={tp.id}
-                type="button"
-                className="tpl-card"
-                onClick={() => {
-                  setTplOpen(false);
-                  void createAndOpen(docFromTemplate(tp));
-                }}
-              >
-                <div className="tpl-thumb">
-                  <StructureIcon id={tp.structure} size={70} />
-                </div>
-                <div className="bold small ellipsis">{tp.name}</div>
-                <div className="tpl-desc ellipsis">{tp.desc}</div>
-              </button>
-            ))}
-          </div>
-        </Sheet>
       )}
     </div>
   );

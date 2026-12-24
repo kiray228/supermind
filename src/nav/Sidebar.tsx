@@ -49,7 +49,7 @@ function SideItem({ id, label, badge, mini }: { id: Exclude<SectionId, 'more' | 
   const on = useApp((s) => s.view === id);
   const go = useApp((s) => s.go);
   const spec = useNav((s) => (on && !mini ? navSpec(s, id) : undefined));
-  const tabs = spec?.tabs.filter((x) => !x.phoneOnly) ?? [];
+  const tabs = spec?.tabs.filter((x) => x.only !== 'phone') ?? [];
   return (
     <>
       <button className={`nav-item ${on ? 'active' : ''}`} onClick={() => go(id)} title={label} aria-label={label} aria-current={on ? 'page' : undefined}>

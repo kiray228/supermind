@@ -82,8 +82,6 @@
 }
 .home-chip svg { color: var(--text-2); }
 .home-chip:active { transform: scale(.96); }
-.home-chip-accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.home-chip-accent svg { color: var(--accent); }
 .home-chip-ai { background: linear-gradient(135deg, var(--accent), #6366f1); color: #fff; }
 .home-chip-ai svg { color: #fff; }
 @media (hover: hover) { .home-chip:hover { filter: brightness(.97); } }
@@ -135,23 +133,10 @@
   .home-first .tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ================= Телефон: одна строка «Все · Избранные · С ИИ · Шаблоны · Импорт · Корзина» ================= */
-.home-phone-chips { display: none; }
-@media (max-width: 760px) {
-  .home-create:not(.is-first), .home-tabs { display: none; }
-  .home-phone-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 2px 16px; }
-  .home-phone-chips::-webkit-scrollbar { display: none; }
-  .home-phone-chips .home-chip { flex-shrink: 0; }
-  .home-phone-chips .home-chip.is-on { background: var(--text); color: var(--bg); }
-  .home-phone-chips .home-chip.is-on svg { color: var(--bg); }
-}
-
-/* окна «Шаблоны» и «Создать карту с ИИ» (Sheet) */
-.tpl-sheet .tpl-grid { margin-top: 4px; }
-.tpl-sheet .tpl-card { background: var(--well, var(--surface-2)); }
-.tpl-sheet .tpl-thumb { background: var(--panel, var(--surface)); }
+/* страница «Шаблоны» и окно «Создать карту с ИИ» */
+.home-page .page-body > .tpl-grid { margin-top: 4px; }
 .tpl-desc { padding: 0 4px; font-size: 13px; color: var(--text-2); }
-@media (max-width: 640px) { .tpl-sheet .tpl-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+@media (max-width: 640px) { .home-page .page-body > .tpl-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
 .hai .ai-badge-lg { flex: none; }
 .hai-hint { margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
 .hai-idea { display: block; width: 100%; }

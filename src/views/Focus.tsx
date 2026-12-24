@@ -39,6 +39,8 @@ import { ExpandButton, FocusSetup, RingPlanet, TimePresets, TimeSteps } from '..
 import { SoundPicker } from '../focus/SoundPicker';
 import { FocusExtras, LabelRow, ScoreCard, TimeReportCard } from '../focus/Insights';
 import { BreathButton, BreathPanel } from '../focus/Breath';
+import { FOCUS_NAV } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 
 // галактика с её графикой — отдельным файлом, когда откроют вкладку
 const Galaxy = lazy(() => import('../focus/Galaxy'));
@@ -55,10 +57,25 @@ const lastDays = (today: string, n: number) => Array.from({ length: n }, (_, i) 
 export default function Focus() {
   const data = useTasks((s) => s.data);
   const tab = useFocusTab((s) => s.tab);
+  const running = useFocus((s) => s.running);
+  const [countdown, setCountdown] = useState<Countdown | 'new' | null>(null);
 
   useEffect(() => {
     void ensureTasks();
   }, []);
+
+  // «Старт» под рукой с любой вкладки; на «Отсчёте» главное действие — новый отсчёт
+  useSectionNav('focus', {
+    tabs: FOCUS_NAV,
+    active: tab,
+    onSelect: setFocusTab,
+    action:
+      tab === 'countdown'
+        ? { label: t('Новый отсчёт'), run: () => setCountdown('new') }
+        : running
+          ? { label: t('Пауза'), icon: Pause, run: pause }
+          : { label: t('Старт'), icon: Play, run: () => (isFocusActive(useFocus.getState()) ? resume() : start()) },
+  });
 
   return (
     <div className="page fx-page">
@@ -66,7 +83,7 @@ export default function Focus() {
         <IconTile section="focus" size="sm" className="ph-tile" />
         <h1>{t('Фокус')}</h1>
         <div className="grow" />
-        <div className="segmented fx-tabs">
+        <div className="segmented fx-tabs nav-dup">
           <button className={tab === 'pomo' ? 'active' : ''} onClick={() => setFocusTab('pomo')}>
             {t('Таймер')}
           </button>
@@ -93,7 +110,7 @@ export default function Focus() {
         ) : tab === 'stats' ? (
           <StatsTab data={data} />
         ) : (
-          <CountdownsTab data={data} />
+          <CountdownsTab data={data} edit={countdown} setEdit={setCountdown} />
         )}
       </div>
     </div>
@@ -594,8 +611,7 @@ function cdInfo(c: Countdown, today: string): { target: string; diff: number; ye
   return { target, diff: daysBetween(today, target), years: y - o.getFullYear() };
 }
 
-function CountdownsTab({ data }: { data: TasksData }) {
-  const [edit, setEdit] = useState<Countdown | 'new' | null>(null);
+function CountdownsTab({ data, edit, setEdit }: { data: TasksData; edit: Countdown | 'new' | null; setEdit: (c: Countdown | 'new' | null) => void }) {
   const today = todayYmd();
   const items = useMemo(
     () =>
@@ -609,7 +625,7 @@ function CountdownsTab({ data }: { data: TasksData }) {
     <div className="fx-cd">
       <div className="row fx-cd-head">
         <div className="grow muted small">{t('Дни рождения, праздники, поездки и важные даты')}</div>
-        <button className="btn btn-sm btn-primary" onClick={() => setEdit('new')}>
+        <button className="btn btn-sm btn-primary nav-act" onClick={() => setEdit('new')}>
           <Plus size={16} weight="bold" /> {t('Добавить')}
         </button>
       </div>

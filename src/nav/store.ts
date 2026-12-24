@@ -42,7 +42,7 @@ export function navSpec(s: NavState, view: View): NavSpec {
 }
 
 const sameTabs = (a: readonly NavTab[], b: readonly NavTab[]) =>
-  a === b || (a.length === b.length && a.every((x, i) => x.id === b[i].id && x.label === b[i].label && x.icon === b[i].icon && !!x.phoneOnly === !!b[i].phoneOnly));
+  a === b || (a.length === b.length && a.every((x, i) => x.id === b[i].id && x.label === b[i].label && x.icon === b[i].icon && x.only === b[i].only));
 
 export function specOf(nav: SectionNav): NavSpec {
   return {

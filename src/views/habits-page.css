@@ -507,3 +507,8 @@
   background: var(--fill-3); color: var(--text-2); font-variant-numeric: tabular-nums;
 }
 .hp-slot.on { background: color-mix(in srgb, var(--hc) 20%, transparent); color: color-mix(in srgb, var(--hc) 75%, var(--text)); }
+
+/* вкладки раздела: «Дневник» на телефоне — отдельной страницей, «Мои» и «Библиотека» — страницей вместо окна */
+.hp-sum.is-week { padding-top: 4px; padding-bottom: 6px; }
+.hp-manage { max-width: 760px; }
+@media (max-width: 760px) { .hp-aside.is-side { display: none; } }

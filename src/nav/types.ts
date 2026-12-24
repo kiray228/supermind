@@ -5,8 +5,8 @@ export interface NavTab<T extends string = string> {
   /** коротко: на телефоне под значком помещается около 10 букв */
   label: string;
   icon: Icon;
-  /** только на телефоне: на компьютере то же самое уже видно в самом разделе */
-  phoneOnly?: boolean;
+  /** только на телефоне (на компьютере то же самое уже видно в самом разделе) или только на компьютере */
+  only?: 'phone' | 'desk';
 }
 
 export interface SectionNav<T extends string = string> {
