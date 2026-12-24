@@ -58,5 +58,8 @@ const d: Record<string, string> = {
   'цель стоит|цели стоят|целей стоят': 'meta parada|metas paradas',
   'Отвязать от цели: {title}': 'Desvincular de la meta: {title}',
   'Из ваших целей': 'De tus metas',
+  'Первый шаг?': '¿Primer paso?',
+  'Следующий шаг?': '¿Siguiente paso?',
+  'Когда шагов станет три и больше, появится процент': 'Cuando haya tres pasos o más, aparecerá el porcentaje',
 };
 export default d;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CaretDown, PencilSimple, Sparkle } from '@phosphor-icons/react';
-import { toast, useApp } from '../../store/appStore';
+import { toast } from '../../store/appStore';
 import { addDaysYmd } from '../../utils/mapTasks';
 import { addMonthsClamped } from '../../tasks/model';
 import { todayYmd } from '../../utils/mapTasks';
@@ -27,6 +27,7 @@ import { addGoal, setGoalsPrefs, updateGoal } from '../store';
 import { Sheet } from './parts';
 import { SavingsFields } from './Savings';
 import { StepsSheet } from './StepsSheet';
+import { goTodaySteps } from './goto';
 import { LOCALE, t } from '../../i18n/index';
 import { Button } from '../../ui/kit/Button';
 import { Chip, ChipRow } from '../../ui/kit/Chip';
@@ -228,7 +229,7 @@ export function GoalEditor({ data, goal, preset, template, onClose }: { data: Go
       if (!g) return;
       // новая цель не должна потеряться за открытой вкладкой «Готово»
       if (data.prefs.view === 'done') setGoalsPrefs({ view: 'active' });
-      toast(mode === 'stages' && g.stages.length ? t('Цель создана. Первый шаг ждёт на «Сегодня»') : t('Цель создана и видна на «Сегодня»'), { label: t('Показать'), run: () => useApp.getState().go('today') });
+      toast(mode === 'stages' && g.stages.length ? t('Цель создана. Первый шаг ждёт на «Сегодня»') : t('Цель создана и видна на «Сегодня»'), { label: t('Показать'), run: goTodaySteps });
     }
   };
 
@@ -328,7 +329,7 @@ export function GoalEditor({ data, goal, preset, template, onClose }: { data: Go
           )}
           {!more && modeFields}
           {!preset?.title && (
-            <>
+            <div className="gl-quick-tpl">
               <FormLabel>{t('Или возьмите готовую')}</FormLabel>
               <ChipRow label={t('Шаблоны целей')}>
                 {GOAL_TEMPLATES.map((tpl) => (
@@ -337,7 +338,7 @@ export function GoalEditor({ data, goal, preset, template, onClose }: { data: Go
                   </Chip>
                 ))}
               </ChipRow>
-            </>
+            </div>
           )}
           <button type="button" className={'gl-more-btn' + (more ? ' open' : '')} aria-expanded={more} onClick={() => setMore(!more)}>
             <span className="grow">{t('Подробнее')}</span>

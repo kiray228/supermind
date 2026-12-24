@@ -39,7 +39,8 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
   // две недели и дольше без движения — метка вместо темпа (она важнее)
   const stalled = stalledDays(goal, look, today);
   const color = areaColor(area);
-  const loose = isUnplanned(goal);
+  const loose = isUnplanned(goal) && goal.status === 'active';
+  const made = loose ? goalProgressInfo(goal, look).done : 0;
   const sv = savings ? savingsInfo(goal, fin) : null;
   const canDeposit = !!sv && !sv.loading && !sv.missing && !sv.reached && goal.status === 'active';
   const st = goal.status;
@@ -101,7 +102,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
             <span className="gl-card-foot">
               <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
               {/* план ещё не составлен — вместо процента честный счёт сделанного */}
-              {loose && goal.status === 'active' ? <span className="gl-card-left">{t('сделано: {steps}', { steps: nw(goalProgressInfo(goal, look).done, 'шаг', 'шага', 'шагов') })}</span> : <span className="gl-card-pct">{pct}%</span>}
+              {loose ? made > 0 && <span className="gl-card-left">{t('сделано: {steps}', { steps: nw(made, 'шаг', 'шага', 'шагов') })}</span> : <span className="gl-card-pct">{pct}%</span>}
               {!loose && pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             </span>
           </span>
@@ -119,7 +120,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
 const freshLook = () => makeTaskLookup(useTasks.getState().data?.tasks);
 
 /** Отметили — секунду видно, что именно и сколько это дало, потом встаёт следующий шаг */
-const FLASH_MS = 1100;
+const FLASH_MS = 1500;
 
 /** Ближайшее действие цели в строке списка */
 function CardMove({ goal, area, look, today }: { goal: Goal; area?: LifeArea; look: TaskLookup; today: string }) {

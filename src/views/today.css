@@ -232,3 +232,7 @@
   .td-goal:hover .td-goal-more, .td-goal-more:focus-visible, .td-goal-more[aria-expanded='true'] { opacity: 1; }
   .td-goal-more:hover { background: var(--fill-3); color: var(--text); }
 }
+/* шаг — фраза, а не название: на телефоне не режем, а переносим на вторую строку */
+@media (max-width: 760px) {
+  .td-goal .td-ttl > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
+}

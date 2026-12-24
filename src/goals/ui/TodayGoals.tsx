@@ -13,25 +13,14 @@ import type { WeekGoal } from '../../types';
 import { Menu, MenuItem } from '../../ui/menu/Menu';
 import { t } from '../../i18n/index';
 import { fmtNum, isUnplanned, targetNow, type Goal, type GoalsData, type LifeArea, type TaskLookup } from '../model';
-import { createGoalTask, ensureGoalPlanner, ensureGoals, markStep, openGoal, skipGoal, skippedGoals, useGoals } from '../store';
+import { createGoalTask, doMove, ensureGoalPlanner, ensureGoals, markStep, skipGoal, skippedGoals, useGoals } from '../store';
 import { savingsInfo, savingsLine } from '../savings';
 import { todayGoals, type TodayRow } from '../today';
 import { areaColor, areaOf, useTaskLookup } from './parts';
-import { doMove } from '../store';
+import { goGoal } from './goto';
 import { isCheck, MoveCheck, MovePill, NextStepAsk } from './Move';
 import { DepositPortal } from './Savings';
 import '../../views/goals.css';
-
-/** Открыть карточку цели из другого раздела. Раздел «Цели» при входе и выходе сбрасывает открытую цель — сначала он */
-function goGoal(id: string) {
-  useApp.getState().go('goals');
-  let n = 0;
-  const wait = () => {
-    if (document.querySelector('.gl-page')) openGoal(id);
-    else if (n++ < 60) setTimeout(wait, 50);
-  };
-  wait();
-}
 
 export function TodayGoals({ today, week }: { today: string; week?: readonly WeekGoal[] }) {
   const data = useGoals((s) => s.data);
@@ -118,7 +107,7 @@ function GoalRow({ r, area, look, today, onHide }: { r: TodayRow; area?: LifeAre
         <span className="td-bar" style={{ background: areaColor(area) }} aria-hidden="true" />
         {!ticked && move?.kind === 'first' ? (
           <span className="td-goal-ask">
-            <NextStepAsk goal={g} area={area} any={move.any} />
+            <NextStepAsk goal={g} area={area} any={move.any} ask={move.any ? t('Следующий шаг?') : t('Первый шаг?')} />
             <small className="ellipsis">{sub}</small>
           </span>
         ) : (

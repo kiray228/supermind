@@ -29,7 +29,7 @@ import { GOAL_TEMPLATES } from '../goals/templates';
 import { areaOf, useTaskLookup } from '../goals/ui/parts';
 import './goals.css';
 import { IconTile } from '../ui/icons';
-import { Chip } from '../ui/kit/Chip';
+import { Chip, ChipRow } from '../ui/kit/Chip';
 import { SystemsSheet, SystemTiles } from '../systems/SystemsSheet';
 import type { LifeSystem } from '../systems/systems';
 
@@ -259,13 +259,13 @@ function FirstGoal({ onNew, onSystem }: { onNew: (p?: Partial<Goal>, tpl?: strin
         <div className="gl-sys-head">
           <b>{t('Например')}</b>
         </div>
-        <div className="gl-first-chips">
-          {GOAL_TEMPLATES.slice(0, 6).map((x) => (
+        <ChipRow label={t('Шаблоны целей')}>
+          {GOAL_TEMPLATES.map((x) => (
             <Chip key={x.id} icon={<span aria-hidden>{x.emoji}</span>} onClick={() => onNew(undefined, x.id)}>
               {x.title}
             </Chip>
           ))}
-        </div>
+        </ChipRow>
       </div>
       <div className="gl-sys">
         <div className="gl-sys-head">

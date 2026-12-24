@@ -5,17 +5,18 @@
  * — отмеченный сегодня шаг остаётся отмеченным до завтра: список заканчивается, а не подсовывает следующий;
  * — порядок не зависит от сегодняшних отметок, поэтому строки не прыгают под пальцем.
  */
-import type { TaskItem } from '../tasks/model';
+import { daysBetween, type TaskItem } from '../tasks/model';
 import type { WeekGoal } from '../types';
-import { toYmd } from '../utils/mapTasks';
+import { addDaysYmd, toYmd } from '../utils/mapTasks';
 import {
   compareGoals,
   dayGain,
   goalPace,
   goalProgressInfo,
+  lastMoveDay,
   linkedTaskIds,
   nextMove,
-  stalledDays,
+  STALL_DAYS,
   taskClosed,
   type Goal,
   type GoalMove,
@@ -104,10 +105,14 @@ function urgency(g: Goal, look: TaskLookup, today: string, blank: boolean): numb
   if (dayOf(g.createdAt) === today) return 0;
   // делать пока нечего — вопрос «какой первый шаг?» не вытесняет готовые шаги других целей
   if (blank) return 3;
+  // копилку пополняют не каждый день — она не вытесняет шаги
+  if (g.mode === 'savings') return 2;
   if (g.deadline && g.deadline < today) return 1;
   const info = goalProgressInfo(g, look);
   const before = { ...info, pct: Math.max(0, info.pct - dayGain(g, look, today)) };
-  if (goalPace(g, before, today).state === 'behind' || stalledDays(g, look, today) !== null) return 1;
+  if (goalPace(g, before, today).state === 'behind') return 1;
+  // стояла ли к началу дня: сегодняшняя отметка строку не переставляет
+  if (daysBetween(lastMoveDay(g, look, addDaysYmd(today, -1)), today) >= STALL_DAYS) return 1;
   return 2;
 }
 

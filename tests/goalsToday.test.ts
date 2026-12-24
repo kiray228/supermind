@@ -195,6 +195,9 @@ describe('цели на «Сегодня»', () => {
     assert.deepEqual(ids([calm, important, stalled, fresh]), order);
     const marked = goal({ ...calm, stages: [stage('s', [step('a', { done: true, doneAt: at(TODAY) }), step('b')])] });
     assert.deepEqual(ids([marked, important, stalled, fresh]), order);
+    // стоявшую цель сдвинули — строка остаётся на месте до завтра
+    const moved = goal({ ...stalled, stages: [stage('s', [step('a', { done: true, doneAt: at(TODAY) }), step('b')])] });
+    assert.deepEqual(ids([calm, important, moved, fresh]), order);
   });
 
   test('цель без шагов не вытесняет готовые шаги других, но в день создания стоит первой', () => {

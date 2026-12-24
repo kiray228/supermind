@@ -720,6 +720,18 @@
 .gl-week-x small.is-warn { color: var(--warn); }
 :root:not([data-theme='dark']) .gl-week-x small.is-warn { color: #a24a00; }
 .gl-week-chev { flex: none; color: var(--text-3); }
+@media (max-width: 760px) {
+  /* телефон: фраза целиком сверху, дни — во всю ширину под ней */
+  .gl-week-main { flex-wrap: wrap; gap: 9px 8px; padding: 11px 12px 10px 14px; }
+  .gl-week-x { order: -2; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .gl-week-x b { flex: 0 1 auto; }
+  .gl-week-x small { flex: 0 1 auto; }
+  .gl-week-chev { order: -1; }
+  .gl-week-days { flex: 1 0 100%; justify-content: space-between; padding-inline: 2px 6px; }
+  .gl-week-day { width: auto; min-width: 22px; }
+  .gl-week-day i { width: 18px; height: 18px; font-size: 11px; }
+  .gl-week-day small { font-size: 11px; }
+}
 .gl-week-invite { display: flex; align-items: center; border-top: var(--hairline) solid var(--separator); }
 .gl-week-invite > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 0 0 14px; border: none; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
 .gl-week-invite svg { flex: none; }
@@ -728,7 +740,8 @@
 .gl-first { padding-block: 26px 22px; }
 .gl-first p { max-width: 34ch; margin: 0; font-size: 17px; line-height: 1.4; color: var(--text); text-wrap: balance; }
 .gl-first-tpl { display: flex; flex-direction: column; gap: 8px; }
-.gl-first-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* на фоне страницы чипы видны только белыми */
+.gl-first-tpl .kt-chip { background: var(--surface); }
 
 /* ---------- Новая цель: два вопроса и первый шаг ---------- */
 .gl-quick { display: flex; flex-direction: column; gap: 14px; }
@@ -739,9 +752,18 @@
 .gl-quick-steps { margin: 0; padding: 10px 14px 10px 34px; border-radius: 14px; background: var(--well); font-size: 15px; line-height: 1.35; }
 .gl-quick-steps li { padding: 3px 0; overflow-wrap: anywhere; }
 .gl-quick-steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.gl-quick-step > button { margin-inline-start: -10px; }
+.gl-quick-tpl { display: flex; flex-direction: column; gap: 6px; }
+.gl-quick-tpl > :first-child { margin: 0; }
 .gl-more-btn {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 2px; border: none; border-top: var(--hairline) solid var(--separator); background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer;
 }
 .gl-more-btn small { min-width: 0; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .gl-more-btn svg { flex: none; color: var(--text-3); transition: rotate var(--dur-2) var(--ease-out); }
 .gl-more-btn.open svg { rotate: 180deg; }
+.gl-loose { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.gl-loose::first-letter { text-transform: uppercase; }
+/* шаг — фраза: на телефоне переносим на вторую строку, а не режем */
+@media (max-width: 760px) {
+  .gl-card .gl-mv > .ellipsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
+}

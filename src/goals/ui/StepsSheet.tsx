@@ -75,7 +75,7 @@ export function StepsSheet({ goal, area, initial, onAccept, onClose }: { goal: S
       onClose={onClose}
       dirty={rows.some((r) => !r.ai && r.text.trim())}
       onSave={accept}
-      primary={{ label: list.length ? t('Взять {steps}', { steps: nw(list.length, 'шаг', 'шага', 'шагов') }) : t('Взять шаги'), onClick: accept, disabled: !list.length || busy }}
+      primary={{ label: list.length ? t('Взять {steps}', { steps: nw(list.length, 'шаг', 'шага', 'шагов') }) : t('Взять шаги'), onClick: accept, disabled: !list.length }}
     >
       <p className="gl-split-lead">{t('Каждый шаг — на один подход. Поправьте под себя, лишнее уберите.')}</p>
       {rows.length > 0 && (
@@ -112,7 +112,8 @@ export function StepsSheet({ goal, area, initial, onAccept, onClose }: { goal: S
           {err} {t('Шаги можно записать и самому.')}
         </div>
       )}
-      {!busy && <AddInput placeholder={t('Свой шаг')} onAdd={(text) => setRows((cur) => [...cur, { id: uid(), text }])} />}
+      {/* свой шаг можно писать, не дожидаясь ИИ: сеть бывает медленной */}
+      <AddInput placeholder={t('Свой шаг')} onAdd={(text) => setRows((cur) => [...cur, { id: uid(), text }])} />
       {!busy && (
         <Button kind="quiet" size="m" icon={<ArrowsClockwise size={16} weight="bold" />} onClick={() => void run()}>
           {err ? t('Попробовать снова') : rows.some((r) => r.ai) ? t('Другие варианты') : t('Предложить шаги')}

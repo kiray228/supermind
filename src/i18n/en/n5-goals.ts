@@ -58,5 +58,8 @@ const d: Record<string, string> = {
   'цель стоит|цели стоят|целей стоят': 'goal is stuck|goals are stuck',
   'Отвязать от цели: {title}': 'Unlink from goal: {title}',
   'Из ваших целей': 'From your goals',
+  'Первый шаг?': 'First step?',
+  'Следующий шаг?': 'Next step?',
+  'Когда шагов станет три и больше, появится процент': 'Once there are three or more steps, the percentage will appear',
 };
 export default d;
