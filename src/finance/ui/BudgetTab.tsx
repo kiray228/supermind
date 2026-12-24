@@ -98,7 +98,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
                 <span className="tiny faint">{totalLimit >= s.expense ? t('Осталось') : t('Перерасход')}</span>
                 <b className={totalLimit < s.expense ? 'fn-neg' : budgetLevel(s.expense, totalLimit) === 'warn' ? 'fn-warn-text' : ''}>{fmtMoney(Math.abs(totalLimit - s.expense), main)}</b>
               </div>
-              {isCur && (
+              {isCur && totalLimit > s.expense && (
                 <div>
                   <span className="tiny faint">{t('Осталось на день')}</span>
                   <b>{fmtPerDay(perDay ?? 0, main)}</b>

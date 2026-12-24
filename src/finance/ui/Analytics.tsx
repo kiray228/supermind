@@ -27,6 +27,7 @@ import {
   type PeriodKind,
   type Range,
   type TxType,
+  pctText,
 } from '../model';
 import { runFinanceAi } from '../ai';
 import { worthByMonth } from '../worth';
@@ -115,7 +116,7 @@ export function Analytics({ data }: { data: FinanceData }) {
           icon={<PiggyBank size={15} weight="bold" />}
           label={t('Норма сбережений')}
           tone={savings !== null && savings < 0 ? 'expense' : undefined}
-          value={savings === null ? '—' : `${savings}%`}
+          value={savings === null ? '—' : savings < -100 ? '< −100%' : `${savings < 0 ? '−' : ''}${Math.abs(savings)}%`}
         />
       </div>
 
@@ -171,7 +172,7 @@ export function Analytics({ data }: { data: FinanceData }) {
                   <span className="fn-dot" style={{ background: x.color }} />
                   <span>{x.emoji}</span>
                   <span className="grow ellipsis">{x.name}</span>
-                  <span className="tiny faint">{Math.round((x.v / total) * 100)}%</span>
+                  <span className="tiny faint">{pctText(x.v, total)}</span>
                   <Money v={x.v} cur={main} className="small" />
                 </button>
               ))}

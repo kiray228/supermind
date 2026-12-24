@@ -58,8 +58,10 @@ export function ForecastCard({ data, today, skip }: { data: FinanceData; today: 
           <span className="fn-fc-t">{title}</span>
           <small className={f.gap ? 'fn-neg' : undefined}>{sub}</small>
         </span>
-        <b className={'fn-fc-v' + (f.gap ? ' fn-neg' : '')}>≈ {fmtMoney(approx(f.gap ? f.gap.amount : f.left), main)}</b>
-        <CaretDown size={16} weight="bold" className={open ? 'is-up' : ''} />
+        <span className="fn-fc-r">
+          <b className={'fn-fc-v' + (f.gap ? ' fn-neg' : '')}>≈ {fmtMoney(approx(f.gap ? f.gap.amount : f.left), main)}</b>
+          <CaretDown size={16} weight="bold" className={open ? 'is-up' : ''} />
+        </span>
       </button>
       {open && <Details f={f} main={main} today={today} />}
     </section>

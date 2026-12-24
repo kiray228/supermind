@@ -27,5 +27,11 @@ const d: Record<string, string> = {
   'Другие валюты — по нынешнему курсу': 'Otras divisas, al cambio actual',
   'Привычные доходы': 'Ingresos habituales',
   'Привычные траты': 'Gastos habituales',
+  // короткие суммы и отмена удаления
+  '{n} млрд': '{n} mil M',
+  'Категория удалена': 'Categoría eliminada',
+  'Регулярный платёж удалён': 'Pago recurrente eliminado',
+  'Регулярный доход удалён': 'Ingreso recurrente eliminado',
+  'Возврат удалён': 'Devolución eliminada',
 };
 export default d;

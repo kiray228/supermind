@@ -3,7 +3,6 @@ import { Plus, Repeat } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { toast } from '../../store/appStore';
-import { confirmDialog } from '../../ui/dialogs';
 import {
   accountMap,
   categoryMap,
@@ -22,7 +21,7 @@ import {
   type Subscription,
   fmtInputNum
 } from '../model';
-import { addDetectedSubscription, deleteSubscription, dismissDetectedSubscription, paySubscription, saveSubscription, skipSubscription } from '../store';
+import { addDetectedSubscription, deleteSubscription, dismissDetectedSubscription, paySubscription, saveSubscription, skipSubscription, undoable } from '../store';
 import { detectSubscriptions, lastSalary } from '../subsDetect';
 import { CatIcon, CurTotals, DangerLine, Money, MoneyField, Sheet, SwitchLine, useToday } from './common';
 import { Choice } from '../../ui/kit/Choice';
@@ -69,7 +68,7 @@ export function SubscriptionsSection({ data }: { data: FinanceData }) {
 
   return (
     <div className="fn-stack">
-      <div className="card fn-panel">
+      {data.subscriptions.length > 0 && <div className="card fn-panel">
         <span className="tiny faint">{t('Регулярные платежи в месяц')}</span>
         <div className="fn-budget-big">{Object.keys(monthly).length > 1 && !missing ? <Money v={total} cur={main} /> : <CurTotals totals={monthly} />}</div>
         {Object.keys(monthly).length > 1 && !missing && <CurTotals totals={monthly} className="small muted" />}
@@ -86,7 +85,7 @@ export function SubscriptionsSection({ data }: { data: FinanceData }) {
             {t('Регулярные доходы в месяц:')} <CurTotals totals={incomeMonthly} className="fn-inline" />
           </span>
         )}
-      </div>
+      </div>}
       <DetectedSubs data={data} today={today} />
       <div className="card fn-list">
         {list.map((s) => {
@@ -222,27 +221,20 @@ function SubSheet({ data, sub, kind, onClose }: { data: FinanceData; sub: Subscr
     onClose();
   };
 
-  const remove = async () => {
+  // без вопроса: «Вернуть» кладёт платёж обратно целиком, а записанные операции удаление не трогает
+  const remove = () => {
     if (!sub) return;
-    const c = sub.categoryId ? data.categories.find((x) => x.id === sub.categoryId) : undefined;
-    const ok = await confirmDialog(t('Удалить «{name}»?', { name: sub.name }), undefined, {
-      okText: t('Удалить'),
-      cancelText: t('Оставить'),
-      danger: true,
-      tree: {
-        root: { icon: <span className="fn-ask-emo">{c?.emoji ?? (sub.income ? '💰' : '🔁')}</span>, title: sub.name, sub: `${fmtMoney(sub.amount, cur)} · ${periodText(sub)}` },
-        lose: [sub.income ? t('Напоминания о поступлении') : t('Напоминания о платеже')],
-        keep: [t('Уже записанные платежи останутся в операциях.')],
-      },
-    });
-    if (!ok) return;
-    deleteSubscription(sub.id);
+    const undo = undoable(() => deleteSubscription(sub.id));
     onClose();
+    toast(sub.income ? t('Регулярный доход удалён') : t('Регулярный платёж удалён'), { label: t('Вернуть'), run: undo });
   };
 
   const setKind = (v: 'expense' | 'income') => {
     setIncome(v === 'income');
-    if (categoryId && !sortedCategories(data, v).some((c) => c.id === categoryId)) setCategoryId('');
+    if (sortedCategories(data, v).some((c) => c.id === categoryId)) return;
+    // у нового платежа — привычная категория: «Зарплата» или «Подписки»
+    const def = v === 'income' ? 'i-salary' : 'c-subs';
+    setCategoryId(!sub && data.categories.some((c) => c.id === def) ? def : '');
   };
 
   return (
@@ -303,15 +295,15 @@ function SubSheet({ data, sub, kind, onClose }: { data: FinanceData; sub: Subscr
             type="button"
             className="fn-link fn-link-44"
             onClick={() => {
-              skipSubscription(sub.id);
-              toast(t('Платёж пропущен'));
+              const undo = undoable(() => skipSubscription(sub.id));
+              toast(t('Платёж пропущен'), { label: t('Вернуть'), run: undo });
               onClose();
             }}
           >
             {t('Пропустить ближайший платёж ({date})', { date: dateShort(sub.nextDate) })}
           </button>
         )}
-        {sub && <DangerLine onClick={() => void remove()}>{t('Удалить')}</DangerLine>}
+        {sub && <DangerLine onClick={remove}>{t('Удалить')}</DangerLine>}
       </div>
     </Sheet>
   );

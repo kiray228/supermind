@@ -4,7 +4,7 @@ import { uid } from '../../utils/tree';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { balances, COLORS, fmtMoney, parseMoneyInput, r2, sortedAccounts, sortedCategories, type Account, type Category, type CatKind, type FinanceData, fmtInputNum } from '../model';
-import { deleteAccount, deleteCategory, moveAccount, moveCategory, saveAccount, saveCategory } from '../store';
+import { deleteAccount, deleteCategory, moveAccount, moveCategory, saveAccount, saveCategory, undoable } from '../store';
 import { CatIcon, ColorDots, CurrencySelect, DangerLine, EmojiPicker, Money, MoneyField, Sheet, SwitchLine } from './common';
 import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
@@ -111,8 +111,9 @@ function AccountSheet({ data, acc, balance, onClose }: { data: FinanceData; acc:
       },
     });
     if (!ok) return;
-    deleteAccount(acc.id);
+    const undo = undoable(() => deleteAccount(acc.id));
     onClose();
+    toast(t('Счёт удалён'), { label: t('Вернуть'), run: undo });
   };
 
   return (
@@ -222,19 +223,21 @@ function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Categ
   };
   const remove = async () => {
     if (!cat) return;
-    const ok = await confirmDialog(t('Удалить категорию «{name}»?', { name: cat.name }), undefined, {
+    // спрашиваем, только если категория уже стоит у операций; вернуть можно в обоих случаях
+    const ok = !used || await confirmDialog(t('Удалить категорию «{name}»?', { name: cat.name }), undefined, {
       okText: t('Удалить'),
       cancelText: t('Оставить'),
       danger: true,
       tree: {
         root: { icon: <span className="fn-ask-emo">{cat.emoji}</span>, title: cat.name },
         lose: [t('Категория и её лимит в бюджете')],
-        keep: used ? [t('{n} {ops} — без категории', { n: used, ops: tn(used, 'операция', 'операции', 'операций') })] : [],
+        keep: [t('{n} {ops} — без категории', { n: used, ops: tn(used, 'операция', 'операции', 'операций') })],
       },
     });
     if (!ok) return;
-    deleteCategory(cat.id);
+    const undo = undoable(() => deleteCategory(cat.id));
     onClose();
+    toast(t('Категория удалена'), { label: t('Вернуть'), run: undo });
   };
 
   return (

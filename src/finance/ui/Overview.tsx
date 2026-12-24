@@ -60,7 +60,11 @@ export function Overview({ data }: { data: FinanceData }) {
   }, [data.transactions]);
   // блок «Долги» — только когда есть открытые долги (записать новый можно на вкладке «Долги»)
   const hasDebts = data.debts.some((d) => !d.closed);
-  const upcoming = useMemo(() => upcomingPayments(data, '0000-01-01', addDaysYmd(today, 14)).slice(0, 8), [data, today]);
+  // по одному сроку на платёж — ближайший: «Оплачено» закрывает именно его, а не тот, что в строке ниже
+  const upcoming = useMemo(() => {
+    const seen = new Set<string>();
+    return upcomingPayments(data, '0000-01-01', addDaysYmd(today, 14)).filter((p) => !seen.has(p.subscriptionId) && seen.add(p.subscriptionId)).slice(0, 8);
+  }, [data, today]);
   const tb = totalBudget(data);
   // лимиты этого месяца — с переносом остатка, как на вкладке «Бюджет»
   const limits = useMemo(() => budgetLimits(data, today), [data, today]);
@@ -103,7 +107,8 @@ export function Overview({ data }: { data: FinanceData }) {
                   </span>
                 )}
               </span>
-              <Money v={bal.get(a.id) ?? 0} cur={a.currency} />
+              {/* длинная сумма не помещается в карточку — короче, но целиком */}
+              <Money v={bal.get(a.id) ?? 0} cur={a.currency} compact={fmtMoney(bal.get(a.id) ?? 0, a.currency).replace(/\D/g, '').length > 9} />
               {/* счёт в другой валюте — сколько это в основной */}
               {a.currency !== main && toMain(bal.get(a.id) ?? 0, a.currency, data.prefs) !== null && (
                 <span className="fn-acc-card-main">≈ {fmtMoney(toMain(bal.get(a.id) ?? 0, a.currency, data.prefs)!, main, { compact: true })}</span>
@@ -141,7 +146,7 @@ export function Overview({ data }: { data: FinanceData }) {
           </div>
           <div className="fn-kpi">
             <span className="fn-kpi-label">{t('Итого')}</span>
-            <Money v={month.income - month.expense} cur={main} sign compact className={month.income - month.expense < 0 ? 'is-neg' : 'is-pos'} />
+            <Money v={month.income - month.expense} cur={main} sign compact className={month.income < month.expense ? 'is-neg' : month.income > month.expense ? 'is-pos' : ''} />
           </div>
         </div>
       </section>

@@ -287,12 +287,19 @@ export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact
   let body: string;
   if (opts.compact && Math.abs(v) >= 10000) {
     const a = Math.abs(v);
-    body = BIG ? compactBig(a, BIG) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
+    body = BIG ? compactBig(a, BIG) : a >= 1e9 ? t('{n} млрд', { n: nf1.format(a / 1e9) }) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
   } else body = fmtNum(NO_CENTS.has(cur) ? Math.round(Math.abs(v)) : Math.abs(v));
   const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
   const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;
   // в арабской строке сумма — отдельный кусок справа налево (RLI…PDI), а знак держится слева от цифр (LRM), как в самой арабской локали
   return isRtl ? `\u2067${sign && '\u200e'}${s}\u2069` : s;
+}
+
+/** Доля в процентах: у мелкой — «<1%», а не «0%»; 100% — только когда это всё */
+export function pctText(v: number, total: number): string {
+  if (!(total > 0) || !(v > 0)) return '0%';
+  const p = (v / total) * 100;
+  return p < 1 ? '<1%' : `${v < total ? Math.min(99, Math.round(p)) : 100}%`;
 }
 
 /**

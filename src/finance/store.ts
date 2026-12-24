@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { get } from '../store/kv';
 import { blobSync } from '../store/blobSync';
+import { revert } from './undo';
 import { uid } from '../utils/tree';
 import { todayYmd } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
@@ -129,6 +130,16 @@ export function mutateFinance(fn: (d: FinanceData) => void) {
 }
 
 export const financeData = () => useFinance.getState().data;
+
+/** Выполнить действие и получить его отмену: всё, что оно убрало, поправило или добавило, вернётся как было */
+export function undoable(run: () => void): () => void {
+  const before = financeData();
+  run();
+  const after = financeData();
+  return () => {
+    if (before && after && before !== after) mutateFinance((d) => revert(d, before, after));
+  };
+}
 
 // ---------- Общие операции с сущностями ----------
 
