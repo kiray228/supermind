@@ -29,7 +29,6 @@ const d: Record<string, string> = {
   'Удерживайте значок SuperMind: новая задача, голосом, фокус или новая карта — сразу, без лишних касаний.': 'Mantén presionado el ícono de SuperMind: nueva tarea, por voz, enfoque o nuevo mapa, al instante y con un solo toque.',
   '«Поделиться» на iPhone': 'Compartir en iPhone',
   'В Safari, «Фото» и других приложениях: «Поделиться» → SuperMind. Текст, ссылка и до 5 фото сохраняются в задачи, заметки или карту при открытии приложения.': 'En Safari, Fotos y otras apps: Compartir → SuperMind. El texto, un enlace y hasta 5 fotos se guardan en tareas, notas o un mapa cuando abres la app.',
-  'Ошибка запроса: ': 'Error en la solicitud: ',
   'русский': 'ruso',
   "Казахский и английский, Siri, Face ID, текст с фото и новые виджеты": "Kazajo e inglés, Siri, Face ID, texto de fotos y nuevos widgets",
   "Казахский и английский": "Kazajo e inglés",

@@ -18,6 +18,5 @@ const d: Record<string, string> = {
   'Приватность': 'Privacy',
   'Отчёты об ошибках содержат только текст ошибки, версию и устройство — без ваших данных.': 'Error reports contain only the error text, version and device — none of your data.',
   'Нашли ошибку, есть идея или вопрос? Напишите — ответим в приложении и на почту аккаунта.': "Found a bug, have an idea or a question? Write to us — we'll reply in the app and to your account email.",
-  'Тема, цвет, стекло, фон, анимации, озвучка ответов и что видит ассистент — одинаковые на всех устройствах аккаунта. Код-пароль и защита экрана всегда остаются только на этом устройстве.': 'Theme, color, glass, background, animations, spoken replies and what the assistant sees are the same on all devices of your account. The passcode and screen protection always stay on this device only.',
 };
 export default d;

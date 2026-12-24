@@ -1,4 +1,4 @@
-/** Окно «Создать карту с ИИ» — отдельным модулем: SDK Claude и список структур не нужны при запуске */
+/** Окно «Создать карту с ИИ» — отдельным модулем: список структур и окно не нужны при запуске */
 import { t } from '../i18n/index';
 import { useState } from 'react';
 import { Sparkles, Square } from 'lucide-react';
