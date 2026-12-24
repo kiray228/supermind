@@ -205,6 +205,9 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   const conv = foreign ? convertAmount(value, inCur, acc!.currency, data.prefs) : value;
   const auto = autoRatesOn(data.prefs);
   const crossCur = type === 'transfer' && !!acc && !!toAcc && acc.currency !== toAcc.currency;
+  /** «Зачислено»: пока не вписали сами — по курсу; банк зачислил иначе — сумму можно набрать */
+  const byRate = crossCur && !toExpr ? r2(convertAmount(value, acc!.currency, toAcc!.currency, data.prefs) ?? 0) : 0;
+  const credited = byRate > 0 ? byRate : toValue;
   // выбрали валюту без курса — подгрузить курс (если курсы автоматические)
   useEffect(() => {
     if (foreign && auto && convertAmount(1, inCur, acc!.currency, data.prefs) === null) void refreshRates(true, undefined, [inCur]);
@@ -275,7 +278,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
         setPg('to');
         return toast(t('Выберите другой счёт зачисления'));
       }
-      const tv = crossCur ? toValue : v;
+      const tv = crossCur ? credited : v;
       if (!(tv > 0)) {
         toSum('to');
         return toast(t('Введите сумму зачисления'));
@@ -436,7 +439,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
       };
     }
     if (!acc) return null;
-    const next = { type, amount: r2(conv ?? 0), accountId, toAccountId, toAmount: crossCur ? toValue : undefined };
+    const next = { type, amount: r2(conv ?? 0), accountId, toAccountId, toAmount: crossCur ? credited : undefined };
     const after = balanceAfter(bal.get(acc.id) ?? 0, acc.id, next, edit);
     return {
       left:
@@ -641,7 +644,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
           <button type="button" className={'fn-txi-to' + (target === 'to' ? ' is-on' : '')} onClick={() => toSum('to')}>
             <span className="fn-txi-to-l">{t('Зачислено')}</span>
             <span className="fn-txi-to-v">
-              {exprShown(toExpr) || '0'}
+              {byRate > 0 ? `≈ ${exprShown(exprOf(byRate))}` : exprShown(toExpr) || '0'}
               {caretOn && target === 'to' && <i className="fn-txi-caret" aria-hidden="true" />}
             </span>
             <span className="fn-txi-to-c">{hasOp(toExpr) ? `= ${fmtNum(toValue)} ` : ''}{curSymbol(toAcc!.currency)}</span>

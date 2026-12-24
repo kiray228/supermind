@@ -211,7 +211,8 @@ export function addTransaction(p: TxDraft, opts: { silent?: boolean; id?: string
     transactions: [...x.transactions, t],
     // последний счёт — удобство этого устройства: время изменения настроек не трогаем,
     // иначе при слиянии он перетёр бы курсы и валюту, изменённые на другом устройстве
-    prefs: x.prefs.lastAccountId !== t.accountId || alert?.warned ? { ...x.prefs, lastAccountId: t.accountId, ...(alert?.warned ? { budgetWarned: alert.warned } : {}) } : x.prefs,
+    // перевод счёт не меняет: переложили доллары на карту — кофе после этого всё равно платят картой
+    prefs: (t.type !== 'transfer' && x.prefs.lastAccountId !== t.accountId) || alert?.warned ? { ...x.prefs, ...(t.type !== 'transfer' ? { lastAccountId: t.accountId } : {}), ...(alert?.warned ? { budgetWarned: alert.warned } : {}) } : x.prefs,
   }));
   if (alert?.text) toast(alert.text);
   return t;
