@@ -11,6 +11,8 @@ import { syncNow, useCloud } from '../store/cloud';
 import { takeSnapshot } from '../store/safety';
 import { useSearchUi } from './state';
 import { entry, nav, whenShown, type Entry } from './sources';
+import { openSettings } from '../settings/nav';
+import { SETTINGS_INDEX, SETTINGS_PAGES } from '../settings/pages';
 
 const GO: { view: Exclude<View, 'editor'>; label: string; emoji: string; alias: string }[] = [
   { view: 'today', label: t('Сегодня'), emoji: '☀️', alias: 'день главная план привычки деньги' },
@@ -129,6 +131,19 @@ export function buildCommands(): Entry[] {
         emoji: g.emoji,
         body: 'открыть раздел ' + g.alias,
         run: () => nav(g.view),
+      }),
+    ),
+    ...SETTINGS_PAGES.map((p) =>
+      entry({
+        key: 'c:set-' + p.id,
+        kind: 'cmd',
+        title: t('Настройки: {name}', { name: p.title }),
+        emoji: '⚙️',
+        body: SETTINGS_INDEX.filter((x) => x.page === p.id).map((x) => `${x.title} ${x.words}`).join(' '),
+        run: async () => {
+          await nav('settings');
+          openSettings(p.id);
+        },
       }),
     ),
     isDark()

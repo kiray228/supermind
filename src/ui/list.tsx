@@ -44,6 +44,8 @@ interface RowProps {
   tone?: Tone;
   disabled?: boolean;
   className?: string;
+  /** строка-страница, которая сейчас открыта */
+  current?: boolean;
 }
 
 function rowClass(icon: unknown, tone: Tone, extra?: string, tap?: boolean) {
@@ -70,7 +72,7 @@ export function ListRow(p: RowProps) {
   const tone = p.tone ?? 'default';
   if (p.onClick)
     return (
-      <button type="button" className={rowClass(p.icon, tone, p.className, true)} onClick={p.onClick} disabled={p.disabled}>
+      <button type="button" className={rowClass(p.icon, tone, p.className, true)} onClick={p.onClick} disabled={p.disabled} aria-current={p.current ? 'page' : undefined}>
         <RowInner {...p} />
       </button>
     );

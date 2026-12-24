@@ -44,8 +44,8 @@ test('боковые безопасные зоны (вырез камеры в �
   const css = read('src/ui/devices.css');
   assert.match(css, /--safe-left: env\(safe-area-inset-left, 0px\)/);
   assert.match(css, /--safe-right: env\(safe-area-inset-right, 0px\)/);
-  for (const sel of ['.app', '.editor', '.tabbar', '.phone-back', '.ob-root', '.modal-backdrop']) {
-    assert.ok(css.includes(`:root ${sel}`), `нет отступа под вырез для ${sel}`);
+  for (const sel of ['.app', '.editor', '.tabbar', '.secbar', '.ob-root', '.modal-backdrop']) {
+    assert.ok(new RegExp(`:root ${sel.replace('.', '\\.')}[ ,{]`).test(css), `нет отступа под вырез для ${sel}`);
   }
   assert.match(read('src/App.tsx'), /import '\.\/ui\/devices\.css';/);
 });

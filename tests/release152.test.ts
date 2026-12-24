@@ -14,24 +14,16 @@ test('панель: ровно три разных раздела, неизве�
   assert.equal(nav.normTabs(['today', 'home', 'notes', 'finance']).length, 3);
 });
 
-test('панель: подсветка и «назад» при своих разделах', () => {
+test('панель: «Главная» при своих разделах', () => {
   const tabs = nav.normTabs(['today', 'finance', 'health']);
-  assert.equal(nav.phoneTab('finance', tabs), 'finance');
-  assert.equal(nav.phoneTab('health', tabs), 'health');
-  assert.equal(nav.phoneTab('tasks', tabs), 'today');
-  // «Заметок» и «Карт» нет в панели — их разделы в «Ещё»
-  assert.equal(nav.phoneTab('notes', tabs), 'more');
-  assert.equal(nav.phoneTab('goals', tabs), 'more');
-  assert.equal(nav.phoneTab('editor', tabs), 'more');
-  assert.ok(nav.isPhoneTab('finance', tabs) && nav.isPhoneTab('more', tabs));
-  assert.ok(!nav.isPhoneTab('home', tabs));
-  // раздел из «Ещё» — назад в «Ещё»; с вкладки «Финансы» в Цели — назад в «Финансы»
+  // раздел из «Ещё» — назад в «Ещё»; «Финансы» с «Сегодня», из них Цели — назад на «Сегодня»
   assert.equal(nav.nextBackTab('more', 'notes', null, tabs), 'more');
-  assert.equal(nav.nextBackTab('finance', 'goals', null, tabs), 'finance');
-  // задачи стоят в панели сами — они своя вкладка, а не часть «Сегодня»
+  assert.equal(nav.nextBackTab('today', 'finance', null, tabs), 'today');
+  assert.equal(nav.nextBackTab('finance', 'goals', 'today', tabs), 'today');
+  // без «Сегодня» в панели главный экран один — «Ещё»
   const t2 = nav.normTabs(['tasks', 'home', 'notes']);
-  assert.equal(nav.phoneTab('tasks', t2), 'tasks');
-  assert.equal(nav.phoneTab('calendar', t2), 'more');
+  assert.equal(nav.nextBackTab('more', 'today', null, t2), 'more');
+  assert.equal(nav.defaultHub(t2), 'more');
 });
 
 test('«Ещё» показывает разделы, которых нет в панели', () => {
@@ -179,7 +171,7 @@ test('знакомство: без аккаунта не обещаем обла
 
 test('политика конфиденциальности — на экране входа и в настройках', () => {
   const auth = readFileSync(new URL('../src/ui/AuthGate.tsx', import.meta.url), 'utf8');
-  const settings = readFileSync(new URL('../src/views/Settings.tsx', import.meta.url), 'utf8');
+  const settings = readFileSync(new URL('../src/settings/PrivacyPage.tsx', import.meta.url), 'utf8');
   assert.match(auth, /Политикой конфиденциальности/);
   assert.match(settings, /PRIVACY_URL/);
 });

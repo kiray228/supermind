@@ -1,3 +1,13 @@
 // 1.64: nav
-const d: Record<string, string> = {};
+const d: Record<string, string> = {
+  'Главная: {name}. Удерживайте, чтобы выбрать раздел': 'Inicio: {name}. Mantén pulsado para elegir una sección',
+  '{action}. Удерживайте, чтобы сказать голосом': '{action}. Mantén pulsado para usar la voz',
+  '{name}: назад, {to}': '{name}: volver a {to}',
+  'Ближайшие': 'Próximas',
+  'Матрица': 'Matriz',
+  'День@@nav': 'Día',
+  'Жизнь': 'Vida',
+  'Все разделы': 'Todas las secciones',
+  'Помощь и идеи': 'Ayuda e ideas',
+};
 export default d;

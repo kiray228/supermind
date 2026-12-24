@@ -33,7 +33,7 @@ describe('кнопка «Пожаловаться» у ответов ИИ', () 
     'src/views/HomeAI.tsx',
     'src/editor/AIPanel.tsx',
     'src/finance/ui/Analytics.tsx',
-    'src/views/Settings.tsx',
+    'src/settings/AboutPage.tsx',
   ];
   for (const f of places)
     test(f, () => {
@@ -43,7 +43,7 @@ describe('кнопка «Пожаловаться» у ответов ИИ', () 
   test('окно поддержки открывается из любого раздела, а не только из настроек', () => {
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     assert.match(app, /<SupportHost \/>/);
-    const settings = readFileSync(new URL('../src/views/Settings.tsx', import.meta.url), 'utf8');
+    const settings = readFileSync(new URL('../src/settings/AboutPage.tsx', import.meta.url), 'utf8');
     assert.doesNotMatch(settings, /<SupportHost \/>/, 'второе окно поверх первого');
   });
 });

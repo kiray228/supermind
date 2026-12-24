@@ -607,7 +607,7 @@ export default function Tasks() {
     <div className="page tk-page">
       <div className="page-header tk-header">
         <IconTile section="tasks" size="sm" className="ph-tile" />
-        <button className="tk-title-btn" onClick={() => inList && !wide && toLists()} aria-label={inList && !wide ? t('{name}: ко всем спискам', { name: title }) : undefined}>
+        <button className="tk-title-btn" onClick={() => inList && !wide && toLists()} aria-label={inList && !wide ? t('{name}: назад, {to}', { name: title, to: t('Списки') }) : undefined}>
           {inList && <CaretLeft size={22} weight="bold" className="tk-title-back" aria-hidden="true" />}
           <h1 className="ellipsis">{q ? t('Поиск') : browsing ? t('Списки') : title}</h1>
         </button>

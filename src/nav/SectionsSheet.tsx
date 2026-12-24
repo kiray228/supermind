@@ -20,7 +20,7 @@ export default function SectionsSheet() {
         <section key={g.id} className="nv-group" aria-label={g.label}>
           <h3 className="nv-group-h">{g.label}</h3>
           <SectionTiles items={g.items} current={view} onPick={open}>
-            {g.id === 'mind' && <PlainTile icon={<IconTile section="settings" size="md" />} label={t('Настройки')} current={view === 'settings'} onClick={() => open('settings')} />}
+            {g.id === 'life' && <PlainTile icon={<IconTile section="settings" size="md" />} label={t('Настройки')} current={view === 'settings'} onClick={() => open('settings')} />}
           </SectionTiles>
         </section>
       ))}

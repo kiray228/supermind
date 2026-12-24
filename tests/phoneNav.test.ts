@@ -1,46 +1,45 @@
-/** Телефон: к какой вкладке относится раздел и куда ведёт «назад» */
+/** Телефон: где видна главная панель и куда ведёт «Главная» из раздела */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './tsResolve.ts';
 
-const { phoneTab, isPhoneTab, nextBackTab, moreBlocks, normTabs, migrateBrainTab, DEFAULT_TABS, TAB_BLOCKS, TAB_INFO } = await import('../src/store/phoneNav.ts');
+const { isHub, defaultHub, nextBackTab, moreBlocks, normTabs, migrateBrainTab, DEFAULT_TABS, TAB_BLOCKS, TAB_INFO } = await import('../src/store/phoneNav.ts');
 
-test('разделы раскладываются по четырём вкладкам', () => {
-  for (const v of ['today', 'tasks', 'calendar', 'habits', 'focus', 'planner'] as const) assert.equal(phoneTab(v), 'today', v);
-  for (const v of ['home', 'editor'] as const) assert.equal(phoneTab(v), 'home', v);
-  assert.equal(phoneTab('finance'), 'finance');
-  // «Мозга» больше нет: заметки и цели — в «Ещё»
-  for (const v of ['more', 'notes', 'goals', 'progress', 'settings', 'assistant', 'board'] as const) assert.equal(phoneTab(v), 'more', v);
-  assert.ok(isPhoneTab('today') && isPhoneTab('home') && isPhoneTab('finance') && isPhoneTab('more'));
-  assert.ok(!isPhoneTab('notes') && !isPhoneTab('editor'));
+test('главная панель — на «Сегодня» и «Ещё», в разделах — их собственная', () => {
+  assert.ok(isHub('today') && isHub('more'));
+  for (const v of ['home', 'finance', 'tasks', 'calendar', 'habits', 'focus', 'notes', 'goals', 'progress', 'settings', 'assistant', 'board', 'health'] as const) assert.ok(!isHub(v), v);
+  // «Сегодня» убрали из панели — это тоже раздел с выходом на «Ещё»
+  const tabs = normTabs(['tasks', 'home', 'finance']);
+  assert.ok(!isHub('today', tabs) && isHub('more', tabs));
+  assert.equal(defaultHub(), 'today');
+  assert.equal(defaultHub(tabs), 'more');
 });
 
-test('«назад» ведёт туда, откуда пришли', () => {
-  // Цели с «Сегодня» — назад на «Сегодня», а не в «Ещё»
+test('«Главная» ведёт туда, откуда пришли', () => {
+  // Цели с «Сегодня» — на «Сегодня», из «Ещё» — в «Ещё»
   assert.equal(nextBackTab('today', 'goals', null), 'today');
   assert.equal(nextBackTab('more', 'goals', null), 'more');
-  // переход внутри (Задачи → Календарь) помнит исходную вкладку
+  // переход из раздела в раздел помнит исходный экран
   assert.equal(nextBackTab('tasks', 'calendar', 'today'), 'today');
-  // вернулись на вкладку — память сбрасывается
+  assert.equal(nextBackTab('editor', 'goals', 'more'), 'more');
+  // вернулись на главный экран — память сбрасывается
   assert.equal(nextBackTab('finance', 'today', 'today'), null);
-  // из карты (редактора) — к «Картам»
-  assert.equal(nextBackTab('editor', 'goals', null), 'home');
+  // приложение запустили сразу в разделе — решит defaultHub
+  assert.equal(nextBackTab('editor', 'goals', null), null);
 });
 
 test('«Доска» — раздел для телефона: в «Ещё», в панели по выбору', () => {
   assert.ok(TAB_BLOCKS.includes('board'));
   assert.equal(TAB_BLOCKS.indexOf('board'), TAB_BLOCKS.indexOf('tasks') + 1);
   assert.equal(TAB_INFO.board.label, 'Доска');
-  // по умолчанию её нет в панели — она в «Ещё», и «назад» ведёт туда
+  // по умолчанию её нет в панели — она в «Ещё», и «Главная» ведёт туда
   assert.ok(moreBlocks(DEFAULT_TABS).includes('board'));
-  assert.equal(phoneTab('board'), 'more');
   assert.equal(nextBackTab('more', 'board', null), 'more');
-  // поставили в панель — своя вкладка, из «Ещё» пропадает
+  // поставили в панель — из «Ещё» пропадает
   const tabs = normTabs(['today', 'board', 'notes']);
   assert.deepEqual(tabs, ['today', 'board', 'notes']);
-  assert.equal(phoneTab('board', tabs), 'board');
-  assert.ok(isPhoneTab('board', tabs));
   assert.ok(!moreBlocks(tabs).includes('board'));
+  assert.equal(nextBackTab('today', 'board', null, tabs), 'today');
 });
 
 test('1.59: «Финансы» вместо «Мозга» — по умолчанию и в сохранённой панели', () => {

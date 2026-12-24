@@ -1,27 +1,26 @@
-/* ================= «Ещё» (телефон): профиль, разделы, настройки, помощь ================= */
-.mr-wrap { max-width: 680px; margin: 0 auto; padding: 0 16px; display: flex; flex-direction: column; gap: 4px; }
+/* ================= «Ещё» (телефон): профиль, разделы плитками, настройки и помощь — на один экран ================= */
+.mr-wrap { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.mr-wrap .ls-section { margin: 0; }
 .mr-profile {
-  display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; margin-bottom: 8px;
-  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); color: var(--text);
+  display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0;
+  border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); color: var(--text);
 }
 .mr-profile-main {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0 12px 14px; border: none; background: none;
-  text-align: left; color: inherit; font: inherit; border-radius: var(--radius-card);
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0 10px 12px; border: none; background: none;
+  text-align: left; color: inherit; font: inherit; border-radius: 20px;
 }
 .mr-ava {
-  width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff;
-  font-size: 22px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff;
+  font-size: 18px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
-.mr-profile-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mr-profile-x b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-profile-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mr-profile-x b { font-size: 16.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-profile-x small { font-size: 13px; color: var(--text-2); }
 .mr-profile-x small.is-err { color: var(--danger); }
 .mr-profile-main:active { transform: scale(.985); }
 
-/* узкий экран: аватар меньше, имя переносится, а не обрезается до «Без акк…» */
+/* узкий экран: имя переносится, а не обрезается до «Без акк…» */
 @media (max-width: 360px) {
-  .mr-profile-main { gap: 10px; padding-left: 12px; }
-  .mr-ava { width: 42px; height: 42px; font-size: 18px; }
-  .mr-ava svg { width: 26px; height: 26px; }
+  .mr-profile-main { gap: 10px; }
   .mr-profile-x b { white-space: normal; overflow-wrap: anywhere; }
 }
