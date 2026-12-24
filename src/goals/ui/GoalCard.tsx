@@ -1,19 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArrowRight, CaretRight } from '../../ui/dirIcons';
-import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, stalledDays, type Goal, type LifeArea, type TaskLookup } from '../model';
-import { openGoal, setGoalStatus } from '../store';
+import { dayLabel } from '../../tasks/model';
+import { dayGain, deadlineInfo, goalPace, goalProgress, goalProgressInfo, isUnplanned, nextMove, nextStep, paceShort, periodLabel, stalledDays, type Goal, type LifeArea, type TaskLookup } from '../model';
+import { doMove, getGoal, openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { savingsInfo } from '../savings';
 import { areaColor, ProgressBar, ProgressRing } from './parts';
 import { DepositPortal, SavingsCardRow } from './Savings';
+import { isCheck, MoveCheck, MovePill, NextStepAsk, type CheckMove } from './Move';
 import { useFinance } from '../../finance/store';
 import { ActionSheet } from '../../finance/ui/common';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
+import { Check } from '@phosphor-icons/react';
+import { makeTaskLookup } from '../model';
+import { useTasks } from '../../tasks/store';
 import { nw, t } from '../../i18n/index';
 
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
+ *  Ближайший шаг отмечается прямо здесь, число — кнопкой «+1»: заходить в цель не нужно.
  *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
 export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; area?: LifeArea; look: TaskLookup; today: string; hidePeriod?: boolean }) {
   const savings = goal.mode === 'savings';
@@ -32,10 +38,8 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
   const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   // две недели и дольше без движения — метка вместо темпа (она важнее)
   const stalled = stalledDays(goal, look, today);
-  const next = savings ? null : nextStep(goal, look);
   const color = areaColor(area);
-  // у копилки внутри строки есть своя кнопка «Пополнить» — кнопку в кнопку вкладывать нельзя
-  const Root = savings ? 'div' : 'button';
+  const loose = isUnplanned(goal);
   const sv = savings ? savingsInfo(goal, fin) : null;
   const canDeposit = !!sv && !sv.loading && !sv.missing && !sv.reached && goal.status === 'active';
   const st = goal.status;
@@ -50,22 +54,19 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
     <>
       <div ref={swipe.wrap} className={'gl-card-sw ' + swipe.wrapClass}>
         <SwipeBg dx={swipe.dx} armed={swipe.armed} onDelete={swipe.confirmDelete} />
-        <Root
+        {/* не button: внутри строки есть свои кнопки — отметка шага, «+1», «Пополнить» */}
+        <div
           className={'gl-card sw-row' + (savings ? ' is-sv' : '') + (goal.status !== 'active' ? ' is-' + goal.status : '')}
           style={{ '--c': color, ...swipe.style } as CSSProperties}
           onClick={() => openGoal(goal.id)}
           {...mergeHandlers(press, swipe.bind)}
-          {...(savings
-            ? {
-                role: 'button',
-                tabIndex: 0,
-                onKeyDown: (e: KeyboardEvent) => {
-                  if (e.key !== 'Enter' && e.key !== ' ') return;
-                  e.preventDefault();
-                  openGoal(goal.id);
-                },
-              }
-            : {})}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e: KeyboardEvent) => {
+            if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            openGoal(goal.id);
+          }}
         >
           <ProgressRing pct={pct} size={46} stroke={4} color={color}>
             <span className="gl-card-emoji">{goal.emoji || '🎯'}</span>
@@ -96,24 +97,80 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               )}
             </span>
             {savings && <SavingsCardRow goal={goal} />}
-            {next && (
-              <span className="gl-card-next">
-                <ArrowRight size={13} weight="bold" />
-                <span className="ellipsis">{next}</span>
-              </span>
-            )}
+            {!savings && <CardMove goal={goal} area={area} look={look} today={today} />}
             <span className="gl-card-foot">
               <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
-              <span className="gl-card-pct">{pct}%</span>
-              {pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
+              {/* план ещё не составлен — вместо процента честный счёт сделанного */}
+              {loose && goal.status === 'active' ? <span className="gl-card-left">{t('сделано: {steps}', { steps: nw(goalProgressInfo(goal, look).done, 'шаг', 'шага', 'шагов') })}</span> : <span className="gl-card-pct">{pct}%</span>}
+              {!loose && pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             </span>
           </span>
           <CaretRight className="gl-card-chev" size={15} weight="bold" />
-        </Root>
+        </div>
       </div>
       {menu && <ActionSheet title={`${goal.emoji || '🎯'} ${goal.title || t('Без названия')}`} items={items} onClose={() => setMenu(false)} />}
       {deposit && <DepositPortal goal={goal} onClose={() => setDeposit(false)} />}
       {ask && <GoalDeleteAsk goal={goal} onClose={() => setAsk(false)} />}
     </>
+  );
+}
+
+/** Задачи сразу после отметки: у строки ещё прежний поиск */
+const freshLook = () => makeTaskLookup(useTasks.getState().data?.tasks);
+
+/** Отметили — секунду видно, что именно и сколько это дало, потом встаёт следующий шаг */
+const FLASH_MS = 1100;
+
+/** Ближайшее действие цели в строке списка */
+function CardMove({ goal, area, look, today }: { goal: Goal; area?: LifeArea; look: TaskLookup; today: string }) {
+  const [flash, setFlash] = useState<{ title: string; gain: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const move = goal.status === 'active' ? nextMove(goal, look) : null;
+
+  if (!move) {
+    // отложенная и архивная — только словами, что было дальше
+    const next = nextStep(goal, look);
+    return next ? (
+      <span className="gl-card-next">
+        <ArrowRight size={13} weight="bold" />
+        <span className="ellipsis">{next}</span>
+      </span>
+    ) : null;
+  }
+  if (flash)
+    return (
+      <span className="gl-card-next gl-mv is-flash" role="status">
+        <span className="gl-check on" aria-hidden="true">
+          <Check size={13} weight="bold" />
+        </span>
+        <span className="ellipsis">{flash.title}</span>
+        {flash.gain > 0 && <b className="gl-mv-gain">+{flash.gain}%</b>}
+      </span>
+    );
+  if (isCheck(move)) {
+    const tick = (m: CheckMove) => {
+      const before = dayGain(goal, look, today);
+      doMove(goal.id, m);
+      const g = getGoal(goal.id);
+      const after = g ? dayGain(g, freshLook(), today) : before;
+      setFlash({ title: m.title, gain: Math.round(after - before) });
+      timer.current = setTimeout(() => setFlash(null), FLASH_MS);
+    };
+    const task = move.kind === 'task' ? look(move.id) : move.kind === 'step' && move.taskId ? look(move.taskId) : undefined;
+    return (
+      <span className="gl-card-next gl-mv">
+        <MoveCheck title={move.title} on={false} onClick={() => tick(move)} />
+        <span className="ellipsis">{move.title}</span>
+        {task?.date && <span className="gl-mv-date">{dayLabel(task.date)}</span>}
+      </span>
+    );
+  }
+  if (move.kind === 'first') return <NextStepAsk goal={goal} area={area} any={move.any} />;
+  return (
+    <span className="gl-card-next gl-mv">
+      <span className="ellipsis grow">{move.kind === 'number' || move.kind === 'habit' ? move.left : move.kind === 'finish' ? t('Всё сделано!') : t('Отметьте, насколько продвинулись')}</span>
+      {move.kind === 'habit' ? <span className="gl-mv-date">{t('по привычке')}</span> : <MovePill goal={goal} move={move} />}
+    </span>
   );
 }
