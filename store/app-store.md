@@ -65,7 +65,7 @@ SuperMind — интеллект-карты, задачи, заметки и л�
 
 ИИ-ПОМОЩНИК (ПО ЖЕЛАНИЮ)
 • Карта по идее, разбивка задачи на шаги, ответы по вашим заметкам, голосовые команды
-• Бесплатный встроенный ИИ или свой ключ Claude. Перед первой отправкой данных приложение спросит разрешение
+• Бесплатный встроенный ИИ. Перед первой отправкой данных приложение спросит разрешение
 
 ВАШИ ДАННЫЕ — ВАШИ
 • Всё хранится на устройстве и доступно без интернета
@@ -119,7 +119,7 @@ Tracking — **No**. На iPhone аккаунт не обязателен («П�
 ```
 SuperMind works fully offline without an account: tap "Продолжить без аккаунта" (Continue without an account) on the first screen. Mind maps, tasks, notes, journal, habits and finance are then stored on the device only.
 An account is optional and only used to sync between the user's devices (Settings → Sync).
-The built-in AI assistant (Assistant tab, ✨ button in a map) requires signing in; demo account below. Before the first AI request the app asks the user's permission to send data to the AI provider (Google Gemini / Groq, or Anthropic with the user's own Claude key). This can be changed in Settings → Artificial Intelligence.
+The built-in AI assistant (Assistant tab, ✨ button in a map) requires signing in; demo account below. Before the first AI request the app asks the user's permission to send data to the AI provider (Google Gemini / Groq). This can be changed in Settings → Artificial Intelligence.
 Account deletion: Settings → Sync → Delete account.
 Microphone and speech recognition are used only for dictation and voice commands.
 Calendar (since 1.61): full access is requested only when the user turns on a switch in Settings → Phone calendar. "Add tasks to the calendar" writes the user's dated tasks as events and updates or deletes only the events the app created; "Phone events" shows the user's events next to tasks. Events stay on the device.

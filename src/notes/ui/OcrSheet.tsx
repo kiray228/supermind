@@ -90,8 +90,13 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
   }, []);
 
   const fromFile = async (f: File) => {
-    // согласие — до сжатия: без него фото никуда не уйдёт и ждать нечего
-    if (!(await ocrConsent(engine))) return;
+    // вход и согласие — до сжатия: без них фото никуда не уйдёт и ждать нечего
+    try {
+      if (!(await ocrConsent(engine))) return;
+    } catch (e) {
+      toast(e instanceof OcrError ? e.message : String(e));
+      return;
+    }
     setImages([]);
     setStage('busy');
     try {
@@ -168,9 +173,7 @@ export default function OcrSheet({ onInsert, images: given, folderId, onClose }:
   const privacy =
     engine === 'device'
       ? t('Текст распознаётся прямо на iPhone — фото никуда не отправляется.')
-      : engine === 'claude'
-        ? t('Фото отправится на распознавание в Anthropic (Claude) по вашему ключу.')
-        : t('Фото отправится на распознавание: через сервер SuperMind в Google Gemini. На сервере SuperMind фото не сохраняется.');
+      : t('Фото отправится на распознавание: через сервер SuperMind в Google Gemini. На сервере SuperMind фото не сохраняется.');
   const big = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: 'auto', padding: '14px 6px', whiteSpace: 'normal', lineHeight: 1.2 } as const;
 
   return (
