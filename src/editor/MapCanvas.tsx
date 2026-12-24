@@ -439,9 +439,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       const sxOld = cx * v.k + v.x;
       const halfW = (n.w * k) / 2;
       // поле растёт вправо вместе с текстом — место под него нужно сразу
-      const grown = Math.max(n.w * k, Math.min(200, el.clientWidth / 2));
+      const grown = Math.max(n.w * k, Math.min(240, el.clientWidth * 0.62));
       const keepX = sxOld - halfW > 8 && sxOld - halfW + grown < el.clientWidth - 8;
-      const nx = keepX ? sxOld - cx * k : el.clientWidth / 2 - cx * k;
+      const nx = keepX ? sxOld - cx * k : Math.min(el.clientWidth / 2 - cx * k, el.clientWidth - 16 - grown - n.x * k);
       const ny = targetY - (n.y + n.h / 2) * k;
       if (Math.abs(ny - lastY) < 2 && k === v.k) return;
       lastY = ny;

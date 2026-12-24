@@ -40,6 +40,15 @@ describe('placeMenu', () => {
     assert.equal(q.top, view.top);
     assert.equal(q.maxHeight, 600 - 6 - 67);
   });
+  test('правая кнопка: длинное меню — во всю высоту, а не в остатке под курсором', () => {
+    const at = { left: 200, right: 200, top: 450, bottom: 450 };
+    const p = placeMenu(at, { w: 220, h: 900 }, view);
+    assert.equal(p.top, view.top);
+    assert.equal(p.maxHeight, view.bottom - view.top);
+    assert.ok(!p.fits, 'на телефоне это по-прежнему лист');
+    const small = placeMenu(at, { w: 220, h: 200 }, view);
+    assert.equal(small.top, 456);
+  });
   test('клавиатура iPhone: меню над ней', () => {
     const kb = { ...view, bottom: 844 - 336 - 8 };
     const p = placeMenu(btn(20, 420), { w: 220, h: 200 }, kb);

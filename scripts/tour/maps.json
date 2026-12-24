@@ -72,7 +72,7 @@
  },
  {
   "name": "11b-made-task",
-  "js": "click('Сделать задачей');",
+  "js": "click('Сделать задачей', document.querySelector('[role=menu], [role=dialog]') ?? document);",
   "wait": 700
  },
  {

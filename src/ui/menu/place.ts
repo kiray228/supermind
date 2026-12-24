@@ -34,7 +34,7 @@ const MIN_H = 120;
  * anchor — кнопка (или точка нулевого размера), size — настоящий размер меню, view — видимая часть экрана
  * (уже без выреза сверху, клавиатуры и полоски снизу). Не помещается в выбранную сторону — другая;
  * ни с одной стороны, но в видимой части целиком — встаёт поверх кнопки, без прокрутки;
- * выше всей видимой части — там, где места больше, с прокруткой.
+ * выше всей видимой части — там, где места больше, с прокруткой (у точки касания — во всю высоту).
  */
 export function placeMenu(anchor: Box, size: { w: number; h: number }, view: Box, o: PlaceOpts = {}): Placed {
   const gap = o.gap ?? 6;
@@ -46,7 +46,9 @@ export function placeMenu(anchor: Box, size: { w: number; h: number }, view: Box
   const room = (s: 'down' | 'up') => (s === 'down' ? below : above);
   const other = first === 'down' ? 'up' : 'down';
   const side = size.h <= room(first) ? first : size.h <= room(other) ? other : room(first) >= room(other) ? first : other;
-  const whole = size.h <= tall;
+  // меню в точке касания (правая кнопка) ничего не заслоняет — длинному отдаём всю высоту
+  const point = anchor.right - anchor.left < 1 && anchor.bottom - anchor.top < 1;
+  const whole = size.h <= tall || point;
   const maxHeight = whole ? Math.floor(tall) : Math.max(Math.min(MIN_H, tall), Math.floor(room(side)));
   const h = Math.min(size.h, maxHeight);
   const want = side === 'down' ? anchor.bottom + gap : anchor.top - gap - h;
