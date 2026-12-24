@@ -1,5 +1,5 @@
 import { t } from '../i18n/index';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ChartLineUp, DotsThree, Plus } from '@phosphor-icons/react';
 import { ensureFinance, refreshRates, useFinance } from '../finance/store';
 import { usedCurrencies } from '../finance/rates';
@@ -41,6 +41,22 @@ export default function Finance() {
     if (ratesKey) void refreshRates();
   }, [ratesKey]);
 
+  // подписи длиннее шапки (казахский, испанский…) — ряд прокручивается, выбранная вкладка на виду
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tabs.current;
+    if (!el) return;
+    const show = () => {
+      const a = el.querySelector('.active')?.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      if (a && el.scrollWidth > el.clientWidth) el.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    };
+    show();
+    const ro = new ResizeObserver(show);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab]);
+
   const add = () => (tab === 'debts' ? openDebt({ kind: 'lent' }) : openTxSheet());
 
   return (
@@ -49,7 +65,7 @@ export default function Finance() {
         <IconTile section="finance" size="sm" className="ph-tile" />
         <h1>{t('Финансы')}</h1>
         <div className="grow" />
-        <div className="segmented fn-tabs" role="tablist">
+        <div className="segmented fn-tabs" role="tablist" ref={tabs}>
           {TABS.map(([t, l]) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setFinTab(t)}>
               {l}

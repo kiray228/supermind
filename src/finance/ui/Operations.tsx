@@ -32,6 +32,13 @@ import { t, nw } from '../../i18n/index';
 
 const PAGE = 150;
 
+const types: { value: OpsFilter['type']; label: string }[] = [
+  { value: 'all', label: t('Все') },
+  { value: 'expense', label: t('Расходы') },
+  { value: 'income', label: t('Доходы') },
+  { value: 'transfer', label: t('Переводы') },
+];
+
 export function filterRange(f: OpsFilter, today = todayYmd()): Range | null {
   switch (f.period) {
     case 'month':
@@ -152,15 +159,10 @@ export function Operations({ data }: { data: FinanceData }) {
       </div>
       <Segmented
         label={t('Тип операций')}
-        className="fn-kseg"
+        className={'fn-kseg' + (types.some((x) => x.label.length > 9) ? ' is-long' : '')}
         value={f.type}
         onChange={(v) => setFilter({ type: v })}
-        options={[
-          { value: 'all', label: t('Все') },
-          { value: 'expense', label: t('Расходы') },
-          { value: 'income', label: t('Доходы') },
-          { value: 'transfer', label: t('Переводы') },
-        ]}
+        options={types}
       />
       <div className="fn-ops-sum small">
         <button className={'chip fn-filter-chip' + (nFilters ? ' active' : '')} onClick={() => setFiltersOpen(true)}>

@@ -477,6 +477,9 @@
   .page.is-scrolled .fn-header > .icon-btn svg { width: 19px; height: 19px; }
   .page.is-scrolled .fn-header > .segmented { min-width: 0; }
   .page.is-scrolled .fn-header > .segmented > button { flex: 1 1 auto; min-width: 0; padding: 0 7px; font-size: 13px; }
+  /* длинные подписи («Операциялар», «Presupuesto») в свёрнутую шапку не влезают: ряд прокручивается, а не слипается */
+  html:not([lang='ru'], [lang='en']) .page.is-scrolled .fn-header > .segmented { overflow: auto hidden; scrollbar-width: none; }
+  html:not([lang='ru'], [lang='en']) .page.is-scrolled .page-header.fn-header > .segmented.fn-tabs > button { flex: 1 0 auto; padding: 0 7px; }
 }
 .fn-dcard-meta.fn-neg, .fn-drow-sub.fn-neg { color: var(--danger); }
 
@@ -718,6 +721,10 @@
 }
 @media (max-width: 370px) {
   html .kt-seg.fn-kseg > .kt-seg-item, .kt-seg.fn-kseg .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 14px; }
+}
+/* «Transferencias», «Аударымдар» — мельче, но целиком */
+@media (max-width: 420px) {
+  html .kt-seg.fn-kseg.is-long > .kt-seg-item, .kt-seg.fn-kseg.is-long .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 12.5px; letter-spacing: -0.03em; }
 }
 /* карточка долга: шапка окна без заголовка — аватар сразу под ней, без заезда под край прокрутки */
 .fn-debt-card .fn-dcard-hero { margin-top: 0; }
