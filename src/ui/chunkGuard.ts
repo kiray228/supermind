@@ -58,12 +58,13 @@ export function chunkFailed(err: unknown) {
     taken.add(err);
   }
   if (reloading) return;
-  if (navigator.onLine === false) return;
+  // раздел уже сам сказал, что не загрузился, и дал кнопку — второе сообщение ни к чему
+  if (navigator.onLine === false || document.querySelector('.view-crash')) return;
   if (reloadForChunk(err)) return;
   toast(t('Часть приложения не загрузилась. Обновите страницу — всё сохранено'), { label: t('Обновить'), run: () => void saveAndReload() });
 }
 
 export function installChunkGuard() {
   // ошибка сначала дойдёт до того, кто загружал (экран раздела, подгрузка заранее), и только потом решаем здесь
-  window.addEventListener('vite:preloadError', (e) => setTimeout(() => chunkFailed((e as Event & { payload?: unknown }).payload), 80));
+  window.addEventListener('vite:preloadError', (e) => setTimeout(() => chunkFailed((e as Event & { payload?: unknown }).payload), 500));
 }
