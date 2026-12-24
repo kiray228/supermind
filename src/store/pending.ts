@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useCloud, isLocalOnly } from './cloud';
 import { dirtyKeys, onDirty } from './kv';
-import { LOCALE, tn } from '../i18n/index';
+import { LOCALE, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 
 interface PendingState {
@@ -84,7 +84,7 @@ export function usePendingSync() {
 
 /** «5 изменений» */
 export function changesText(n: number) {
-  return `${n} ${tn(n, 'изменение', 'изменения', 'изменений')}`;
+  return `${nw(n, 'изменение', 'изменения', 'изменений')}`;
 }
 
 /** «14:32» сегодня, иначе «7 окт., 14:32» */

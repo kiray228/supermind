@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add a task in ${applicationName}" = "Thêm công việc trong ${applicationName}";
+"Add a task to ${applicationName}" = "Thêm việc vào ${applicationName}";
+"New task in ${applicationName}" = "Công việc mới trong ${applicationName}";
+"Create a task in ${applicationName}" = "Tạo công việc trong ${applicationName}";
+"What's on my agenda in ${applicationName}" = "Lịch của tôi trong ${applicationName}";
+"What's my agenda in ${applicationName}" = "Xem kế hoạch của tôi trong ${applicationName}";
+"What do I have today in ${applicationName}" = "Hôm nay tôi có gì trong ${applicationName}";
+"What are my tasks in ${applicationName}" = "Công việc của tôi trong ${applicationName}";
+"Start focus in ${applicationName}" = "Bắt đầu tập trung trong ${applicationName}";
+"Start a focus session in ${applicationName}" = "Bắt đầu phiên tập trung trong ${applicationName}";
+"Start a pomodoro in ${applicationName}" = "Bắt đầu pomodoro trong ${applicationName}";
+"Open Today in ${applicationName}" = "Mở Hôm nay trong ${applicationName}";
+"Show my day in ${applicationName}" = "Xem ngày của tôi trong ${applicationName}";
+"Add a note in ${applicationName}" = "Thêm ghi chú trong ${applicationName}";
+"New note in ${applicationName}" = "Ghi chú mới trong ${applicationName}";
+"Take a note in ${applicationName}" = "Ghi lại trong ${applicationName}";

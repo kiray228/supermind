@@ -1,10 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CaretLeft, ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, ArrowElbowDownRight, Trash, BezierCurve, Selection,
-  BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, CaretRight,
-  Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Palette, ArrowsLeftRight,
-  Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, ArrowUUpLeft, LinkBreak, AlignCenterHorizontal, type Icon,
-} from '@phosphor-icons/react';
+import { ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, Trash, BezierCurve, Selection, BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Palette, ArrowsLeftRight, Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, LinkBreak, AlignCenterHorizontal, type Icon } from '@phosphor-icons/react';
+import { CaretLeft, ArrowElbowDownRight, CaretRight, ArrowUUpLeft } from '../ui/dirIcons';
 import { focusPath, focusSheet } from './focus';
 import { useDoc, topicSide, saveNow } from '../store/docStore';
 import { toast } from '../store/appStore';
@@ -35,14 +31,14 @@ import { exportDocx, exportPptx, exportXlsx } from '../io/office';
 import { exportNative } from '../io/index';
 import { getTheme } from '../themes';
 import { haptic, isTouchUI, useKeyboardInset } from './touch';
-import { t, tn } from '../i18n/index';
+import { t, nw } from '../i18n/index';
 import './editor.css';
 
 const MapHistory = lazy(() => import('./MapHistory'));
 const ShareDialog = lazy(() => import('../share/ShareDialog'));
 import '../share/share.css';
 
-const levelWord = (n: number) => `${n} ${tn(n, 'уровень', 'уровня', 'уровней')}`;
+const levelWord = (n: number) => `${nw(n, 'уровень', 'уровня', 'уровней')}`;
 
 type Mode = 'map' | 'outline' | 'gantt';
 type Panel = null | 'inspector' | 'ai';

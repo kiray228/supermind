@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_label">SuperMind — Сегодня</string>
+    <string name="widget_today_description">Задачи на сегодня, прогресс привычек и быстрое добавление</string>
+    <string name="widget_calendar_label">SuperMind — Календарь</string>
+    <string name="widget_calendar_description">Неделя и планы на две недели: задачи, сроки целей и события календаря</string>
+    <string name="widget_habits_label">SuperMind — Привычки</string>
+    <string name="widget_habits_description">Привычки на сегодня: отмечайте прямо с главного экрана</string>
+    <string name="widget_map_label">SuperMind — Карта</string>
+    <string name="widget_map_description">Набросок выбранной интеллект-карты: центральная тема и основные ветви</string>
+    <string name="sc_task_short">Новая задача</string>
+    <string name="sc_task_long">Новая задача</string>
+    <string name="sc_habits_short">Привычки</string>
+    <string name="sc_habits_long">Отметить привычки</string>
+    <string name="sc_voice_short">Голосом</string>
+    <string name="sc_voice_long">Голосовая команда</string>
+    <string name="sc_search_short">Поиск</string>
+    <string name="sc_search_long">Поиск по SuperMind</string>
+    <string name="sc_note_short">Новая заметка</string>
+    <string name="sc_note_long">Новая заметка</string>
+    <string name="sc_focus_short">Фокус</string>
+    <string name="sc_focus_long">Начать фокус</string>
+    <string name="sc_map_short">Новая карта</string>
+    <string name="sc_map_long">Новая интеллект-карта</string>
+    <!-- Подписи в самих виджетах (код подставляет их на языке приложения, см. Lang) -->
+    <string name="w_today_title">Сегодня</string>
+    <string name="w_calendar_title">Календарь</string>
+    <string name="w_habits_title">Привычки</string>
+    <string name="w_map_title">Карта</string>
+    <string name="w_add_task">Добавить задачу</string>
+    <string name="w_complete">Выполнить</string>
+    <string name="w_check_off">Отметить</string>
+    <string name="w_all_done">На сегодня всё сделано 🎉</string>
+    <!-- Примеры в превью виджетов (список виджетов Android 12+) -->
+    <string name="pv_habits_progress">Привычки 2/5</string>
+    <string name="pv_task_internet">Оплатить интернет</string>
+    <string name="pv_yesterday">Вчера</string>
+    <string name="pv_task_call">Созвон с командой</string>
+    <string name="pv_task_groceries">Купить продукты</string>
+    <string name="pv_cal_sub">Сегодня 3 дела</string>
+    <string name="pv_workout">Тренировка</string>
+    <string name="pv_tomorrow">Завтра</string>
+    <string name="pv_goal">Срок цели: запуск проекта</string>
+    <string name="pv_habits_count">1 из 2</string>
+    <string name="pv_water">Пить воду</string>
+    <string name="pv_water_sub">3 из 8 стаканов  ·  🔥 5 дней</string>
+    <string name="pv_run">Пробежка</string>
+    <string name="pv_run_sub">🔥 12 дней</string>
+    <string name="pv_map">Мои идеи</string>
+    <string name="pv_map_sub">4 ветви · изменена сегодня</string>
+    <!-- Виджеты «Финансы» и «Фокус» -->
+    <string name="widget_finance_label">SuperMind — Финансы</string>
+    <string name="widget_finance_description">Траты за сегодня и месяц, бюджет и быстрая новая трата</string>
+    <string name="widget_focus_label">SuperMind — Фокус</string>
+    <string name="widget_focus_description">Таймер фокуса: старт, пауза и стоп с главного экрана</string>
+    <string name="w_fin_title">Финансы</string>
+    <string name="w_add_expense">Трата</string>
+    <string name="w_focus_title">Фокус</string>
+    <string name="w_focus_start">Начать</string>
+    <string name="w_focus_pause">Пауза</string>
+    <string name="w_focus_resume">Дальше</string>
+    <string name="w_focus_stop">Стоп</string>
+    <string name="pv_fin_today">4 500 ₸</string>
+    <string name="pv_fin_month">Этот месяц: 86 200 ₸</string>
+    <string name="pv_fin_left">Осталось 33 800 ₸</string>
+    <string name="pv_focus_sub">Фокус 25 мин</string>
+</resources>

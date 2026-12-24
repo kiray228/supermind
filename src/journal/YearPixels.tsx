@@ -3,7 +3,8 @@
  * Открывается из «Как прошёл день» (openYearPixels в openers.tsx).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, ShareNetwork } from '@phosphor-icons/react';
+import { ShareNetwork } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import { t } from '../i18n/index';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Button } from '../ui/kit/Button';

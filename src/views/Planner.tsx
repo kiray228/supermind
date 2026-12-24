@@ -1,4 +1,6 @@
-import { isEn, isEs, isKk, t, tn } from '../i18n/index';
+import { isEn, isEs, isKk, more, t, tn, nw } from '../i18n/index';
+import { fmtDate, yearFirst } from '../i18n/dates';
+import { countWords } from '../utils/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -75,6 +77,7 @@ function mondayOf(ymd: string): string {
 function longTitle(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  if (more) return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
   return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }
@@ -694,7 +697,7 @@ function MonthCalendar({
           <ChevronLeft />
         </button>
         <div className="grow pl-cal-title">
-          {MONTHS[view.m]} <span className="faint">{view.y}</span>
+          {yearFirst(view.y) ? <><span className="faint">{yearFirst(view.y)}</span>{MONTHS[view.m]}</> : <>{MONTHS[view.m]} <span className="faint">{view.y}</span></>}
         </div>
         <button className="icon-btn" onClick={() => shift(1)} aria-label={t('Следующий месяц')}>
           <ChevronRight />
@@ -921,7 +924,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     focusAt(ref.current, r.caret);
   };
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const words = countWords(text);
   return (
     <div className="pl-journal">
       <textarea
@@ -932,7 +935,7 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
         onChange={(e) => change(e.target.value)}
       />
       <PromptChips date={date} text={text} onInsert={insert} />
-      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs ? `${words} ${tn(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
+      {words > 0 && <div className="tiny faint pl-journal-count">{isEn || isEs || more ? `${nw(words, 'слово', 'слова', 'слов')}` : t('{n} сл.', { n: words })}</div>}
     </div>
   );
 }

@@ -58,7 +58,7 @@ import { MonthBars, QuitLegend, QuitRow, QuitStatsBlock, StrengthBlock, YearHeat
 import { dayLong, quitDaysText, useMainCurrency } from './quitText';
 import { HABIT_CATEGORIES, HABIT_LIBRARY, habitFromPreset } from './library';
 import type { HabitCategory, HabitPreset } from './library';
-import { isEn, isEs, isRu, t, tn } from '../i18n/index';
+import { isEn, isEs, isRu, lowerDate, more, t, tn } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import '../views/habits.css';
 import './freeze.css';
@@ -345,7 +345,7 @@ export function HabitDetail({
                 ? t('Сегодня пропуск — серия не прервётся')
                 : pausedOn(h, today)
                   ? t('На паузе {until}', { until: pauseUntilLabel(h, today) ?? '' })
-                  : t('Пауза с {day}', { day: isEn ? dayTitle(h.pauses!.find((p) => p.to >= today)!.from) : dayTitle(h.pauses!.find((p) => p.to >= today)!.from).toLowerCase() })}
+                  : t('Пауза с {day}', { day: lowerDate(dayTitle(h.pauses!.find((p) => p.to >= today)!.from)) })}
             </span>
             <Button size="m" kind="secondary" onClick={fzToday === 'skip' ? () => freeze.onSkip(false) : freeze.onResume}>
               {fzToday === 'skip' ? t('Отменить') : t('Возобновить')}
@@ -796,7 +796,7 @@ export function HabitEditor({
             <Stepper label={t('Раз в N дней')} value={everyDaysOf(d)} min={2} max={30} onChange={(v) => up({ everyDays: v })} />
             <span className="hb-step-note">
               {d.everyFrom && d.everyFrom !== todayYmd()
-                ? t('{freq} — отсчёт с {date}', { freq: freqText({ freq: 'every', everyDays: everyDaysOf(d) }), date: isEn || isEs ? fmtDate(fromYmd(d.everyFrom), { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
+                ? t('{freq} — отсчёт с {date}', { freq: freqText({ freq: 'every', everyDays: everyDaysOf(d) }), date: isEn || isEs || more ? fmtDate(fromYmd(d.everyFrom), { month: 'short', day: 'numeric' }) : d.everyFrom.split('-').reverse().slice(0, 2).join('.') })
                 : t('{freq} — отсчёт с сегодня', { freq: freqText({ freq: 'every', everyDays: everyDaysOf(d) }) })}
             </span>
           </div>

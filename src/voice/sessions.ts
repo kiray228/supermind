@@ -1,5 +1,5 @@
 /** Сеансы распознавания одной фразы — без зависимостей от приложения (тесты гоняют их в Node на подделках) */
-import { LOCALE, t } from '../i18n/index';
+import { LANG_TAG, t } from '../i18n/index';
 
 import { FINAL_WAIT_MS, SILENCE_MS, silenceTimer } from './silence';
 
@@ -38,7 +38,7 @@ export type SRCtor = new () => SR;
 /** Одна фраза через Web Speech API (в тестах — подделка распознавателя) */
 export function webSession(C: SRCtor, o: ListenOpts): Listening | null {
   const r = new C();
-  r.lang = LOCALE;
+  r.lang = LANG_TAG;
   r.continuous = false;
   r.interimResults = true;
   r.maxAlternatives = 1;
@@ -162,7 +162,7 @@ export async function nativeSession(SR: NativeSR, o: ListenOpts): Promise<Listen
     }),
   );
   try {
-    await SR.start({ language: LOCALE, maxResults: 1, partialResults: true, popup: false });
+    await SR.start({ language: LANG_TAG, maxResults: 1, partialResults: true, popup: false });
   } catch (e) {
     finish(false);
     // без доступа к микрофону плагин отказывает в запуске («Missing permission»)
@@ -288,7 +288,7 @@ export async function smSession(SR: SmSpeechSR, o: ListenOpts): Promise<Listenin
     }
   });
   try {
-    mine = (await SR.start({ language: LOCALE })).session;
+    mine = (await SR.start({ language: LANG_TAG })).session;
   } catch (e) {
     const perm = e instanceof Error && /permission|microphone/i.test(e.message);
     finish(false, perm ? smError('permission') : t('Не удалось начать распознавание'));

@@ -8,6 +8,7 @@ import { hapticSelection } from '../haptics';
 import { useThumb } from './thumb';
 import './tokens.css';
 import './segmented.css';
+import { SX } from '../dir';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -45,9 +46,9 @@ export function Segmented<T extends string>({
     step: () => thumb.current?.offsetWidth || 1,
     onPick: (i) => !options[i].disabled && onChange(options[i].value),
     parts: () => [
-      { el: thumb.current!, css: (v) => ({ transform: `translate3d(${v.i * 100}%, 0, 0)` }) },
+      { el: thumb.current!, css: (v) => ({ transform: `translate3d(${SX * v.i * 100}%, 0, 0)` }) },
       // второй слой подписей внутри линзы едет навстречу: светлые буквы ровно там, где линза
-      { el: lens.current!, css: (v) => ({ transform: `translate3d(${(-v.i * 100) / (lens.current?.childElementCount || 1)}%, 0, 0)` }) },
+      { el: lens.current!, css: (v) => ({ transform: `translate3d(${(-SX * v.i * 100) / (lens.current?.childElementCount || 1)}%, 0, 0)` }) },
     ],
     disabled,
   });

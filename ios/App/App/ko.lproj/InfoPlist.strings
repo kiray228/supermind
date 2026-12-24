@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "마이크는 노트 받아쓰기와 음성 명령에 사용돼요.";
+"NSSpeechRecognitionUsageDescription" = "음성 인식으로 받아쓴 말을 노트와 할 일로 바꿔요.";
+"NSCameraUsageDescription" = "카메라는 페이지, 화이트보드, 영수증을 찍어 글자를 노트로 옮기고 노트에 사진을 추가하는 데 사용돼요.";
+"NSPhotoLibraryAddUsageDescription" = "맵과 노트 이미지를 사진 앱에 저장하기 위해 필요해요.";
+"NSHealthShareUsageDescription" = "SuperMind는 걸음 수와 수면을 건강 및 피트니스에 보여 주고 걸음·수면 습관을 자동으로 체크해요. 데이터는 휴대폰에만 남아요.";
+"NSHealthUpdateUsageDescription" = "SuperMind는 건강 앱에 아무것도 기록하지 않아요. 걸음 수와 수면을 읽어 보여 주고 습관을 체크할 뿐이에요.";
+"Новая задача" = "새 할 일";
+"Голосом" = "음성으로";
+"Фокус" = "집중";
+"Новая карта" = "새 마인드맵";
+"NSFaceIDUsageDescription" = "암호 대신 Face ID로 SuperMind 잠금을 해제해요.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind는 날짜가 있는 할 일을 캘린더에 추가하고, 캘린더 일정을 할 일 옆에 보여 줘요. 일정은 이 기기에서만 처리돼요.";
+"NSCalendarsUsageDescription" = "SuperMind는 날짜가 있는 할 일을 캘린더에 추가하고, 캘린더 일정을 할 일 옆에 보여 줘요. 일정은 이 기기에서만 처리돼요.";
+"NSAlarmKitUsageDescription" = "SuperMind는 “알람처럼 울리기”를 켠 할 일에 알람을 설정해요.";

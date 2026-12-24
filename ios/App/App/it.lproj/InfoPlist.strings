@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "Il microfono serve per dettare le note e dare comandi vocali.";
+"NSSpeechRecognitionUsageDescription" = "Il riconoscimento vocale trasforma ciò che detti in note e attività.";
+"NSCameraUsageDescription" = "La fotocamera serve per fotografare pagine, lavagne e scontrini e trasformarne il testo in note, e per aggiungere foto alle note.";
+"NSPhotoLibraryAddUsageDescription" = "Per salvare in Foto le immagini di mappe e note.";
+"NSHealthShareUsageDescription" = "SuperMind mostra passi e sonno in Salute e fitness e spunta in automatico le relative abitudini. I dati restano sul telefono.";
+"NSHealthUpdateUsageDescription" = "SuperMind non scrive mai in Salute: legge solo passi e sonno per mostrarli e spuntare le abitudini.";
+"Новая задача" = "Nuova attività";
+"Голосом" = "A voce";
+"Фокус" = "Focus";
+"Новая карта" = "Nuova mappa mentale";
+"NSFaceIDUsageDescription" = "Face ID sblocca SuperMind al posto del codice.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind aggiunge al Calendario le attività con data e mostra gli eventi del Calendario accanto alle attività. Gli eventi sono elaborati solo su questo dispositivo.";
+"NSCalendarsUsageDescription" = "SuperMind aggiunge al Calendario le attività con data e mostra gli eventi del Calendario accanto alle attività. Gli eventi sono elaborati solo su questo dispositivo.";
+"NSAlarmKitUsageDescription" = "SuperMind imposta sveglie per le attività in cui hai attivato “Suona come una sveglia”.";

@@ -8,6 +8,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import { hapticSelection } from '../haptics';
 import { track, type Part, type Track } from '../motion/motion';
 import { fingerVelocity, pickStop, rubber, type Pt } from '../motion/springCore';
+import { SX } from '../dir';
 
 type V = { i: number };
 
@@ -67,7 +68,7 @@ export function useThumb({ count, index, step, onPick, parts, disabled, anywhere
       moved.current = false;
       if (disabled || !e.isPrimary || (e.pointerType === 'mouse' && e.button) || !t.current) return;
       const box = e.currentTarget.getBoundingClientRect();
-      const at = Math.floor(((e.clientX - box.left) / box.width) * count);
+      const at = Math.floor(((SX > 0 ? e.clientX - box.left : box.right - e.clientX) / box.width) * count);
       if (!anywhere && at !== index) return;
       const from = t.current.moving ? t.current.grab().x.i : t.current.read().x.i;
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from, on: false, near: index, pts: [] };
@@ -83,9 +84,9 @@ export function useThumb({ count, index, step, onPick, parts, disabled, anywhere
         moved.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
-      d.pts.push({ t: e.timeStamp, p: e.clientX });
+      d.pts.push({ t: e.timeStamp, p: SX * e.clientX });
       const max = count - 1;
-      const raw = d.from + (e.clientX - d.x) / step();
+      const raw = d.from + (SX * (e.clientX - d.x)) / step();
       const i = raw < 0 ? rubber(raw, 0.5) : raw > max ? max + rubber(raw - max, 0.5) : raw;
       t.current.set({ i });
       const near = Math.max(0, Math.min(max, Math.round(i)));

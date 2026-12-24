@@ -179,6 +179,7 @@ extension WidgetLang {
         case .en: return "en"
         case .kk: return "kk"
         case .es: return "es"
+        case .more(let c): return c
         }
     }
 }

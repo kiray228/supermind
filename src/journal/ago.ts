@@ -1,6 +1,6 @@
 /** «В этот день»: подписи («Год назад», «2 года назад»), строка-отрывок и загрузка записей прошлых лет */
 import { useEffect, useState } from 'react';
-import { t, tn } from '../i18n/index';
+import { t, tn, quoted } from '../i18n/index';
 import { loadOnThisDay } from './data';
 import { snippet, type YearAgo } from './yearsAgo';
 import { moodName } from './moods';
@@ -14,7 +14,7 @@ export function yearsAgoLabel(n: number): string {
 /** Что показать одной строкой: настроение и начало записи (или заметки; или сколько сделано) */
 export function agoPreview(e: YearAgo): { mood: string; text: string } {
   const text = snippet(e.journal, 90) || snippet(e.note, 90);
-  if (text) return { mood: e.mood ?? '', text: `«${text}»` };
+  if (text) return { mood: e.mood ?? '', text: quoted(text) };
   if (e.taskCount) return { mood: e.mood ?? '', text: t('Сделано {n} {tasks}', { n: e.taskCount, tasks: tn(e.taskCount, 'задача', 'задачи', 'задач') }) };
   if (e.habitCount) return { mood: e.mood ?? '', text: t('Привычек отмечено: {n}', { n: e.habitCount }) };
   return { mood: e.mood ?? '', text: e.mood ? moodName(e.mood) : '' };

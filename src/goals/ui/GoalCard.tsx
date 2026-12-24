@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { ArrowRight, CaretRight } from '@phosphor-icons/react';
+import { ArrowRight, CaretRight } from '../../ui/dirIcons';
 import { deadlineInfo, goalProgress, nextStep, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
 import { openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';

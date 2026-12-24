@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Mindmaps kostenlos erstellen", "8 Layouts, öffnet und speichert Xmind"],
+  "ritual": ["Tagesplanung in 2 Minuten", "Offenes, Tageslast und Wochenplan"],
+  "today": ["Aufgaben, Gewohnheiten, Budget", "Dein ganzer Tag auf einem Bildschirm"],
+  "tasks": ["To-do-Liste mit Prioritäten", "Erinnern, wiederholen, Unteraufgaben"],
+  "matrix": ["Eisenhower-Matrix", "Dringend und wichtig in vier Feldern"],
+  "habits": ["Gewohnheitstracker", "Serien, Zähler und Abgewöhnen"],
+  "focus": ["Pomodoro-Timer mit Klängen", "13 Klänge: Regen, Wald, Brandung, Café"],
+  "finance": ["Haushaltsbuch & Budget", "Konten, Währungen, Abos, Schulden"],
+  "notes": ["Notizen mit Verknüpfungen", "Ordner, Vorlagen und [[Wiki-Links]]"],
+  "calendar": ["Kalender & Planer", "Monat, Woche, 3 Tage und Tag"]
+ },
+ "seed": {
+  "map": {
+   "title": "Café-Eröffnung",
+   "root": "Café-Eröffnung",
+   "branches": [
+    ["Konzept", ["Karte und Preise", "Loft-Einrichtung", "Logo"]],
+    ["Räume", ["Miete: 60 m²", "Umbau", "Möbel"]],
+    ["Team", ["Zwei Baristas", "Schichtleitung", "Schulung"]],
+    ["Marketing", ["Social Media", "Verkostungstag", "Stempelkarte"]],
+    ["Finanzen", ["Budget: 45.000 €", "Kredit für Geräte", "Amortisation: 18 Mon."]],
+    ["Lieferanten", ["Kaffeebohnen", "Milch", "Gebäck"]]
+   ]
+  },
+  "map2": ["Wanderurlaub", "Ziele für 2027", "Hausarbeit Marketing"],
+  "lists": ["Arbeit", "Privat", "Café"],
+  "tags": {"cafe": "café", "sport": "sport", "home": "zuhause", "shop": "einkauf"},
+  "tasks": {
+   "call": "Kaffeelieferanten anrufen",
+   "deck": "Pitchdeck für die Bank",
+   "deckSteps": ["Quartalszahlen", "Eröffnungsplan", "Folien zur Karte", "An Lukas schicken"],
+   "lunch": "Mittagessen mit Lea",
+   "rent": "Miete überweisen",
+   "mail": "E-Mails beantworten",
+   "gym": "Training im Fitnessstudio",
+   "groceries": "Wocheneinkauf",
+   "run": "Morgenlauf",
+   "designer": "Innenarchitektin treffen",
+   "flowers": "Blumen für Mamas Geburtstag",
+   "interview": "Gespräch mit neuem Barista",
+   "insurance": "Kfz-Versicherung wechseln",
+   "dentist": "Zahnarzttermin vereinbaren",
+   "photos": "Fotos des Jahres sortieren",
+   "course": "Finanzkurs belegen",
+   "taxes": "Steuererklärung abgeben",
+   "plan": "Woche planen"
+  },
+  "habits": ["8 Gläser Wasser trinken", "Morgengymnastik", "Meditieren", "20 Minuten lesen", "10.000 Schritte"],
+  "quit": ["Kein Zucker", "Weniger Social Media"],
+  "week": ["Pitchdeck an die Bank senden", "Dreimal trainieren", "Einen Barista einstellen"],
+  "yearAgo": "Erster Tag im Barista-Kurs. Der Traum: ein eigenes Café mit einem großen Tisch am Fenster.",
+  "unit": "Gläser",
+  "fin": {
+   "accounts": ["Girokonto", "Bargeld", "Sparkonto"],
+   "notes": {
+    "coffee": "Coffee to go",
+    "taxi": "Taxi",
+    "lunch": "Mittagessen mit Kollegen",
+    "market": "Supermarkt",
+    "bazaar": "Wochenmarkt",
+    "utilities": "Strom und Heizung",
+    "mobile": "Handytarif",
+    "pharmacy": "Apotheke",
+    "cinema": "Kino",
+    "salary": "Gehalt",
+    "side": "Freelance: Logo-Design",
+    "book": "Bücher",
+    "gift": "Geschenk für eine Freundin",
+    "clothes": "Winterjacke"
+   },
+   "subs": ["Musik", "Cloud-Speicher", "Fitnessstudio"],
+   "debt": "Jonas"
+  },
+  "notes": {
+   "folders": ["Arbeit", "Privat", "Ideen"],
+   "idea": {
+    "title": "Ideen fürs Café",
+    "blocks": [
+     ["p", "Alles für den [[Businessplan Café]]. Lieferanten stehen in der [[Lieferantenliste]]."],
+     ["h2", "Karte"],
+     ["bullet", "Latte mit gesalzenem Karamell"],
+     ["bullet", "Matcha mit Haferdrink"],
+     ["bullet", "Am Wochenende Franzbrötchen"],
+     ["h2", "Atmosphäre"],
+     ["bullet", "Langer Laptoptisch am Fenster"],
+     ["bullet", "Bücherregal zum Tauschen"],
+     ["h2", "Zu erledigen"],
+     ["todo", "Drei Espressomaschinen vergleichen", true],
+     ["todo", "Bohnenverkostung mit den Baristas", true],
+     ["todo", "Entwurf für die Kreidetafel", false],
+     ["quote", "Guter Kaffee ist 30 % Bohne, 30 % Wasser und 40 % Barista."]
+    ]
+   },
+   "plan": {
+    "title": "Businessplan Café",
+    "blocks": [
+     ["h2", "Zahlen"],
+     ["bullet", "Durchschnittsbon: 6,50 €"],
+     ["bullet", "Ab dem dritten Monat 120 Gäste am Tag"],
+     ["p", "Die Ideen zur Karte stehen in [[Ideen fürs Café]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Lieferantenliste",
+    "blocks": [
+     ["bullet", "Bohnen: eine Rösterei aus der Stadt"],
+     ["bullet", "Milch: ein Hof aus der Region"],
+     ["bullet", "Gebäck: die Bäckerei nebenan"]
+    ]
+   },
+   "books": {
+    "title": "Leseliste für den Winter",
+    "blocks": [
+     ["todo", "Goethe: „Faust“", true],
+     ["todo", "Ein Buch über Gewohnheiten", false],
+     ["todo", "Etwas Leichtes fürs Wochenende", false]
+    ]
+   },
+   "recipe": {
+    "title": "Omas Kartoffelsuppe",
+    "blocks": [
+     ["bullet", "Kartoffeln: 1 kg"],
+     ["bullet", "Möhren: 300 g, Lauch: 1 Stange"],
+     ["p", "Majoran, ein Schuss Sahne und zum Schluss Würstchen."]
+    ]
+   },
+   "trip": {
+    "title": "Ausflug an die Seen",
+    "blocks": [
+     ["todo", "Zelt und Schlafsäcke", true],
+     ["todo", "Pension buchen", false],
+     ["p", "Abfahrt am Freitag um 7:00 Uhr."]
+    ]
+   }
+  }
+ }
+}

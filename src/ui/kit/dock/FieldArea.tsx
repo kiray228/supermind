@@ -10,6 +10,7 @@ import { track, type Track } from '../../motion/motion';
 import { useBack } from '../../overlay/back';
 import { fieldHeight, guessKb, kbState, releaseKeyboard, subscribeKb } from './kbMemory';
 import './dock.css';
+import { SX } from '../../dir';
 
 /** Пока клавиатура поднимается, страница ещё видна под ней — убрать после подъёма, мс */
 const KB_COVER_MS = 320;
@@ -77,7 +78,7 @@ export function FieldArea({ page, pages, onBack }: { page: string | 'kb'; pages:
     let t = tracks.current.get(id);
     const el = pgEl(ref.current, id);
     if (!t && el) {
-      t = track({ x: 0 }, [{ el, css: (v) => ({ transform: v.x ? `translate3d(${v.x}px, 0, 0)` : 'none' }) }]);
+      t = track({ x: 0 }, [{ el, css: (v) => ({ transform: v.x ? `translate3d(${SX * v.x}px, 0, 0)` : 'none' }) }]);
       tracks.current.set(id, t);
     }
     return t ?? null;

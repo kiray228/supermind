@@ -6,24 +6,8 @@
  * Телефон — лист почти во весь экран, компьютер — окно 520 по центру.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import {
-  ArrowCounterClockwise,
-  ArrowElbowLeftUp,
-  CalendarPlus,
-  CaretRight,
-  Check,
-  Copy,
-  DotsThree,
-  Graph,
-  Layout,
-  LinkBreak,
-  Prohibit,
-  PushPin,
-  Repeat,
-  Sparkle,
-  Timer,
-  Trash,
-} from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CalendarPlus, Check, Copy, DotsThree, Graph, Layout, LinkBreak, Prohibit, PushPin, Repeat, Sparkle, Timer, Trash } from '@phosphor-icons/react';
+import { ArrowElbowLeftUp, CaretRight } from '../../ui/dirIcons';
 import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';

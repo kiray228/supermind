@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "يُستخدم الميكروفون لإملاء الملاحظات وإعطاء الأوامر الصوتية.";
+"NSSpeechRecognitionUsageDescription" = "يحوّل التعرف على الكلام ما تمليه إلى ملاحظات ومهام.";
+"NSCameraUsageDescription" = "تُستخدم الكاميرا لتصوير الصفحات والسبورات والإيصالات وتحويل نصها إلى ملاحظات، ولإضافة الصور إلى الملاحظات.";
+"NSPhotoLibraryAddUsageDescription" = "لحفظ صور خرائطك وملاحظاتك في تطبيق الصور.";
+"NSHealthShareUsageDescription" = "يعرض SuperMind خطواتك ونومك في قسم الصحة واللياقة ويعلّم عادات الخطوات والنوم تلقائيًا. تبقى البيانات على هاتفك.";
+"NSHealthUpdateUsageDescription" = "لا يكتب SuperMind شيئًا في تطبيق «صحتي» أبدًا: يقرأ الخطوات والنوم فقط لعرضها وتعليم عاداتك.";
+"Новая задача" = "مهمة جديدة";
+"Голосом" = "بالصوت";
+"Фокус" = "التركيز";
+"Новая карта" = "خريطة ذهنية جديدة";
+"NSFaceIDUsageDescription" = "يفتح Face ID تطبيق SuperMind بدلًا من رمز الدخول.";
+"NSCalendarsFullAccessUsageDescription" = "يضيف SuperMind مهامك المؤرخة إلى التقويم ويعرض أحداث تقويمك بجانب مهامك. تُعالج الأحداث على هذا الجهاز فقط.";
+"NSCalendarsUsageDescription" = "يضيف SuperMind مهامك المؤرخة إلى التقويم ويعرض أحداث تقويمك بجانب مهامك. تُعالج الأحداث على هذا الجهاز فقط.";
+"NSAlarmKitUsageDescription" = "يضبط SuperMind منبّهات للمهام التي فعّلت فيها «الرنين كالمنبّه».";

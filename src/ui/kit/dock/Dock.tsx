@@ -16,6 +16,7 @@ import { usePress } from '../usePress';
 import { BELL, TILT_SPRING, bellPath, snapToTick, tiltKick } from './bell';
 import '../../../voice/button.css';
 import './dock.css';
+import { SX } from '../../dir';
 
 export interface DockItem {
   id: string;
@@ -202,7 +203,7 @@ export function Dock({ items, active, onPick, action, label }: {
     const i = all.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
     e.preventDefault();
-    all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
+    all[(i + (e.key === (SX > 0 ? 'ArrowRight' : 'ArrowLeft') ? 1 : all.length - 1)) % all.length]?.focus();
   };
 
   return (

@@ -7,7 +7,7 @@ import { pushActive, uploadSchedule } from '../store/push';
 import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
-import { LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, t, tn, nw } from '../i18n/index';
 import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
@@ -406,7 +406,7 @@ async function planStreakSaver(pref: string | undefined, p: PlannerData | undefi
     if ((day === today) === activeToday) continue;
     const pdays = p?.days ?? {};
     const h = hm.activeHabits(p?.habits).find((x) => hm.dueOn(pdays, x, day) && !hm.doneOn(pdays, x, day));
-    const n = `${streak} ${tn(streak, 'день', 'дня', 'дней')}`;
+    const n = `${nw(streak, 'день', 'дня', 'дней')}`;
     out.push({
       id: hash(`saver|${day}`),
       at: fromYmd(day).getTime() + minutesOf(time) * 60000,

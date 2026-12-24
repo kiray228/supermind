@@ -55,4 +55,21 @@ export const CAPTIONS = {
     notes: ['Сілтемелері бар жазбалар', 'Бумалар, үлгілер және [[сілтемелер]]'],
     calendar: ['Күнтізбе және күнделік', 'Ай, апта, 3 күн және күн'],
   },
+  es: {
+    map: ['Mapas mentales gratis', '8 estructuras, abre y guarda Xmind'],
+    ritual: ['Planea tu día en 2 minutos', 'Pendientes, carga del día y plan semanal'],
+    today: ['Tareas, hábitos y gastos en una sola app', 'Todo tu día en una pantalla'],
+    tasks: ['Lista de tareas con prioridades', 'Recordatorios, repeticiones y subtareas'],
+    matrix: ['Matriz de Eisenhower', 'Lo urgente y lo importante en cuatro cuadrantes'],
+    habits: ['Seguimiento de hábitos', 'Rachas, contadores y hábitos para dejar'],
+    focus: ['Pomodoro con sonidos', '13 sonidos: lluvia, bosque, olas, cafetería'],
+    finance: ['Control de gastos y presupuestos', 'Cuentas, monedas, suscripciones y deudas'],
+    notes: ['Notas con enlaces', 'Carpetas, plantillas y [[enlaces wiki]]'],
+    calendar: ['Calendario y agenda', 'Mes, semana, 3 días y día'],
+  },
 };
+
+// остальные языки — из lang/<код>.json (там же демо-данные для seed.ts)
+const { readdirSync, readFileSync } = await import('node:fs');
+const LANG_DIR = new URL('./lang/', import.meta.url);
+for (const f of readdirSync(LANG_DIR).filter((x) => x.endsWith('.json'))) CAPTIONS[f.slice(0, -5)] = JSON.parse(readFileSync(new URL(f, LANG_DIR), 'utf8')).captions;

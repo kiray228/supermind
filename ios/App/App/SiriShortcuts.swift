@@ -90,7 +90,7 @@ enum SmAgenda {
     }
 
     static func text(_ data: [String: Any]?, lang: String, now: Date = Date()) -> String {
-        func tr(_ ru: String, _ en: String, _ kk: String, _ es: String? = nil) -> String { lang == "en" ? en : lang == "kk" ? kk : lang == "es" ? (es ?? en) : ru }
+        func tr(_ ru: String, _ en: String, _ kk: String, _ es: String? = nil) -> String { lang == "en" ? en : lang == "kk" ? kk : lang == "es" ? (es ?? en) : LangMore.has(lang) ? LangMore.tr(lang, en) : ru }
         guard let data else {
             return tr("Откройте SuperMind один раз — и я смогу рассказать о ваших задачах.", "Open SuperMind once so I can tell you about your tasks.", "SuperMind-ты бір рет ашыңыз — сонда тапсырмаларыңызды айта аламын.", "Abre SuperMind una vez y podré contarte sobre tus tareas.")
         }
@@ -111,7 +111,7 @@ enum SmAgenda {
                 return title
             }
             let more = today.count - names.count
-            let count = tr(ruCount(today.count, "задача", "задачи", "задач"), "\(today.count) " + (today.count == 1 ? "task" : "tasks"), "\(today.count) тапсырма", "\(today.count) " + (today.count == 1 ? "tarea" : "tareas"))
+            let count = tr(ruCount(today.count, "задача", "задачи", "задач"), LangMore.has(lang) ? "\(today.count) tasks" : "\(today.count) " + (today.count == 1 ? "task" : "tasks"), "\(today.count) тапсырма", "\(today.count) " + (today.count == 1 ? "tarea" : "tareas"))
             var s = tr("Сегодня \(count): ", "Today you have \(count): ", "Бүгін \(count): ", "Hoy tienes \(count): ") + names.joined(separator: "; ")
             if more > 0 { s += tr(" и ещё \(more)", " and \(more) more", " және тағы \(more)", " y \(more) más") }
             parts.append(s + ".")

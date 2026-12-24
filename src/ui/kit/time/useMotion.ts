@@ -1,6 +1,7 @@
 /** Мелкое движение страниц времени: подстраница въезжает (move), неверный ввод вздрагивает (joy с толчком) */
 import { useLayoutEffect, useRef } from 'react';
 import { motionLevel, track, type Track } from '../../motion/motion';
+import { SX } from '../../dir';
 
 /** Подстраница въезжает сбоку (страница ↔ страница), полка — снизу (axis 'y'): move */
 export function useSlideIn<T extends HTMLElement>(from = 28, axis: 'x' | 'y' = 'x') {
@@ -8,7 +9,7 @@ export function useSlideIn<T extends HTMLElement>(from = 28, axis: 'x' | 'y' = '
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || motionLevel() === 'reduced') return;
-    const at = (d: number) => (!d ? 'none' : axis === 'x' ? `translate3d(${d}px, 0, 0)` : `translate3d(0, ${d}px, 0)`);
+    const at = (d: number) => (!d ? 'none' : axis === 'x' ? `translate3d(${SX * d}px, 0, 0)` : `translate3d(0, ${d}px, 0)`);
     const m = track({ x: from, o: 0 }, [{ el, css: (v) => ({ transform: at(v.x), opacity: String(Math.min(1, Math.max(0, v.o))) }) }]);
     void m.go({ x: 0, o: 1 }, 'move');
     return () => void m.grab();

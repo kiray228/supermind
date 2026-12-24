@@ -1,7 +1,7 @@
 import type { Sheet, Topic } from '../types';
 import { useApp } from '../store/appStore';
 import { sheetToMarkdown } from '../io/markdown';
-import { isEn, isEs, isKk, t } from '../i18n/index';
+import { isEn, isEs, isKk, more, t } from '../i18n/index';
 
 export const AI_MODELS = [
   { id: 'claude-opus-5-5', name: t('Claude Opus 5.5 — самый умный') },
@@ -68,7 +68,7 @@ export const ES_RULE = langRule('Spanish');
 
 /** Потоковый запрос к Claude, возвращает итоговый текст */
 export async function streamText(opts: StreamOpts): Promise<string> {
-  if (isEn || isKk || isEs) opts = { ...opts, system: opts.system + (isEn ? EN_RULE : isKk ? KK_RULE : ES_RULE) };
+  if (isEn || isKk || isEs || more) opts = { ...opts, system: opts.system + (more ? langRule(more.en) : isEn ? EN_RULE : isKk ? KK_RULE : ES_RULE) };
   if (!hasOwnKey()) return serverText(opts);
   const { system, messages, onText, signal, effort = 'medium' } = opts;
   const { c, Anthropic } = await client();

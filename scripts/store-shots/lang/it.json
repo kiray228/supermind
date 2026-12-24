@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Mappe mentali gratis", "8 layout, apre e salva i file Xmind"],
+  "ritual": ["Pianifica la giornata", "Arretrati, carico e piano settimanale"],
+  "today": ["Attività, abitudini e budget", "Tutta la giornata in una schermata"],
+  "tasks": ["Lista di cose da fare", "Promemoria, ripetizioni e sottoattività"],
+  "matrix": ["Matrice di Eisenhower", "Urgente e importante in 4 quadranti"],
+  "habits": ["Habit tracker", "Serie, contatori e abitudini da smettere"],
+  "focus": ["Timer Pomodoro con suoni", "13 suoni: pioggia, foresta, risacca, caffè"],
+  "finance": ["Spese e budget", "Conti, valute, abbonamenti e debiti"],
+  "notes": ["Note collegate tra loro", "Cartelle, modelli e [[link wiki]]"],
+  "calendar": ["Calendario e agenda", "Mese, settimana, 3 giorni e giorno"]
+ },
+ "seed": {
+  "map": {
+   "title": "Apertura caffetteria",
+   "root": "Apertura caffetteria",
+   "branches": [
+    ["Idea", ["Menu e prezzi", "Arredo industriale", "Logo"]],
+    ["Locale", ["Affitto: 60 m²", "Ristrutturazione", "Arredi"]],
+    ["Squadra", ["Due baristi", "Capoturno", "Formazione"]],
+    ["Marketing", ["Social", "Giorno di assaggio", "Tessera fedeltà"]],
+    ["Finanze", ["Budget: 45.000 €", "Prestito attrezzature", "Rientro: 18 mesi"]],
+    ["Fornitori", ["Caffè in grani", "Latte", "Cornetti e dolci"]]
+   ]
+  },
+  "map2": ["Trekking in montagna", "Obiettivi 2027", "Tesina di marketing"],
+  "lists": ["Lavoro", "Personale", "Caffetteria"],
+  "tags": { "cafe": "bar", "sport": "sport", "home": "casa", "shop": "spesa" },
+  "tasks": {
+   "call": "Chiamare il fornitore di caffè",
+   "deck": "Presentazione per la banca",
+   "deckSteps": ["Numeri del trimestre", "Piano di apertura", "Slide del menu", "Inviare a Davide"],
+   "lunch": "Pranzo con Giulia",
+   "rent": "Pagare l’affitto",
+   "mail": "Rispondere alle email",
+   "gym": "Allenamento in palestra",
+   "groceries": "Spesa della settimana",
+   "run": "Corsa mattutina",
+   "designer": "Incontro con l’arredatrice",
+   "flowers": "Fiori per il compleanno di mamma",
+   "interview": "Colloquio con un barista",
+   "insurance": "Rinnovare l’assicurazione auto",
+   "dentist": "Prenotare il dentista",
+   "photos": "Riordinare le foto dell’anno",
+   "course": "Corso di finanza personale",
+   "taxes": "Inviare il 730",
+   "plan": "Pianificare la settimana"
+  },
+  "habits": ["Bere 8 bicchieri d’acqua", "Ginnastica al mattino", "Meditare", "Leggere 20 minuti", "10.000 passi"],
+  "quit": ["Niente zucchero", "Meno social"],
+  "week": ["Inviare il piano alla banca", "Tre allenamenti", "Assumere un barista"],
+  "yearAgo": "Primo giorno del corso da barista. Il sogno: una caffetteria tutta mia, con un grande tavolo vicino alla vetrina.",
+  "unit": "bicchieri",
+  "fin": {
+   "accounts": ["Carta", "Contanti", "Risparmi"],
+   "notes": {
+    "coffee": "Caffè al banco",
+    "taxi": "Taxi",
+    "lunch": "Pranzo con i colleghi",
+    "market": "Supermercato",
+    "bazaar": "Mercato rionale",
+    "utilities": "Bollette",
+    "mobile": "Ricarica telefono",
+    "pharmacy": "Farmacia",
+    "cinema": "Cinema",
+    "salary": "Stipendio",
+    "side": "Freelance: un logo",
+    "book": "Libri",
+    "gift": "Regalo per un amico",
+    "clothes": "Giacca invernale"
+   },
+   "subs": ["Musica", "Cloud", "Palestra"],
+   "debt": "Marco"
+  },
+  "notes": {
+   "folders": ["Lavoro", "Personale", "Idee"],
+   "idea": {
+    "title": "Idee per la caffetteria",
+    "blocks": [
+     ["p", "Tutto per il [[Piano della caffetteria]]. I fornitori sono in [[Elenco fornitori]]."],
+     ["h2", "Menu"],
+     ["bullet", "Cappuccino al pistacchio"],
+     ["bullet", "Matcha con latte di cocco"],
+     ["bullet", "Maritozzi con la panna nel weekend"],
+     ["h2", "Atmosfera"],
+     ["bullet", "Un tavolo lungo per il portatile vicino alla vetrina"],
+     ["bullet", "Scaffale scambio libri: ne prendi uno, ne lasci uno"],
+     ["h2", "Da fare"],
+     ["todo", "Confrontare tre macchine del caffè", true],
+     ["todo", "Assaggio delle miscele con i baristi", true],
+     ["todo", "Bozza del menu sulla lavagna", false],
+     ["quote", "Un buon caffè è 30% chicchi, 30% acqua e 40% barista."]
+    ]
+   },
+   "plan": {
+    "title": "Piano della caffetteria",
+    "blocks": [
+     ["h2", "Numeri"],
+     ["bullet", "Scontrino medio: 4,50 €"],
+     ["bullet", "120 clienti al giorno entro il terzo mese"],
+     ["p", "Le idee per il menu sono in [[Idee per la caffetteria]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Elenco fornitori",
+    "blocks": [
+     ["bullet", "Caffè: una torrefazione della zona"],
+     ["bullet", "Latte: un’azienda agricola a conduzione familiare"],
+     ["bullet", "Cornetti: il forno all’angolo"]
+    ]
+   },
+   "books": {
+    "title": "Letture per l’inverno",
+    "blocks": [
+     ["todo", "Manzoni, “I promessi sposi”", true],
+     ["todo", "Un libro sulle abitudini", false],
+     ["todo", "Qualcosa di leggero per il weekend", false]
+    ]
+   },
+   "recipe": {
+    "title": "Il ragù della nonna",
+    "blocks": [
+     ["bullet", "Carne macinata: 500 g"],
+     ["bullet", "Passata: 700 g, più carota, sedano e cipolla"],
+     ["p", "Un goccio di vino rosso e poi tre ore a fuoco lento."]
+    ]
+   },
+   "trip": {
+    "title": "Gita ai laghi",
+    "blocks": [
+     ["todo", "Tenda e sacchi a pelo", true],
+     ["todo", "Prenotare l’agriturismo", false],
+     ["p", "Partenza venerdì alle 7:00."]
+    ]
+   }
+  }
+ }
+}

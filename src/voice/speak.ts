@@ -1,7 +1,7 @@
 /** Проговорить ответ вслух: Android — системный синтез речи (плагин), браузер и iPhone — speechSynthesis */
 import { isNative } from '../platform';
 import { shareLocal } from '../store/sharedPrefs';
-import { isEn, isEs, isKk, LOCALE } from '../i18n/index';
+import { isEn, isEs, isKk, LANG_TAG, more } from '../i18n/index';
 
 const KEY = 'sm-voice-speak';
 
@@ -34,7 +34,9 @@ export const esMoneyWords = (s: string) =>
 
 /** «12 500 ₸» → «12 500 тенге»: так синтезатор читает правильно (по-английски и по-испански $ и € он читает сам) */
 const forSpeech = (s: string) =>
-  (isEn
+  (more
+    ? s
+    : isEn
     ? s.replace(/₸/g, ' tenge').replace(/₽/g, ' rubles')
     : isEs
       ? esMoneyWords(s).replace(/₸/g, ' tenge').replace(/₽/g, ' rublos')
@@ -53,7 +55,7 @@ export async function speak(text: string): Promise<void> {
     try {
       const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
       await TextToSpeech.stop().catch(() => {});
-      await TextToSpeech.speak({ text: t, lang: LOCALE, rate: 1.0 });
+      await TextToSpeech.speak({ text: t, lang: LANG_TAG, rate: 1.0 });
     } catch {
       /* нет голосового движка — ответ всё равно виден на экране */
     }
@@ -64,8 +66,8 @@ export async function speak(text: string): Promise<void> {
   synth.cancel();
   const u = new SpeechSynthesisUtterance(t);
   // голос — на языке интерфейса (ответы на нём же)
-  u.lang = LOCALE;
-  const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith(LOCALE.slice(0, 2)));
+  u.lang = LANG_TAG;
+  const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith(LANG_TAG.slice(0, 2)));
   if (voice) u.voice = voice;
   // промис — до конца фразы: сфера «говорит», пока звучит ответ (страховка — браузер иногда не присылает конец)
   await new Promise<void>((done) => {

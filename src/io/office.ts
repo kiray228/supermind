@@ -10,7 +10,7 @@ import type { Zip } from './common';
 import { isSafeUrl } from '../utils/url';
 
 const dueText = (date: string) => t('срок: {date}', { date });
-import { LOCALE, t } from '../i18n/index';
+import { LANG_TAG, t } from '../i18n/index';
 
 // ---------------------------------------------------------------------
 // Общие части OOXML
@@ -133,7 +133,7 @@ const DOCX_STYLES =
   XML_DECL +
   `<w:styles xmlns:w="${W_NS}">` +
   '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>' +
-  '<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="' + LOCALE + '" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>' +
+  '<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="' + LANG_TAG + '" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>' +
   '<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
   '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
   '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>' +
@@ -432,12 +432,12 @@ function phShape(id: number, name: string, ph: string, spPr: string, bodyPr: str
   );
 }
 
-const EMPTY_P = `<a:p><a:endParaRPr lang="${LOCALE}"/></a:p>`;
+const EMPTY_P = `<a:p><a:endParaRPr lang="${LANG_TAG}"/></a:p>`;
 
 function aPara(text: string, lvl = 0, noBullet = false): string {
   const pPr = noBullet ? `<a:pPr marL="0" indent="0"${lvl ? ` lvl="${lvl}"` : ''}><a:buNone/></a:pPr>` : lvl ? `<a:pPr lvl="${lvl}"/>` : '';
-  if (!text) return `<a:p>${pPr}<a:endParaRPr lang="${LOCALE}"/></a:p>`;
-  return `<a:p>${pPr}<a:r><a:rPr lang="${LOCALE}" dirty="0"/><a:t>${escXml(text)}</a:t></a:r></a:p>`;
+  if (!text) return `<a:p>${pPr}<a:endParaRPr lang="${LANG_TAG}"/></a:p>`;
+  return `<a:p>${pPr}<a:r><a:rPr lang="${LANG_TAG}" dirty="0"/><a:t>${escXml(text)}</a:t></a:r></a:p>`;
 }
 
 const PPT_THEME =
@@ -490,7 +490,7 @@ const PPT_MASTER =
       `<a:buFont typeface="Arial"/><a:buChar char="${i % 2 ? '–' : '•'}"/>` +
       `<a:defRPr sz="${sz}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl${i + 1}pPr>`,
   ).join('') +
-  `</p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang="${LOCALE}"/></a:defPPr></p:otherStyle></p:txStyles></p:sldMaster>`;
+  `</p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang="${LANG_TAG}"/></a:defPPr></p:otherStyle></p:txStyles></p:sldMaster>`;
 
 const PPT_LAYOUT_TITLE =
   XML_DECL +
@@ -610,7 +610,7 @@ export async function exportPptx(doc: MindDoc): Promise<Blob> {
       '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
       `<p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst>` +
       `<p:sldSz cx="${SLIDE_W}" cy="${SLIDE_H}"/><p:notesSz cx="6858000" cy="9144000"/>` +
-      `<p:defaultTextStyle><a:defPPr><a:defRPr lang="${LOCALE}"/></a:defPPr></p:defaultTextStyle>` +
+      `<p:defaultTextStyle><a:defPPr><a:defRPr lang="${LANG_TAG}"/></a:defPPr></p:defaultTextStyle>` +
       '</p:presentation>',
   );
   zip.file(

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type CSSProperties } from 'react';
-import { CalendarBlank, CaretRight, Plus, TrendDown, TrendUp } from '@phosphor-icons/react';
+import { CalendarBlank, Plus, TrendDown, TrendUp } from '@phosphor-icons/react';
+import { CaretRight } from '../../ui/dirIcons';
 import { addDaysYmd } from '../../utils/mapTasks';
 import {
   accountMap,

@@ -1,4 +1,4 @@
-import { t } from '../i18n/index';
+import { t, quoted } from '../i18n/index';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CalendarCheck, CircleAlert, PencilLine, Sparkles, Square, Target, Trash2, Wallet } from 'lucide-react';
 import { AIError, streamText, type ChatTurn } from '../ai/claude';
@@ -40,7 +40,7 @@ function toTurns(messages: ChatMessage[]): ChatTurn[] {
     if (m.role === 'assistant' && m.actions?.length) {
       const list = m.actions.map((a) => {
         const v = describeAction(a);
-        return `${v.label}: «${v.title}» — ${a.status === 'done' ? 'выполнено' : a.status === 'error' ? 'ошибка' : 'не подтверждено'}`;
+        return `${v.label}: ${quoted(v.title)} — ${a.status === 'done' ? 'выполнено' : a.status === 'error' ? 'ошибка' : 'не подтверждено'}`;
       });
       content += `\n\n[Предложенные действия: ${list.join('; ')}]`;
     }

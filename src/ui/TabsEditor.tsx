@@ -1,6 +1,7 @@
 /** Настройка нижней панели телефона: какие три раздела в ней стоят и в каком порядке («Ещё» — всегда) */
 import { Fragment, useState } from 'react';
-import { CaretLeft, Check, DotsThreeCircle, Microphone } from '@phosphor-icons/react';
+import { Check, DotsThreeCircle, Microphone } from '@phosphor-icons/react';
+import { CaretLeft } from './dirIcons';
 import { toast, useApp } from '../store/appStore';
 import { DEFAULT_TABS, TAB_BLOCKS, TAB_INFO, TAB_SLOTS, type TabBlock } from '../store/phoneNav';
 import { IconTile } from './icons';

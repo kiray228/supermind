@@ -4,7 +4,7 @@
  * карты и тела заметок кэшируются по времени изменения.
  */
 import type { ComponentType } from 'react';
-import { isRu, t, tn } from '../i18n/index';
+import { isRu, t, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { CircleDot, NotebookPen, Network, Repeat, SquareCheck, StickyNote, Target, Wallet, Zap } from 'lucide-react';
 import { useApp, toast, type View } from '../store/appStore';
@@ -322,7 +322,7 @@ async function mapsSource(withTopics: boolean): Promise<Entry[]> {
         key: 'd:' + m.id,
         kind: 'map',
         title: m.title || t('Без названия'),
-        sub: m.locked ? t('Защищена паролем') : m.topicCount ? `${m.topicCount} ${tn(m.topicCount, 'тема', 'темы', 'тем')}` : t('Карта'),
+        sub: m.locked ? t('Защищена паролем') : m.topicCount ? `${nw(m.topicCount, 'тема', 'темы', 'тем')}` : t('Карта'),
         at: m.updatedAt,
         boost: 0.5 + (m.starred ? 0.5 : 0),
         run: () => openDoc(m.id),

@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "麦克风用于听写笔记和下达语音指令。";
+"NSSpeechRecognitionUsageDescription" = "语音识别将你的听写内容转成笔记和任务。";
+"NSCameraUsageDescription" = "相机用于拍摄书页、白板和小票并识别其中的文字存为笔记，以及给笔记添加照片。";
+"NSPhotoLibraryAddUsageDescription" = "用于将导图和笔记的图片保存到“照片”。";
+"NSHealthShareUsageDescription" = "SuperMind 在“健康与健身”中显示你的步数和睡眠，并自动为步数和睡眠习惯打卡。数据只保存在手机上。";
+"NSHealthUpdateUsageDescription" = "SuperMind 绝不向“健康”写入数据：只读取步数和睡眠，用于显示和习惯打卡。";
+"Новая задача" = "新建任务";
+"Голосом" = "语音输入";
+"Фокус" = "专注";
+"Новая карта" = "新建思维导图";
+"NSFaceIDUsageDescription" = "使用面容 ID 代替应用密码解锁 SuperMind。";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind 将带日期的任务添加到“日历”，并在任务旁显示日历日程。日程仅在本设备上处理。";
+"NSCalendarsUsageDescription" = "SuperMind 将带日期的任务添加到“日历”，并在任务旁显示日历日程。日程仅在本设备上处理。";
+"NSAlarmKitUsageDescription" = "SuperMind 会为您开启“像闹钟一样响铃”的任务设置闹钟。";

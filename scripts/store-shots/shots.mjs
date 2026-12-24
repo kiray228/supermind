@@ -3,12 +3,12 @@
  *
  * 1. Запустить dev-сервер в режиме самопроверки (без входа): конфигурация «shots-160» в .claude/launch.json
  *    (npm run dev -- --port 5217 с VITE_SELFTEST=1).
- * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk] [iphone,ipad,android] [сцены через запятую]
+ * 2. node scripts/store-shots/shots.mjs <out-dir> [ru,en,kk,es,zh,ja,…] [iphone,ipad,android] [сцены через запятую]
  *
  * Каждый язык и устройство — чистый профиль Chrome: язык интерфейса, часы (сегодня 09:41), демо-данные (seed.ts),
  * затем сцены. Файлы: <out>/<lang>/<device>/<NN>-<scene>.png.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launch } from './cdp.mjs';
@@ -69,20 +69,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const M = (p) => `await import('/src/${p}')`;
 
 /** Сцены: код в странице (готовит экран) и пауза до снимка */
+// Сцены берут модули приложения через import('/src/…'): правка исходников на работающем dev-сервере подменяет их копией,
+// и заметка или фокус не откроются. Снимать — на только что запущенном сервере, а править — в другой копии репозитория.
 const SCENES = {
   map: {
     run: `const { openDoc } = ${M('actions.ts')}; const demo = JSON.parse(localStorage.getItem('sm-demo')); await openDoc(demo.mapId);
       await new Promise(r => setTimeout(r, 1500)); document.querySelector('.inspector-head button.icon-btn')?.click();
-      await new Promise(r => setTimeout(r, 700)); document.querySelector('button[title^="' + FIT + '"]')?.click();`,
+      await new Promise(r => setTimeout(r, 900));
+      // на телефоне карта крупнее, если её не вписывать с полями; но ветки не должны уйти под верхнюю и нижнюю панели
+      const box = document.querySelector('.ed-stage [data-export-root]')?.getBoundingClientRect();
+      if (!(WIDE && box && box.top > 118 && box.bottom < innerHeight - 105)) [...document.querySelectorAll('button')].find((b) => b.title.startsWith(FIT) || b.textContent.trim() === FIT)?.click();`,
     pinch: true,
     wait: 2500,
   },
-  // телефон: «Сегодня» прокручен вниз — видны задачи, «Сейчас», привычки и траты дня
+  // телефон: «Сегодня» прокручен вниз — видны «Сейчас», неделя, привычки и деньги. Карточка «Год назад» закрыта:
+  // с 1.62 блок денег вырос, и вместе с ней «Сейчас» не помещается. На низком экране «Сейчас» — сразу под шапкой
   today: {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('today'); await new Promise(r => setTimeout(r, 1500));
+      if (innerWidth < 700) for (let i = 0; i < 12; i++) { const x = document.querySelector('.jr-otd-x'); if (x) { x.click(); break; } await new Promise(r => setTimeout(r, 250)); }
       if (innerWidth < 700) for (let i = 0; i < 6; i++) {
         for (const el of document.querySelectorAll('*')) { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; }
         await new Promise(r => setTimeout(r, 400));
+      }
+      const now = innerWidth < 700 && document.querySelector('.td-now');
+      if (now) {
+        const gap = now.getBoundingClientRect().top - document.querySelector('.page-header').getBoundingClientRect().bottom - 12;
+        let sc = now.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+        if (sc && gap < 0) sc.scrollTop += gap;
       }`,
     wait: 2000,
   },
@@ -105,11 +118,17 @@ const SCENES = {
   // 1.60: группа «Бросаю» в кадре — список прокручен так, что она над нижней панелью
   habits: {
     run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('habits'); await new Promise(r => setTimeout(r, 1500));
+      for (let i = 0; i < 20 && !document.querySelector('.hq-group'); i++) await new Promise(r => setTimeout(r, 300));
       const g = document.querySelector('.hq-group');
       if (g) {
         let sc = g.parentElement; while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
         const over = g.getBoundingClientRect().bottom - (innerHeight - (innerWidth < 700 ? 118 : 40));
         if (sc && over > 0) sc.scrollTop += over;
+        // телефон: заголовок части дня, наполовину ушедший под шапку, прячем целиком
+        await new Promise(r => setTimeout(r, 400));
+        const top = document.querySelector('.page-header').getBoundingClientRect().bottom;
+        const cut = innerWidth < 700 && [...document.querySelectorAll('.hp-group-head')].map((h) => h.getBoundingClientRect()).find((r) => r.top < top && r.bottom > top);
+        if (sc && cut) sc.scrollTop += cut.bottom - top + 2;
       }`,
     wait: 2000,
   },
@@ -148,7 +167,12 @@ const SCENES = {
   home: { run: `const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('home');`, wait: 1500 },
 };
 
-const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу' };
+/** кнопка «Вписать» карты: у языков из src/i18n/lang — перевод из словаря */
+const FIT = { ru: 'Вписать', en: 'Fit', kk: 'Сыйғызу', es: 'Ajustar' };
+const more = (lang) => !(lang in FIT);
+const fitOf = (lang) => FIT[lang] ?? JSON.parse(readFileSync(new URL(`../../src/i18n/lang/${lang}.json`, import.meta.url), 'utf8'))['Вписать'];
+const ACCEPT = { ru: 'ru-RU,ru', en: 'en-US,en', kk: 'kk-KZ,kk', es: 'es-MX,es', zh: 'zh-CN,zh', ja: 'ja-JP,ja', ko: 'ko-KR,ko', pt: 'pt-BR,pt', ar: 'ar-SA,ar', hi: 'hi-IN,hi', vi: 'vi-VN,vi', uk: 'uk-UA,uk' };
+const acceptOf = (lang) => ACCEPT[lang] ?? `${lang}-${lang.toUpperCase()},${lang}`;
 
 
 async function shootOne(lang, device, scenes, port) {
@@ -162,7 +186,7 @@ async function shootOne(lang, device, scenes, port) {
     await send('Emulation.setDeviceMetricsOverride', { width: dev.width, height: dev.height, deviceScaleFactor: dev.scale, mobile: dev.mobile, screenWidth: dev.width, screenHeight: dev.height });
     await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: dev.safe.top, bottom: dev.safe.bottom, left: 0, right: 0 } });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: lang === 'kk' ? 'kk-KZ,kk' : lang === 'en' ? 'en-US,en' : 'ru-RU,ru', platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
+    await send('Emulation.setUserAgentOverride', { userAgent: UA[dev.ua], acceptLanguage: acceptOf(lang), platform: dev.ua === 'android' ? 'Linux armv8l' : dev.ua === 'ipad' ? 'iPad' : 'iPhone' });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Almaty' }).catch(() => undefined);
     await send('Page.addScriptToEvaluateOnNewDocument', { source: PRELUDE(lang) });
@@ -190,12 +214,14 @@ async function shootOne(lang, device, scenes, port) {
       await evaluate(`(() => { const o = ${JSON.stringify(ls)}; for (const k in o) localStorage.setItem(k, o[k]); })()`);
       await go(BASE + '?qa');
       await sleep(3500);
-      await evaluate(`(async () => { const FIT = ${JSON.stringify(FIT[lang])}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
+      await evaluate(`(async () => { const FIT = ${JSON.stringify(fitOf(lang))}; const WIDE = ${more(lang) && device === 'iphone'}; const SOUND = ${sc.sound && !dev.noSoundPanel ? 'true' : 'false'}; ${sc.run} })()`);
       if (sc.pinch && (dev.pinch ?? 1) !== 1) {
         await sleep(1200);
         const box = await evaluate(`(() => { const r = document.querySelector('.ed-stage')?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`);
         if (box) await send('Input.synthesizePinchGesture', { x: box.x, y: box.y, scaleFactor: dev.pinch ?? 1, relativeSpeed: 400, gestureSourceType: 'touch' });
       }
+      // экран раздела загружается отдельно: при занятом процессоре — дольше паузы сцены
+      for (let i = 0; i < 40 && !(await evaluate(`(document.querySelector('.page, .ed-stage, .foz-sky')?.parentElement?.innerText ?? '').trim().length > 40`)); i++) await sleep(500);
       await sleep(sc.wait);
       const err = await evaluate(`document.querySelector('.view-crash') ? 'crash' : ''`);
       if (err) console.warn(`  ! ${lang}/${device}/${name}: экран ошибки`);
@@ -232,3 +258,5 @@ for (const lang of langs) {
     port++;
   }
 }
+// соединение с закрытым браузером иногда держит процесс минутами — выходим сами
+process.exit(0);

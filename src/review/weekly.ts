@@ -3,8 +3,8 @@
  * настроение, деньги, опыт — и несколько простых наблюдений. Работает офлайн, без ИИ.
  */
 import type { Habit, PlannerData, WeekGoal } from '../types';
-import { DEC, isEn, isKk, isRu, t, tn } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { DEC, isEn, isKk, isRu, more, t, tn, quoted } from '../i18n/index';
+import { fmtDate, fmtDateRange } from '../i18n/dates';
 import type { TasksData } from '../tasks/model';
 import type { FinanceData } from '../finance/model';
 import { summarize } from '../finance/model';
@@ -50,6 +50,7 @@ export function weekLabel(monday: string): string {
   const a = fromYmd(monday);
   const b = fromYmd(addDaysYmd(monday, 6));
   const yr = b.getFullYear() !== new Date().getFullYear() ? ` ${b.getFullYear()}` : '';
+  if (more) return fmtDateRange(a, b, { day: 'numeric', month: 'short', ...(yr ? { year: 'numeric' } : {}) });
   if (isEn) {
     if (a.getMonth() === b.getMonth()) return `${monShort(b)} ${a.getDate()}–${b.getDate()}${yr}`;
     return `${monShort(a)} ${a.getDate()} – ${monShort(b)} ${b.getDate()}${yr}`;
@@ -230,7 +231,7 @@ function moodHabitInsight(days: Days, habits: Habit[], end: string): string | nu
   }
   if (!best) return null;
   const f = (v: number) => dec(v.toFixed(1));
-  const name = `${best.h.icon ? best.h.icon + ' ' : ''}«${best.h.name}»`;
+  const name = `${best.h.icon ? best.h.icon + ' ' : ''}${quoted(best.h.name)}`;
   return best.a > best.b
     ? t('В дни с привычкой {name} настроение выше: {a} против {b}', { name, a: f(best.a), b: f(best.b) })
     : t('В дни с привычкой {name} настроение ниже: {a} против {b} — может, стоит её пересмотреть', { name, a: f(best.a), b: f(best.b) });

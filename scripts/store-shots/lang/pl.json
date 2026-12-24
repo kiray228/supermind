@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Darmowe mapy myśli", "8 układów, otwiera i zapisuje Xmind"],
+  "ritual": ["Zaplanuj dzień w 2 minuty", "Zaległości, obciążenie i plan tygodnia"],
+  "today": ["Zadania, nawyki i budżet w jednym", "Cały dzień na jednym ekranie"],
+  "tasks": ["Lista zadań z priorytetami", "Przypomnienia, powtórki i podzadania"],
+  "matrix": ["Macierz Eisenhowera", "Pilne i ważne w czterech ćwiartkach"],
+  "habits": ["Tracker nawyków", "Serie, liczniki i nawyki do rzucenia"],
+  "focus": ["Pomodoro z dźwiękami", "13 dźwięków: deszcz, las, fale, kawiarnia"],
+  "finance": ["Wydatki i budżet domowy", "Konta, waluty, subskrypcje i długi"],
+  "notes": ["Notatki z linkami", "Foldery, szablony i [[linki wiki]]"],
+  "calendar": ["Kalendarz i planer", "Miesiąc, tydzień, 3 dni i dzień"]
+ },
+ "seed": {
+  "map": {
+   "title": "Otwarcie kawiarni",
+   "root": "Otwarcie kawiarni",
+   "branches": [
+    ["Pomysł", ["Menu i ceny", "Wnętrze w stylu loft", "Logo"]],
+    ["Lokal", ["Najem: 60 m²", "Remont", "Meble"]],
+    ["Zespół", ["Dwóch baristów", "Kierownik zmiany", "Szkolenie"]],
+    ["Marketing", ["Media społecznościowe", "Dzień degustacji", "Karta lojalnościowa"]],
+    ["Finanse", ["Budżet: 80 000 zł", "Leasing sprzętu", "Zwrot: 14 mies."]],
+    ["Dostawcy", ["Kawa ziarnista", "Mleko", "Wypieki"]]
+   ]
+  },
+  "map2": ["Wyjazd w góry", "Cele na 2027 rok", "Praca z marketingu"],
+  "lists": ["Praca", "Osobiste", "Kawiarnia"],
+  "tags": {"cafe": "kawiarnia", "sport": "sport", "home": "dom", "shop": "zakupy"},
+  "tasks": {
+   "call": "Zadzwonić do palarni kawy",
+   "deck": "Prezentacja dla banku",
+   "deckSteps": ["Liczby za kwartał", "Plan otwarcia", "Slajdy z menu", "Wysłać do Tomka"],
+   "lunch": "Lunch z Kasią",
+   "rent": "Zapłacić czynsz",
+   "mail": "Odpisać na maile",
+   "gym": "Trening na siłowni",
+   "groceries": "Zakupy na cały tydzień",
+   "run": "Poranne bieganie",
+   "designer": "Spotkanie z projektantką wnętrz",
+   "flowers": "Kwiaty na urodziny mamy",
+   "interview": "Rozmowa z baristą",
+   "insurance": "Przedłużyć OC auta",
+   "dentist": "Umówić się do dentysty",
+   "photos": "Uporządkować zdjęcia z roku",
+   "course": "Kurs finansów osobistych",
+   "taxes": "Rozliczyć PIT",
+   "plan": "Zaplanować tydzień"
+  },
+  "habits": ["Wypić 8 szklanek wody", "Poranna gimnastyka", "Medytacja", "Czytać 20 minut", "10 000 kroków"],
+  "quit": ["Bez cukru", "Mniej social mediów"],
+  "week": ["Wysłać prezentację do banku", "Trzy treningi", "Zatrudnić baristę"],
+  "yearAgo": "Pierwszy dzień kursu baristy. Marzenie: własna kawiarnia z dużym stołem przy oknie.",
+  "unit": "szklanek",
+  "fin": {
+   "accounts": ["Karta", "Gotówka", "Oszczędności"],
+   "notes": {
+    "coffee": "Kawa na wynos",
+    "taxi": "Taksówka",
+    "lunch": "Lunch w pracy",
+    "market": "Supermarket",
+    "bazaar": "Targ warzywny",
+    "utilities": "Czynsz i media",
+    "mobile": "Abonament za telefon",
+    "pharmacy": "Apteka",
+    "cinema": "Kino",
+    "salary": "Wypłata",
+    "side": "Zlecenie: projekt logo",
+    "book": "Książki",
+    "gift": "Prezent dla przyjaciela",
+    "clothes": "Kurtka zimowa"
+   },
+   "subs": ["Muzyka", "Chmura na pliki", "Siłownia"],
+   "debt": "Michał"
+  },
+  "notes": {
+   "folders": ["Praca", "Osobiste", "Pomysły"],
+   "idea": {
+    "title": "Pomysły na kawiarnię",
+    "blocks": [
+     ["p", "Wszystko zbieram w notatce [[Biznesplan kawiarni]]. Dostawcy są tu: [[Lista dostawców]]."],
+     ["h2", "Menu"],
+     ["bullet", "Latte z solonym karmelem"],
+     ["bullet", "Matcha na mleku kokosowym"],
+     ["bullet", "Drożdżówki do kawy w weekendy"],
+     ["h2", "Klimat"],
+     ["bullet", "Długi stół na laptopy przy oknie"],
+     ["bullet", "Półka bookcrossing: weź i zostaw"],
+     ["h2", "Do zrobienia"],
+     ["todo", "Porównać trzy ekspresy do kawy", true],
+     ["todo", "Degustacja ziaren z baristami", true],
+     ["todo", "Projekt tablicy z menu", false],
+     ["quote", "Dobra kawa to 30% ziaren, 30% wody i 40% baristy."]
+    ]
+   },
+   "plan": {
+    "title": "Biznesplan kawiarni",
+    "blocks": [
+     ["h2", "Liczby"],
+     ["bullet", "Średni rachunek — 28 zł"],
+     ["bullet", "120 gości dziennie w trzecim miesiącu"],
+     ["p", "Pomysły na menu są w notatce [[Pomysły na kawiarnię]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Lista dostawców",
+    "blocks": [
+     ["bullet", "Ziarna — lokalna palarnia"],
+     ["bullet", "Mleko — rodzinne gospodarstwo"],
+     ["bullet", "Wypieki — piekarnia za rogiem"]
+    ]
+   },
+   "books": {
+    "title": "Lektury na zimę",
+    "blocks": [
+     ["todo", "Prus — „Lalka”", true],
+     ["todo", "Książka o nawykach", false],
+     ["todo", "Coś lekkiego na weekend", false]
+    ]
+   },
+   "recipe": {
+    "title": "Pierogi babci",
+    "blocks": [
+     ["bullet", "Mąka — 500 g, ciepła woda, jajko"],
+     ["bullet", "Ziemniaki — 1 kg, twaróg — 300 g"],
+     ["p", "Na farsz podsmażona cebulka i dużo pieprzu."]
+    ]
+   },
+   "trip": {
+    "title": "Wyjazd na Mazury",
+    "blocks": [
+     ["todo", "Namiot i śpiwory", true],
+     ["todo", "Zarezerwować agroturystykę", false],
+     ["p", "Wyjazd w piątek o 7:00."]
+    ]
+   }
+  }
+ }
+}

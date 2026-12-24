@@ -7,7 +7,7 @@ import { buildImport, detectDelimiter, dropPreamble, guessColumns, looksLikeHead
 import { addTransactions, removeTransactions } from '../store';
 import { Sheet, SwitchLine } from './common';
 import { Choice } from '../../ui/kit/Choice';
-import { t, tn } from '../../i18n/index';
+import { t, nw } from '../../i18n/index';
 
 interface Loaded {
   name: string;
@@ -107,7 +107,7 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
         <div className="fn-form-stack">
           <div className="fn-import-file">
             <span className="grow ellipsis muted">
-              {file.name} · {file.rows.length} {tn(file.rows.length, 'строка', 'строки', 'строк')} · {t('разделитель «{d}»', { d: file.delim === '\t' ? 'Tab' : file.delim })}
+              {file.name} · {nw(file.rows.length, 'строка', 'строки', 'строк')} · {t('разделитель «{d}»', { d: file.delim === '\t' ? 'Tab' : file.delim })}
             </span>
             <button type="button" className="fn-link fn-link-44" onClick={() => void choose()}>
               {t('Другой файл')}

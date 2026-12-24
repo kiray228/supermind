@@ -43,6 +43,7 @@ import { reportAI } from '../ui/ReportAI';
 import { InboxHost, openInbox, useSupportAdmin } from '../ui/SupportInbox';
 import { ArrowClockwise, Bug, Flag, Lightbulb, Question, ShieldCheck, SlidersHorizontal, Translate, Tray, Warning } from '@phosphor-icons/react';
 import { langPref, setLangPref, t, type LangPref } from '../i18n/index';
+import { MORE, MORE_CODES } from '../i18n/more';
 import { TabsEditor } from '../ui/TabsEditor';
 import { AppIconPicker } from '../ui/AppIconPicker';
 import { openExternal, PRIVACY_URL } from '../ui/links';
@@ -226,6 +227,7 @@ export default function Settings() {
                 { value: 'en', label: 'English' },
                 { value: 'kk', label: 'Қазақша' },
                 { value: 'es', label: 'Español' },
+                ...MORE_CODES.map((c) => ({ value: c, label: MORE[c].label })),
               ]}
               onChange={(v) => setLangPref(v as LangPref)}
             />

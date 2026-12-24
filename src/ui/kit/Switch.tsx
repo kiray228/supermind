@@ -7,6 +7,7 @@ import { hapticSelection } from '../haptics';
 import { useThumb } from './thumb';
 import './tokens.css';
 import './switch.css';
+import { SX } from '../dir';
 
 /** Ход каретки, px: 60 − 24 − 2 × 4 (размеры — в switch.css) */
 const TRAVEL = 28;
@@ -31,7 +32,7 @@ export function Switch({
     step: () => TRAVEL,
     onPick: (i) => onChange(i === 1),
     parts: () => [
-      { el: thumb.current!, css: (v) => ({ transform: `translate3d(${v.i * TRAVEL}px, 0, 0)` }) },
+      { el: thumb.current!, css: (v) => ({ transform: `translate3d(${SX * v.i * TRAVEL}px, 0, 0)` }) },
       { el: fill.current!, css: (v) => ({ opacity: String(Math.max(0, Math.min(1, v.i))) }) },
       { el: on.current!, css: (v) => ({ opacity: String(Math.max(0, Math.min(1, v.i))) }) },
     ],

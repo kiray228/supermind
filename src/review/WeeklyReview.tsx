@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, t, tn, nw } from '../i18n/index';
 import { ChevronLeft, ChevronRight, Lightbulb, Network } from 'lucide-react';
 import { toast } from '../store/appStore';
 import { ensureTasks, addTask, useTasks } from '../tasks/store';
@@ -149,7 +149,7 @@ function Stats({ s }: { s: WeeklyStats }) {
   const today = todayYmd();
   const headline =
     s.tasksDone || s.habitRate != null
-      ? [s.tasksDone ? `${s.tasksDone} ${tn(s.tasksDone, 'задача', 'задачи', 'задач')}` : '', s.habitRate != null ? t('привычки {n}%', { n: Math.round(s.habitRate * 100) }) : '']
+      ? [s.tasksDone ? `${nw(s.tasksDone, 'задача', 'задачи', 'задач')}` : '', s.habitRate != null ? t('привычки {n}%', { n: Math.round(s.habitRate * 100) }) : '']
           .filter(Boolean)
           .join(' · ')
       : t('Неделя без отметок');
@@ -203,7 +203,7 @@ function Stats({ s }: { s: WeeklyStats }) {
               <span className="grow">
                 <span className="wr-row-t">{t('Лучший день')}</span>
                 <span className="wr-row-s">
-                  {[`${s.bestDay.tasks} ${tn(s.bestDay.tasks, 'задача', 'задачи', 'задач')}`, s.bestDay.focus ? t('фокус {time}', { time: minutesLabel(s.bestDay.focus) }) : '', s.bestDay.xp ? `${fmt(s.bestDay.xp)} XP` : '']
+                  {[`${nw(s.bestDay.tasks, 'задача', 'задачи', 'задач')}`, s.bestDay.focus ? t('фокус {time}', { time: minutesLabel(s.bestDay.focus) }) : '', s.bestDay.xp ? `${fmt(s.bestDay.xp)} XP` : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

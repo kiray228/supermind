@@ -4,7 +4,7 @@
  * Шаблон «Заметка дня» оформляет заметку дня. Модуль чистый — тесты гоняют его в Node; хранение и окна — templates.ts.
  */
 import { type Block, newBlock, stripInline } from './model';
-import { isEn, isEs, isKk, isRu, t } from '../i18n/index';
+import { isEn, isEs, isKk, isRu, more, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { uid } from '../utils/tree';
 
@@ -29,7 +29,7 @@ const KK_VARS: Record<string, string> = { дата: 'күні', время: 'у�
 /** Испанские имена подстановок */
 const ES_VARS: Record<string, string> = { дата: 'fecha', время: 'hora', 'день недели': 'día de la semana', название: 'título', задачи: 'tareas', цели: 'metas', вчера: 'ayer' };
 /** Имя подстановки на языке интерфейса */
-const varName = (ru: string, en: string) => (isEn ? en : isKk ? KK_VARS[ru] : isEs ? ES_VARS[ru] : ru);
+const varName = (ru: string, en: string) => (isEn || more ? en : isKk ? KK_VARS[ru] : isEs ? ES_VARS[ru] : ru);
 
 export interface TemplateVars {
   /** день заметки (YYYY-MM-DD) */

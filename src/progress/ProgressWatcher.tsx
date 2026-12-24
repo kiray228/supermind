@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { toast, useApp } from '../store/appStore';
 import { useTasks } from '../tasks/store';
 import { daysBetween } from '../tasks/model';
-import { t, tn } from '../i18n/index';
+import { t, tn, nw } from '../i18n/index';
 import { todayYmd } from '../utils/mapTasks';
 import { celebrate, celebrateTask, celebrationsOn } from '../ui/celebrate';
 import { achievementStates } from './achievements';
@@ -114,7 +114,7 @@ function check(p: ProgressStats) {
   const newAch = states.filter((s) => s.done && !seen.ach.includes(s.a.id));
   if (newAch.length) addFresh(newAch.map((s) => s.a.id));
   const up = p.level.level > seen.level;
-  const many = (n: number) => `${n} ${tn(n, 'новое достижение', 'новых достижения', 'новых достижений')}`;
+  const many = (n: number) => `${nw(n, 'новое достижение', 'новых достижения', 'новых достижений')}`;
   if (up) cheerLevel(seen.level, p);
   if (newAch.length === 1) cheer(t('🏆 Достижение получено: «{title}»', { title: newAch[0].a.title }));
   else if (newAch.length > 1) cheer(`🏆 ${many(newAch.length)}!`);

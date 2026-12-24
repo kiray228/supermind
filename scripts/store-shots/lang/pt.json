@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Mapas mentais grátis", "8 layouts, abre e salva Xmind"],
+  "ritual": ["Planeje o dia em 2 minutos", "Pendências, carga do dia e plano semanal"],
+  "today": ["Tarefas, hábitos e orçamento", "Seu dia inteiro em uma só tela"],
+  "tasks": ["Lista de tarefas com prioridade", "Lembretes, repetições e subtarefas"],
+  "matrix": ["Matriz de Eisenhower", "Urgente e importante em 4 quadrantes"],
+  "habits": ["Rastreador de hábitos", "Sequências, contadores e o que largar"],
+  "focus": ["Pomodoro com sons", "13 sons: chuva, floresta, mar, café"],
+  "finance": ["Controle de gastos e orçamento", "Contas, moedas, assinaturas e dívidas"],
+  "notes": ["Notas com links", "Pastas, modelos e [[links wiki]]"],
+  "calendar": ["Calendário e planner", "Visão de mês, semana, 3 dias e dia"]
+ },
+ "seed": {
+  "map": {
+   "title": "Abrir uma cafeteria",
+   "root": "Abrir uma cafeteria",
+   "branches": [
+    ["Conceito", ["Cardápio e preços", "Decoração industrial", "Logo"]],
+    ["Ponto", ["Aluguel: 60 m²", "Reforma", "Mobília"]],
+    ["Equipe", ["Dois baristas", "Gerente de turno", "Treinamento"]],
+    ["Marketing", ["Redes sociais", "Dia de degustação", "Cartão fidelidade"]],
+    ["Finanças", ["Orçamento: R$ 80.000", "Crédito p/ máquinas", "Retorno: 14 meses"]],
+    ["Fornecedores", ["Grãos de café", "Leite", "Doces e salgados"]]
+   ]
+  },
+  "map2": ["Viagem para a serra", "Metas para 2027", "TCC de marketing"],
+  "lists": ["Trabalho", "Pessoal", "Cafeteria"],
+  "tags": {"cafe": "cafeteria", "sport": "esporte", "home": "casa", "shop": "compras"},
+  "tasks": {
+   "call": "Ligar para o fornecedor de café",
+   "deck": "Apresentação para o banco",
+   "deckSteps": ["Números do trimestre", "Plano de inauguração", "Slides do cardápio", "Enviar ao Lucas"],
+   "lunch": "Almoço com a Camila",
+   "rent": "Pagar o aluguel",
+   "mail": "Responder e-mails",
+   "gym": "Treino na academia",
+   "groceries": "Compras da semana",
+   "run": "Corrida matinal",
+   "designer": "Reunião com a decoradora",
+   "flowers": "Flores pro aniversário da mãe",
+   "interview": "Entrevistar um barista",
+   "insurance": "Renovar o seguro do carro",
+   "dentist": "Marcar consulta no dentista",
+   "photos": "Organizar as fotos do ano",
+   "course": "Fazer curso de finanças",
+   "taxes": "Declarar o imposto de renda",
+   "plan": "Planejar a semana"
+  },
+  "habits": ["Beber 8 copos de água", "Alongamento matinal", "Meditar", "Ler por 20 minutos", "Andar 10.000 passos"],
+  "quit": ["Sem açúcar", "Menos redes sociais"],
+  "week": ["Enviar a proposta ao banco", "Três treinos", "Contratar um barista"],
+  "yearAgo": "Primeiro dia do curso de barista. O sonho: minha própria cafeteria, com uma mesa grande perto da janela.",
+  "unit": "copos",
+  "fin": {
+   "accounts": ["Cartão", "Dinheiro", "Poupança"],
+   "notes": {
+    "coffee": "Café para viagem",
+    "taxi": "Táxi",
+    "lunch": "Almoço com o pessoal",
+    "market": "Supermercado",
+    "bazaar": "Feira",
+    "utilities": "Contas de casa",
+    "mobile": "Plano de celular",
+    "pharmacy": "Farmácia",
+    "cinema": "Cinema",
+    "salary": "Salário",
+    "side": "Freela: criação de logo",
+    "book": "Livros",
+    "gift": "Presente para um amigo",
+    "clothes": "Jaqueta de inverno"
+   },
+   "subs": ["Música", "Armazenamento na nuvem", "Academia"],
+   "debt": "Rafael"
+  },
+  "notes": {
+   "folders": ["Trabalho", "Pessoal", "Ideias"],
+   "idea": {
+    "title": "Ideias para a cafeteria",
+    "blocks": [
+     ["p", "Tudo para o [[Plano de negócios da cafeteria]]. Fornecedores na [[Lista de fornecedores]]."],
+     ["h2", "Cardápio"],
+     ["bullet", "Latte de doce de leite com flor de sal"],
+     ["bullet", "Matcha com leite de coco"],
+     ["bullet", "Pão de queijo com café no fim de semana"],
+     ["h2", "Ambiente"],
+     ["bullet", "Mesa comprida para notebooks na janela"],
+     ["bullet", "Estante de troca de livros: leve um, deixe um"],
+     ["h2", "A fazer"],
+     ["todo", "Comparar três máquinas de espresso", true],
+     ["todo", "Degustar grãos com os baristas", true],
+     ["todo", "Layout do cardápio em lousa", false],
+     ["quote", "Um bom café é 30% grão, 30% água e 40% barista."]
+    ]
+   },
+   "plan": {
+    "title": "Plano de negócios da cafeteria",
+    "blocks": [
+     ["h2", "Números"],
+     ["bullet", "Ticket médio: R$ 22"],
+     ["bullet", "120 clientes por dia no terceiro mês"],
+     ["p", "As ideias de cardápio estão em [[Ideias para a cafeteria]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Lista de fornecedores",
+    "blocks": [
+     ["bullet", "Grãos: uma torrefação local"],
+     ["bullet", "Leite: um sítio de família"],
+     ["bullet", "Doces: a padaria da esquina"]
+    ]
+   },
+   "books": {
+    "title": "Leituras do inverno",
+    "blocks": [
+     ["todo", "Machado de Assis: “Dom Casmurro”", true],
+     ["todo", "Um livro sobre hábitos", false],
+     ["todo", "Algo leve para o fim de semana", false]
+    ]
+   },
+   "recipe": {
+    "title": "Feijoada da vó",
+    "blocks": [
+     ["bullet", "Feijão-preto: 1 kg"],
+     ["bullet", "Carne-seca: 500 g, linguiça: 500 g"],
+     ["p", "Louro, bastante alho e laranja na hora de servir."]
+    ]
+   },
+   "trip": {
+    "title": "Viagem para a serra",
+    "blocks": [
+     ["todo", "Barraca e sacos de dormir", true],
+     ["todo", "Reservar a pousada", false],
+     ["p", "Saída na sexta às 7h."]
+    ]
+   }
+  }
+ }
+}

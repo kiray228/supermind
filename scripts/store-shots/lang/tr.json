@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Ücretsiz zihin haritası", "8 düzen, Xmind açar ve kaydeder"],
+  "ritual": ["Gününüzü 2 dakikada planlayın", "Kalanlar, gün yükü ve haftalık plan"],
+  "today": ["Görev, alışkanlık ve bütçe bir arada", "Tüm gününüz tek ekranda"],
+  "tasks": ["Öncelikli yapılacaklar listesi", "Hatırlatıcı, tekrar ve alt görevler"],
+  "matrix": ["Eisenhower matrisi", "Acil ve önemli işler dört bölmede"],
+  "habits": ["Alışkanlık takibi", "Seriler, sayaçlar, bırakılanlar"],
+  "focus": ["Sesli Pomodoro zamanlayıcı", "13 ses: yağmur, orman, dalga, kafe"],
+  "finance": ["Gider takibi ve bütçe", "Hesap, döviz, abonelik, borç"],
+  "notes": ["Bağlantılı notlar", "Klasör, şablon ve [[wiki bağlantılar]]"],
+  "calendar": ["Takvim ve ajanda", "Ay, hafta, 3 gün ve gün görünümü"]
+ },
+ "seed": {
+  "map": {
+   "title": "Kahve dükkânı açılışı",
+   "root": "Kahve dükkânı açılışı",
+   "branches": [
+    ["Konsept", ["Menü ve fiyatlar", "Loft iç mekân", "Logo"]],
+    ["Mekân", ["Kira: 60 m²", "Tadilat", "Mobilya"]],
+    ["Ekip", ["İki barista", "Vardiya sorumlusu", "Eğitim"]],
+    ["Pazarlama", ["Sosyal medya", "Tadım günü", "Sadakat kartı"]],
+    ["Finans", ["Bütçe: 1.500.000 ₺", "Ekipman kredisi", "Amorti: 14 ay"]],
+    ["Tedarikçiler", ["Kahve çekirdeği", "Süt", "Pasta ve simit"]]
+   ]
+  },
+  "map2": ["Yayla gezisi", "2027 hedefleri", "Pazarlama ödevi"],
+  "lists": ["İş", "Kişisel", "Kahve dükkânı"],
+  "tags": {"cafe": "kafe", "sport": "spor", "home": "ev", "shop": "alışveriş"},
+  "tasks": {
+   "call": "Kahve tedarikçisini ara",
+   "deck": "Banka için sunum",
+   "deckSteps": ["Üç aylık rakamlar", "Açılış planı", "Menü slaytları", "Emre'ye gönder"],
+   "lunch": "Zeynep ile öğle yemeği",
+   "rent": "Kirayı öde",
+   "mail": "E-postaları yanıtla",
+   "gym": "Spor salonu",
+   "groceries": "Haftalık market alışverişi",
+   "run": "Sabah koşusu",
+   "designer": "İç mimarla buluş",
+   "flowers": "Annemin doğum günü çiçeği",
+   "interview": "Barista görüşmesi",
+   "insurance": "Kaskoyu yenile",
+   "dentist": "Dişçiden randevu al",
+   "photos": "Bu yılın fotoğraflarını ayır",
+   "course": "Kişisel finans kursu al",
+   "taxes": "Vergi beyannamesini ver",
+   "plan": "Haftayı planla"
+  },
+  "habits": ["8 bardak su iç", "Sabah egzersizi", "Meditasyon", "20 dakika kitap oku", "10.000 adım"],
+  "quit": ["Şekersiz", "Daha az sosyal medya"],
+  "week": ["Sunumu bankaya gönder", "Üç antrenman", "Barista işe al"],
+  "yearAgo": "Barista kursunun ilk günü. Hayalim: cam kenarında büyük masası olan kendi kahve dükkânım.",
+  "unit": "bardak",
+  "fin": {
+   "accounts": ["Kart", "Nakit", "Birikim"],
+   "notes": {
+    "coffee": "Al götür kahve",
+    "taxi": "Taksi",
+    "lunch": "İş arkadaşlarıyla öğle yemeği",
+    "market": "Süpermarket",
+    "bazaar": "Semt pazarı",
+    "utilities": "Faturalar",
+    "mobile": "Telefon faturası",
+    "pharmacy": "Eczane",
+    "cinema": "Sinema",
+    "salary": "Maaş",
+    "side": "Ek iş: logo tasarımı",
+    "book": "Kitaplar",
+    "gift": "Arkadaşa hediye",
+    "clothes": "Kışlık mont"
+   },
+   "subs": ["Müzik", "Bulut depolama", "Spor salonu"],
+   "debt": "Mert"
+  },
+  "notes": {
+   "folders": ["İş", "Kişisel", "Fikirler"],
+   "idea": {
+    "title": "Kahve dükkânı fikirleri",
+    "blocks": [
+     ["p", "[[Kahve dükkânı iş planı]] için her şey. Tedarikçiler [[Tedarikçi listesi]] notunda."],
+     ["h2", "Menü"],
+     ["bullet", "Tuzlu karamelli tahinli latte"],
+     ["bullet", "Hindistan cevizi sütlü matcha"],
+     ["bullet", "Hafta sonu kahve yanında sıcak simit"],
+     ["h2", "Atmosfer"],
+     ["bullet", "Cam kenarında uzun bir laptop masası"],
+     ["bullet", "Kitap takas rafı: bir tane getir, bir tane al"],
+     ["h2", "Yapılacaklar"],
+     ["todo", "Üç espresso makinesini karşılaştır", true],
+     ["todo", "Baristalarla çekirdek tadımı", true],
+     ["todo", "Kara tahta menü taslağı", false],
+     ["quote", "İyi kahvenin %30'u çekirdek, %30'u su, %40'ı baristadır."]
+    ]
+   },
+   "plan": {
+    "title": "Kahve dükkânı iş planı",
+    "blocks": [
+     ["h2", "Rakamlar"],
+     ["bullet", "Ortalama hesap: 180 ₺"],
+     ["bullet", "Üçüncü ayda günde 120 misafir"],
+     ["p", "Menü fikirleri [[Kahve dükkânı fikirleri]] notunda."]
+    ]
+   },
+   "suppliers": {
+    "title": "Tedarikçi listesi",
+    "blocks": [
+     ["bullet", "Çekirdek: yerel bir kavurucu"],
+     ["bullet", "Süt: bir aile çiftliği"],
+     ["bullet", "Pastalar: yan sokaktaki fırın"]
+    ]
+   },
+   "books": {
+    "title": "Kış okuma listesi",
+    "blocks": [
+     ["todo", "Güntekin — “Çalıkuşu”", true],
+     ["todo", "Alışkanlıklar üzerine bir kitap", false],
+     ["todo", "Hafta sonu için hafif bir şeyler", false]
+    ]
+   },
+   "recipe": {
+    "title": "Anneannemin mantısı",
+    "blocks": [
+     ["bullet", "Un — 500 g, yumurta — 1 adet"],
+     ["bullet", "Kıyma — 300 g, soğan — 1 adet"],
+     ["p", "Üzerine sarımsaklı yoğurt, tereyağında pul biber ve nane."]
+    ]
+   },
+   "trip": {
+    "title": "Göller gezisi",
+    "blocks": [
+     ["todo", "Çadır ve uyku tulumları", true],
+     ["todo", "Pansiyon ayırt", false],
+     ["p", "Cuma 7.00'de yola çıkılacak."]
+    ]
+   }
+  }
+ }
+}

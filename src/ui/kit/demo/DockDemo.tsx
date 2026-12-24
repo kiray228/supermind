@@ -6,7 +6,7 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarBlank, Clock, DotsThree, Flag, Hash, Plus, Tray } from '@phosphor-icons/react';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { fmtDate } from '../../../i18n/dates';
 import { primeKeyboard } from '../../keyboard';
 import { hapticSelection, hapticSuccess } from '../../haptics';
@@ -72,7 +72,7 @@ const BUSY: Busy[] = [
 const DEMO_LOAD = [0, 1, 2, 3, 4, 5, 6, 0, 2, 0, 1, 7, 0, 3];
 
 const at = (d: Ymd) => new Date(`${d}T12:00:00`);
-const tagsLabel = (n: number) => `${n} ${tn(n, 'тег', 'тега', 'тегов')}`;
+const tagsLabel = (n: number) => `${nw(n, 'тег', 'тега', 'тегов')}`;
 
 function DockStage({ onClose, focusNow }: { onClose(): void; focusNow: boolean }) {
   const ctx = useMemo(() => whenCtx(), []);

@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "ใช้ไมโครโฟนเพื่อจดโน้ตด้วยการพูดและสั่งด้วยเสียง";
+"NSSpeechRecognitionUsageDescription" = "การรู้จำเสียงพูดจะเปลี่ยนสิ่งที่คุณพูดเป็นโน้ตและงาน";
+"NSCameraUsageDescription" = "ใช้กล้องถ่ายหน้ากระดาษ ไวท์บอร์ด และใบเสร็จเพื่อแปลงเป็นโน้ต และแนบรูปในโน้ต";
+"NSPhotoLibraryAddUsageDescription" = "เพื่อบันทึกรูปแผนผังและโน้ตลงในแอปรูปภาพ";
+"NSHealthShareUsageDescription" = "SuperMind แสดงก้าวเดินและการนอนในส่วนสุขภาพและฟิตเนส และติ๊กนิสัยที่เกี่ยวข้องให้อัตโนมัติ ข้อมูลอยู่ในโทรศัพท์ของคุณ";
+"NSHealthUpdateUsageDescription" = "SuperMind ไม่เขียนข้อมูลลงในสุขภาพ เพียงอ่านก้าวเดินและการนอนเพื่อแสดงผลและติ๊กนิสัยของคุณ";
+"Новая задача" = "งานใหม่";
+"Голосом" = "สั่งด้วยเสียง";
+"Фокус" = "โฟกัส";
+"Новая карта" = "แผนผังความคิดใหม่";
+"NSFaceIDUsageDescription" = "Face ID ใช้ปลดล็อก SuperMind แทนรหัสผ่าน";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind เพิ่มงานที่มีวันที่ลงในปฏิทิน และแสดงกิจกรรมจากปฏิทินข้างงานของคุณ กิจกรรมจะประมวลผลในอุปกรณ์นี้เท่านั้น";
+"NSCalendarsUsageDescription" = "SuperMind เพิ่มงานที่มีวันที่ลงในปฏิทิน และแสดงกิจกรรมจากปฏิทินข้างงานของคุณ กิจกรรมจะประมวลผลในอุปกรณ์นี้เท่านั้น";
+"NSAlarmKitUsageDescription" = "SuperMind ตั้งนาฬิกาปลุกให้งานที่คุณเปิด “ดังแบบนาฬิกาปลุก” ไว้";

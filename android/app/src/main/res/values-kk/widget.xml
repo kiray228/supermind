@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Казахские подписи виджетов и ярлыков значка (русские — в values/widget.xml) -->
+<!-- Казахские подписи виджетов и ярлыков значка (русские — в values-ru/widget.xml) -->
 <resources>
     <string name="widget_today_label">SuperMind — Бүгін</string>
     <string name="widget_today_description">Бүгінгі тапсырмалар, әдеттер барысы және жылдам қосу</string>

@@ -27,7 +27,7 @@ import { ProgressRing } from './parts';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { DateGrid } from '../../ui/kit/date/DateGrid';
-import { isEn, isEs, isKk, t } from '../../i18n/index';
+import { intlDates, isEn, t } from '../../i18n/index';
 import { fmtDate } from '../../i18n/dates';
 
 /** Поле, которое сохраняется при потере фокуса или Enter */
@@ -120,7 +120,7 @@ export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: str
  * по-испански «para el {date}» — тоже всегда дата
  */
 function deadlineText(ymd: string): string {
-  if (isEn || (!isKk && !isEs && daysBetween(todayYmd(), ymd) === 1)) return dayLabelInline(ymd);
+  if (isEn || (!intlDates && daysBetween(todayYmd(), ymd) === 1)) return dayLabelInline(ymd);
   const d = fromYmd(ymd);
   return fmtDate(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 }

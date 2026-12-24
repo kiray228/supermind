@@ -5,7 +5,7 @@ import { IconTile } from '../../ui/icons';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { daysBetween } from '../../tasks/model';
-import { t, tn } from '../../i18n/index';
+import { t, tn, quoted } from '../../i18n/index';
 import { todayYmd } from '../../utils/mapTasks';
 import { fullDate, sortedAreas, weakestAreas, wheelAverage, wheelDue, wheelSorted, type GoalsData, type LifeArea, type WheelSnapshot } from '../model';
 import { deleteWheel, saveWheel, setGoalsPrefs } from '../store';
@@ -188,7 +188,7 @@ export function WheelTab({ data, onNewGoal }: { data: GoalsData; onNewGoal: (are
             )}
           </div>
         )}
-        {cur?.note && <div className="gl-wheel-note small muted">«{cur.note}»</div>}
+        {cur?.note && <div className="gl-wheel-note small muted">{quoted(cur.note)}</div>}
       </div>
 
       {snaps.length > 0 && (

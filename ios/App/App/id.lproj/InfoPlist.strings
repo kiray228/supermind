@@ -1,0 +1,15 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "Mikrofon digunakan untuk mendikte catatan dan memberi perintah suara.";
+"NSSpeechRecognitionUsageDescription" = "Pengenalan ucapan mengubah dikte Anda menjadi catatan dan tugas.";
+"NSCameraUsageDescription" = "Kamera digunakan untuk memotret halaman, papan tulis, dan struk lalu mengubah teksnya menjadi catatan, serta menambahkan foto ke catatan.";
+"NSPhotoLibraryAddUsageDescription" = "Untuk menyimpan gambar peta dan catatan Anda ke Foto.";
+"NSHealthShareUsageDescription" = "SuperMind menampilkan langkah dan tidur Anda di Kesehatan & kebugaran serta mencentang kebiasaan langkah dan tidur secara otomatis. Data tetap di ponsel Anda.";
+"NSHealthUpdateUsageDescription" = "SuperMind tidak pernah menulis ke Kesehatan: hanya membaca langkah dan tidur untuk menampilkannya dan mencentang kebiasaan Anda.";
+"Новая задача" = "Tugas baru";
+"Голосом" = "Pakai suara";
+"Фокус" = "Fokus";
+"Новая карта" = "Peta pikiran baru";
+"NSFaceIDUsageDescription" = "Face ID membuka kunci SuperMind sebagai pengganti kode sandi.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind menambahkan tugas bertanggal ke Kalender dan menampilkan acara Kalender di samping tugas. Acara hanya diproses di perangkat ini.";
+"NSCalendarsUsageDescription" = "SuperMind menambahkan tugas bertanggal ke Kalender dan menampilkan acara Kalender di samping tugas. Acara hanya diproses di perangkat ini.";
+"NSAlarmKitUsageDescription" = "SuperMind menyetel alarm untuk tugas yang Anda aktifkan “Berbunyi seperti alarm”.";

@@ -3,13 +3,13 @@
  * Сами данные меняет страница — через FreezeHandlers (freezeActions.ts).
  */
 import { useState } from 'react';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeft } from '../ui/dirIcons';
 import type { Habit, PlannerData } from '../types';
 import { addDaysYmd } from '../utils/mapTasks';
 import { doneOn, frozenOn, pausedOn } from './model';
 import { freezeStatus, hasPauseAhead, shortDay } from './freezeActions';
 import type { FreezeHandlers } from './freezeActions';
-import { isEn, t } from '../i18n/index';
+import { lowerDate, t } from '../i18n/index';
 import { Sheet } from '../ui/sheet/Sheet';
 import { DateField } from '../ui/kit/date/DateField';
 import { SwitchLine } from './sheetParts';
@@ -76,7 +76,7 @@ export function FreezeSheet({
         width={440}
         className="fz-sheet"
         onClose={onClose}
-        primary={ok ? { label: t('Пауза до {day}', { day: isEn ? shortDay(until) : shortDay(until).toLowerCase() }), onClick: () => pause(addDaysYmd(until, -1)) } : undefined}
+        primary={ok ? { label: t('Пауза до {day}', { day: lowerDate(shortDay(until)) }), onClick: () => pause(addDaysYmd(until, -1)) } : undefined}
       >
         <p className="fz-msg">
           {all

@@ -1,7 +1,8 @@
 /* Ритуал дня (rt-) и план недели (wp-) */
 
 /* ---------- Карточка на «Сегодня» ---------- */
-.rt-card { flex-direction: row; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; }
+/* .td-card.rt-card: today.css подключается позже и иначе возвращает столбик — крестик уезжал на свою строку */
+.td-card.rt-card { flex-direction: row; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; }
 .rt-card-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; }
 .rt-card-ic { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; }
 .rt-card.is-am .rt-card-ic { background: color-mix(in srgb, var(--ios-orange) 16%, transparent); color: var(--ios-orange); }

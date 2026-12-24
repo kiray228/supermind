@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Vẽ sơ đồ tư duy miễn phí", "8 kiểu bố cục, mở và lưu tệp Xmind"],
+  "ritual": ["Lên kế hoạch ngày trong 2 phút", "Việc còn lại, độ bận và kế hoạch tuần"],
+  "today": ["Việc, thói quen và chi tiêu", "Cả ngày của bạn trên một màn hình"],
+  "tasks": ["To-do list theo mức ưu tiên", "Lời nhắc, lặp lại và việc con"],
+  "matrix": ["Ma trận Eisenhower", "Khẩn cấp và quan trọng trong bốn ô"],
+  "habits": ["Theo dõi thói quen", "Chuỗi ngày, bộ đếm và thói quen cần bỏ"],
+  "focus": ["Pomodoro kèm âm thanh", "13 âm thanh: mưa, rừng, sóng, quán cà phê"],
+  "finance": ["Quản lý chi tiêu, ngân sách", "Tài khoản, tiền tệ, gói đăng ký, nợ"],
+  "notes": ["Ghi chú liên kết với nhau", "Thư mục, mẫu và [[liên kết wiki]]"],
+  "calendar": ["Lịch và sổ kế hoạch", "Xem theo tháng, tuần, 3 ngày và ngày"]
+ },
+ "seed": {
+  "map": {
+   "title": "Mở quán cà phê",
+   "root": "Mở quán cà phê",
+   "branches": [
+    ["Ý tưởng", ["Thực đơn và giá", "Nội thất mộc", "Logo"]],
+    ["Mặt bằng", ["Thuê 60 m²", "Sửa chữa", "Bàn ghế"]],
+    ["Nhân sự", ["Hai barista", "Trưởng ca", "Đào tạo"]],
+    ["Tiếp thị", ["Mạng xã hội", "Ngày uống thử", "Thẻ tích điểm"]],
+    ["Tài chính", ["Vốn: 400 triệu ₫", "Vay mua máy pha", "Hoàn vốn: 14 tháng"]],
+    ["Nhà cung cấp", ["Hạt cà phê", "Sữa", "Bánh ngọt"]]
+   ]
+  },
+  "map2": ["Chuyến đi Đà Lạt", "Mục tiêu năm 2027", "Đồ án marketing"],
+  "lists": ["Công việc", "Cá nhân", "Quán cà phê"],
+  "tags": {"cafe": "quancafe", "sport": "thethao", "home": "nha", "shop": "muasam"},
+  "tasks": {
+   "call": "Gọi nhà cung cấp hạt cà phê",
+   "deck": "Slide thuyết trình vay vốn",
+   "deckSteps": ["Số liệu theo quý", "Kế hoạch khai trương", "Slide thực đơn", "Gửi cho Tuấn"],
+   "lunch": "Ăn trưa với Lan",
+   "rent": "Trả tiền nhà",
+   "mail": "Trả lời email",
+   "gym": "Tập gym",
+   "groceries": "Đi chợ cho cả tuần",
+   "run": "Chạy bộ buổi sáng",
+   "designer": "Gặp kiến trúc sư nội thất",
+   "flowers": "Đặt hoa sinh nhật mẹ",
+   "interview": "Phỏng vấn barista",
+   "insurance": "Gia hạn bảo hiểm xe máy",
+   "dentist": "Đặt lịch khám răng",
+   "photos": "Sắp xếp ảnh năm nay",
+   "course": "Học khóa tài chính cá nhân",
+   "taxes": "Quyết toán thuế",
+   "plan": "Lên kế hoạch tuần"
+  },
+  "habits": ["Uống 8 ly nước", "Tập thể dục buổi sáng", "Thiền", "Đọc sách 20 phút", "Đi 10.000 bước"],
+  "quit": ["Không ăn đường", "Bớt lướt mạng"],
+  "week": ["Gửi slide cho ngân hàng", "Tập ba buổi", "Tuyển một barista"],
+  "yearAgo": "Ngày đầu đi học pha chế. Ước mơ: một quán cà phê của riêng mình, có chiếc bàn lớn bên cửa sổ.",
+  "unit": "ly",
+  "fin": {
+   "accounts": ["Thẻ", "Tiền mặt", "Tiết kiệm"],
+   "notes": {
+    "coffee": "Cà phê mang đi",
+    "taxi": "Xe công nghệ",
+    "lunch": "Cơm trưa với đồng nghiệp",
+    "market": "Siêu thị",
+    "bazaar": "Đi chợ",
+    "utilities": "Điện, nước",
+    "mobile": "Cước điện thoại",
+    "pharmacy": "Nhà thuốc",
+    "cinema": "Xem phim",
+    "salary": "Lương",
+    "side": "Làm thêm: thiết kế logo",
+    "book": "Sách",
+    "gift": "Quà cho bạn",
+    "clothes": "Áo khoác mùa đông"
+   },
+   "subs": ["Nghe nhạc", "Lưu trữ đám mây", "Phòng gym"],
+   "debt": "Tuấn"
+  },
+  "notes": {
+   "folders": ["Công việc", "Cá nhân", "Ý tưởng"],
+   "idea": {
+    "title": "Ý tưởng quán cà phê",
+    "blocks": [
+     ["p", "Mọi thứ cho [[Kế hoạch kinh doanh quán]]. Nguồn hàng ghi ở [[Danh sách nhà cung cấp]]."],
+     ["h2", "Thực đơn"],
+     ["bullet", "Cà phê muối caramel"],
+     ["bullet", "Matcha cốt dừa"],
+     ["bullet", "Cà phê trứng cho cuối tuần"],
+     ["h2", "Không gian"],
+     ["bullet", "Bàn dài bên cửa sổ để ngồi làm việc"],
+     ["bullet", "Kệ đổi sách: để lại một cuốn, lấy một cuốn"],
+     ["h2", "Việc cần làm"],
+     ["todo", "So sánh ba máy pha espresso", true],
+     ["todo", "Thử hạt cùng các barista", true],
+     ["todo", "Phác thảo bảng menu viết phấn", false],
+     ["quote", "Cà phê ngon là 30% hạt, 30% nước và 40% người pha."]
+    ]
+   },
+   "plan": {
+    "title": "Kế hoạch kinh doanh quán",
+    "blocks": [
+     ["h2", "Con số"],
+     ["bullet", "Hóa đơn trung bình: 45.000 ₫"],
+     ["bullet", "120 khách mỗi ngày vào tháng thứ ba"],
+     ["p", "Ý tưởng thực đơn ở [[Ý tưởng quán cà phê]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Danh sách nhà cung cấp",
+    "blocks": [
+     ["bullet", "Hạt — xưởng rang địa phương"],
+     ["bullet", "Sữa — trang trại gia đình"],
+     ["bullet", "Bánh — tiệm bánh kế bên"]
+    ]
+   },
+   "books": {
+    "title": "Sách đọc cuối năm",
+    "blocks": [
+     ["todo", "Vũ Trọng Phụng — “Số đỏ”", true],
+     ["todo", "Một cuốn sách về thói quen", false],
+     ["todo", "Truyện nhẹ nhàng cho cuối tuần", false]
+    ]
+   },
+   "recipe": {
+    "title": "Thịt kho tàu của bà",
+    "blocks": [
+     ["bullet", "Thịt ba chỉ — 1 kg"],
+     ["bullet", "Trứng vịt — 10 quả, nước dừa — 1 lít"],
+     ["p", "Nước mắm ngon, hành tỏi và kho lửa thật nhỏ."]
+    ]
+   },
+   "trip": {
+    "title": "Đi phượt Tà Đùng",
+    "blocks": [
+     ["todo", "Lều và túi ngủ", true],
+     ["todo", "Đặt homestay", false],
+     ["p", "Xuất phát thứ Sáu lúc 7:00."]
+    ]
+   }
+  }
+ }
+}

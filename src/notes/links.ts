@@ -205,7 +205,7 @@ export interface Token {
 /** null — разрыв: знак препинания, число или служебное слово (словосочетание через него не строится) */
 type Tok = Token | null;
 
-const WORD_RE = /[\p{L}][\p{L}\p{N}]*(?:['’][\p{L}]+)?|[\p{N}]+|[^\s\p{L}\p{N}]/gu;
+const WORD_RE = /[\p{L}][\p{L}\p{M}\p{N}]*(?:['’][\p{L}\p{M}]+)?|[\p{N}]+|[^\s\p{L}\p{N}]/gu;
 const isAcronym = (s: string) => s.length >= 2 && s.length <= 6 && /^[\p{Lu}\p{N}]+$/u.test(s) && (s.match(/\p{Lu}/gu)?.length ?? 0) >= 2;
 
 /** Убрать адреса, почту, разметку — они не про смысл */

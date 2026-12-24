@@ -26,7 +26,7 @@ import {
 import { uid } from '../../utils/tree';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
 import { toast, useApp } from '../../store/appStore';
-import { isEn, t, tn } from '../../i18n/index';
+import { lowerDate, t, tn } from '../../i18n/index';
 import { askText } from '../../ui/dialogs';
 import { isTextField, primeKeyboard } from '../../ui/keyboard';
 import { hapticSuccess, hapticWarn } from '../../ui/haptics';
@@ -126,7 +126,7 @@ function rich(template: string, parts: Record<string, ReactNode>): ReactNode[] {
 
 const monthWord = (ymd: string) => {
   const m = MONTHS[Number(ymd.slice(5, 7)) - 1] ?? '';
-  return isEn ? m : m.toLowerCase();
+  return lowerDate(m);
 };
 
 function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Transaction; preset?: Partial<TxDraft>; accounts: Account[] }) {

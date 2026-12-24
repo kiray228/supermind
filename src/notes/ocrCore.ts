@@ -4,6 +4,7 @@
  */
 import { type Block, newBlock } from './model';
 import { type Lang, t } from '../i18n/index';
+import { isMoreCode, MORE } from '../i18n/more';
 
 /** Самое большое фото, которое примет сервер (байт; на сервере — OCR_MAX_BYTES) */
 export const OCR_MAX_BYTES = 4 * 1024 * 1024;
@@ -137,6 +138,7 @@ export function ocrNoteParts(text: string, max = 60): { title: string; blocks: B
 /** Языки для Apple Vision: язык интерфейса первым, затем русский и английский (казахский — если система его знает) */
 export function visionLanguages(lang: Lang): string[] {
   if (lang === 'es') return ['es-ES', 'en-US', 'ru-RU'];
+  if (isMoreCode(lang)) return [MORE[lang].tag, 'en-US'];
   const base = lang === 'en' ? ['en-US', 'ru-RU'] : ['ru-RU', 'en-US'];
   return lang === 'kk' ? ['kk-KZ', ...base] : base;
 }

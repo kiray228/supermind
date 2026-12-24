@@ -3,7 +3,8 @@
  * Пройденный ритуал и скрытая на сегодня карточка не показываются; выключается в настройках задач.
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { CaretRight, MoonStars, SunHorizon, X } from '@phosphor-icons/react';
+import { MoonStars, SunHorizon, X } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import type { PlannerData } from '../types';
 import { useTasks } from '../tasks/store';
 import { t } from '../i18n/index';
