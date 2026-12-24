@@ -497,6 +497,23 @@ describe('список карт: хранение', () => {
   });
 });
 
+test('тяжёлые фото из файла Xmind ужимаются, лёгкие и анимация остаются как были', async () => {
+  const { lighter } = await import('../src/io/shrink.ts');
+  const photo = new Uint8Array(2_000_000);
+  let calls = 0;
+  const make = async () => {
+    calls++;
+    return { src: 'data:image/jpeg;base64,AAAA', w: 1000, h: 750 };
+  };
+  assert.equal(await lighter(photo, 'image/jpeg', make), 'data:image/jpeg;base64,AAAA');
+  assert.equal(await lighter(photo.subarray(0, 50_000), 'image/jpeg', make), null);
+  assert.equal(await lighter(photo, 'image/gif', make), null);
+  assert.equal(await lighter(photo, 'image/svg+xml', make), null);
+  assert.equal(calls, 1);
+  assert.equal(await lighter(photo, 'image/png', async () => ({ src: 'x'.repeat(3_000_000), w: 1, h: 1 })), null, 'легче не стало');
+  assert.equal(await lighter(photo, 'image/heic', () => Promise.reject(new Error('image'))), null, 'не открылась — как было');
+});
+
 test('выбор файла карты: на Android и iPhone чужие расширения не делают файлы недоступными', () => {
   const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const as = (userAgent: string) => Object.defineProperty(globalThis, 'navigator', { value: { userAgent, maxTouchPoints: 5 }, configurable: true });
