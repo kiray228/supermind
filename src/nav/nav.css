@@ -85,6 +85,13 @@
 @media (max-width: 760px) { :root .page-header .tk-title-btn:has(.tk-title-back) h1, :root .page-header .nt-title-btn:has(.tk-title-back) h1 { font-size: 21px; letter-spacing: -0.02em; } }
 @media (max-width: 380px) { :root .page-header :is(.tk-title-btn, .nt-title-btn):has(.tk-title-back) h1 { font-size: 19px; } }
 
+/* Ассистент: вкладок нет — поле вопроса стоит в ряду с «Главной» и микрофоном; с клавиатурой — во всю ширину, как раньше */
+@media (max-width: 760px) {
+  .app[data-bar='section'] .as-page:not(.kb-open) .as-composer { padding-bottom: calc(9px + var(--safe-bottom)); }
+  .app[data-bar='section'] .as-page:not(.kb-open) .as-input-row { min-height: 58px; margin: 0 64px; border-radius: 29px; padding-block: 10px; }
+}
+@media (max-width: 380px) { .app[data-bar='section'] .as-page:not(.kb-open) .as-input-row { min-height: 54px; margin: 0 58px; padding-block: 8px; } }
+
 /* ================= Разделы плитками ================= */
 .nv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .nv-tile {

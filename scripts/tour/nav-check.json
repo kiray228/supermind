@@ -8,6 +8,8 @@
   {"name": "w360-calendar", "view": "calendar", "js": "const nav = await import('/src/nav/store.ts'); nav.selectTab('calendar','week'); ", "width": 360, "height": 640},
   {"name": "w360-settings", "view": "settings", "width": 360, "height": 640},
   {"name": "w360-look", "view": "settings", "js": "const s = await import('/src/settings/nav.ts'); s.openSettings('look');", "width": 360, "height": 640},
+  {"name": "w360-assistant", "view": "assistant", "width": 360, "height": 640},
+  {"name": "assistant-long", "view": "assistant", "js": "const ta = document.querySelector('.as-input'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, 'Спланируй мой день так, чтобы осталось два часа на тренировку, прогулку с собакой и спокойный ужин дома'); ta.dispatchEvent(new Event('input', { bubbles: true }));"},
   {"name": "w820-goals", "view": "goals", "width": 820, "height": 1180},
   {"name": "w820-calendar", "view": "calendar", "width": 820, "height": 1180},
   {"name": "w820-settings", "view": "settings", "width": 820, "height": 1180},
