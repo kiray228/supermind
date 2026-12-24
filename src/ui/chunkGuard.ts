@@ -41,11 +41,11 @@ export async function saveAndReload() {
   location.reload();
 }
 
-/** Перезагрузить, если это может помочь. false — не поможет: показать сообщение */
+/** Перезагрузить, если это может помочь и ничему не помешает. false — показать сообщение с кнопкой */
 export function reloadForChunk(err: unknown): boolean {
   if (err && typeof err === 'object') taken.add(err);
   if (reloading) return true;
-  if (!takeReload()) return false;
+  if (busy() || !takeReload()) return false;
   reloading = true;
   void saveAndReload();
   return true;
@@ -59,7 +59,7 @@ export function chunkFailed(err: unknown) {
   }
   if (reloading) return;
   if (navigator.onLine === false) return;
-  if (!busy() && reloadForChunk(err)) return;
+  if (reloadForChunk(err)) return;
   toast(t('Часть приложения не загрузилась. Обновите страницу — всё сохранено'), { label: t('Обновить'), run: () => void saveAndReload() });
 }
 
