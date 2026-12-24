@@ -115,6 +115,8 @@
 .inspector-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 12px; border-bottom: var(--hairline) solid var(--separator); }
 .inspector-head > .kt-seg { flex: 1; min-width: 0; display: grid; }
 .ins-tab { display: inline-flex; align-items: center; gap: 5px; }
+/* панель справа узкая: иначе «Стиль» обрезался */
+@media (min-width: 761px) { .ins-tab { gap: 4px; font-size: 14px; letter-spacing: -.01em; } }
 .inspector-body { flex: 1; min-height: 0; padding: 4px 14px 24px; overflow: auto; }
 .label { display: flex; align-items: center; gap: 5px; }
 .card-lite { background: var(--surface-2); border-radius: 12px; padding: 10px; gap: 8px; }
@@ -126,6 +128,7 @@
 .swatch.custom { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; cursor: pointer; }
 /* поля инспектора на деталях набора */
 .ins-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.inspector-body > .col > .ins-quick:first-child { margin-top: 10px; }
 .ins-quick > .btn { flex: 1 1 auto; }
 .ins-image { max-width: 100%; border-radius: 10px; border: var(--hairline) solid var(--separator); }
 .ins-range { margin-top: 8px; }
