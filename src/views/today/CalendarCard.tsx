@@ -20,8 +20,10 @@ import { activate, openCalendarAt } from '../Calendar';
 import type { Item } from '../Calendar';
 import { OverdueSheet } from './OverdueSheet';
 import { DayUnloadSheet } from './UnloadSheet';
-import { placeable, PlaceSheet } from './PlaceSheet';
-import { clockLabel, dayLoad, isOverloaded } from '../../ritual/load';
+import { PlaceSheet } from './PlaceSheet';
+import { deadlineOf, deadlinesSoon } from '../../tasks/deadline';
+import { DeadlineTag } from '../../tasks/ui/DeadlineTag';
+import { clockLabel, dayLoad, isOverloaded, placeable } from '../../ritual/load';
 import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
 import { openTasksSmart } from '../tasksNav';
@@ -150,13 +152,16 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
   }, [by, shown]);
 
   // дела выбранного дня и просроченные (только для сегодняшнего)
-  const dayLines = useMemo(() => (by[sel] ?? []).map(lineOf), [by, sel]);
+  // сроки задач сегодняшнего дня показывает группа «Скоро крайний срок»
+  const dayLines = useMemo(() => (by[sel] ?? []).filter((it) => !isToday || it.kind !== 'due').map(lineOf), [by, sel, isToday]);
   const late = useMemo(
     () => (isToday ? tasks.filter((x) => x.date && x.date < today).sort((a, b) => a.date!.localeCompare(b.date!)) : []),
     [isToday, tasks, today],
   );
   // задачи без даты: «+» создаёт их без дня, а здесь иначе их не видно
-  const nodate = useMemo(() => (isToday ? datelessActive(tasks) : []), [isToday, tasks]);
+  // крайний срок в ближайшие три дня, а день не назначен — отдельной группой, чтобы не потерялись среди «Без даты»
+  const soon = useMemo(() => (isToday ? deadlinesSoon(tasks, today) : []), [isToday, tasks, today]);
+  const nodate = useMemo(() => (isToday ? datelessActive(tasks).filter((x) => !soon.includes(x)) : []), [isToday, tasks, soon]);
   const nowMin = isToday ? new Date(now).getHours() * 60 + new Date(now).getMinutes() : null;
   const { timed, untimed, nowAt } = useMemo(() => splitDay(dayLines, nowMin), [dayLines, nowMin]);
   // «сделано из всего» — только дела: встречи телефона и сроки целей здесь не отметить
@@ -222,8 +227,8 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
     );
   };
 
-  const row = (l: Line) => <PlanRow key={l.key} l={l} />;
-  const empty = loaded && dayLines.length === 0 && late.length === 0 && nodate.length === 0;
+  const row = (l: Line) => <PlanRow key={l.key} l={l} today={today} />;
+  const empty = loaded && dayLines.length === 0 && late.length === 0 && nodate.length === 0 && soon.length === 0;
   const showStarter = empty && isToday && !!starter;
   // до отрисовки: карточка «Первые шаги» сразу нужного вида
   useLayoutEffect(() => {
@@ -333,6 +338,12 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
           {untimed.map(row)}
         </div>
       )}
+      {soon.length > 0 && (
+        <div className="td-group" data-lm="">
+          <div className="td-sub">{t('Скоро крайний срок')}</div>
+          {soon.map((x) => row(nodateLine(x)))}
+        </div>
+      )}
       {nodate.length > 0 && (
         <div className="td-group" data-lm="">
           <div className="td-sub">
@@ -379,20 +390,20 @@ function NowLine({ min }: { min: number }) {
   );
 }
 
-function PlanRow({ l }: { l: Line }) {
+function PlanRow({ l, today }: { l: Line; today: string }) {
   // у дел без задачи (событие телефона, дело из карты, срок цели) отметки нет
-  return l.task ? <TaskPlanRow l={l} task={l.task} /> : <RowBody l={l} />;
+  return l.task ? <TaskPlanRow l={l} task={l.task} today={today} /> : <RowBody l={l} />;
 }
 
 /** Задача: свайп вправо — выполнить, влево — удалить; отметка у будущего повтора объясняет, что делать.
  *  Событие: отметки и свайпа «Выполнить» нет — значок события на месте кружка */
-function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
+function TaskPlanRow({ l, task, today }: { l: Line; task: TaskItem; today: string }) {
   const { swipe, handlers, bg, overlays, hint, done, completing } = useTaskActions(task, l.date || undefined);
   return (
     <>
       <div ref={swipe.wrap} className={`td-row-wrap ${swipe.wrapClass}`} data-flip={task.id}>
         {bg}
-        <RowBody l={l} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={l.ev ? undefined : done} />
+        <RowBody l={l} tag={deadlineOf(task) && !l.done ? <DeadlineTag task={task} today={today} /> : undefined} completing={completing} swipeStyle={swipe.style} handlers={handlers} onCheck={l.ev ? undefined : done} />
         {overlays}
       </div>
       {hint}
@@ -400,7 +411,7 @@ function TaskPlanRow({ l, task }: { l: Line; task: TaskItem }) {
   );
 }
 
-function RowBody({ l, completing, swipeStyle, handlers, onCheck }: { l: Line; completing?: boolean; swipeStyle?: CSSProperties; handlers?: object; onCheck?: () => void }) {
+function RowBody({ l, tag, completing, swipeStyle, handlers, onCheck }: { l: Line; tag?: ReactNode; completing?: boolean; swipeStyle?: CSSProperties; handlers?: object; onCheck?: () => void }) {
   const isDone = l.done || !!completing;
   return (
     <div className={`td-row sw-row${isDone ? ' is-done' : ''}${completing ? ' completing' : ''}${l.late ? ' is-late' : ''}${l.past ? ' is-past' : ''}`} style={swipeStyle} onClick={l.open} {...handlers}>
@@ -417,6 +428,7 @@ function RowBody({ l, completing, swipeStyle, handlers, onCheck }: { l: Line; co
       <button type="button" className="td-ttl">
         <span className="ellipsis">{l.title}</span>
         {l.note && <small>{l.note}</small>}
+        {tag}
       </button>
       {onCheck && (
         <button

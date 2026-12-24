@@ -102,6 +102,7 @@
   text-align: left; font: inherit; font-size: 15px; color: var(--text);
 }
 .td-ttl small { font-size: 12px; color: var(--ios-red); }
+.td-ttl .dl-tag { font-size: 12.5px; font-weight: 400; }
 .td-row.is-done .td-ttl { text-decoration: line-through; color: var(--text-3); }
 .td-row :is(.td-t, .td-bar, .td-ttl) { transition: opacity var(--dur-2) var(--ease-out); }
 .td-row.completing :is(.td-t, .td-bar, .td-ttl) { opacity: .5; }

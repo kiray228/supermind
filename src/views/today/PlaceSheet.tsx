@@ -16,13 +16,10 @@ import { useTasks } from '../../tasks/store';
 import { busyIntervals } from '../../tasks/when';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
 import { durationLabel } from '../../habits/model';
-import { clockLabel, DAY_START, dayEndMin, type LoadItem } from '../../ritual/load';
+import { clockLabel, DAY_START, dayEndMin, placeable, type LoadItem } from '../../ritual/load';
 import { t } from '../../i18n/index';
 
 type DayItem = LoadItem & { task?: TaskItem; base: boolean };
-
-/** Дела дня, которым можно поставить время */
-export const placeable = (items: DayItem[]) => items.filter((it) => it.kind === 'task' && it.task && !it.done && it.start == null);
 
 /** Длительности на выбор, минут */
 const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];

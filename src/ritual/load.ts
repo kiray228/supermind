@@ -27,6 +27,9 @@ export interface LoadItem {
   task?: Pick<TaskItem, 'id' | 'duration' | 'priority' | 'time' | 'order' | 'repeat' | 'title'>;
 }
 
+/** Дела дня, которым можно поставить время («Разложить по времени») */
+export const placeable = <T extends LoadItem>(items: T[]): T[] => items.filter((it) => it.kind === 'task' && !!it.task && !it.done && it.start == null);
+
 export interface DayLoad {
   /** минут дел впереди */
   planned: number;

@@ -7,7 +7,7 @@
  * Черновик (текст и выбранное) живёт до отправки или «Очистить»: закрыли окно — при следующем открытии он на месте.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
+import { CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, FlagPennant, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
 import { fmtDate } from '../../../i18n/dates';
 import { t, nw } from '../../../i18n/index';
 import { haptic, hapticSuccess } from '../../../ui/haptics';
@@ -25,7 +25,8 @@ import { motionLevel, track } from '../../../ui/motion/motion';
 import { openLayer, nextOrder } from '../../../ui/overlay/stack';
 import { registerQuickInput } from '../../../ui/keyboard';
 import { dayLabel, INBOX, isEvent, type Priority, type TaskItem } from '../../model';
-import { afterAdd, applyWhen, clearQuick, emptyQuick, keepWhenWords, nextPreset, quickDraft, resolveQuick, saidWhen, setQuickDate, setQuickTags, typeQuick, type QuickPreset, type QuickResult, type QuickState } from '../../quickResolve';
+import { deadlineLabel } from '../../deadline';
+import { afterAdd, applyWhen, clearDeadline, clearQuick, emptyQuick, keepWhenWords, nextPreset, quickDraft, resolveQuick, saidWhen, setQuickDate, setQuickTags, typeQuick, type QuickPreset, type QuickResult, type QuickState } from '../../quickResolve';
 import { addTask, openTask, useTasks } from '../../store';
 import { toast } from '../../../store/appStore';
 import { askNotifyIfNeeded } from '../../sync';
@@ -175,7 +176,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     const where = listName(first.listId) + (map ? ` · ${map.docTitle}` : '');
     setReceipt({
       n: (receipt?.n ?? 0) + 1,
-      text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${isEvent(first) ? t('Событие') + ' · ' : ''}${whenSummary(first, today)} · ${where}`,
+      text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${isEvent(first) ? t('Событие') + ' · ' : ''}${[whenSummary(first, today), first.deadline && deadlineLabel(first.deadline, today)].filter(Boolean).join(' · ')} · ${where}`,
       action: made.length > 1 ? undefined : { label: t('Открыть'), onClick: () => (onClose(), openTask(first.id)) },
     });
     setSt(afterAdd(st));
@@ -353,6 +354,12 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       {whenSummary(r.when, today)}
     </Chip>
   );
+  // крайний срок узнан из слов: «×» оставляет их в названии
+  const dueChip = r.deadline && (
+    <Chip key="due" kind="value" mark icon={<FlagPennant weight="fill" aria-hidden="true" />} onClear={() => setSt(clearDeadline(st, r))} clearLabel={t('Убрать срок')}>
+      {deadlineLabel(r.deadline, today)}
+    </Chip>
+  );
   let row: ReactNode;
   if (page === 'date') row = <DatePresets value={draft.date} today={today} onChange={setDay} />;
   else if (page === 'time' || page === 'rep' || page === 'rem')
@@ -369,7 +376,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     const days = [...(hint && !quick.some((q) => q.date === hint) ? [{ id: 'hint', date: hint }] : []), ...quick].sort((a, b) => (a.date === hint ? -1 : b.date === hint ? 1 : 0));
     row = (
       <ChipRow label={t('Дата')}>
-        {kindChip}
+        {dueChip || kindChip}
         {days.map((q) => (
           <Chip key={q.id} onClick={() => setDay(q.date)}>
             {name(q.date, q.id)}
@@ -386,6 +393,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       <ChipRow label={t('Дата')}>
         {kindChip}
         {valueChip}
+        {dueChip}
         {said && <Chip onClick={keepWords}>{t('Оставить словами')}</Chip>}
         {!draft.time && <Chip onClick={pickTime}>{t('Время…')}</Chip>}
         {!!draft.time && (

@@ -6,7 +6,7 @@
  * Телефон — лист почти во весь экран, компьютер — окно 520 по центру.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowCounterClockwise, CalendarDots, CalendarPlus, Check, Copy, DotsThree, Graph, Layout, LinkBreak, Prohibit, PushPin, Repeat, Sparkle, Timer, Trash } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CalendarDots, CalendarPlus, Check, Copy, DotsThree, FlagPennant, Graph, Layout, LinkBreak, Prohibit, PushPin, Repeat, Sparkle, Timer, Trash } from '@phosphor-icons/react';
 import { ArrowElbowLeftUp, CaretRight } from '../../ui/dirIcons';
 import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { inLang } from '../../ai/lang';
@@ -37,11 +37,14 @@ import { askText } from '../../ui/dialogs';
 import { hapticSelection, hapticSuccess } from '../../ui/haptics';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
+import { Chip } from '../../ui/kit/Chip';
 import { usePress } from '../../ui/kit/usePress';
 import { Segmented } from '../../ui/kit/Segmented';
 import { t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 import { WhenRow, type WhenSlot } from './detail/WhenRow';
+import { DeadlinePage } from './when/DeadlinePage';
+import { deadlineLabel, deadlineOf, deadlineTone } from '../deadline';
 import { MapPage } from './pages/MapPage';
 import { placeInMap, removeFromMap } from '../mapLink';
 import { Subtasks } from './detail/Subtasks';
@@ -73,6 +76,8 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const [notes, setNotes] = useState(task.notes ?? '');
   const [slot, setSlot] = useState<WhenSlot>(null);
   const [page, setPage] = useState<DockPage>(null);
+  /** раскрыто под строкой «когда»: крайний срок */
+  const [extra, setExtra] = useState<'deadline' | null>(null);
   const [menu, setMenu] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [flash, setFlash] = useState(0);
@@ -140,6 +145,12 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const list = data.lists.find((l) => l.id === task.listId);
   const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id }), [data.tasks, draft.date, ctx.today, task.id]);
   const closed = task.done || task.wontDo;
+  const deadline = deadlineOf(task);
+  const openExtra = (x: 'deadline') => {
+    setSlot(null);
+    setPage(null);
+    setExtra(extra === x ? null : x);
+  };
   /** событие (№13): без отметки выполнения, просрочки и «Не буду делать» */
   const ev = isEvent(task);
   const setKind = (v: 'task' | 'event') => {
@@ -228,6 +239,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
       back={() => {
         if (slot) setSlot(null);
         else if (page) setPage(null);
+        else if (extra) setExtra(null);
         else return false;
         return true;
       }}
@@ -289,7 +301,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
           slot={slot}
           onSlot={(s) => {
             setSlot(s);
-            if (s) setPage(null);
+            if (s) (setPage(null), setExtra(null));
           }}
           onChange={changeWhen}
           onClear={() => changeWhen(clearDate(draft))}
@@ -300,6 +312,21 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         />
 
         <div ref={rest} className="tdx-rest">
+          {!ev && !task.deleted && !task.repeat && (
+            <div className="tdx-extras">
+              <Chip
+                kind={deadline ? 'value' : 'suggest'}
+                selected={extra === 'deadline'}
+                icon={<FlagPennant weight={deadline ? 'fill' : 'regular'} className={deadline ? `dl-ico is-${closed ? 'far' : deadlineTone(deadline, ctx.today)}` : undefined} aria-hidden="true" />}
+                onClick={() => openExtra('deadline')}
+                onClear={deadline ? () => save({ deadline: undefined }) : undefined}
+                clearLabel={t('Убрать срок')}
+              >
+                {deadline ? deadlineLabel(deadline, ctx.today) : t('Крайний срок')}
+              </Chip>
+            </div>
+          )}
+          {extra === 'deadline' && !task.repeat && <DeadlinePage task={task} onChange={saved} />}
           {/* у события подзадачи — только если они уже есть (событие не выполняют) */}
           {(!ev || task.checklist.length > 0 || children.length > 0) && <Subtasks
             list={task.checklist}

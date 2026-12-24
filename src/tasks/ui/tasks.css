@@ -102,6 +102,10 @@
 .tk-when.today { color: var(--ios-blue); }
 .tk-when.overdue { color: var(--danger); }
 .tk-mi { color: var(--text-2); flex-shrink: 0; opacity: .8; }
+/* крайний срок: «до 15 янв» */
+.dl-tag { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dl-tag.is-soon { color: var(--warn-ink); }
+.dl-tag.is-due { color: var(--danger); font-weight: 500; }
 .tk-mi-text { display: inline-flex; align-items: center; gap: 3px; }
 /* подзадачи в строке: мини-полоса и проценты */
 .tk-prog { gap: 4px; font-variant-numeric: tabular-nums; }

@@ -3,12 +3,13 @@ import { get, set } from '../store/kv';
 import { blobSync } from '../store/blobSync';
 import type { ID, PlannerData } from '../types';
 import { uid } from '../utils/tree';
-import { addDaysYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../utils/mapTasks';
+import { addDaysYmd, fromYmd, todayYmd, toYmd, updateMapTask, updateMapTopic } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
 import { focusQuickInput } from '../ui/keyboard';
 import { rateTaskDone } from '../native/rateApp';
 import { playDoneSound, warmDoneSound } from './doneSound';
 import { editWhen, healWhen, normalizeWhen, touchesWhen } from './when';
+import { pastDeadline } from './deadline';
 import type { QuickPreset } from './quickResolve';
 import {
   advanceRepeatSteps,
@@ -20,6 +21,7 @@ import {
   type CompletionLog,
   DEFAULT_PREFS,
   dayLabelInline,
+  dayMonth,
   emptyTasksData,
   healKind,
   INBOX,
@@ -61,6 +63,7 @@ const MSG = {
   movedTo: (to: string, n: number) => t('Перенесено на {date}: {n}', { date: shortDate(to), n }),
   keptAfterMove: (n: number) => t('Оставлены как есть, вы их уже изменили: {n}', { n }),
   wontDo: () => t('Отмечено «Не буду делать»'),
+  afterDeadline: (d: string) => t('Позже крайнего срока, {date}', { date: dayMonth(fromYmd(d)) }),
   copy: (title: string) => t('{title} (копия)', { title }),
   saveFailed: () => t('Не удалось сохранить задачи'),
 };
@@ -262,6 +265,7 @@ export function addTask(p: Partial<TaskItem>): TaskItem | null {
 }
 
 export function updateTask(id: ID, patch: Partial<TaskItem>) {
+  let late: string | undefined;
   mutateTask(id, (next, d) => {
     const old = { ...next };
     Object.assign(next, patch, { updatedAt: Date.now() });
@@ -275,7 +279,10 @@ export function updateTask(id: ID, patch: Partial<TaskItem>) {
     for (const k of Object.keys(next) as (keyof TaskItem)[]) if (next[k] === undefined) delete next[k];
     // событие без даты снова задача (healKind)
     if (next.kind === 'event' && !next.date) delete next.kind;
+    // дату поставили позже крайнего срока — не запрет, но сказать
+    if ('date' in patch && next.date !== old.date && pastDeadline(next)) late = next.deadline;
   });
+  if (late) toast(MSG.afterDeadline(late));
   syncToMap(id, patch);
 }
 

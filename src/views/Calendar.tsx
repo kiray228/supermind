@@ -6,7 +6,8 @@ import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
-import { dayLabel, eventPast, isEvent, isLive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
+import { deadlineOf } from '../tasks/deadline';
+import { dayLabel, eventPast, isActive, isEvent, isLive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
 import { exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
@@ -91,7 +92,7 @@ const utcYmd = (ms: number) => {
  */
 export interface Item {
   key: string;
-  kind: 'task' | 'event' | 'phone' | 'map' | 'habit' | 'goal' | 'note';
+  kind: 'task' | 'event' | 'phone' | 'map' | 'habit' | 'goal' | 'note' | 'due';
   date: string;
   title: string;
   /** минуты от полуночи; нет — на весь день */
@@ -110,6 +111,8 @@ export interface Item {
   map?: MapTask;
   habit?: Habit;
   goal?: GoalDue;
+  /** крайний срок этой задачи (сама она стоит на другом дне или без даты) */
+  dueId?: string;
   /** заметка дня */
   noteId?: string;
   /** событие уже прошло (показывается бледнее; отмечать нечего) */
@@ -283,6 +286,13 @@ export function buildItems(
     });
   }
 
+  // крайние сроки задач — отметкой на своём дне (задача, назначенная на этот же день, видна и так)
+  for (const task of data.tasks) {
+    const d = deadlineOf(task);
+    if (!d || d < from || d > to || d === task.date || !isActive(task)) continue;
+    push({ key: `due:${task.id}`, kind: 'due', date: d, title: `🚩 ${task.title || t('Без названия')}`, dur: 0, color: d <= today ? 'var(--danger)' : '#f08a24', done: false, overdue: false, base: true, movable: false, dueId: task.id });
+  }
+
   // заметки дня — на весь день
   for (const [d, id] of daily) {
     if (d < from || d > to) continue;
@@ -335,6 +345,7 @@ function periodTitle(view: CalView, days: string[], cursor: string, narrow = fal
 }
 
 function timeLabel(it: Item): string {
+  if (it.dueId) return t('Крайний срок');
   if (it.goal) return it.goal.kind === 'goal' ? t('Срок цели') : t('Срок этапа');
   if (it.start == null) return t('Весь день');
   if (it.task && !it.task.duration) return timeOf(it.start);
@@ -386,6 +397,7 @@ export function activate(it: Item) {
   if (it.noteId) void openDaily(it.date);
   else if (it.habit) void tapHabit(it);
   else if (it.goal) openGoalDue(it.goal);
+  else if (it.dueId) openTask(it.dueId);
   else if (it.task) openTask(it.task.id);
   else if (it.map) void openDoc(it.map.docId, it.map.topicId);
   else if (it.ev) toast(`${it.title} · ${dayLabel(it.date)}, ${timeLabel(it).toLowerCase()} · ${it.ev.calendar || t('Календарь телефона')}`);

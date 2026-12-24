@@ -21,6 +21,8 @@ export interface ParsedTask {
   list?: string;
   repeat?: RepeatRule;
   reminder?: number;
+  /** крайний срок: «срок 15 января», «сдать отчёт до пятницы» (только с opts.deadline) */
+  deadline?: string;
   /** дата не написана, а подставлена (сегодня/завтра по времени) — у выбранного дня приоритет */
   dateImplicit?: boolean;
   /** откуда дата: написана словами или посчитана по времени либо повтору */
@@ -33,7 +35,7 @@ export interface ParsedTask {
   ignored: ParsedPart[];
 }
 
-export type PartKind = 'date' | 'time' | 'repeat' | 'reminder' | 'priority' | 'tag' | 'list' | 'duration';
+export type PartKind = 'date' | 'time' | 'repeat' | 'reminder' | 'priority' | 'tag' | 'list' | 'duration' | 'deadline';
 
 /** Место в тексте; text — что там написано (если там уже другое, место не учитывается) */
 export interface TextRange {
@@ -57,9 +59,11 @@ export interface ParseOptions {
   skip?: PartKind[];
   /** время задано не словами (руками, слотом календаря): «на час» действует и без времени в тексте */
   timeKnown?: boolean;
+  /** узнавать крайний срок; без этого «до пятницы» — всегда дата */
+  deadline?: boolean;
 }
 
-type Found = Partial<Pick<ParsedTask, 'date' | 'time' | 'duration' | 'priority' | 'list' | 'repeat' | 'reminder'>> & { tag?: string };
+type Found = Partial<Pick<ParsedTask, 'date' | 'time' | 'duration' | 'priority' | 'list' | 'repeat' | 'reminder' | 'deadline'>> & { tag?: string };
 
 /** Закрытое место в тексте: ни одно правило его не узнаёт */
 const MASK = '\uE000';
@@ -145,6 +149,13 @@ function durOf(n: string | undefined, hours: boolean, extra = 0): Found | false 
   const d = Math.round(v * (hours ? 60 : 1)) + extra;
   return Number.isFinite(d) && d > 0 && d <= 1440 ? { duration: d } : false;
 }
+
+/** «срок 15 января», «крайний срок — пятница», «deadline Friday», «fecha límite el lunes», «мерзімі ертең» */
+const DEADLINE_WORD = new RegExp(`${B}(?:крайн(?:ий|им)\\s+срок(?:ом)?|срок(?:ом)?|дедлайн|deadline|due(?:\\s+(?:by|on))?|мерзімі|fecha\\s+l[ií]mite|vence)\\s*(?:[:—–-]\\s*)?(?=\\S)`, 'i');
+/** «Сдать отчёт до 15 января»: само слово остаётся в названии */
+const HAND_IN = new RegExp(`${B}(?:сдать|сдаём|сдаем|сдаю|сдача)${E}`, 'i');
+/** Слов в дате не больше: «следующей пятницы», «15 января 2027» */
+const DEADLINE_WORDS = 4;
 
 const NUM_WORDS: Record<string, number> = { один: 1, одну: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, десять: 10, полчаса: 30 };
 const numOf = (s: string | undefined) => (s ? (NUM_WORDS[s] ?? Number(s)) || 1 : 1);
@@ -331,6 +342,44 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
   take('repeat', new RegExp(`${B}(?:mensualmente|cada\\s+mes|todos\\s+los\\s+meses)${E}`, 'i'), R({ freq: 'monthly', interval: 1 }));
   take('repeat', new RegExp(`${B}(?:anualmente|cada\\s+a[ñn]o|todos\\s+los\\s+a[ñn]os)${E}`, 'i'), R({ freq: 'yearly', interval: 1 }));
   take('repeat', new RegExp(`${B}(?:cada|todos\\s+los)\\s+${WD_ES}${E}`, 'i'), (m) => ({ repeat: { freq: 'weekly', interval: 1, weekdays: [wdEs(m[1])] } }));
+
+  // ---------- крайний срок: до дат, иначе «до 15 января» стало бы днём задачи; у повторов его нет ----------
+  if (opts.deadline && !out.repeat) {
+    /** дата вплотную с места at: её день и конец */
+    const dateAt = (at: number): { date: string; end: number } | null => {
+      const words = [...s.slice(at).matchAll(/\S+/g)].slice(0, DEADLINE_WORDS);
+      for (let n = words.length; n > 0; n--) {
+        const w = words[n - 1];
+        const rest = s.slice(at, at + w.index + w[0].length);
+        const p = parseTask(rest, now, { lang: opts.lang });
+        const hit = p.parts.find((x) => x.kind === 'date' && x.sets.length === 1);
+        if (p.date && hit && !rest.slice(0, hit.start).trim()) return { date: p.date, end: at + hit.end };
+      }
+      return null;
+    };
+    const mark = (start: number, found: { date: string; end: number }) => {
+      const part: ParsedPart = { kind: 'deadline', sets: ['deadline'], start, end: found.end, text: input.slice(start, found.end) };
+      if (off('deadline', part.sets)) {
+        out.ignored.push(part);
+        return blank(start, part.end, MASK);
+      }
+      out.parts.push(part);
+      out.deadline = found.date;
+      blank(start, part.end, ' ');
+    };
+    const w = DEADLINE_WORD.exec(s);
+    const said = w && dateAt(w.index + w[0].length);
+    if (w && said) mark(w.index, said);
+    else if (HAND_IN.test(s)) {
+      const g = new RegExp(`${B}до\\s`, 'gi');
+      for (let m = g.exec(s); m; m = g.exec(s)) {
+        const at = dateAt(m.index);
+        if (!at) continue;
+        mark(m.index, at);
+        break;
+      }
+    }
+  }
 
   // ---------- «20 числа», «к 5-му числу», «каждое 20 число» ----------
   // до разбора времени: иначе «к 20 числу» при повторе стало бы временем 20:00

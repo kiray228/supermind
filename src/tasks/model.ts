@@ -70,6 +70,10 @@ export interface TaskItem {
   time?: string;
   /** длительность в минутах (для задач со временем) */
   duration?: number;
+  /** крайний срок (YYYY-MM-DD): позже нельзя; date — день, когда делаем (правила — в deadline.ts) */
+  deadline?: string;
+  /** о крайнем сроке не напоминать */
+  deadlineQuiet?: boolean;
   /** напоминания: минуты относительно начала (со временем) или полуночи дня срока (весь день); отрицательные — раньше */
   reminders: number[];
   /** напоминания звонят как будильник: громко и по кругу, пока не выключат (на Android — системный будильник) */
@@ -646,7 +650,7 @@ export const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t(
 export const WEEKDAYS = [t('Воскресенье'), t('Понедельник'), t('Вторник'), t('Среда'), t('Четверг'), t('Пятница'), t('Суббота')];
 
 /** «5 марта» / «March 5» / «5 наурыз» (с годом, если задан; по-казахски год впереди: «2026 ж. 5 наурыз») */
-function dayMonth(d: Date, withYear = false, short = false): string {
+export function dayMonth(d: Date, withYear = false, short = false): string {
   if (!isRu) return fmtDate(d, { month: short ? 'short' : 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
   const m = MONTHS_GEN[d.getMonth()];
   return `${d.getDate()} ${short ? m.slice(0, 3) : m}${withYear ? ` ${d.getFullYear()}` : ''}`;
@@ -806,6 +810,7 @@ export function compareTasks(a: TaskItem, b: TaskItem, by: TaskPrefs['sortBy']):
   if (a.done !== b.done) return a.done ? 1 : -1;
   const pr = (p: number) => (p === 0 ? 9 : p);
   const dateKey = (t: TaskItem) => (t.date ?? '9999-99-99') + (t.time ?? '99:99');
+  const dueKey = (t: TaskItem) => (t.repeat ? '' : t.deadline) || '9999-99-99';
   switch (by) {
     case 'priority':
       return pr(a.priority) - pr(b.priority) || dateKey(a).localeCompare(dateKey(b)) || a.order - b.order;
@@ -816,7 +821,8 @@ export function compareTasks(a: TaskItem, b: TaskItem, by: TaskPrefs['sortBy']):
     case 'manual':
       return a.order - b.order || b.createdAt - a.createdAt;
     default:
-      return dateKey(a).localeCompare(dateKey(b)) || pr(a.priority) - pr(b.priority) || a.order - b.order;
+      // один и тот же день и время: ближе крайний срок — выше
+      return dateKey(a).localeCompare(dateKey(b)) || dueKey(a).localeCompare(dueKey(b)) || pr(a.priority) - pr(b.priority) || a.order - b.order;
   }
 }
 
