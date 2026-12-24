@@ -7,6 +7,10 @@ import { setupPlatform } from './platform';
 import { mark, reportPerf } from './perf';
 import { installErrorReporting } from './ui/errorReport';
 import { APP_VERSION } from './store/safety';
+import { installChunkGuard } from './ui/chunkGuard';
+import { installDomGuard } from './ui/domGuard';
+import { installTyped } from './ui/typed';
+import { RootBoundary } from './ui/HostBoundary';
 
 mark('main');
 // тестовая сборка для симулятора/эмулятора (CI): без входа и приветствий, затем самопроверка
@@ -28,29 +32,24 @@ if (SELFTEST) {
 }
 // ошибки — в журнал для диагностики и (если не выключено) в отчёты владельцу
 installErrorReporting();
+// раздел не догрузился после обновления сайта — один раз перезагрузить страницу
+installChunkGuard();
+// переводчик страниц в браузере меняет текст под React — без этого раздел падает
+installDomGuard();
+// телефон закрыл приложение посреди ввода — вернуть набранный текст
+installTyped();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <RootBoundary>
+      <App />
+    </RootBoundary>
   </StrictMode>,
 );
 
 setupPlatform();
 reportPerf();
 if (SELFTEST && !QA) void import('./selftest/run').then((m) => m.runSelfTest());
-
-// приложение обновилось, пока было открыто: файлы раздела старой версии уже не найти — перезагрузиться один раз
-window.addEventListener('vite:preloadError', (e) => {
-  try {
-    const last = Number(sessionStorage.getItem('sm-reload-at')) || 0;
-    if (Date.now() - last < 30_000) return;
-    sessionStorage.setItem('sm-reload-at', String(Date.now()));
-  } catch {
-    /* без хранилища — просто перезагрузка */
-  }
-  e.preventDefault();
-  location.reload();
-});
 
 // Отладка (только в режиме разработки): доступ к состоянию из консоли и автотестов
 if (import.meta.env.DEV) {

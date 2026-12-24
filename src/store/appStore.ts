@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Settings } from '../types';
 import { DEFAULT_SETTINGS, saveSettings } from './db';
 import { shareSettings } from './sharedPrefs';
+import { launch } from './session';
 
 export type View = 'today' | 'more' | 'home' | 'editor' | 'board' | 'planner' | 'settings' | 'tasks' | 'calendar' | 'focus' | 'notes' | 'goals' | 'finance' | 'assistant' | 'progress' | 'habits' | 'health';
 
@@ -29,6 +30,8 @@ interface AppState {
 /** последний открытый раздел — приложение открывается там, где закончили */
 const RESTORABLE: View[] = ['today', 'more', 'home', 'tasks', 'calendar', 'planner', 'board', 'focus', 'settings', 'notes', 'goals', 'finance', 'assistant', 'progress', 'habits', 'health'];
 function initialView(): View {
+  // телефон закрыл приложение второй раз подряд сразу после запуска: возможно, виноват сам раздел — начать с экрана дня
+  if (launch.quick >= 2) return 'today';
   try {
     const v = localStorage.getItem('sm-view') as View | null;
     if (v === 'planner') return 'habits';

@@ -4,7 +4,8 @@
  * Значение и отметка «изменено» пишутся одной транзакцией: приложение, закрытое посреди записи,
  * не потеряет правку, а две вкладки не затрут отметки друг друга.
  */
-import { clear as idbClear, createStore, del as idbDel, get as idbGet, keys as idbKeys, set as idbSet } from 'idb-keyval';
+import { clear as idbClear, createStore, del as idbDel, get as idbGet, keys as idbKeys, set as idbSet, type UseStore } from 'idb-keyval';
+import { steady } from './steady';
 
 /** Служебные ключи синхронизации — сами не синхронизируются. */
 export const DIRTY_KEY = 'sync:dirty';
@@ -22,7 +23,11 @@ let dirty: Dirty = {};
 const listeners = new Set<(key?: string) => void>();
 
 /** То же хранилище, что у idb-keyval по умолчанию, — для записи в одной транзакции */
-const raw = createStore('keyval-store', 'keyval');
+const connect = () => createStore('keyval-store', 'keyval');
+let conn = connect();
+const raw: UseStore = (mode, cb) => conn(mode, cb);
+/** iPhone иногда рвёт соединение с базой, пока приложение свёрнуто: открыть заново и повторить один раз */
+const safe = <T>(run: () => Promise<T>) => steady(run, () => (conn = connect()));
 
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -33,17 +38,19 @@ function done(tx: IDBTransaction): Promise<void> {
 
 /** Транзакция: записать/удалить значения и изменить отметки (читаются свежими — другая вкладка могла их поменять) */
 function writeTx(ops: (store: IDBObjectStore) => void, edit: (d: Dirty) => void): Promise<void> {
-  return raw('readwrite', (store) => {
-    ops(store);
-    const r = store.get(DIRTY_KEY);
-    r.onsuccess = () => {
-      const d = { ...((r.result as Dirty | undefined) ?? {}) };
-      edit(d);
-      store.put(d, DIRTY_KEY);
-      dirty = d;
-    };
-    return done(store.transaction);
-  });
+  return safe(() =>
+    raw('readwrite', (store) => {
+      ops(store);
+      const r = store.get(DIRTY_KEY);
+      r.onsuccess = () => {
+        const d = { ...((r.result as Dirty | undefined) ?? {}) };
+        edit(d);
+        store.put(d, DIRTY_KEY);
+        dirty = d;
+      };
+      return done(store.transaction);
+    }),
+  );
 }
 
 const bump = (d: Dirty, key: string, at: number) => {
@@ -58,7 +65,7 @@ export async function markDirty(key: string, at = Date.now()) {
 }
 
 export async function dirtyKeys(): Promise<Dirty> {
-  dirty = ((await idbGet<Dirty>(DIRTY_KEY)) ?? {}) as Dirty;
+  dirty = ((await get<Dirty>(DIRTY_KEY)) ?? {}) as Dirty;
   return { ...dirty };
 }
 
@@ -83,11 +90,11 @@ export function onDirty(fn: (key?: string) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export const get = idbGet;
-export const keys = idbKeys;
+export const get = <T = any>(key: IDBValidKey): Promise<T | undefined> => safe(() => idbGet<T>(key, raw));
+export const keys = <K extends IDBValidKey>(): Promise<K[]> => safe(() => idbKeys<K>(raw));
 
 export async function set(key: string, value: unknown) {
-  if (!isSynced(key)) return idbSet(key, value);
+  if (!isSynced(key)) return safe(() => idbSet(key, value, raw));
   const at = Date.now();
   await writeTx(
     (s) => s.put(value, key),
@@ -97,7 +104,7 @@ export async function set(key: string, value: unknown) {
 }
 
 export async function del(key: string) {
-  if (!isSynced(key)) return idbDel(key);
+  if (!isSynced(key)) return safe(() => idbDel(key, raw));
   const at = Date.now();
   await writeTx(
     (s) => s.delete(key),
@@ -116,12 +123,12 @@ const bumpRemote = (key: string) => remote.set(key, remoteRev(key) + 1);
 /** Запись данных, пришедших с сервера: без отметки «изменено». */
 export async function setFromSync(key: string, value: unknown) {
   bumpRemote(key);
-  await idbSet(key, value);
+  await safe(() => idbSet(key, value, raw));
   bumpRemote(key);
 }
 export async function delFromSync(key: string) {
   bumpRemote(key);
-  await idbDel(key);
+  await safe(() => idbDel(key, raw));
   bumpRemote(key);
 }
 
@@ -137,5 +144,5 @@ export async function clearAllDirty() {
 
 export async function clear() {
   dirty = {};
-  await idbClear();
+  await safe(() => idbClear(raw));
 }

@@ -816,7 +816,7 @@ function askPermission() {
     nativeOp(async () => {
       const { LocalNotifications: L } = await LN();
       const p = await L.checkPermissions();
-      if (p.display !== 'granted' && p.display !== 'denied') await L.requestPermissions();
+      if (p?.display !== 'granted' && p?.display !== 'denied') await L.requestPermissions();
     });
   } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
     void Notification.requestPermission().catch(() => {});

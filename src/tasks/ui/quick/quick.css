@@ -8,6 +8,9 @@
 /* закрыто: поле есть (iPhone поднимает клавиатуру только от фокуса в уже готовое поле), но его не видно и не нажать.
    Место панели в раскладке то же, что у открытой; к верху экрана её поднимает сдвиг слоя (QuickAddHost) */
 .kt-qa-root.is-hidden { opacity: 0; pointer-events: none; z-index: -1; }
+/* невидимое не движется и не держит свой слой: иначе сфера в закрытом окне крутилась на каждом экране */
+.kt-qa-root.is-hidden .kt-qa-host { will-change: auto; }
+.kt-qa-root.is-hidden .orb > span { animation: none; will-change: auto; }
 
 /* ---------- табло: поле 1–4 строки + «⋯» ---------- */
 .kt-qa-board { display: flex; align-items: flex-start; gap: 4px; padding: 0 8px 0 20px; }
@@ -72,6 +75,7 @@
 .kt-qa-step > * { flex: 1; min-width: 0; }
 
 /* ---------- сфера слушает ---------- */
+.kt-qa.is-listening .kt-dock-orb .orb > span { animation-iteration-count: infinite; }
 .kt-qa.is-listening .kt-dock-orb .orb-swirl { animation-duration: 3s; }
 .kt-qa.is-listening .kt-dock-orb .orb-s2 { animation-duration: 2.2s; }
 .kt-qa.is-listening .kt-dock-orb .orb-core { animation-duration: 1.1s; }
