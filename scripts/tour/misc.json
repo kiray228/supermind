@@ -1,0 +1,22 @@
+[
+  {
+    "name": "settings-ai",
+    "view": "settings",
+    "reload": true,
+    "js": "const h = [...document.querySelectorAll('.ls-header')].find((e) => e.textContent.includes('Искусственный интеллект')); if (!h) throw new Error('нет раздела ИИ'); h.scrollIntoView({ block: 'start' });"
+  },
+  {
+    "name": "assistant-noauth",
+    "view": "assistant",
+    "reload": true,
+    "js": "const ta = document.querySelector('.as-input'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, 'Спланируй мой день'); ta.dispatchEvent(new Event('input', { bubbles: true })); await wait(300); click('Отправить');",
+    "wait": 1500
+  },
+  {
+    "name": "finance-ai-noauth",
+    "view": "finance",
+    "reload": true,
+    "js": "click('Аналитика'); await wait(1000); document.querySelector('.fn-ai-card-title')?.scrollIntoView({ block: 'center' }); await wait(300); click('Разобрать');",
+    "wait": 1500
+  }
+]
