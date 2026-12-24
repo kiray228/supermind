@@ -17,6 +17,8 @@ export interface LockConfig {
   hash: string;
   /** запирать после стольких минут в фоне (0 — сразу) */
   after: number;
+  /** код только для закрытых заметок: само приложение при запуске не запирается */
+  notesOnly?: true;
 }
 
 export const LOCK_AFTER_OPTIONS = [
@@ -37,6 +39,12 @@ export function lockConfig(): LockConfig | null {
   }
 }
 
+/** Код, которым запирается само приложение (null — кода нет или он только для заметок) */
+export const appLockConfig = (): LockConfig | null => {
+  const c = lockConfig();
+  return c?.notesOnly ? null : c;
+};
+
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s: string) => new Uint8Array(s.match(/../g)!.map((h) => parseInt(h, 16)));
 
@@ -49,20 +57,32 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
 
 export const validPin = (pin: string) => /^\d{4,6}$/.test(pin);
 
-/** Включить или сменить код */
-export async function setPin(pin: string, after = lockConfig()?.after ?? 1): Promise<void> {
+/** Включить или сменить код. notesOnly — код только для закрытых заметок */
+export async function setPin(pin: string, after = lockConfig()?.after ?? 1, notesOnly = false): Promise<void> {
   if (!validPin(pin)) throw new Error(t('Код — от 4 до 6 цифр'));
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-  const cfg: LockConfig = { v: 1, salt, hash: await hashPin(pin, salt), after };
+  const cfg: LockConfig = { v: 1, salt, hash: await hashPin(pin, salt), after, ...(notesOnly ? { notesOnly } : {}) };
   localStorage.setItem(KEY, JSON.stringify(cfg));
   localStorage.removeItem(FAILS);
-  useLock.setState({ enabled: true });
+  useLock.setState({ enabled: !notesOnly });
 }
 
-export function disableLock() {
-  localStorage.removeItem(KEY);
+/** Выключить код приложения. keepForNotes — есть закрытые заметки: для них код остаётся, иначе их открыл бы любой */
+export function disableLock(keepForNotes = false) {
+  const cfg = keepForNotes ? lockConfig() : null;
+  if (cfg) localStorage.setItem(KEY, JSON.stringify({ ...cfg, notesOnly: true }));
+  else localStorage.removeItem(KEY);
   localStorage.removeItem(FAILS);
   useLock.setState({ enabled: false, locked: false });
+}
+
+/** Код уже придуман для заметок — запирать им и приложение */
+export function lockAppToo() {
+  const cfg = lockConfig();
+  if (!cfg) return;
+  delete cfg.notesOnly;
+  localStorage.setItem(KEY, JSON.stringify(cfg));
+  useLock.setState({ enabled: true });
 }
 
 export function setLockAfter(after: number) {
@@ -107,7 +127,7 @@ export async function tryUnlock(pin: string, now = Date.now()): Promise<'ok' | '
   return 'wrong';
 }
 
-export const lockNow = () => lockConfig() && useLock.setState({ locked: true });
+export const lockNow = () => appLockConfig() && useLock.setState({ locked: true });
 
 // ---------- Отпечаток (лицо): вместо кода, код — запасной ----------
 
@@ -155,7 +175,7 @@ let bioActive = false;
 let bioDoneAt = 0;
 
 /** Открыть по отпечатку: true — открыто (неудача или «Ввести код» — false, код остаётся) */
-export async function unlockWithBiometric(): Promise<boolean> {
+export async function unlockWithBiometric(subtitle = t('Разблокировать приложение')): Promise<boolean> {
   if (bioActive || !lockConfig() || !biometricOn() || !(await biometricAvailable())) return false;
   bioActive = true;
   try {
@@ -163,7 +183,7 @@ export async function unlockWithBiometric(): Promise<boolean> {
     // окно отпечатка могло не открыться (приложение уходило в фон) — тогда ответа не будет вовсе;
     // без предела ожидания отметка «идёт проверка» осталась бы навсегда и замок больше не включался бы
     const ok = await Promise.race([
-      nativeBiometricVerify({ title: 'SuperMind', subtitle: t('Разблокировать приложение'), negative: t('Ввести код') }),
+      nativeBiometricVerify({ title: 'SuperMind', subtitle, negative: t('Ввести код') }),
       new Promise<boolean>((r) => setTimeout(() => r(false), 60_000)),
     ]);
     if (!ok) return false;
@@ -205,14 +225,14 @@ let started = false;
 
 /** При запуске — заперто (если код включён); после паузы в фоне дольше заданного — снова */
 export function initLock() {
-  const cfg = lockConfig();
+  const cfg = appLockConfig();
   useLock.setState({ enabled: !!cfg, locked: !!cfg });
   if (started || typeof document === 'undefined') return;
   started = true;
   if (secureWindow()) void applySecure(true);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    const c = lockConfig();
+    const c = appLockConfig();
     if (!c) return;
     // окно отпечатка (и секунда после него) — не уход из приложения
     if (bioActive || Date.now() - bioDoneAt < 1500) {

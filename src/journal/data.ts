@@ -33,12 +33,12 @@ async function dailyTexts(ymds: string[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
     const [{ ensureNotes, loadNoteBody }, { dailyNotes }] = await Promise.all([import('../notes/store'), import('../notes/daily')]);
-    await ensureNotes();
+    const list = (await ensureNotes()).notes;
     const map = dailyNotes();
     const skip = [DAILY_SECTIONS.tasks, ...(DAILY_OLD.tasks ?? [])].map((s) => s.trim().toLowerCase());
     for (const ymd of ymds) {
       const id = map.get(ymd);
-      if (!id) continue;
+      if (!id || list.some((n) => n.id === id && n.locked)) continue;
       const text = dailyNoteText((await loadNoteBody(id)).blocks, skip);
       if (text) out[ymd] = text;
     }
@@ -57,7 +57,7 @@ async function writtenOn(ymds: string[]): Promise<Record<string, WrittenNote[]>>
     const want = new Set(ymds);
     const tpl = templateFolderIds(d);
     for (const n of d.notes.slice().sort((a, b) => (b.wordCount ?? 0) - (a.wordCount ?? 0))) {
-      if (n.trashed || n.day || n.digest || isTemplateNote(n, tpl)) continue;
+      if (n.trashed || n.locked || n.day || n.digest || isTemplateNote(n, tpl)) continue;
       const ymd = ymdOfMs(n.createdAt);
       if (!want.has(ymd) || (!n.title.trim() && !n.preview.trim())) continue;
       const list = (out[ymd] ??= []);

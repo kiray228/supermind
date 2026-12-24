@@ -4,6 +4,7 @@ import { escXml, stripInvalidXml } from '../io/common';
 import { packDocx, type DocxMedia, type DocxRel, docxHyperlink, docxImageRel } from '../io/office';
 import { type Block, bulletGlyph, fmtDuration, listLabel, listLevels, listNumbers } from './model';
 import { inlineRuns, type InlineRun } from './inlineRuns';
+import { isRtl } from './paperCore';
 
 export interface DocxImage {
   data: Uint8Array;
@@ -48,7 +49,12 @@ export function noteDocx(title: string, blocks: Block[], images: Map<string, Doc
         return `<w:hyperlink r:id="${id}" w:history="1">${run(r)}</w:hyperlink>`;
       })
       .join('');
-  const para = (content: string, pPr = '') => body.push(`<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${content}</w:p>`);
+  /** абзац справа налево (арабский, иврит): свойство стоит перед отступами — порядок в формате строгий */
+  let rtl = false;
+  const para = (content: string, pPr = '') => {
+    const p = !rtl ? pPr : /<w:spacing/.test(pPr) ? pPr.replace('<w:spacing', '<w:bidi/><w:spacing') : pPr + '<w:bidi/>';
+    body.push(`<w:p>${p ? `<w:pPr>${p}</w:pPr>` : ''}${rtl ? content.replace(/<w:r>(<w:rPr>(.*?)<\/w:rPr>)?(?=<w:t[ >])/g, (_, _p, x?: string) => `<w:r><w:rPr>${x ?? ''}<w:rtl/></w:rPr>`) : content}</w:p>`);
+  };
   const style = (s: string) => `<w:pStyle w:val="${s}"/>`;
   const SHADE = '<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>';
 
@@ -57,6 +63,7 @@ export function noteDocx(title: string, blocks: Block[], images: Map<string, Doc
   const nums = listNumbers(blocks, levels);
   blocks.forEach((b, i) => {
     const rs = inlineRuns(b.text ?? '');
+    rtl = isRtl(rs.map((r) => r.text).join(''));
     const item = (sign: string) => {
       const left = 400 + levels[i] * 400;
       para(run({ text: sign }) + '<w:r><w:tab/></w:r>' + runs(b.type === 'todo' && b.checked ? rs.map((r) => ({ ...r, strike: true })) : rs), `<w:tabs><w:tab w:val="left" w:pos="${left}"/></w:tabs><w:spacing w:after="60"/><w:ind w:left="${left}" w:hanging="400"/>`);

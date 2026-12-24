@@ -12,6 +12,8 @@ import {
   FileType,
   Highlighter,
   History,
+  Lock,
+  LockOpen,
   IndentDecrease,
   IndentIncrease,
   Italic,
@@ -68,6 +70,8 @@ import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
 import { DayJournal } from './DayJournal';
+import { askLockNote, askUnlockNote, LockedPlace, UnlockNoteSheet } from './NoteLock';
+import { closeNotes } from '../noteLock';
 import { canShift, cloneBlocks, convertBlock, detectShortcut, nextTypeAfter, shiftLevel, wrapSelection } from './editorOps';
 import { BLOCK_ICONS, BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
 import { FolderPickItems } from './ListParts';
@@ -119,7 +123,7 @@ function sectionOptions(query: string, onLoaded: () => void): WikiOption[] | nul
   const k = normTitle(query.slice(0, hash));
   const sec = normTitle(query.slice(hash + 1));
   const n = useNotes.getState().data?.notes.find((x) => !x.trashed && normTitle(x.title) === k);
-  if (!n) return null;
+  if (!n || n.locked) return null;
   const c = headCache.get(n.id);
   if ((!c || c.at !== n.updatedAt) && !headLoading.has(n.id)) {
     headLoading.add(n.id);
@@ -195,6 +199,8 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const canUndo = useNotes((s) => s.canUndo);
   const canRedo = useNotes((s) => !!s.canRedo);
   const missing = useNotes((s) => !!s.openMissing);
+  /** закрыта кодом — ждём код */
+  const shut = useNotes((s) => !!s.openLocked);
   const meta = useNotes((s) => s.data?.notes.find((n) => n.id === s.openId));
   const data = useNotes((s) => s.data);
   const folder = data?.folders.find((f) => f.id === meta?.folderId);
@@ -1130,6 +1136,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   );
 
   if (!openId) return null;
+  if (shut && meta) {
+    return (
+      <div className="nt-editor">
+        <LockedPlace title={meta.title} />
+        <UnlockNoteSheet onClose={onClose} />
+      </div>
+    );
+  }
   if (missing && meta) {
     return (
       <div className="nt-editor">
@@ -1515,6 +1529,14 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <MenuItem icon={<Copy size={17} />} label={t('Копировать текст')} onClick={() => void copyText()} />
           <MenuItem icon={<Download size={17} />} label={t('Сохранить файлом')} onClick={() => setTimeout(() => setMenu({ kind: 'export', anchor: menu.anchor }), 0)} />
           <MenuItem icon={<History size={17} />} label={t('История версий')} onClick={() => setHistory(true)} />
+          {meta.locked ? (
+            <>
+              <MenuItem icon={<Lock size={17} />} label={t('Закрыть сейчас')} onClick={() => void openNote(null).then(closeNotes)} />
+              <MenuItem icon={<LockOpen size={17} />} label={t('Снять замок')} onClick={() => void askUnlockNote(meta.id)} />
+            </>
+          ) : (
+            <MenuItem icon={<Lock size={17} />} label={t('Закрыть кодом')} onClick={() => void askLockNote(meta.id)} />
+          )}
           <MenuItem icon={<ScanText size={17} />} label={t('Вставить текст с фото')} onClick={() => photoText(anchorId() ?? null)} />
           <MenuSep />
           {(Object.keys(NOTE_AI_LABELS) as NoteAIKind[]).map((k) => (

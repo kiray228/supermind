@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../../i18n/index';
-import { Bell, Image as ImageIcon, Mic, MoreHorizontal, Pin, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
+import { Bell, Image as ImageIcon, Lock, Mic, MoreHorizontal, Pin, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
 import type { ID } from '../../types';
 import { confirmDialog } from '../../ui/dialogs';
 import { Sheet } from '../../ui/sheet/Sheet';
@@ -102,7 +102,13 @@ export const NoteCard = memo(function NoteCard({
             <MoreHorizontal size={16} />
           </button>
         </div>
-        {n.preview && <div className="nt-card-prev">{n.preview}</div>}
+        {n.locked ? (
+          <div className="nt-card-prev nt-card-locked">
+            <Lock size={13} aria-hidden="true" /> {t('Заметка закрыта')}
+          </div>
+        ) : (
+          n.preview && <div className="nt-card-prev">{n.preview}</div>
+        )}
         <div className="nt-card-meta">
           <span>{noteDate(n.updatedAt)}</span>
           {folder && (
@@ -117,9 +123,9 @@ export const NoteCard = memo(function NoteCard({
             </span>
           )}
           <span className="grow" />
-          {n.hasAudio && <Mic size={14} aria-label={t('Есть голосовая запись')} />}
-          {n.hasImage && <ImageIcon size={14} aria-label={t('Есть изображения')} />}
-          {!!n.todoTotal && (
+          {!n.locked && n.hasAudio && <Mic size={14} aria-label={t('Есть голосовая запись')} />}
+          {!n.locked && n.hasImage && <ImageIcon size={14} aria-label={t('Есть изображения')} />}
+          {!n.locked && !!n.todoTotal && (
             <span className={`nt-card-todo${n.todoDone === n.todoTotal ? ' done' : ''}`}>
               <SquareCheck size={14} /> {n.todoDone ?? 0}/{n.todoTotal}
             </span>

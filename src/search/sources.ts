@@ -163,7 +163,8 @@ async function notesSource(withBodies: boolean): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const n of d.notes) {
     if (n.trashed) continue;
-    let text = noteCache.get(n.id)?.at === n.updatedAt ? noteCache.get(n.id)!.text : null;
+    // закрытая кодом: ищется и видна только по названию
+    let text = n.locked ? '' : noteCache.get(n.id)?.at === n.updatedAt ? noteCache.get(n.id)!.text : null;
     if (text == null && withBodies) {
       const body = await loadNoteBody(n.id).catch(() => null);
       text = body ? bodyPlainText(body).slice(0, 20000) : n.preview;
@@ -176,7 +177,7 @@ async function notesSource(withBodies: boolean): Promise<Entry[]> {
         kind: 'note',
         title: oneLine(n.title) || t('Без названия'),
         body: text ?? n.preview,
-        sub: [f ? (f.emoji ? f.emoji + ' ' : '') + f.name : '', oneLine(n.preview).slice(0, 90)].filter(Boolean).join(' · '),
+        sub: [f ? (f.emoji ? f.emoji + ' ' : '') + f.name : '', n.locked ? t('Заметка закрыта') : oneLine(n.preview).slice(0, 90)].filter(Boolean).join(' · '),
         at: n.updatedAt,
         run: async () => {
           await openNote(n.id);

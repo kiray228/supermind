@@ -22,6 +22,7 @@ import {
   normalizeBody,
 } from './model';
 import { canNest, childFolders, parentOf } from './folderTree';
+import { notesOpen, useNoteLock } from './noteLock';
 import { dropHistory, keepVersion, keepVersionSometimes, sweepHistory } from './history';
 
 const KEY = 'notes';
@@ -36,6 +37,8 @@ interface NotesState {
   canRedo?: boolean;
   /** текст открытой заметки ещё не пришёл на это устройство (или не прочитался) — редактор не показывается */
   openMissing?: boolean;
+  /** заметка закрыта кодом — ждём код, текст не загружен */
+  openLocked?: boolean;
 }
 
 export const useNotes = create<NotesState>(() => ({ data: null, openId: null, openBody: null, canUndo: false }));
@@ -175,7 +178,7 @@ async function writeNow(id: ID, body: NoteBody): Promise<void> {
   const i = cur ? cur.notes.findIndex((n) => n.id === id) : -1;
   if (cur && i >= 0) {
     const notes = cur.notes.slice();
-    notes[i] = { ...structuredClone(cur.notes[i]), ...metaFromBody(body, size), updatedAt: body.updatedAt };
+    notes[i] = { ...structuredClone(cur.notes[i]), ...metaFromBody(body, size), ...(cur.notes[i].locked ? { preview: '' } : {}), updatedAt: body.updatedAt };
     useNotes.setState({ data: { ...cur, notes } });
     index.schedule();
   }
@@ -218,6 +221,12 @@ export async function reloadNotes(): Promise<void> {
     useNotes.setState({ openId: null, openBody: null, canUndo: false });
     undo = [];
     redo = [];
+    return;
+  }
+  // заметку закрыли кодом на другом устройстве — или сняли с неё замок
+  if (shutOpen()) return;
+  if (useNotes.getState().openLocked) {
+    if (!useNotes.getState().data?.notes.find((n) => n.id === openId)?.locked) void openNote(openId, true);
     return;
   }
   if (pending.has(openId)) return;
@@ -270,7 +279,9 @@ export async function openNote(id: ID | null, keepTrail = false) {
     useNotes.setState({ openId: null, openBody: null, canUndo: false });
     return;
   }
-  useNotes.setState({ openId: id, openBody: null, canUndo: false, openMissing: false });
+  const shut = !!useNotes.getState().data?.notes.find((n) => n.id === id)?.locked && !notesOpen();
+  useNotes.setState({ openId: id, openBody: null, canUndo: false, openMissing: false, openLocked: shut });
+  if (shut) return;
   let failed = false;
   const body = await loadNoteBody(id).catch(() => ((failed = true), emptyBody()));
   if (useNotes.getState().openId !== id) return;
@@ -405,6 +416,40 @@ export function updateNoteMeta(id: ID, patch: Partial<Pick<NoteMeta, 'folderId' 
   });
 }
 
+/** Закрыть кодом или снять замок. Текст заметки не меняется — меняется только то, где он виден */
+export async function setNoteLocked(id: ID, on: boolean) {
+  const body = on ? null : await loadNoteBody(id).catch(() => null);
+  textCache.delete(id);
+  mutateNotes((d) => {
+    const m = d.notes.find((n) => n.id === id);
+    if (!m) return;
+    if (on) Object.assign(m, { locked: true, preview: '' });
+    else {
+      delete m.locked;
+      if (body) m.preview = metaFromBody(body, 0).preview ?? '';
+    }
+    m.updatedAt = Date.now();
+  });
+  if (on) shutOpen();
+}
+
+/** Открытая заметка закрыта кодом, а код не введён — убрать текст с экрана (сохранив правки) */
+function shutOpen(): boolean {
+  const s = useNotes.getState();
+  if (!s.openId || !s.openBody || notesOpen() || !s.data?.notes.find((n) => n.id === s.openId)?.locked) return false;
+  void writeBody(s.openId);
+  void keepVersion(s.openId, s.openBody);
+  undo = [];
+  redo = [];
+  useNotes.setState({ openBody: null, canUndo: false, canRedo: false, openLocked: true });
+  return true;
+}
+useNoteLock.subscribe((s) => {
+  const { openId, openLocked } = useNotes.getState();
+  if (!s.open) shutOpen();
+  else if (openId && openLocked) void openNote(openId, true);
+});
+
 export const togglePin = (id: ID) => updateNoteMeta(id, { pinned: !useNotes.getState().data?.notes.find((n) => n.id === id)?.pinned });
 export const moveNote = (id: ID, folderId: ID | undefined) => updateNoteMeta(id, { folderId });
 
@@ -490,10 +535,13 @@ export async function searchNotes(query: string, notes: NoteMeta[], alive: () =>
     if (!alive()) return res;
     const part = stale.slice(i, i + 200);
     // несохранённые и записываемые тела — из памяти, остальные — одним чтением
-    const fromDisk = part.filter((n) => !pending.has(n.id) && !writing.has(n.id));
+    // у закрытых кодом ищется только название
+    for (const n of part) if (n.locked) textCache.set(n.id, { at: n.updatedAt, text: searchNorm(n.title) });
+    const fromDisk = part.filter((n) => !n.locked && !pending.has(n.id) && !writing.has(n.id));
     const disk = fromDisk.length ? await getMany<NoteBody>(fromDisk.map((n) => noteBodyKey(n.id))).catch(() => fromDisk.map(() => undefined)) : [];
     const byId = new Map(fromDisk.map((n, j) => [n.id, disk[j]]));
     for (const n of part) {
+      if (n.locked) continue;
       const raw = byId.has(n.id) ? byId.get(n.id) : await loadNoteBody(n.id).catch(() => undefined);
       const body = raw ? normalizeBody(raw) : null;
       textCache.set(n.id, { at: n.updatedAt, text: searchNorm((body?.title || n.title) + '\n' + (body ? bodyPlainText(body) : n.preview)) });

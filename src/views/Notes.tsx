@@ -1,7 +1,7 @@
 import { LOCALE, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Bell, BellOff, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, BellOff, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, Lock, LockOpen, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
@@ -214,7 +214,8 @@ export default function Notes() {
     const cur = st.openId ? st.data?.notes.find((n) => n.id === st.openId) : undefined;
     if (cur && cur.folderId === selFolder) return;
     const first = bookPages(st.data?.notes.filter((n) => !n.trashed && n.folderId === selFolder) ?? [], sort)[0];
-    if (first) void openNote(first.id);
+    // закрытую кодом сами не открываем: окно кода — только по нажатию
+    if (first && !first.locked) void openNote(first.id);
     else if (st.openId) void openNote(null);
   }, [inBook, selFolder, sort]);
 
@@ -769,6 +770,11 @@ export default function Notes() {
               <MenuItem icon={<Bell size={17} />} label={reminds.has(menuNote.id) ? t('Изменить напоминание') : t('Напомнить')} onClick={() => void import('../notes/taskLink').then((m) => m.askNoteReminder(menuNote.id))} />
               {reminds.has(menuNote.id) && <MenuItem icon={<BellOff size={17} />} label={t('Убрать напоминание')} onClick={() => void import('../notes/taskLink').then((m) => m.clearNoteReminder(menuNote.id))} />}
               <MenuItem icon={<FolderInput size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'move', id: menuNote.id, anchor: menu.anchor }), 0)} />
+              <MenuItem
+                icon={menuNote.locked ? <LockOpen size={17} /> : <Lock size={17} />}
+                label={menuNote.locked ? t('Снять замок') : t('Закрыть кодом')}
+                onClick={() => void import('../notes/ui/NoteLock').then((m) => (menuNote.locked ? m.askUnlockNote(menuNote.id) : m.askLockNote(menuNote.id)))}
+              />
               <MenuItem icon={<Copy size={17} />} label={t('Дублировать')} onClick={() => void duplicateNote(menuNote.id)} />
               <MenuItem icon={<Trash2 size={17} />} label={t('Удалить')} danger onClick={() => trashNote(menuNote.id)} />
             </>

@@ -86,6 +86,15 @@ describe('страницы', () => {
 });
 
 describe('Word', () => {
+  test('арабский абзац — справа налево, соседний — нет', async () => {
+    const zip = await JSZip.loadAsync(await (await noteDocx('', [b('bullet', 'مرحبا **بكم**'), b('p', 'текст')], new Map())).arrayBuffer());
+    const [ar, ru] = (await zip.file('word/document.xml')!.async('string')).split('</w:p>');
+    assert.match(ar, /<w:bidi\/><w:spacing/);
+    assert.equal(ar.match(/<w:rtl\/>/g)?.length, 3);
+    assert.ok(ar.includes('<w:rPr><w:b/><w:rtl/></w:rPr>'));
+    assert.ok(!/bidi|rtl/.test(ru));
+  });
+
   test('заголовки, списки, ссылка, фото; лишние знаки не ломают файл', async () => {
     const img = b('image', undefined, { caption: 'Подпись <1>' });
     const blob = await noteDocx('Смета & план', [b('h2', 'Раздел'), b('p', 'сайт [тут](https://a.kz/?a=1&b=2) \u0001**да**'), b('bullet', 'пункт'), b('bullet', 'подпункт', { level: 1 }), b('todo', 'сделано', { checked: true }), img, b('audio', undefined, { transcript: 'слова', duration: 65 })], new Map([[img.id, { data: new Uint8Array([1, 2, 3]), ext: 'png', w: 4000, h: 1000 }]]));

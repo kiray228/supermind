@@ -1,0 +1,9 @@
+/* замок на заметку: окно с описанием и ввод кода */
+.nl { font-size: 15px; line-height: 1.45; color: var(--text); }
+.nl h3 { margin: 14px 0 6px; font-size: 15px; font-weight: 700; }
+.nl h3:first-child { margin-top: 0; }
+.nl ul { margin: 0; padding-inline-start: 20px; }
+.nl li { margin: 0 0 6px; }
+.nl p { margin: 14px 0 4px; color: var(--text-2); }
+.nl-place { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 60vh; padding: 24px; text-align: center; color: var(--text-2); }
+.nl-place b { font-size: 18px; color: var(--text); overflow-wrap: anywhere; }

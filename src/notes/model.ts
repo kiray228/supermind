@@ -48,6 +48,8 @@ export interface NoteMeta {
   source?: string;
   /** шаблон, по которому создана заметка (его общий текст в связях не участвует) */
   tpl?: ID;
+  /** закрыта кодом: текст не показывается, preview в списке пуст (не шифрование — noteLock.ts) */
+  locked?: boolean;
   /** в корзине с этого момента */
   trashed?: number;
   createdAt: number;

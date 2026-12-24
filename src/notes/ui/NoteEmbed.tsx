@@ -8,6 +8,7 @@ import { normTitle } from '../links';
 import { embedBlocks, type EmbedRef, parseEmbed, sectionBlocks } from '../embedCore';
 import { ListMark } from './ListMark';
 import { levelProps } from './editorOps';
+import { useNoteLock } from '../noteLock';
 import { loadNoteBody, useNotes } from '../store';
 import { findByTitle, openWiki } from './wikiNav';
 
@@ -59,16 +60,20 @@ export function NoteEmbed({ target, selfId, onEdit }: { target: EmbedRef; selfId
   const key = normTitle(target.title);
   const id = useNotes((s) => s.data?.notes.find((n) => !n.trashed && normTitle(n.title) === key)?.id);
   const at = useNotes((s) => (id ? s.data?.notes.find((n) => n.id === id)?.updatedAt : undefined));
+  /** закрыта кодом: текст не показывается, пока заметки не открыты */
+  const locked = useNotes((s) => !!(id && s.data?.notes.find((n) => n.id === id)?.locked));
+  const notesAreOpen = useNoteLock((s) => s.open);
+  const shut = locked && !notesAreOpen;
   const [body, setBody] = useState<{ id: ID; body: NoteBody } | null>(null);
 
   useEffect(() => {
-    if (!id || id === selfId) return;
+    if (!id || id === selfId || shut) return;
     let alive = true;
     void loadNoteBody(id).then((b) => alive && setBody({ id, body: b }));
     return () => {
       alive = false;
     };
-  }, [id, at, selfId]);
+  }, [id, at, selfId, shut]);
 
   const shown = useMemo(() => {
     if (!body || body.id !== id) return null;
@@ -108,6 +113,7 @@ export function NoteEmbed({ target, selfId, onEdit }: { target: EmbedRef; selfId
         </button>
       </div>
     );
+  else if (shut) content = <div className="nt-embed-note faint">{t('Заметка закрыта кодом — нажмите на название, чтобы открыть')}</div>;
   else if (!body || body.id !== id) content = <div className="nt-embed-note faint">{t('Загружаю…')}</div>;
   else if (!shown) content = <div className="nt-embed-note faint">{t('Раздела «{section}» в заметке нет', { section: target.section ?? '' })}</div>;
   else if (!shown.blocks.length) content = <div className="nt-embed-note faint">{target.section ? t('Раздел пуст') : t('Заметка пуста')}</div>;

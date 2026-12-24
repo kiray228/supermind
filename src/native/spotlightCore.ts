@@ -12,7 +12,7 @@ export interface SpotItem {
 
 export interface SpotSources {
   maps: { id: string; title: string; trashed?: boolean; updatedAt: number; preview?: { r: string; k: { t: string }[] } }[];
-  notes: { id: string; title: string; preview: string; trashed?: number; updatedAt: number }[];
+  notes: { id: string; title: string; preview: string; locked?: boolean; trashed?: number; updatedAt: number }[];
   tasks: { id: string; title: string; notes?: string; deleted?: boolean | number; done?: boolean; wontDo?: boolean | number; updatedAt?: number }[];
 }
 
@@ -41,7 +41,8 @@ export function buildSpotlightItems(src: SpotSources, cap = SPOT_CAP): SpotItem[
   for (const n of src.notes) {
     if (n.trashed) continue;
     const first = oneLine(n.preview.split('\n')[0]);
-    add(n.updatedAt, 'note', n.id, n.title || first, n.preview);
+    if (n.locked) add(n.updatedAt, 'note', n.id, n.title, undefined);
+    else add(n.updatedAt, 'note', n.id, n.title || first, n.preview);
   }
   for (const t of src.tasks) {
     if (t.deleted || t.done || t.wontDo) continue;

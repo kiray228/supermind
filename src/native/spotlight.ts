@@ -9,7 +9,7 @@ import { onDirty } from '../store/kv';
 import { listDocs } from '../store/db';
 import { ensureTasks, useTasks } from '../tasks/store';
 import { ensureNotes, useNotes } from '../notes/store';
-import { lockConfig, useLock } from '../ui/lock';
+import { appLockConfig, useLock } from '../ui/lock';
 import { buildSpotlightItems, diffSpotlight, type SpotItem } from './spotlightCore';
 
 interface SpotlightPlugin {
@@ -50,7 +50,7 @@ async function reindex() {
   running = true;
   again = false;
   try {
-    if (lockConfig()) {
+    if (appLockConfig()) {
       if (localStorage.getItem(KEY) !== null) {
         await Spotlight.clear();
         saveState(null);
