@@ -97,8 +97,12 @@ self.addEventListener('notificationclick', (e) => {
 // base './' — работает и на GitHub Pages (подпапка), и в APK (Capacitor)
 export default defineConfig({
   base: './',
+  // копия проекта с общей папкой пакетов (junction): кэш сборщика — свой, иначе серверы портят его друг другу
+  ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
   // IPv4: эмулятор Android подключается через adb reverse к 127.0.0.1
   server: { host: '127.0.0.1' },
+  // только эта страница: иначе сборщик перебирает все .html в папке (ролики, презентации, android)
+  optimizeDeps: { entries: ['index.html'] },
   plugins: [react(), serviceWorker()],
   // арабский: стороны в стилях → логические (rtl.ts)
   // логические стороны не переводить обратно: Chrome 87 их понимает, а перевод через :lang(…) меняет приоритет правил
