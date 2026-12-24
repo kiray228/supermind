@@ -1,4 +1,5 @@
 import { t, quoted } from '../i18n/index';
+import { useWide } from '../nav/useWide';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, CalendarCheck, CircleAlert, PencilLine, Sparkles, Square, Target, Trash2, Wallet } from 'lucide-react';
 import { AIError, streamText, type ChatTurn } from '../ai/claude';
@@ -54,6 +55,7 @@ function toTurns(messages: ChatMessage[]): ChatTurn[] {
 }
 
 export default function Assistant() {
+  const wide = useWide();
   const messages = useChat((s) => s.messages);
   const loaded = useChat((s) => s.loaded);
   // заготовка из формы «Задать вопрос» (просьба к ИИ) — сразу в поле ввода; отправит человек сам
@@ -285,7 +287,7 @@ export default function Assistant() {
             className="as-input"
             rows={1}
             value={input}
-            placeholder={t('Спросите или попросите что-нибудь…')}
+            placeholder={wide || kb ? t('Спросите или попросите что-нибудь…') : t('Спросить') + '…'}
             enterKeyHint={coarse ? 'enter' : 'send'}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
