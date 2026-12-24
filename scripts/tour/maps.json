@@ -1,20 +1,21 @@
 [
  {
   "name": "01-list",
-  "view": "home"
+  "view": "home",
+  "js": "const db = await import('/src/store/db.ts'); const l = await db.listDocs(); await db.updateMeta(l[1].id, { folder: 'Работа' }); await db.updateMeta(l[2].id, { folder: 'Работа' }); await db.updateMeta(l[3 % l.length].id, { folder: 'Учёба и курсы' }); useApp.setState({ docsVersion: Date.now() });",
+  "wait": 1500
  },
  {
   "name": "02-list-360",
   "view": "home",
   "width": 360,
-  "height": 740,
-  "js": "const phone = matchMedia('(max-width: 760px)').matches;"
+  "height": 740
  },
  {
   "name": "03-search-deep",
   "view": "home",
   "js": "const i = document.querySelector('.home-search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'админ'); i.dispatchEvent(new Event('input', { bubbles: true }));",
-  "wait": 1200
+  "wait": 1500
  },
  {
   "name": "04-card-menu",
@@ -23,30 +24,40 @@
   "js": "await wait(500); document.querySelector('.doc-grid [aria-label=\"Действия с картой\"]').click();"
  },
  {
+  "name": "04b-to-folder",
+  "js": "click('В папку…');"
+ },
+ {
+  "name": "04c-folder",
+  "view": "home",
+  "reload": true,
+  "js": "await wait(600); document.querySelector('.home-folder').click();"
+ },
+ {
   "name": "05-new-map",
   "view": "home",
   "reload": true,
-  "js": "await wait(500); click('Новая');",
+  "js": "await wait(500); click('Новая карта');",
   "wait": 1500
  },
  {
   "name": "06-typing",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; };const phone = matchMedia('(max-width: 760px)').matches; const root = S().sheet().root; S().select(root.id); await wait(200); S().addChild(root.id); await type('Билеты и визы'); await key('Enter'); await type('Жильё'); await key('Tab'); await type('Отель у моря'); await key('Enter'); await type('Квартира на неделю в центре города');",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await type('Отпуск в Турции'); await key('Enter'); await type('Билеты и визы'); await key('Enter'); await type('Жильё'); await key('Tab'); await type('Отель у моря'); await key('Enter'); await type('Квартира на неделю в центре города');",
   "wait": 900
  },
  {
   "name": "07-typed-last",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Enter'); await wait(300);",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Enter'); await wait(300);",
   "wait": 900
  },
  {
   "name": "08-after-esc",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Escape'); await wait(300);",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Escape'); await wait(300);",
   "wait": 900
  },
  {
   "name": "09-ten-topics",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; S().select(S().sheet().root.id); await wait(100); S().addChild(S().sheet().root.id); for (const x of ['Еда', 'Экскурсии', 'Бюджет', 'Аптечка', 'Документы']) { await type(x); await key('Enter'); } await type('Связь и интернет'); await key('Escape'); const c = document.querySelector('.ed-toolbar [title^=\"Вписать\"]'); c?.click();",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; S().select(S().sheet().root.id); await wait(100); S().addChild(S().sheet().root.id); for (const x of ['Еда', 'Экскурсии', 'Бюджет', 'Аптечка', 'Документы']) { await type(x); await key('Enter'); } await type('Связь и интернет'); await key('Escape'); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
   "wait": 1200
  },
  {
@@ -60,8 +71,13 @@
   "wait": 900
  },
  {
+  "name": "11b-made-task",
+  "js": "click('Сделать задачей');",
+  "wait": 700
+ },
+ {
   "name": "12-style",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const phone = matchMedia('(max-width: 760px)').matches; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-toolbar [title^=\"Стиль темы\"]').click();",
+  "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-toolbar [title^=\"Стиль темы\"]').click();",
   "wait": 1000
  },
  {
@@ -71,17 +87,22 @@
  },
  {
   "name": "14-image",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; const c = document.createElement('canvas'); c.width = 600; c.height = 360; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 600, 360); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#fbbf24'); x.fillStyle = g; x.fillRect(0, 0, 600, 360); x.fillStyle = '#fff'; x.beginPath(); x.arc(440, 110, 50, 0, 7); x.fill(); const id = findT('Отель у моря').id; S().updateTopic(id, { image: { src: c.toDataURL('image/jpeg', 0.8), w: 600, h: 360 } }); S().focusTopic(id);",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; const c = document.createElement('canvas'); c.width = 1600; c.height = 960; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1600, 960); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#fbbf24'); x.fillStyle = g; x.fillRect(0, 0, 1600, 960); x.fillStyle = '#fff'; x.beginPath(); x.arc(1200, 280, 130, 0, 7); x.fill(); const id = findT('Отель у моря').id; const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); const { putImage } = await import('/src/editor/image.ts'); await putImage(id, new File([blob], 'more.jpg', { type: 'image/jpeg' })); S().focusTopic(id);",
   "wait": 1200
  },
  {
   "name": "15-boundary-summary",
-  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; document.querySelector('.inspector-head [aria-label=\"Закрыть\"]')?.click(); await wait(300); const a = findT('Жильё').id; S().addBoundary(a); S().addSummary(a); S().select(a); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; document.querySelector('.inspector-head [aria-label=\"Закрыть\"]')?.click(); await wait(300); const a = findT('Жильё').id; S().addBoundary(a); S().addSummary(a); S().updateBoundary(S().sheet().boundaries[0].id, { label: 'Забронировать до мая' }); S().updateSummary(S().sheet().summaries[0].id, { text: 'Берём отель' }); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "wait": 1200
+ },
+ {
+  "name": "15b-group-tap",
+  "js": "const tap = (el) => { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 })); }; tap(document.querySelector('[data-group] rect, [data-group]'));",
   "wait": 1200
  },
  {
   "name": "16-more-menu",
-  "js": "document.querySelector('.ed-top [title=\"Ещё\"]').click();",
+  "js": "document.querySelector('.inspector-head [aria-label=\"Закрыть\"]')?.click(); await wait(300); document.querySelector('.ed-top [title=\"Ещё\"]').click();",
   "wait": 900
  },
  {
@@ -110,9 +131,19 @@
   "wait": 900
  },
  {
+  "name": "21b-big-export",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); let n = 0; const rec = (x) => { n++; x.children.forEach(rec); }; rec(S().sheet().root); const shown = document.querySelectorAll('.map-canvas [data-topic]').length; let blob = null; const real = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return real.call(URL, b); }; document.querySelector('.ed-top [title=\"Ещё\"]').click(); await wait(500); click('Экспорт…'); await wait(500); click('SVG'); for (let i = 0; i < 100 && !blob; i++) await wait(100); URL.createObjectURL = real; const txt = await blob.text(); const inFile = (txt.match(/data-topic=/g) ?? []).length; const after = document.querySelectorAll('.map-canvas [data-topic]').length; document.querySelector('#m-perf').textContent = 'тем в карте: ' + n + '\\nнарисовано на экране: ' + shown + '\\nтекстов в файле SVG: ' + (txt.match(/<text/g) ?? []).length + ', тем с меткой: ' + inFile + '\\nразмер: ' + (txt.match(/viewBox=\"[^\"]+\"/) ?? [''])[0] + '\\nпосле выгрузки на экране: ' + after;",
+  "wait": 900
+ },
+ {
+  "name": "21c-big-fit",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); document.querySelector('#m-perf')?.remove(); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "wait": 1500
+ },
+ {
   "name": "22-empty",
   "view": "home",
-  "js": "document.querySelector('#m-perf')?.remove(); const db = await import('/src/store/db.ts'); for (const d of await db.listDocs()) await db.updateMeta(d.id, { trashed: true }); useApp.setState({ docsVersion: Date.now() });",
+  "js": "const db = await import('/src/store/db.ts'); for (const d of await db.listDocs()) await db.updateMeta(d.id, { trashed: true }); useApp.setState({ docsVersion: Date.now() });",
   "wait": 1500
  }
 ]
