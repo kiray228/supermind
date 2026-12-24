@@ -31,7 +31,7 @@ import { runFinanceAi } from '../ai';
 import { IconTile } from '../../ui/icons';
 import { ReportAI } from '../../ui/ReportAI';
 import { dayTitle, Money, Sheet, Stepper, TxRow, useToday } from './common';
-import { DEC, isEn, t } from '../../i18n/index';
+import { DEC, lowerDate, t } from '../../i18n/index';
 import { openTxSheet, showOps } from './state';
 import { RateWarning } from './RateWarning';
 
@@ -186,7 +186,7 @@ export function Analytics({ data }: { data: FinanceData }) {
           <IconTile icon={Sparkle} section="assistant" size="sm" />
           <span className="grow fn-ai-card-text">
             <span className="fn-ai-card-title">{t('ИИ-разбор месяца')}</span>
-            <span className="fn-ai-card-sub">{t('Claude разберёт траты за {month} и подскажет, где сэкономить.', { month: isEn ? monthTitle(heatMonth) : monthTitle(heatMonth).toLowerCase() })}</span>
+            <span className="fn-ai-card-sub">{t('Claude разберёт траты за {month} и подскажет, где сэкономить.', { month: lowerDate(monthTitle(heatMonth)) })}</span>
           </span>
           <button className="btn btn-sm btn-tinted" onClick={() => setAi(true)}>
             {t('Разобрать@@finance')}

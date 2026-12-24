@@ -191,8 +191,8 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
 .chat { display: flex; flex-direction: column; height: 100%; min-height: 60vh; }
 .chat-list { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
 .bubble { padding: 10px 12px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.45; max-width: 92%; }
-.bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-.bubble.assistant { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 4px; display: flex; flex-direction: column; align-items: flex-start; }
+.bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-radius: 14px 14px 4px 14px; }
+.bubble.assistant { align-self: flex-start; background: var(--surface-2); border-radius: 14px 14px 14px 4px; display: flex; flex-direction: column; align-items: flex-start; }
 .chat-input { position: sticky; bottom: 0; background: var(--surface); padding: 8px 0; align-items: flex-end; }
 
 /* ---------- Структура (outliner) ---------- */

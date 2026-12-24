@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "माइक्रोफ़ोन से नोट बोलकर लिखे जाते हैं और वॉइस कमांड दिए जाते हैं।";
+"NSSpeechRecognitionUsageDescription" = "स्पीच रिकग्निशन आपकी बोली को नोट और टास्क में बदलता है।";
+"NSCameraUsageDescription" = "कैमरे से पेज, व्हाइटबोर्ड और रसीद की फ़ोटो लेकर उनका टेक्स्ट नोट में बदला जाता है और नोट में फ़ोटो जोड़ी जाती हैं।";
+"NSPhotoLibraryAddUsageDescription" = "आपके मैप और नोट की तस्वीरें Photos में सेव करने के लिए।";
+"NSHealthShareUsageDescription" = "SuperMind “सेहत और फ़िटनेस” में आपके कदम और नींद दिखाता है और कदम व नींद की आदतें अपने-आप पूरी करता है। डेटा आपके फ़ोन पर ही रहता है।";
+"NSHealthUpdateUsageDescription" = "SuperMind Health में कुछ नहीं लिखता: वह केवल कदम और नींद पढ़ता है, ताकि उन्हें दिखा सके और आपकी आदतें पूरी कर सके।";
+"Новая задача" = "नया टास्क";
+"Голосом" = "आवाज़ से";
+"Фокус" = "फ़ोकस";
+"Новая карта" = "नया माइंड मैप";
+"NSFaceIDUsageDescription" = "पासकोड की जगह Face ID से SuperMind अनलॉक होता है।";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind तारीख वाले टास्क कैलेंडर में जोड़ता है और कैलेंडर के इवेंट टास्क के साथ दिखाता है। इवेंट सिर्फ़ इसी डिवाइस पर प्रोसेस होते हैं।";
+"NSCalendarsUsageDescription" = "SuperMind तारीख वाले टास्क कैलेंडर में जोड़ता है और कैलेंडर के इवेंट टास्क के साथ दिखाता है। इवेंट सिर्फ़ इसी डिवाइस पर प्रोसेस होते हैं।";

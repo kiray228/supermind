@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Buat peta pikiran gratis", "8 tata letak, buka & simpan Xmind"],
+  "ritual": ["Rencanakan hari dalam 2 menit", "Sisa tugas, beban hari, rencana minggu"],
+  "today": ["Tugas, kebiasaan & keuangan", "Seluruh hari dalam satu layar"],
+  "tasks": ["To-do list dengan prioritas", "Pengingat, pengulangan, dan subtugas"],
+  "matrix": ["Matriks Eisenhower", "Penting dan mendesak dalam 4 kuadran"],
+  "habits": ["Habit tracker harian", "Runtunan, hitungan, stop kebiasaan"],
+  "focus": ["Timer Pomodoro + suara", "13 suara: hujan, hutan, ombak, kafe"],
+  "finance": ["Catat pengeluaran & anggaran", "Rekening, mata uang, langganan, utang"],
+  "notes": ["Catatan saling tertaut", "Folder, templat, dan [[tautan wiki]]"],
+  "calendar": ["Kalender & planner", "Tampilan bulan, minggu, 3 hari, hari"]
+ },
+ "seed": {
+  "map": {
+   "title": "Buka kedai kopi",
+   "root": "Buka kedai kopi",
+   "branches": [
+    ["Konsep", ["Menu dan harga", "Interior industrial", "Logo"]],
+    ["Tempat", ["Sewa ruko: 60 m²", "Renovasi", "Perabotan"]],
+    ["Tim", ["Dua barista", "Kepala sif", "Pelatihan"]],
+    ["Pemasaran", ["Media sosial", "Hari icip-icip", "Kartu stempel"]],
+    ["Keuangan", ["Modal: Rp250 juta", "Cicilan mesin kopi", "Balik modal: 14 bln"]],
+    ["Pemasok", ["Biji kopi", "Susu", "Roti dan kue"]]
+   ]
+  },
+  "map2": ["Naik gunung", "Target 2027", "Tugas kuliah pemasaran"],
+  "lists": ["Kerja", "Pribadi", "Kedai kopi"],
+  "tags": { "cafe": "kafe", "sport": "olahraga", "home": "rumah", "shop": "belanja" },
+  "tasks": {
+   "call": "Telepon pemasok biji kopi",
+   "deck": "Presentasi untuk bank",
+   "deckSteps": ["Angka per kuartal", "Rencana pembukaan", "Slide menu", "Kirim ke Dimas"],
+   "lunch": "Makan siang dengan Sari",
+   "rent": "Bayar sewa kontrakan",
+   "mail": "Balas email",
+   "gym": "Latihan di gym",
+   "groceries": "Belanja mingguan",
+   "run": "Lari pagi",
+   "designer": "Ketemu desainer interior",
+   "flowers": "Bunga untuk ultah Ibu",
+   "interview": "Wawancara barista",
+   "insurance": "Perpanjang asuransi mobil",
+   "dentist": "Daftar ke dokter gigi",
+   "photos": "Rapikan foto tahun ini",
+   "course": "Ikut kursus atur keuangan",
+   "taxes": "Lapor SPT Tahunan",
+   "plan": "Rencanakan minggu ini"
+  },
+  "habits": ["Minum 8 gelas air", "Olahraga pagi", "Meditasi", "Membaca 20 menit", "10.000 langkah"],
+  "quit": ["Tanpa gula", "Kurangi media sosial"],
+  "week": ["Kirim presentasi ke bank", "Tiga kali olahraga", "Rekrut barista"],
+  "yearAgo": "Hari pertama kursus barista. Impiannya: punya kedai kopi sendiri dengan meja besar di dekat jendela.",
+  "unit": "gelas",
+  "fin": {
+   "accounts": ["Rekening", "Tunai", "Tabungan"],
+   "notes": {
+    "coffee": "Kopi dibawa pulang",
+    "taxi": "Ojek online",
+    "lunch": "Makan siang bareng kantor",
+    "market": "Supermarket",
+    "bazaar": "Pasar",
+    "utilities": "Listrik dan air",
+    "mobile": "Paket data",
+    "pharmacy": "Apotek",
+    "cinema": "Bioskop",
+    "salary": "Gaji",
+    "side": "Freelance: desain logo",
+    "book": "Buku",
+    "gift": "Kado untuk teman",
+    "clothes": "Jaket hujan"
+   },
+   "subs": ["Musik", "Penyimpanan cloud", "Gym"],
+   "debt": "Rizky"
+  },
+  "notes": {
+   "folders": ["Kerja", "Pribadi", "Ide"],
+   "idea": {
+    "title": "Ide kedai kopi",
+    "blocks": [
+     ["p", "Semua untuk [[Rencana bisnis kedai kopi]]. Pemasok ada di [[Daftar pemasok]]."],
+     ["h2", "Menu"],
+     ["bullet", "Es kopi susu gula aren"],
+     ["bullet", "Matcha dengan santan"],
+     ["bullet", "Pisang goreng teman kopi di akhir pekan"],
+     ["h2", "Suasana"],
+     ["bullet", "Meja panjang untuk laptop di dekat jendela"],
+     ["bullet", "Rak tukar buku — bawa satu, ambil satu"],
+     ["h2", "Yang perlu dikerjakan"],
+     ["todo", "Bandingkan tiga mesin espresso", true],
+     ["todo", "Icip biji kopi bersama barista", true],
+     ["todo", "Sketsa menu di papan tulis", false],
+     ["quote", "Kopi enak itu 30% biji, 30% air, dan 40% barista."]
+    ]
+   },
+   "plan": {
+    "title": "Rencana bisnis kedai kopi",
+    "blocks": [
+     ["h2", "Angka"],
+     ["bullet", "Rata-rata belanja — Rp35.000"],
+     ["bullet", "120 tamu per hari di bulan ketiga"],
+     ["p", "Ide menu ada di [[Ide kedai kopi]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Daftar pemasok",
+    "blocks": [
+     ["bullet", "Biji kopi — roastery lokal"],
+     ["bullet", "Susu — peternakan keluarga"],
+     ["bullet", "Kue — toko roti sebelah"]
+    ]
+   },
+   "books": {
+    "title": "Bacaan akhir tahun",
+    "blocks": [
+     ["todo", "Pramoedya — “Bumi Manusia”", true],
+     ["todo", "Buku tentang kebiasaan", false],
+     ["todo", "Bacaan ringan untuk akhir pekan", false]
+    ]
+   },
+   "recipe": {
+    "title": "Rawon resep Nenek",
+    "blocks": [
+     ["bullet", "Daging sandung lamur — 1 kg"],
+     ["bullet", "Kluwek — 6 buah, serai — 2 batang"],
+     ["p", "Bumbu halus ditumis sampai harum, lalu direbus pelan bersama daging."]
+    ]
+   },
+   "trip": {
+    "title": "Liburan ke Danau Toba",
+    "blocks": [
+     ["todo", "Tenda dan kantong tidur", true],
+     ["todo", "Pesan penginapan", false],
+     ["p", "Berangkat hari Jumat jam 07.00."]
+    ]
+   }
+  }
+ }
+}

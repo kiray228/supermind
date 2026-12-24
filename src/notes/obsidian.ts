@@ -40,7 +40,7 @@ export function obsidianTag(s: string): string | null {
     .replace(/ё/g, 'е')
     .trim()
     .replace(/\s+/g, '-')
-    .replace(/[^\p{L}\p{N}_\-/]/gu, '');
+    .replace(/[^\p{L}\p{M}\p{N}_\-/]/gu, '');
   return /\p{L}/u.test(t) ? t : null;
 }
 

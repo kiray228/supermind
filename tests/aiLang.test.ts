@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import './fixtures/appHooks.ts';
 
 const ai = await import('./fixtures/aiStub.ts');
-const { answerLangRule, inLang, LANG_NAME } = await import('../src/ai/lang.ts');
+const { answerLangRule, inLang, LANG_NAME, LANG_RU } = await import('../src/ai/lang.ts');
 const { aiBrief, aiBriefPrompt, briefingAsText, cachedAiBrief } = await import('../src/assistant/briefing.ts');
 const { systemPrompt } = await import('../src/assistant/context.ts');
 type BriefingData = import('../src/assistant/briefing.ts').BriefingData;
@@ -48,7 +48,7 @@ describe('правило языка ответа (src/ai/lang.ts)', () => {
     assert.equal(answerLangRule('ru'), '');
   });
 
-  for (const l of ['en', 'kk', 'es'] as const) {
+  for (const l of ['en', 'kk', 'es', 'de', 'ja', 'ar', 'hi', 'uk'] as const) {
     test(`${l}: язык назван, правило главнее русских «по-русски», формат не трогается`, () => {
       const r = answerLangRule(l);
       assert.ok(r.startsWith('\n\n'), 'дописывается к подсказке отдельным абзацем');
@@ -63,11 +63,22 @@ describe('правило языка ответа (src/ai/lang.ts)', () => {
   }
 
   test('названия языков', () => {
-    assert.deepEqual(LANG_NAME, { ru: 'Russian', en: 'English', kk: 'Kazakh', es: 'Spanish' });
+    assert.equal(LANG_NAME.ru, 'Russian');
+    assert.equal(LANG_NAME.en, 'English');
+    assert.equal(LANG_NAME.kk, 'Kazakh');
+    assert.equal(LANG_NAME.es, 'Spanish');
+    // остальные шестнадцать — английские названия из i18n/more.ts
+    assert.equal(LANG_NAME.de, 'German');
+    assert.equal(LANG_NAME.zh, 'Simplified Chinese');
+    assert.equal(Object.keys(LANG_NAME).length, 20);
+    assert.ok(Object.values(LANG_NAME).every((v) => typeof v === 'string' && v.length > 2));
     assert.equal(inLang('ru'), 'на русском языке');
     assert.equal(inLang('en'), 'на английском языке');
     assert.equal(inLang('kk'), 'на казахском языке');
     assert.equal(inLang('es'), 'на испанском языке');
+    assert.equal(inLang('de'), 'на немецком языке');
+    assert.equal(inLang('hi'), 'на языке хинди');
+    assert.equal(LANG_RU.uk, 'украинский');
     // под Node язык интерфейса — русский
     assert.equal(inLang(), 'на русском языке');
   });

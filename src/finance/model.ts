@@ -3,8 +3,8 @@
  * Все суммы — числа в основных единицах (тенге, рубли…) с точностью до копеек.
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { DEC, isEn, isEs, isKk, LOCALE, t, tn } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { DEC, intlDates, isEn, isEs, isRtl, LOCALE, more, sysLangs, t, tn } from '../i18n/index';
+import { fmtDate, monthYear } from '../i18n/dates';
 
 export type TxType = 'expense' | 'income' | 'transfer';
 export type CatKind = 'expense' | 'income';
@@ -174,7 +174,27 @@ export const CURRENCIES: { code: string; symbol: string; name: string }[] = [
   { code: 'GTQ', symbol: 'Q', name: t('Кетсаль') },
   { code: 'CRC', symbol: '₡', name: t('Костариканский колон') },
   { code: 'DOP', symbol: 'RD$', name: t('Доминиканское песо') },
+  // Азия, Европа, Ближний Восток, Северная Америка (остальные языки интерфейса)
+  { code: 'JPY', symbol: 'JP¥', name: t('Иена') },
+  { code: 'KRW', symbol: '₩', name: t('Южнокорейская вона') },
+  { code: 'INR', symbol: '₹', name: t('Индийская рупия') },
+  { code: 'IDR', symbol: 'Rp', name: t('Индонезийская рупия') },
+  { code: 'VND', symbol: '₫', name: t('Донг') },
+  { code: 'TWD', symbol: 'NT$', name: t('Новый тайваньский доллар') },
+  { code: 'HKD', symbol: 'HK$', name: t('Гонконгский доллар') },
+  { code: 'BRL', symbol: 'R$', name: t('Бразильский реал') },
+  { code: 'PLN', symbol: 'zł', name: t('Злотый') },
+  { code: 'CHF', symbol: 'CHF', name: t('Швейцарский франк') },
+  { code: 'SAR', symbol: 'SAR', name: t('Саудовский риял') },
+  { code: 'EGP', symbol: 'E£', name: t('Египетский фунт') },
+  { code: 'CAD', symbol: 'CA$', name: t('Канадский доллар') },
+  { code: 'AUD', symbol: 'A$', name: t('Австралийский доллар') },
 ];
+if (more) {
+  // в новых языках названия валют даёт система, а своя валюта — без уточнения страны: «¥», а не «JP¥»
+  const names = new Intl.DisplayNames(LOCALE, { type: 'currency' });
+  for (const c of CURRENCIES) c.name = names.of(c.code) ?? c.name;
+}
 
 /** Валюта страны из языка системы для испанского интерфейса: es-MX → MXN, es-ES → EUR; без страны (es-419) — доллар */
 const ES_REGION_CUR: Record<string, string> = {
@@ -185,10 +205,28 @@ export function esCurrency(locale: string): string {
   const region = /^es[-_]([A-Za-z]{2})(?![A-Za-z])/.exec(locale)?.[1]?.toUpperCase();
   return (region && ES_REGION_CUR[region]) || 'USD';
 }
-/** Основная валюта новых данных: по-испански — валюта страны, иначе тенге (как было) */
-export const DEFAULT_CUR = isEs ? esCurrency(LOCALE) : 'KZT';
+/** Валюта страны из языка системы: de-CH → CHF, pt-PT → EUR, en-IN → INR */
+const REGION_CUR: Record<string, string> = {
+  US: 'USD', GB: 'GBP', IE: 'EUR', IN: 'INR', CA: 'CAD', AU: 'AUD', DE: 'EUR', AT: 'EUR', CH: 'CHF', LI: 'CHF', FR: 'EUR', BE: 'EUR', LU: 'EUR',
+  NL: 'EUR', IT: 'EUR', PT: 'EUR', BR: 'BRL', JP: 'JPY', KR: 'KRW', CN: 'CNY', TW: 'TWD', HK: 'HKD', TR: 'TRY', SA: 'SAR', AE: 'AED', EG: 'EGP',
+  ID: 'IDR', VN: 'VND', TH: 'THB', PL: 'PLN', UA: 'UAH',
+};
+export function regionCurrency(list: readonly string[], match: RegExp, other: string): string {
+  const region = /[-_]([A-Za-z]{2})(?![A-Za-z])/.exec(list.find((l) => match.test(l)) ?? '')?.[1]?.toUpperCase();
+  return (region && REGION_CUR[region]) || other;
+}
+/** Телефон с английским интерфейсом в Казахстане: язык системы — en-US, а валюта — тенге. Видно по часовому поясу */
+const KZ_ZONES = /^Asia\/(Almaty|Qyzylorda|Qostanay|Aqtobe|Aqtau|Atyrau|Oral)$/;
+const inKz = () => KZ_ZONES.test(new Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
+/** Основная валюта новых данных: по-русски и по-казахски — тенге, на остальных языках — валюта страны */
+export const DEFAULT_CUR = more ? regionCurrency(sysLangs(), more.match, more.cur) : isEs ? esCurrency(LOCALE) : isEn && !inKz() ? regionCurrency(sysLangs(), /^en\b/i, 'USD') : 'KZT';
+
+/** Арабские сокращения валют: в арабском интерфейсе вместо латинских букв */
+const AR_SYMBOL: Record<string, string> = { SAR: 'ر.س', AED: 'د.إ', EGP: 'ج.م' };
 
 export function curSymbol(code: string): string {
+  if (code === 'JPY' && LOCALE === 'ja-JP') return '¥';
+  if (isRtl && AR_SYMBOL[code]) return AR_SYMBOL[code];
   return CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
 }
 
@@ -206,11 +244,20 @@ function nf(frac: boolean): Intl.NumberFormat {
 }
 
 const nf1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+/** Знак между разрядами по правилам языка: «,» в английском и японском, «.» в немецком, пробел в русском */
+const GROUP = nf(false).formatToParts(1234567).find((p) => p.type === 'group')?.value ?? '';
+/** Новые языки: валюта впереди — «¥3,894», «₹1,200», «R$ 58» */
+const CUR_FIRST = !more ? null : /^(zh|ja|ko|hi|th|tr)/.test(more.tag) ? '' : /^(pt|id|nl)/.test(more.tag) ? '\u00a0' : null;
+/** Счёт не тысячами: 万 и 億, 만 и 억, लाख и करोड़ — коротко умеет только система */
+const BIG = more && /^(zh|ja|ko)/.test(more.tag) ? [1e4, 1e8, 1e12] : more?.tag === 'hi-IN' ? [1e3, 1e5, 1e7] : undefined;
+const big = (BIG ? [0, 1] : []).map((d) => new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: d, useGrouping: true }));
+/** «5.8万», но «1,449만»: дробь — только у чисел короче трёх знаков */
+const compactBig = (a: number, units: number[]) => big[a / (units.filter((u) => u <= a).pop() ?? 1) >= 99.95 ? 0 : 1].format(a);
 /**
- * Разряды — всегда пробелами («12 500.50», «12 500,50»): запятая или точка между разрядами сбила бы разбор суммы в поле ввода
- * («12,500» → 12,5). Десятичный разделитель — как в локали (в испанском зависит от страны)
+ * Разряды — пробелами («12 500.50», «12 500,50») в русском, английском, казахском и испанском. На языках more.ts —
+ * как принято там («57,966», «57.966»). Десятичный разделитель — как в локали (в испанском зависит от страны)
  */
-const spaced = (s: string) => (DEC === '.' ? s.replace(/,/g, '\u00a0') : s.replace(/\./g, '\u00a0'));
+const spaced = (s: string) => (more ? s : DEC === '.' ? s.replace(/,/g, '\u00a0') : s.replace(/\./g, '\u00a0'));
 
 /** Число без валюты: «12 500» / «12 500,50» */
 export function fmtNum(x: number): string {
@@ -218,20 +265,21 @@ export function fmtNum(x: number): string {
   return spaced(nf(!Number.isInteger(v)).format(Math.abs(v) < 0.005 ? 0 : v));
 }
 
+/** Валюты без копеек: «¥12,831», а не «¥12,831.25» */
+const NO_CENTS = new Set(['JPY', 'KRW', 'VND', 'IDR', 'CLP', 'PYG']);
+
 /** Сумма с валютой. sign — показывать «+» у положительных */
 export function fmtMoney(x: number, cur: string, opts: { sign?: boolean; compact?: boolean } = {}): string {
   const v = r2(x);
   let body: string;
   if (opts.compact && Math.abs(v) >= 10000) {
     const a = Math.abs(v);
-    body = a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
-    body = (v < 0 ? '−' : '') + body;
-  } else {
-    body = fmtNum(Math.abs(v));
-    if (v < 0) body = '−' + body;
-  }
-  const plus = opts.sign && v > 0 ? '+' : '';
-  return `${plus}${body} ${curSymbol(cur)}`;
+    body = BIG ? compactBig(a, BIG) : a >= 1e6 ? t('{n} млн', { n: nf1.format(a / 1e6) }) : t('{n} тыс.', { n: spaced(nf(false).format(Math.round(a / 1000))) });
+  } else body = fmtNum(NO_CENTS.has(cur) ? Math.round(Math.abs(v)) : Math.abs(v));
+  const sign = v < 0 ? '−' : opts.sign && v > 0 ? '+' : '';
+  const s = CUR_FIRST === null ? `${sign}${body} ${curSymbol(cur)}` : `${sign}${curSymbol(cur)}${CUR_FIRST}${body}`;
+  // в арабской строке сумма — отдельный кусок справа налево (RLI…PDI), а знак держится слева от цифр (LRM), как в самой арабской локали
+  return isRtl ? `\u2067${sign && '\u200e'}${s}\u2069` : s;
 }
 
 /**
@@ -246,16 +294,27 @@ export function groupDigits(s: string): string {
   return m[1] + int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (m[3] ?? '');
 }
 
-/** Число для поля ввода (правка): 12500.5 → «12 500,5» */
-export const fmtInputNum = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '' : groupDigits(String(x).replace('.', ',')));
+/** Число для поля ввода (правка): 12500.5 → «12 500,5» (десятичный знак — свой, иначе «1,234» прочтётся как тысяча) */
+export const fmtInputNum = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '' : groupDigits(String(x).replace('.', DEC)));
+
+/** Слова тысяч и миллионов на всех языках: их же пишет fmtMoney в коротком виде */
+const MONEY_UNITS: readonly [RegExp, number][] = [
+  [/^(?:к|k|тыс\.?|тис\.?|мың|mil|mila|tsd\.?|bin|rb|ribu|tys\.?|nghìn|ngàn|ألف|हज़ार|हजार|พัน|千|천)$/, 1e3],
+  [/^(?:万|萬|만|หมื่น)$/, 1e4],
+  [/^(?:लाख|แสน)$/, 1e5],
+  [/^(?:млн\.?|mln\.?|m|м|mio\.?|mi|mn|jt|juta|tr|triệu|مليون|ล้าน|百万|백만)$/, 1e6],
+  [/^करोड़$/, 1e7],
+  [/^(?:亿|億|억)$/, 1e8],
+];
 
 /** Разбор суммы из поля ввода: «1 200,5» → 1200.5 */
 export function parseMoneyInput(s: string): number {
   // «4,5к», «12k», «1,2 млн» — тысячи и миллионы (знак валюты в конце не мешает)
-  const k = s.trim().toLowerCase().replace(/[\s  ]*[₸₽$€£¥]$/, '').match(/^(.*\d)[\s  ]*(к|k|тыс\.?|млн\.?|mln|m|м)$/);
-  if (k) {
+  const k = s.trim().toLowerCase().replace(/[\s  ]*(?:[\p{Sc}]|zł|kč|元|円|원)$/u, '').match(/^(.*\d)[\s  ]*(\D+)$/);
+  const unit = k && MONEY_UNITS.find(([re]) => re.test(k[2]));
+  if (k && unit) {
     const base = parseMoneyInput(k[1]);
-    return Number.isFinite(base) ? r2(base * (/^[кkт]/.test(k[2]) ? 1e3 : 1e6)) : NaN;
+    return Number.isFinite(base) ? r2(base * unit[1]) : NaN;
   }
   const t = s.replace(/[\s ]/g, '').replace(/[−–]/g, '-').replace(/[^\d.,+-]/g, '');
   // простая арифметика «1200+350», «1.200,50+300» — каждое слагаемое разбирается отдельно; ошибка в любом — ошибка
@@ -274,14 +333,24 @@ export function parseMoneyInput(s: string): number {
   return Number.isFinite(v) ? r2(neg ? -v : v) : NaN;
 }
 
+/** «1,200» по-английски и по-японски, «1.200» по-немецки — тысячи, если это знак разрядов языка и после него ровно три цифры */
+const THOUSANDS = GROUP === ',' ? /^[1-9]\d{0,2}(,\d{3})+$/ : GROUP === '.' ? /^[1-9]\d{0,2}(\.\d{3})+$/ : undefined;
+
 /** Одно число: «1.200,50» / «1,200.50» — дробный разделитель тот, что правее; «1200,5» — запятая дробная */
 function moneyTerm(t: string): number {
   if (!t || !/\d/.test(t)) return NaN;
+  if (THOUSANDS?.test(t)) return Number(t.replace(/[.,]/g, ''));
   if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   else if (t.includes(',')) t = (t.match(/,/g) ?? []).length > 1 ? t.replace(/,/g, '') : t.replace(',', '.');
   else if ((t.match(/\./g) ?? []).length > 1) t = t.replace(/\./g, '');
   const n = Number(t);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** Курс валюты: как сумма, но без округления до копеек — «0,0061» за иену */
+export function parseRate(s: string): number {
+  const t = s.replace(/[\s\u00a0\u202f]/g, '');
+  return /^[\d.,]+$/.test(t) ? moneyTerm(t) : parseMoneyInput(s);
 }
 
 // ---------- Категории по умолчанию ----------
@@ -394,22 +463,22 @@ export function addMonthsYmd(ymd: string, n: number, day?: number): string {
 
 export function monthTitle(ymd: string): string {
   const d = fromYmd(ymd);
-  const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  return MONTHS[d.getMonth()] + y;
+  const name = MONTHS[d.getMonth()];
+  return d.getFullYear() !== new Date().getFullYear() ? monthYear(d, name) : name;
 }
 
 /** «5 октября» / «5 октября 2025» / «2025 ж. 5 қазан» */
 export function dateLong(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
-  if (isKk || isEs) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
+  if (intlDates) return fmtDate(d, { day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_GEN[d.getMonth()]} ${d.getDate()}${y && ',' + y}`;
   return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${y}`;
 }
 export function dateShort(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : '';
-  if (isKk || isEs) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
+  if (intlDates) return fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   if (isEn) return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${y && ` '${y.trim()}`}`;
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${y}`;
 }

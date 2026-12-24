@@ -6,7 +6,7 @@
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { daysBetween } from '../tasks/model';
 import { goalProgress, goalsDueBetween, REVIEW_ID, stalledDays, type GoalsData, type TaskLookup } from './model';
-import { t, tn } from '../i18n/index';
+import { nw, t } from '../i18n/index';
 
 export interface GoalReminder {
   /** ключ для id уведомления */
@@ -69,7 +69,7 @@ export function reviewReminders(d: GoalsData, look: TaskLookup, from: string, to
     // уже подводили итоги на этой неделе (с понедельника)
     if (d.prefs.reviewAt && daysBetween(d.prefs.reviewAt, day) < 7 && d.prefs.reviewAt <= day) continue;
     const body = stalled
-      ? t('{n} без движения больше двух недель — решите, что с ними', { n: `${stalled} ${tn(stalled, 'цель', 'цели', 'целей')}` })
+      ? t('{n} без движения больше двух недель — решите, что с ними', { n: nw(stalled, 'цель', 'цели', 'целей') })
       : t('Как идут цели? Отметьте прогресс и что мешает — пара минут');
     out.push({ key: `goal-review|${day}`, day, goalId: REVIEW_ID, title: `🗓 ${t('Обзор целей за неделю')}`, body });
   }

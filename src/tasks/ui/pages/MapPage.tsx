@@ -4,8 +4,9 @@
  * Строка MapLine под списками в «Куда»: выбранная карта (крестик — не добавлять) или «И в карту…».
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, CaretRight, Graph, MagnifyingGlass, X } from '@phosphor-icons/react';
-import { t, tn } from '../../../i18n/index';
+import { Graph, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../../../ui/dirIcons';
+import { t, nw } from '../../../i18n/index';
 import type { DocMeta } from '../../../types';
 import { mapBranches, mapChoices, type Branch, type MapTarget } from '../../mapLink';
 import './pages.css';
@@ -53,7 +54,7 @@ export function MapPage({ value, onChange, none = true }: { value?: MapTarget | 
             <Graph aria-hidden="true" style={m.accent ? { color: m.accent } : undefined} />
             <span>
               <b>{m.title || t('Без названия')}</b>
-              {value?.docId === m.id ? <small>{value.branch}</small> : !!m.topicCount && <small>{`${m.topicCount} ${tn(m.topicCount, 'тема', 'темы', 'тем')}`}</small>}
+              {value?.docId === m.id ? <small>{value.branch}</small> : !!m.topicCount && <small>{`${nw(m.topicCount, 'тема', 'темы', 'тем')}`}</small>}
             </span>
             <CaretRight aria-hidden="true" />
           </button>
@@ -111,7 +112,7 @@ function BranchList({ map, value, onBack, onChange }: { map: { id: string; title
                   onClick={() => pick(b)}
                 >
                   <span>{b.text}</span>
-                  {!!b.tasks && <small>{`${b.tasks} ${tn(b.tasks, 'задача', 'задачи', 'задач')}`}</small>}
+                  {!!b.tasks && <small>{`${nw(b.tasks, 'задача', 'задачи', 'задач')}`}</small>}
                 </button>
               </div>
             ))}

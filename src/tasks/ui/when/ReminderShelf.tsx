@@ -5,7 +5,7 @@
  * «Своё…» открывается поверх ближайшего родителя с position (на странице «Время» — всей страницы).
  */
 import { useRef, useState } from 'react';
-import { CaretLeft } from '@phosphor-icons/react';
+import { CaretLeft } from '../../../ui/dirIcons';
 import { t } from '../../../i18n/index';
 import { isAndroidApp, isNative } from '../../../platform';
 import { isIOS } from '../../../io/download';

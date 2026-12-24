@@ -1,4 +1,5 @@
-import { isEn, LOCALE, t } from '../i18n/index';
+import { LOCALE, lowerDate, more, t } from '../i18n/index';
+import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
 import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
@@ -27,6 +28,7 @@ import { hapticSelect } from '../ui/haptics';
 import { Menu, MenuItem } from '../ui/menu/Menu';
 import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
+import { SX } from '../ui/dir';
 
 // ---------- Константы ----------
 
@@ -322,12 +324,13 @@ function periodTitle(view: CalView, days: string[], cursor: string, narrow = fal
   const yr = (d: Date) => (narrow && d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`);
   if (view === 'month') {
     const d = fromYmd(cursor);
-    return `${MONTHS[d.getMonth()]}${yr(d)}`;
+    return yr(d) ? monthYear(d, MONTHS[d.getMonth()]) : MONTHS[d.getMonth()];
   }
   const a = fromYmd(days[0]);
   const b = fromYmd(days[days.length - 1]);
-  if (view === 'agenda') return t('{from} {fromMonth} – {to} {toMonth}', { from: a.getDate(), fromMonth: isEn ? shortMonth(a) : shortMonth(a).toLowerCase(), to: b.getDate(), toMonth: isEn ? shortMonth(b) : shortMonth(b).toLowerCase() });
-  if (a.getMonth() === b.getMonth()) return `${MONTHS[a.getMonth()]}${yr(a)}`;
+  if (view === 'agenda') return t('{from} {fromMonth} – {to} {toMonth}', { from: a.getDate(), fromMonth: lowerDate(shortMonth(a)), to: b.getDate(), toMonth: lowerDate(shortMonth(b)) });
+  if (a.getMonth() === b.getMonth()) return yr(a) ? monthYear(a, MONTHS[a.getMonth()]) : MONTHS[a.getMonth()];
+  if (more) return fmtDateRange(a, b, { month: 'short', ...(yr(b) ? { year: 'numeric' } : {}) });
   return `${shortMonth(a)} – ${shortMonth(b)}${yr(b)}`;
 }
 
@@ -528,7 +531,7 @@ export default function Calendar() {
     const t = e.changedTouches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(SX * dx < 0 ? 1 : -1);
   };
 
   return (
@@ -1025,7 +1028,7 @@ function TimeGrid({
     const cols = bodyRef.current?.querySelectorAll<HTMLElement>('[data-col]');
     if (!cols?.length) return undefined;
     let best = cols[0].dataset.col;
-    for (let i = 0; i < cols.length; i++) if (x >= cols[i].getBoundingClientRect().left) best = cols[i].dataset.col;
+    for (let i = 0; i < cols.length; i++) if (SX > 0 ? x >= cols[i].getBoundingClientRect().left : x <= cols[i].getBoundingClientRect().right) best = cols[i].dataset.col;
     return best;
   };
 

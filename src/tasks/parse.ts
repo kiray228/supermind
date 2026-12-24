@@ -2,6 +2,9 @@ import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import type { Priority, RepeatRule } from './model';
 import { addMonthsClamped, minutesOf, pad2 } from './model';
 import { firstRepeatDay } from './when';
+import { lang, type Lang } from '../i18n/index';
+import { isMoreCode } from '../i18n/more';
+import { moreRules } from './parseMore';
 
 /**
  * Разбор быстрого ввода задачи на русском (как «умный ввод» в TickTick):
@@ -46,6 +49,8 @@ export interface ParsedPart extends Required<TextRange> {
 }
 
 export interface ParseOptions {
+  /** язык слов (по умолчанию — язык интерфейса): слова языков из i18n/more.ts понимаются только в своём языке */
+  lang?: Lang;
   /** отклонённые фрагменты: это просто слова названия */
   rejected?: TextRange[];
   /** виды, которые не применяются (выбраны вручную) */
@@ -204,6 +209,96 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
 
   // ---------- повторы ----------
   const R = (repeat: RepeatRule) => () => ({ repeat });
+  // немецкий, китайский, арабский… (parseMore.ts) — до остальных: в их словах встречаются куски чужих
+  const code = opts.lang ?? lang;
+  const more = isMoreCode(code) ? moreRules(code) : null;
+  // «31 числа» в коротком месяце: день правила (см. ниже) — и для чисел на других языках
+  let monthDay: { day: number; start: number } | undefined;
+  /** ближайшее такое число: 31 числа в ноябре — 30 ноября */
+  const nextMonthDay = (day: number) => {
+    const t = fromYmd(today);
+    const at = (y: number, mo: number) => new Date(y, mo, Math.min(day, new Date(y, mo + 1, 0).getDate()));
+    const d = at(t.getFullYear(), t.getMonth());
+    return toYmd(toYmd(d) < today ? at(t.getFullYear(), t.getMonth() + 1) : d);
+  };
+  if (more) {
+    take('repeat', more.monthDay, (m) => {
+      const day = +(m.groups?.d ?? 0);
+      if (day < 1 || day > 31) return false;
+      monthDay = { day, start: m.index };
+      return { date: nextMonthDay(day), repeat: { freq: 'monthly', interval: 1 } };
+    });
+    if (more.workdays) take('repeat', more.workdays, R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
+    take('repeat', more.every, (m) => ({ repeat: { freq: 'weekly', interval: 1, weekdays: more.wdsIn(m[0]) } }));
+    take('repeat', more.daily, R({ freq: 'daily', interval: 1 }));
+    // по-индонезийски «setiap Minggu» с большой буквы — воскресенье, «setiap minggu» — неделя
+    take('repeat', more.weekly, (m) => ({ repeat: { freq: 'weekly', interval: 1, ...(code === 'id' && m[0].includes('Minggu') ? { weekdays: [0] } : {}) } }));
+    take('repeat', more.monthly, R({ freq: 'monthly', interval: 1 }));
+    take('repeat', more.yearly, R({ freq: 'yearly', interval: 1 }));
+    take('date', more.inDays, (m) => ({ date: addDaysYmd(today, +m.groups!.n) }));
+    take('date', more.inWeeks, (m) => ({ date: addDaysYmd(today, 7 * +(m.groups?.n ?? 1)) }));
+    take('date', more.date, (m) => {
+      const g = m.groups ?? {};
+      const no = g.mo ?? g.mo2;
+      const mon = no ? +no - 1 : more.monthOf(g.mon ?? '');
+      const day = +(g.d ?? g.d2);
+      const y = g.y ?? g.y2;
+      const year = y ? +y : fromYmd(today).getFullYear();
+      let d = new Date(year, mon, day);
+      if (mon < 0 || d.getMonth() !== mon) return false;
+      if (!y && toYmd(d) < today) d = new Date(year + 1, mon, day);
+      return { date: toYmd(d) };
+    });
+    take('date', more.after, () => ({ date: addDaysYmd(today, 2) }));
+    take('date', more.tomorrow, () => ({ date: addDaysYmd(today, 1) }));
+    take('date', more.today, () => ({ date: today }));
+    take('date', more.on, (m) => {
+      const wd = Math.max(0, more.wdIn(m[0]));
+      // «下周三», «来週の水曜日» — день следующей недели (она начинается с понедельника)
+      if (more.nextWeek?.test(m[0])) return { date: addDaysYmd(today, 7 - ((fromYmd(today).getDay() + 6) % 7) + ((wd + 6) % 7)) };
+      return { date: nextWeekday(today, wd) };
+    });
+    const at = (g: Record<string, string | undefined>, e: '' | 'e') => {
+      const h = +(g[`${e}h`] ?? g[`${e}h2`] ?? NaN);
+      const mi = g[`${e}half`] ? 30 : +(g[`${e}m`] ?? g[`${e}m2`] ?? 0);
+      return h > 23 || mi > 59 ? NaN : h * 60 + mi;
+    };
+    if (more.range)
+      take('time', more.range, (m) => {
+        const g = m.groups ?? {};
+        let a = at(g, '');
+        let b = at(g, 'e');
+        if (Number.isNaN(a) || Number.isNaN(b)) return false;
+        if (g.pm && a < 720) {
+          a += 720;
+          if (b < 720) b += 720;
+        }
+        if (b <= a) b += 1440;
+        return { time: `${pad2(Math.floor(a / 60))}:${pad2(a % 60)}`, duration: b - a };
+      });
+    const num = (m: RegExpExecArray, hours: boolean) => {
+      const g = m.groups ?? {};
+      return durOf(g.one ? '1' : g.n, hours, g.plus ? 30 : 0);
+    };
+    if (more.half) take('duration', more.half, () => ({ duration: 30 }));
+    take('duration', more.hours, (m) => num(m, true));
+    take('duration', more.minutes, (m) => num(m, false));
+    for (const re of more.time)
+      take('time', re, (m) => {
+        const g = m.groups ?? {};
+        // «halb 9» — 8:30; тайское «2 ทุ่ม» — 20:00
+        let h = g.hb ? (+g.hb || 24) - 1 : g.tum ? 18 + +g.tum : +g.h;
+        const mi = g.half || g.hb ? 30 : +(g.m ?? g.m2 ?? 0);
+        if (h > 23 || mi > 59) return false;
+        // голый час («um 9») — только в конце, перед меткой или когда день уже назван
+        const rest = s.slice(m.index + m[0].length).trimStart();
+        const bare = /\d\s*$/.test(m[0]) && !g.hb && g.m === undefined && g.m2 === undefined;
+        if (bare && !out.date && !out.repeat && !/^($|[#!~^,.])/.test(rest)) return false;
+        if ((g.pm || g.pm2 || g.pm3) && h < 12) h += 12;
+        if ((g.am || g.am2 || g.am3) && h === 12) h = 0;
+        return { time: `${pad2(h)}:${pad2(mi)}` };
+      });
+  }
   take('repeat', new RegExp(`${B}(ежедневно|каждый день)${E}`, 'i'), R({ freq: 'daily', interval: 1 }));
   take('repeat', new RegExp(`${B}по будням${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [1, 2, 3, 4, 5] }));
   take('repeat', new RegExp(`${B}по выходным${E}`, 'i'), R({ freq: 'weekly', interval: 1, weekdays: [0, 6] }));
@@ -239,17 +334,11 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
 
   // ---------- «20 числа», «к 5-му числу», «каждое 20 число» ----------
   // до разбора времени: иначе «к 20 числу» при повторе стало бы временем 20:00
-  let monthDay: { day: number; start: number } | undefined;
   take('date',new RegExp(`${B}(кажд(?:ое|ого)\\s+)?(?:(?:до|к|ко|на)\\s+)?(\\d{1,2})(?:-?(?:го|е|ое|му))?\\s+(?:числа|число|числу)${E}`, 'i'), (m) => {
     const day = +m[2];
     if (day < 1 || day > 31) return false;
-    const t = fromYmd(today);
-    // 31 числа в ноябре — 30 ноября
-    const at = (y: number, mo: number) => new Date(y, mo, Math.min(day, new Date(y, mo + 1, 0).getDate()));
-    let d = at(t.getFullYear(), t.getMonth());
-    if (toYmd(d) < today) d = at(t.getFullYear(), t.getMonth() + 1);
     monthDay = { day, start: m.index };
-    return { date: toYmd(d), ...(m[1] && !out.repeat ? { repeat: { freq: 'monthly' as const, interval: 1 } } : {}) };
+    return { date: nextMonthDay(day), ...(m[1] && !out.repeat ? { repeat: { freq: 'monthly' as const, interval: 1 } } : {}) };
   });
 
   // ---------- «до конца месяца» — окончание повтора, только если повтор есть в словах (день — когда известна дата) ----------
@@ -476,8 +565,8 @@ export function parseTask(input: string, now = new Date(), opts: ParseOptions = 
   });
 
   // ---------- теги и список ----------
-  take('tag', /(?<=^|\s)#([\p{L}\p{N}_\-/]+)/u, (m) => ({ tag: m[1] }));
-  take('list', /(?<=^|\s)[~^]([\p{L}\p{N}_-]+)/u, (m) => ({ list: m[1] }));
+  take('tag', /(?<=^|\s)#([\p{L}\p{M}\p{N}_\-/]+)/u, (m) => ({ tag: m[1] }));
+  take('list', /(?<=^|\s)[~^]([\p{L}\p{M}\p{N}_-]+)/u, (m) => ({ list: m[1] }));
 
   // «каждое 31 число» в ноябре встало на 30-е — а дальше повтор всё равно 31-го (в коротком месяце — последний день)
   const md = monthDay;

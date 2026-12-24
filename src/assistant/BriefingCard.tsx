@@ -11,7 +11,7 @@ import { PRIORITY_META, fromYmd, todayYmd } from '../utils/mapTasks';
 import type { PlannerData } from '../types';
 import { AIError } from '../ai/claude';
 import { aiBrief, cachedAiBrief, computeBriefing } from './briefing';
-import { t, tn } from '../i18n/index';
+import { t, tn, nw } from '../i18n/index';
 import { Markdown } from './Markdown';
 import { ReportAI } from '../ui/ReportAI';
 
@@ -174,7 +174,7 @@ export function BriefingCard({ hasKey, onCollapse }: { hasKey: boolean; onCollap
             <div className="as-alert">
               <CircleAlert size={18} />
               <span className="grow">
-                {b.overdue.length} {tn(b.overdue.length, 'задача просрочена', 'задачи просрочены', 'задач просрочено')}
+                {nw(b.overdue.length, 'задача просрочена', 'задачи просрочены', 'задач просрочено')}
                 {b.overdue[0] && <span className="as-alert-sub ellipsis">«{b.overdue[0].title}»{b.overdue.length > 1 ? ' ' + t('и др.') : ''}</span>}
               </span>
               <button className="btn btn-sm" onClick={moveOverdue}>

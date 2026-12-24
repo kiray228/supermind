@@ -18,7 +18,7 @@ final class WidgetCore {
 
     static final int MAX_TITLE = 300, MAX_NOTE = 200;
     private static final BigDecimal MAX_AMOUNT = BigDecimal.valueOf(1_000_000_000_000L);
-    private static final char NBSP = (char) 0xA0;
+    static final char NBSP = (char) 0xA0;
 
     // ---------- Текст и сумма ----------
 
@@ -91,10 +91,15 @@ final class WidgetCore {
 
     /** Сумма по образцу приложения («0 ₸» → «4 500 ₸»): копейки — только если они есть, как в fmtNum */
     static String fmtMoney(BigDecimal amount, String zs, char point) {
+        return fmtMoney(amount, zs, point, NBSP);
+    }
+
+    /** group — знак между разрядами: пробел, на языках LangMore — по правилам языка («¥57,966», «57.966 €») */
+    static String fmtMoney(BigDecimal amount, String zs, char point, char group) {
         String a = amount.abs().setScale(2, RoundingMode.HALF_UP).toPlainString();
         int dot = a.length() - 3;
         StringBuilder sb = new StringBuilder(a.substring(0, dot));
-        for (int i = sb.length() - 3; i > 0; i -= 3) sb.insert(i, NBSP);
+        for (int i = sb.length() - 3; i > 0; i -= 3) sb.insert(i, group);
         String frac = a.substring(dot + 1);
         if (!"00".equals(frac)) sb.append(point).append(frac);
         int zero = zs == null ? -1 : zs.indexOf('0');

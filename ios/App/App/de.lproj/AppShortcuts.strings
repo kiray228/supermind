@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add a task in ${applicationName}" = "Füge eine Aufgabe in ${applicationName} hinzu";
+"Add a task to ${applicationName}" = "Aufgabe zu ${applicationName} hinzufügen";
+"New task in ${applicationName}" = "Neue Aufgabe in ${applicationName}";
+"Create a task in ${applicationName}" = "Erstelle eine Aufgabe in ${applicationName}";
+"What's on my agenda in ${applicationName}" = "Was steht an in ${applicationName}";
+"What's my agenda in ${applicationName}" = "Wie ist mein Tagesplan in ${applicationName}";
+"What do I have today in ${applicationName}" = "Was habe ich heute in ${applicationName}";
+"What are my tasks in ${applicationName}" = "Was sind meine Aufgaben in ${applicationName}";
+"Start focus in ${applicationName}" = "Starte Fokus in ${applicationName}";
+"Start a focus session in ${applicationName}" = "Starte eine Fokus-Sitzung in ${applicationName}";
+"Start a pomodoro in ${applicationName}" = "Starte einen Pomodoro in ${applicationName}";
+"Open Today in ${applicationName}" = "Öffne Heute in ${applicationName}";
+"Show my day in ${applicationName}" = "Zeig meinen Tag in ${applicationName}";
+"Add a note in ${applicationName}" = "Füge eine Notiz in ${applicationName} hinzu";
+"New note in ${applicationName}" = "Neue Notiz in ${applicationName}";
+"Take a note in ${applicationName}" = "Notiere etwas in ${applicationName}";

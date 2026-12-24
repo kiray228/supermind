@@ -11,6 +11,7 @@ import { track, type Part, type Track } from './motion/motion';
 import { fingerVelocity, type Pt } from './motion/springCore';
 import { SWIPE_OPEN, swipeArmed, swipeEnd, swipePos, swipeRaw, type SwipeWays } from './swipeCore';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { SX } from './dir';
 
 const haptic = () => hapticSelect();
 
@@ -173,7 +174,7 @@ export function mergeHandlers(...list: Handlers[]): Required<Handlers> {
 
 /** Значок под строкой проявляется вместе с её сдвигом */
 const ACT_AT = 64;
-const rowCss = (v: { x: number }) => ({ transform: v.x ? `translate3d(${v.x}px, 0, 0)` : 'none' });
+const rowCss = (v: { x: number }) => ({ transform: v.x ? `translate3d(${SX * v.x}px, 0, 0)` : 'none' });
 const actCss = (v: { x: number }) => {
   const k = Math.min(1, Math.abs(v.x) / ACT_AT);
   return { opacity: String(k), transform: `scale(${0.6 + 0.4 * k})` };
@@ -311,8 +312,8 @@ export function useSwipeActions({ onDelete, onRight }: { onDelete?: () => void; 
         setDragging(true);
       }
       const wy = ways();
-      const x = swipePos(d.raw + e.clientX - d.x, wy);
-      d.pts.push({ t: e.timeStamp, p: e.clientX });
+      const x = swipePos(d.raw + SX * (e.clientX - d.x), wy);
+      d.pts.push({ t: e.timeStamp, p: SX * e.clientX });
       row()?.set({ x });
       setSide(x < 0 && onDelete ? -1 : x > 0 && onRight ? 1 : 0);
       const on = swipeArmed(x, wy);
@@ -326,7 +327,7 @@ export function useSwipeActions({ onDelete, onRight }: { onDelete?: () => void; 
       if (!d.horiz) return cancel();
       drag.current = null;
       const v = fingerVelocity(d.pts, e.timeStamp);
-      const end = swipeEnd(row()?.read().x.x ?? 0, v, e.clientX - d.x, ways());
+      const end = swipeEnd(row()?.read().x.x ?? 0, v, SX * (e.clientX - d.x), ways());
       // рывок сработал раньше порога — тот же тихий отклик
       if ((end === 'delete' || end === 'right') && !over.current) hapticTick();
       if (end === 'delete') return remove(v);

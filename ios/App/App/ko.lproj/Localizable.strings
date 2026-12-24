@@ -1,0 +1,17 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"Add Task" = "할 일 추가";
+"Adds a task to SuperMind." = "SuperMind에 할 일을 추가해요.";
+"Task" = "할 일";
+"What's the task?" = "어떤 할 일인가요?";
+"Add Note" = "노트 추가";
+"Saves a note to SuperMind." = "SuperMind에 노트를 저장해요.";
+"Note" = "메모";
+"What should I write down?" = "무엇을 적을까요?";
+"Start Focus" = "집중 시작";
+"Opens SuperMind and starts the focus timer." = "SuperMind를 열고 집중 타이머를 시작해요.";
+"Open Today" = "오늘 열기";
+"Opens today's tasks and habits in SuperMind." = "SuperMind에서 오늘의 할 일과 습관을 열어요.";
+"Today's Agenda" = "오늘 일정";
+"Tells you what's due today in SuperMind." = "SuperMind에서 오늘 마감인 일을 알려 줘요.";
+"Open SuperMind" = "SuperMind 열기";
+"Action" = "동작";

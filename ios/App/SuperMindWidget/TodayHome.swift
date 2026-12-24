@@ -366,7 +366,7 @@ func tasksCount(_ n: Int, _ l: WidgetLang) -> String {
         if b == 1 { ru = "задача" }
         if b > 1, b < 5 { ru = "задачи" }
     }
-    return L(l, "\(n) \(ru)", n == 1 ? "1 task" : "\(n) tasks", "\(n) тапсырма", "\(n) " + (n == 1 ? "tarea" : "tareas"))
+    return L(l, "\(n) \(ru)", n == 1 && !LangMore.has(l.code) ? "1 task" : "\(n) tasks", "\(n) тапсырма", "\(n) " + (n == 1 ? "tarea" : "tareas"))
 }
 
 struct TaskRow: View {

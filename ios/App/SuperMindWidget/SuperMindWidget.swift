@@ -62,7 +62,7 @@ enum StringOrInt: Codable, Hashable {
 struct Payload: Codable {
     var tasks: [WTask]?
     var hab: WHabits?
-    /// язык приложения: "ru" / "en" / "kk" / "es"
+    /// язык приложения: "ru" / "en" / "kk" / "es" / "de" / "ja"…
     var lang: String?
     /// чьи данные (метка без личных данных); после выхода из аккаунта её нет
     var own: String?
@@ -88,6 +88,7 @@ func L(_ en: Bool, _ ru: String, _ eng: String) -> String {
     // испанский — по языку из данных виджетов (до первого запуска — по системе), прежде флага en:
     // на испанской системе systemEn тоже true
     let wl = widgetLang()
+    if case .more(let c) = wl { return LangMore.tr(c, eng) }
     if wl == .es {
         if let s = esWidget[ru] { return s }
         if ru.hasPrefix("ещё ") { return "y " + String(ru.dropFirst(4)) + " más" }

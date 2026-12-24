@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { ArrowRight, CaretRight } from '@phosphor-icons/react';
+import { ArrowRight, CaretRight } from '../../ui/dirIcons';
 import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, stalledDays, type Goal, type LifeArea, type TaskLookup } from '../model';
 import { openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
@@ -11,7 +11,7 @@ import { useFinance } from '../../finance/store';
 import { ActionSheet } from '../../finance/ui/common';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
-import { t, tn } from '../../i18n/index';
+import { nw, t } from '../../i18n/index';
 
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
  *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
@@ -90,7 +90,7 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               </span>
               {/* метка-«таблетка»: не хватает места (телефон) — уходит на вторую строку, срок не обрезается */}
               {stalled !== null ? (
-                <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` })}</span>
+                <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: nw(stalled, 'день', 'дня', 'дней') })}</span>
               ) : (
                 paced && <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
               )}

@@ -26,7 +26,7 @@ import { Choice } from '../../ui/kit/Choice';
 import { Segmented } from '../../ui/kit/Segmented';
 import { DateField } from '../../ui/kit/date/DateField';
 import { DEFAULT_FILTER, openTxSheet, setFilter, useFinUi, type OpsFilter } from './state';
-import { t, tn } from '../../i18n/index';
+import { t, nw } from '../../i18n/index';
 
 const PAGE = 150;
 
@@ -144,7 +144,7 @@ export function Operations({ data }: { data: FinanceData }) {
           {t('Фильтры')}{nFilters ? ` (${nFilters})` : ''}
         </button>
         <span className="muted">
-          {list.length} {tn(list.length, 'операция', 'операции', 'операций')}
+          {nw(list.length, 'операция', 'операции', 'операций')}
         </span>
         {totals.inc > 0 && <span className="fn-pos">+{fmtMoney(totals.inc, main)}</span>}
         {totals.exp > 0 && <span className="fn-neg">−{fmtMoney(totals.exp, main)}</span>}

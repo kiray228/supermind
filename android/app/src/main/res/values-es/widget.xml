@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Textos en español de los widgets y accesos directos del ícono (en ruso: values/widget.xml) -->
+<!-- Textos en español de los widgets y accesos directos del ícono (en ruso: values-ru/widget.xml) -->
 <resources>
     <string name="widget_today_label">SuperMind — Hoy</string>
     <string name="widget_today_description">Tareas de hoy, avance de hábitos y agregado rápido</string>

@@ -22,7 +22,7 @@ for (const f of files) {
   lines.forEach((line, i) => {
     if (!CYR.test(line)) return;
     // строки в t('…') / tn(…) не считаются
-    const rest = line.replace(/\bt\(\s*(['"`])(?:\.|(?!\1).)*\1/g, '').replace(/\btn\([^)]*\)/g, '');
+    const rest = line.replace(/\bt\(\s*(['"`])(?:\.|(?!\1).)*\1/g, '').replace(/\b(?:tn|nw)\([^)]*\)/g, '');
     if (CYR.test(rest)) hits.push(`${i + 1}: ${line.trim().slice(0, 140)}`);
   });
   if (hits.length) {

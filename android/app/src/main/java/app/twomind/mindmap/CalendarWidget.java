@@ -184,6 +184,12 @@ public class CalendarWidget extends AppWidgetProvider {
             String s = SmWidgets.fmt(ctx, "EE", "EE", c);
             return (s.length() > 2 ? s.substring(0, 2) : s).toUpperCase(Lang.ES_LOC);
         }
+        if (Lang.more(ctx)) {
+            // две буквы по правилам языка («MO», «lu», «T2»); у китайского, японского, корейского и арабского — одна
+            String code = Lang.code(ctx);
+            boolean one = "zh".equals(code) || "ja".equals(code) || "ko".equals(code) || "ar".equals(code);
+            return new android.icu.text.SimpleDateFormat(one ? "EEEEE" : "EEEEEE", Lang.locale(ctx)).format(c.getTime()).toUpperCase(Lang.locale(ctx));
+        }
         return SmWidgets.fmt(ctx, "EE", "EE", c).toUpperCase(SmWidgets.RU);
     }
 
@@ -230,6 +236,7 @@ public class CalendarWidget extends AppWidgetProvider {
         rv.setTextViewText(R.id.w_cal_sub, closed(data, items) ? SmWidgets.cap(SmWidgets.fmt(ctx, "EEEE, d MMMM", "EEEE, MMMM d", now))
             : todayCount == 0 ? Lang.t(ctx, "Сегодня свободно", "Free today", "Бүгін бос", "Hoy libre")
             : Lang.en(ctx) ? todayCount + " " + (todayCount == 1 ? "item" : "items") + " today"
+            : Lang.more(ctx) ? Lang.tr(ctx, todayCount + " items today")
             : Lang.kk(ctx) ? "Бүгін " + todayCount + " іс"
             : Lang.es(ctx) ? todayCount + " " + (todayCount == 1 ? "pendiente" : "pendientes") + " hoy"
             : "Сегодня " + todayCount + " " + Lang.ruPlural(todayCount, "дело", "дела", "дел"));

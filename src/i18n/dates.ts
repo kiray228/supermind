@@ -4,7 +4,7 @@
  * Русский и английский — как раньше, через Intl с LOCALE. Числовые даты (день.месяц) сюда не нужны: они пишутся цифрами.
  * Импортирует только ./index: модуль есть на первом экране.
  */
-import { isKk, LOCALE, t } from './index';
+import { isKk, LOCALE, more, t } from './index';
 
 export interface KkNames {
   /** январь … декабрь */
@@ -54,6 +54,20 @@ export function fmtDate(d: Date, o?: Intl.DateTimeFormatOptions): string {
     if (s !== null) return s;
   }
   return d.toLocaleDateString(LOCALE, o);
+}
+
+/** «Ноябрь 2026» (name — наше название месяца). На языках more.ts порядок свой: «2026年11月», «Novembro de 2026» */
+export function monthYear(d: Date, name: string): string {
+  if (!more) return `${name} ${d.getFullYear()}`;
+  const s = fmtDate(d, { month: 'long', year: 'numeric' }).replace(/ р\.$/, '');
+  return s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1);
+}
+/** Год впереди месяца: «2026年», «2026년»; null — год после месяца */
+export const yearFirst = (y: string | number): string | null => (more && /^(zh|ja)/.test(more.tag) ? `${y}年` : more?.tag === 'ko-KR' ? `${y}년 ` : null);
+
+/** «6–12. Okt.», «10月6日～12日»: промежуток дат по правилам языка */
+export function fmtDateRange(a: Date, b: Date, o: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(LOCALE, o).formatRange(a, b);
 }
 
 /** Вместо d.toLocaleString(LOCALE, o) (дата и время) там, где в o есть month или weekday */

@@ -1,6 +1,7 @@
 /** «История версий» карты: снимки с этого устройства, просмотр структуры и восстановление. */
 import { useEffect, useMemo, useState } from 'react';
-import { CaretLeft, ClockCounterClockwise } from '@phosphor-icons/react';
+import { ClockCounterClockwise } from '@phosphor-icons/react';
+import { CaretLeft } from '../ui/dirIcons';
 import { useDoc } from '../store/docStore';
 import { saveDoc } from '../store/db';
 import { toast, useApp } from '../store/appStore';
@@ -9,7 +10,7 @@ import { confirmDialog } from '../ui/dialogs';
 import { Sheet } from '../ui/sheet/Sheet';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
-import { isEn, LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, lowerDate, t, tn, nw, quoted } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import './map-history.css';
 
@@ -28,9 +29,9 @@ function dayLabel(at: number): string {
 /** «сегодня» / «вчера» внутри фразы; дату по-английски не переводим в строчные */
 const dayInline = (at: number) => {
   const s = dayLabel(at);
-  return isEn && s !== t('Сегодня') && s !== t('Вчера') ? s : s.toLowerCase();
+  return s === t('Сегодня') || s === t('Вчера') ? s.toLowerCase() : lowerDate(s);
 };
-const topicsWord = (n: number) => `${n} ${tn(n, 'тема', 'темы', 'тем')}`;
+const topicsWord = (n: number) => `${nw(n, 'тема', 'темы', 'тем')}`;
 const untitled = () => t('Без названия');
 
 const PREVIEW_LIMIT = 400;
@@ -144,7 +145,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
                         <span className="mh-time">{time(v.at)}</span>
                         <span className="mh-meta">
                           {topicsWord(v.topics)}
-                          {v.title !== doc.title && <> · «{v.title}»</>}
+                          {v.title !== doc.title && <> · {quoted(v.title)}</>}
                         </span>
                       </button>
                     ))}

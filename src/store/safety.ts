@@ -5,7 +5,7 @@
  */
 import { createStore, entries, get as sget, set as sset, del as sdel, keys as skeys } from 'idb-keyval';
 import { get, set } from './kv';
-import { t, tn } from '../i18n/index';
+import { t, nw } from '../i18n/index';
 
 declare const __APP_VERSION__: string;
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -59,15 +59,15 @@ export function summarize(data: Record<string, unknown>): string {
   const maps = Array.isArray(data['docs:index']) ? (data['docs:index'] as unknown[]).length : 0;
   const tasks = count(data.tasks, 'tasks', (t) => !t.deleted && !t.trashedAt);
   const notes = Object.keys(data).filter((k) => k.startsWith('note:')).length;
-  const parts = [`${maps} ${tn(maps, 'карта', 'карты', 'карт')}`, `${tasks} ${tn(tasks, 'задача', 'задачи', 'задач')}`];
-  if (notes) parts.push(`${notes} ${tn(notes, 'заметка', 'заметки', 'заметок')}`);
+  const parts = [`${nw(maps, 'карта', 'карты', 'карт')}`, `${nw(tasks, 'задача', 'задачи', 'задач')}`];
+  if (notes) parts.push(`${nw(notes, 'заметка', 'заметки', 'заметок')}`);
   // остальное — только если есть: по копии должно быть видно, что привычки, цели и деньги в ней тоже
   const habits = count(data.planner, 'habits', (h) => !h.deleted && !h.archived);
   const goals = count(data.goals, 'goals');
   const ops = count(data.finance, 'transactions');
-  if (habits) parts.push(`${habits} ${tn(habits, 'привычка', 'привычки', 'привычек')}`);
-  if (goals) parts.push(`${goals} ${tn(goals, 'цель', 'цели', 'целей')}`);
-  if (ops) parts.push(`${ops} ${tn(ops, 'операция', 'операции', 'операций')}`);
+  if (habits) parts.push(`${nw(habits, 'привычка', 'привычки', 'привычек')}`);
+  if (goals) parts.push(`${nw(goals, 'цель', 'цели', 'целей')}`);
+  if (ops) parts.push(`${nw(ops, 'операция', 'операции', 'операций')}`);
   return parts.join(' · ');
 }
 

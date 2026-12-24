@@ -32,6 +32,7 @@ import { onBack } from '../ui/dialogs';
 import { TAB_INFO, TAB_SLOTS, tabsFromInterests, type TabBlock } from '../store/phoneNav';
 import { IconTile } from '../ui/icons';
 import { t } from '../i18n/index';
+import { SX } from '../ui/dir';
 
 const STARTER_NAMES = ['Пить воду', 'Зарядка', 'Чтение', 'Медитация', 'План на день', 'Прогулка', 'Лечь спать до 23:00', 'Записать расходы'];
 // библиотека привычек может быть переведена — ищем и по русскому названию, и по переводу
@@ -139,15 +140,15 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     // у краёв — сопротивление
-    const edge = (step === 0 && mx > 0) || (step === STEPS - 1 && mx < 0);
+    const edge = (step === 0 && SX * mx > 0) || (step === STEPS - 1 && SX * mx < 0);
     setDx(edge ? mx / 3 : mx);
   };
   const onPointerUp = () => {
     const d = drag.current;
     drag.current = null;
     if (!d?.active) return;
-    if (dx < -50) go(step + 1);
-    else if (dx > 50) go(step - 1);
+    if (SX * dx < -50) go(step + 1);
+    else if (SX * dx > 50) go(step - 1);
     setDx(0);
   };
 
@@ -191,7 +192,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <div className={`ob-track${dx ? ' dragging' : ''}`} style={{ transform: `translateX(calc(${-step * 100}% + ${dx}px))` }}>
+          <div className={`ob-track${dx ? ' dragging' : ''}`} style={{ transform: `translateX(calc(${-SX * step * 100}% + ${dx}px))` }}>
             {/* 1. Что такое SuperMind */}
             <section className="ob-slide" aria-hidden={step !== 0} inert={step !== 0}>
               <div className="ob-art ob-art-hero">

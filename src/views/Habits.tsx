@@ -4,31 +4,13 @@
  * серии, и внизу «Как прошёл день» (настроение + дневник).
  * Данные — те же, что у Ежедневника (IDB 'planner').
  */
-import { isEs, isKk, t, tn } from '../i18n/index';
+import { isEs, isKk, more, t, tn, nw } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
+import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
-import {
-  CaretDown,
-  CaretLeft,
-  CaretRight,
-  Check,
-  Clock,
-  Fire,
-  Minus,
-  MoonStars,
-  NotePencil,
-  Pause,
-  Plant,
-  Plus,
-  Prohibit,
-  SlidersHorizontal,
-  Snowflake,
-  SquaresFour,
-  Sparkle,
-  Sun,
-  SunHorizon,
-  Trophy,
-} from '@phosphor-icons/react';
+import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, Plant, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import type { Icon } from '@phosphor-icons/react';
 import { NEW_HABIT_EVENT } from '../ui/createActions';
 import type { Habit, HabitPart, PlannerData, PlannerDay } from '../types';
@@ -89,6 +71,7 @@ import type { Inserted } from '../journal/prompts';
 import { YearAgoLink } from '../journal/OnThisDay';
 import { openYearPixels } from '../journal/openers';
 import './habits-page.css';
+import { SX } from '../ui/dir';
 
 type Days = PlannerData['days'];
 
@@ -107,6 +90,7 @@ const emptyDay = (): PlannerDay => ({ journal: '', tasks: [] });
 function dateLine(ymd: string): string {
   const d = fromYmd(ymd);
   const y = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  if (more) return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
   // по-казахски год — перед числом: «Жұма, 2025 ж. 27 қараша»
   return t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: isKk && y ? `${d.getFullYear()} ж. ${d.getDate()}` : d.getDate(), month: MONTHS_GEN[d.getMonth()] }) + (isKk ? '' : isEs && y ? ` de${y}` : y);
 }
@@ -919,7 +903,7 @@ function WeekStrip({
     const t = e.changedTouches[0];
     const dx = t.clientX - s.x;
     const dy = t.clientY - s.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) onShift(dx > 0 ? -1 : 1);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) onShift(SX * dx > 0 ? -1 : 1);
   };
   return (
     <div className="hp-week" aria-label={t('Неделя')}>
@@ -1226,14 +1210,14 @@ function Journal({ date, initial, onSave }: { date: string; initial: string; onS
     focusAt(ref.current, r.caret);
   };
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const words = countWords(text);
   return (
     <div className="hp-journal">
       <textarea ref={ref} className="hp-journal-text" placeholder={t('Мысли, победы дня, за что благодарны…')} value={text} onChange={(e) => change(e.target.value)} />
       <PromptChips date={date} text={text} onInsert={insert} />
       {words > 0 && (
         <div className="hp-journal-count">
-          {words} {tn(words, 'слово', 'слова', 'слов')}
+          {nw(words, 'слово', 'слова', 'слов')}
         </div>
       )}
     </div>

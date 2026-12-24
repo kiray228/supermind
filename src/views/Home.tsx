@@ -1,4 +1,4 @@
-import { LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, t, tn, nw } from '../i18n/index';
 import { fmtDate as fmtDay } from '../i18n/dates';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -46,7 +46,7 @@ const SORT_KEY = 'sm-home-sort';
 /** id карты или '__sort'; anchor — кнопка «⋯» (нет — точка долгого нажатия) */
 type MenuState = { id: string; anchor: DOMRect | null };
 
-const topicsLabel = (n: number) => `${n} ${tn(n, 'тема', 'темы', 'тем')}`;
+const topicsLabel = (n: number) => `${nw(n, 'тема', 'темы', 'тем')}`;
 
 export default function Home() {
   const [docs, setDocs] = useState<DocMeta[]>([]);

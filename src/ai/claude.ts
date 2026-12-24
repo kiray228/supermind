@@ -62,7 +62,7 @@ async function serverText({ system, messages, onText, signal }: StreamOpts): Pro
 
 /** Потоковый запрос к Claude, возвращает итоговый текст */
 export async function streamText(opts: StreamOpts): Promise<string> {
-  // английский/казахский/испанский интерфейс: подсказки написаны по-русски — язык ответа задаёт правило в конце (src/ai/lang.ts)
+  // любой интерфейс, кроме русского: подсказки написаны по-русски — язык ответа задаёт правило в конце (src/ai/lang.ts)
   if (lang !== 'ru') opts = { ...opts, system: opts.system + answerLangRule(lang) };
   if (!hasOwnKey()) return serverText(opts);
   const { system, messages, onText, signal, effort = 'medium' } = opts;

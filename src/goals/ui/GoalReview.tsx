@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowSquareOut, Check, Pause } from '@phosphor-icons/react';
-import { t, tn } from '../../i18n/index';
+import { nw, t } from '../../i18n/index';
 import { todayYmd, toYmd } from '../../utils/mapTasks';
 import { shortDate } from '../../tasks/model';
 import { useFinance } from '../../finance/store';
@@ -44,7 +44,7 @@ function checkinNote(text: string, mood?: CheckinMood): string {
   return i >= 0 ? text.slice(i + 3) : '';
 }
 
-const daysText = (n: number) => `${n} ${tn(n, 'день', 'дня', 'дней')}`;
+const daysText = (n: number) => nw(n, 'день', 'дня', 'дней');
 
 /** Перейти из обзора в карточку цели (обзор закрывается) */
 function openFromReview(id: string) {

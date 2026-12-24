@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowsLeftRight, CaretLeft, CaretRight, CopySimple, PencilSimple, Trash } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CopySimple, PencilSimple, Trash } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight } from '../../ui/dirIcons';
 import { addDaysYmd, fromYmd, todayYmd } from '../../utils/mapTasks';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { Sheet as Window, type SheetAction, type SheetProps as SheetProps0 } from '../../ui/sheet/Sheet';
@@ -10,7 +11,8 @@ import { Field } from '../../ui/kit/Field';
 import { Switch } from '../../ui/kit/Switch';
 import { openTxSheet } from './state';
 import { removeTx } from './txUndo';
-import { isEn, isEs, t } from '../../i18n/index';
+import { isEn, isEs, more, t } from '../../i18n/index';
+import { fmtDate } from '../../i18n/dates';
 import {
   budgetLevel,
   COLORS,
@@ -93,6 +95,7 @@ export function dayTitle(ymd: string): string {
   if (ymd === today) return t('Сегодня');
   if (ymd === addDaysYmd(today, -1)) return t('Вчера');
   const wd = WD_SHORT[fromYmd(ymd).getDay()];
+  if (more) return fmtDate(fromYmd(ymd), { weekday: 'short', day: 'numeric', month: 'long' });
   return isEn || isEs ? `${wd}, ${dateLong(ymd)}` : `${dateLong(ymd)}, ${wd}`;
 }
 

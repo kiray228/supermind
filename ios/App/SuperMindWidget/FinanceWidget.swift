@@ -399,7 +399,7 @@ struct FinKeypad: View {
     }
 
     private func amount(_ font: CGFloat) -> some View {
-        Text(SmAmount.show(ui.input, zs: zs, point: SmAmount.point(l.code)))
+        Text(SmAmount.show(ui.input, zs: zs, point: SmAmount.point(l.code), sep: SmAmount.sep(l.code)))
             .font(.system(size: font, weight: .bold).monospacedDigit())
             .foregroundStyle(ui.input.isEmpty ? Color.secondary : Color.primary)
             .lineLimit(1)

@@ -11,7 +11,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { openExternal, PRIVACY_URL } from './links';
 import { Eye, EyeOff } from 'lucide-react';
-import { ArrowLeft, EnvelopeSimple, LinkSimple } from '@phosphor-icons/react';
+import { EnvelopeSimple, LinkSimple } from '@phosphor-icons/react';
+import { ArrowLeft } from './dirIcons';
 import { InstallAppButton } from './InstallAppButton';
 import { IconTile } from './icons';
 import type { SectionId } from './sections';

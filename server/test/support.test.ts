@@ -1,9 +1,10 @@
 // «Задать вопрос»: просьба к ИИ вместо вопроса о приложении — ответ, где «Ассистент», на языке интерфейса
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MORE_LANGS } from '../src/langs.ts';
 import { ASSISTANT_REPLY, ASSISTANT_WHERE, guessLang, readSupportAnswer, readUiLang, supportPrompt, type UiLang } from '../src/support.ts';
 
-const LANGS: UiLang[] = ['ru', 'kk', 'en', 'es'];
+const LANGS: UiLang[] = ['ru', 'kk', 'en', 'es', ...MORE_LANGS];
 
 test('ответ по справке — как раньше; НЕ_ЗНАЮ и пустой — без ответа', () => {
   assert.deepEqual(readSupportAnswer('  Откройте Задачи и нажмите «+».  ', 'ru'), { text: 'Откройте Задачи и нажмите «+».', assistant: false });
@@ -50,12 +51,15 @@ test('готовые ответы называют путь к «Ассисте�
   assert.match(ASSISTANT_WHERE.en, /"More" → "AI assistant"/);
   assert.match(ASSISTANT_WHERE.es, /“Más” → “Asistente de IA”/);
   // русский готовый ответ не уходит в чужие языки
-  for (const l of ['kk', 'en', 'es'] as const) assert.doesNotMatch(ASSISTANT_REPLY[l], /разработчики|Ещё/);
+  for (const l of LANGS.filter((x) => x !== 'ru')) assert.doesNotMatch(ASSISTANT_REPLY[l], /разработчики|Ещё/);
 });
 
-test('язык интерфейса: из запроса, иначе по тексту вопроса (украинский и др. — русский интерфейс)', () => {
+test('язык интерфейса: из запроса, иначе по тексту вопроса (старые приложения были только на четырёх)', () => {
   assert.equal(readUiLang('kk'), 'kk');
-  assert.equal(readUiLang('uk'), undefined);
+  for (const l of LANGS) assert.equal(readUiLang(l), l);
+  assert.equal(LANGS.length, 20);
+  assert.equal(readUiLang('be'), undefined);
+  assert.equal(readUiLang('toString'), undefined);
   assert.equal(readUiLang(5), undefined);
   // настоящие обращения 15–16 декабря
   assert.equal(guessLang('Структуруй мені будь ласка цілі на рік'), 'ru');
@@ -66,6 +70,7 @@ test('язык интерфейса: из запроса, иначе по тек
   assert.equal(guessLang('Plan my week please'), 'en');
   assert.equal(guessLang('¿Cómo ahorro dinero?'), 'es');
   assert.equal(guessLang('quiero ahorrar dinero'), 'es');
+  assert.equal(guessLang('这个应用怎么用？'), 'en');
   assert.equal(guessLang('85000'), 'ru');
 });
 
@@ -78,8 +83,13 @@ test('промпт: метка АССИСТЕНТ, путь к «Ассисте�
     assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
     for (const o of LANGS) if (o !== l) assert.ok(!p.includes(ASSISTANT_WHERE[o]), `${l}: без пути на языке ${o}`);
   }
+  // названия кнопок — из словарей приложения
+  assert.match(supportPrompt('de'), /«Настройки» = «Einstellungen»/);
+  assert.match(supportPrompt('ja'), /«Привычки» = «習慣»/);
+  assert.doesNotMatch(supportPrompt('ru'), /НАЗВАНИЯ/);
   // язык неизвестен (старое приложение) — модель выбирает путь по языку вопроса
   const p = supportPrompt();
-  for (const l of LANGS) assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
+  assert.doesNotMatch(p, /НАЗВАНИЯ/);
+  for (const l of ['ru', 'kk', 'en', 'es'] as const) assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
   assert.match(p, /украинский/);
 });

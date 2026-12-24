@@ -1,0 +1,14 @@
+/* Собрано scripts/native-lang.mjs из android/app/src/main/assets/lang */
+"NSMicrophoneUsageDescription" = "Mikrofon, not yazdırmak ve sesli komut vermek için kullanılır.";
+"NSSpeechRecognitionUsageDescription" = "Konuşma tanıma, dikte ettiklerinizi not ve göreve dönüştürür.";
+"NSCameraUsageDescription" = "Kamera; sayfa, tahta ve fişleri çekip metne çevirmek ve notlara fotoğraf eklemek için kullanılır.";
+"NSPhotoLibraryAddUsageDescription" = "Haritalarınızın ve notlarınızın görsellerini Fotoğraflar'a kaydetmek için.";
+"NSHealthShareUsageDescription" = "SuperMind adım ve uyku verinizi Sağlık ve fitness bölümünde gösterir, ilgili alışkanlıkları otomatik işaretler. Veriler telefonunuzda kalır.";
+"NSHealthUpdateUsageDescription" = "SuperMind Sağlık'a asla veri yazmaz: adım ve uykuyu yalnızca göstermek ve alışkanlıkları işaretlemek için okur.";
+"Новая задача" = "Yeni görev";
+"Голосом" = "Sesle";
+"Фокус" = "Odak";
+"Новая карта" = "Yeni zihin haritası";
+"NSFaceIDUsageDescription" = "Face ID, parola yerine SuperMind'ın kilidini açar.";
+"NSCalendarsFullAccessUsageDescription" = "SuperMind tarihli görevlerinizi Takvim'e ekler ve Takvim etkinliklerini görevlerinizin yanında gösterir. Etkinlikler yalnızca bu cihazda işlenir.";
+"NSCalendarsUsageDescription" = "SuperMind tarihli görevlerinizi Takvim'e ekler ve Takvim etkinliklerini görevlerinizin yanında gösterir. Etkinlikler yalnızca bu cihazda işlenir.";

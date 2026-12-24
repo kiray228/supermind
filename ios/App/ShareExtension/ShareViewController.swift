@@ -9,29 +9,22 @@ class ShareViewController: SLComposeServiceViewController {
     static let group = "group.app.twomind.mindmap"
     static let pendingKey = "widget-pending"
 
-    /// Язык приложения ('ru' | 'en' | 'kk' | 'es') — из данных виджетов; до первого запуска — по языкам системы
+    /// Язык приложения ('ru' | 'en' | 'kk' | 'es' или код из LangMore) — из данных виджетов; до первого запуска — по языкам системы
     private var lang: String {
         if let l = UserDefaults(suiteName: Self.group)?.string(forKey: "widget-json").flatMap({ raw -> String? in
             guard let o = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] else { return nil }
             return o["lang"] as? String
         }) { return l }
-        let ruLike: Set<String> = ["ru", "uk", "be", "uz", "ky", "tg", "hy", "az", "ka", "tk", "mn"]
-        var sawEn = false
-        for code in Locale.preferredLanguages.map({ String($0.prefix(2)).lowercased() }) {
-            if code == "kk" { return "kk" }
-            if ruLike.contains(code) { return "ru" }
-            if code == "es" && !sawEn { return "es" }
-            if code == "en" { sawEn = true }
-        }
-        return "en"
+        return LangMore.system()
     }
 
     private func L(_ ru: String, _ en: String, _ kk: String, _ es: String? = nil) -> String {
-        switch lang {
+        let l = lang
+        switch l {
         case "en": return en
         case "kk": return kk
         case "es": return es ?? en
-        default: return ru
+        default: return LangMore.has(l) ? LangMore.tr(l, en) : ru
         }
     }
 

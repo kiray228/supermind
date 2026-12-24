@@ -1,6 +1,7 @@
 import type { ID } from '../types';
 import { LOCALE, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
+import { countWords } from '../utils/words';
 import { uid } from '../utils/tree';
 
 // ---------- Типы ----------
@@ -343,7 +344,7 @@ export function metaFromBody(body: NoteBody, size: number): Partial<NoteMeta> {
     }
     const t = b.text ? stripInline(b.text).trim() : b.type === 'audio' ? (b.transcript ?? '').trim() : '';
     if (t) {
-      words += t.split(/\s+/).length;
+      words += countWords(t);
       if (parts.join(' ').length < 220) parts.push(b.type === 'todo' ? (b.checked ? '☑ ' : '☐ ') + t : t);
     }
   }

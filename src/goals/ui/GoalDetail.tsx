@@ -40,7 +40,7 @@ import { SavingsBlock } from './Savings';
 import { ProgressChart } from './Chart';
 import { HabitsSection, TargetHabit } from './GoalHabits';
 import { useFinance } from '../../finance/store';
-import { t, tn } from '../../i18n/index';
+import { nw, t } from '../../i18n/index';
 import { fmtDateTime } from '../../i18n/dates';
 
 const dtFmt = (ms: number) =>
@@ -252,7 +252,7 @@ export function PaceBlock({ goal, pace, pct, stalled }: { goal: Goal; pace: Pace
             { text: t('Темп последних недель — к {date}, чуть позже срока', { date: fullDate(pace.forecast) }), warn: true },
     );
   else if (pct === 0) lines.push({ text: t('Пока нет движения — начните с первого шага') });
-  if (stalled && pct > 0) lines.push({ text: t('Без движения {days} — сделайте маленький шаг', { days: `${stalled} ${tn(stalled, 'день', 'дня', 'дней')}` }), warn: true });
+  if (stalled && pct > 0) lines.push({ text: t('Без движения {days} — сделайте маленький шаг', { days: nw(stalled, 'день', 'дня', 'дней') }), warn: true });
   if (pace.need) lines.push({ text: t('Чтобы успеть: {what}', { what: needText(pace.need) }) });
   if (!label && !lines.length) return null;
   return (

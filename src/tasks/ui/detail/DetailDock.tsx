@@ -6,7 +6,7 @@
  */
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Flag, Hash, Tray } from '@phosphor-icons/react';
-import { t, tn } from '../../../i18n/index';
+import { t, nw } from '../../../i18n/index';
 import { Dock, type DockItem } from '../../../ui/kit/dock/Dock';
 import { FieldArea } from '../../../ui/kit/dock/FieldArea';
 import { track, type Track } from '../../../ui/motion/motion';
@@ -72,7 +72,7 @@ export function DetailDock({ task, list, page, onPage, pages, action }: {
       id: 'tags',
       icon: <Hash weight={tags.length ? 'bold' : 'regular'} />,
       label: t('Теги@@dock'),
-      value: tags.length === 1 ? `#${tags[0]}` : tags.length ? `${tags.length} ${tn(tags.length, 'тег', 'тега', 'тегов')}` : undefined,
+      value: tags.length === 1 ? `#${tags[0]}` : tags.length ? `${nw(tags.length, 'тег', 'тега', 'тегов')}` : undefined,
       set: tags.length > 0,
       aria: `${t('Теги')}: ${tags.length ? tags.map((x) => '#' + x).join(' ') : t('нет')}`,
     },

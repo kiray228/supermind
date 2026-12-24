@@ -1,0 +1,23 @@
+{
+ "title": "SuperMind: Planer & Mindmaps",
+ "subtitle": "Aufgaben, Gewohnheiten, Budget",
+ "short": "Mindmap, To-do-Liste, Gewohnheitstracker, Pomodoro & Haushaltsbuch. Werbefrei",
+ "keywords": "mindmap,brainstorming,xmind,todo,liste,kalender,notizen,haushaltsbuch,tracker,pomodoro,fokus,ziele",
+ "promo": "Mindmaps, To-do-Liste mit Erinnerungen, Gewohnheiten, Notizen, Pomodoro-Timer und Haushaltsbuch in einer App. Kostenlos, ohne Werbung und Abos, auch offline.",
+ "desc": "SuperMind ist eine kostenlose All-in-one-App: Mindmaps erstellen, Aufgabenplaner mit Kalender, Gewohnheitstracker, Notizen, Pomodoro-Timer und Haushaltsbuch. Ohne Werbung, ohne Abos, ohne Bezahlversion. Funktioniert offline.\n\nMINDMAPS ERSTELLEN\n• 8 Layouts: Mindmap, Logikdiagramm, Organigramm, Baum, Zeitstrahl, Fischgräte, Klammer\n• Verbindungen, Umrandungen, Zusammenfassungen, Marker, Bilder, Notizen\n• Gliederung und Gantt, Präsentation, Passwortschutz, Versionsverlauf\n• Import von Xmind (auch XMind 8), FreeMind, Markdown, OPML; Export als PDF, PNG, Word, Excel, PowerPoint, Xmind\n• KI-Mindmaps: Thema beschreiben, fertige Mindmap erhalten\n• Mindmap per Link teilen: ansehen oder bearbeiten\n\nTAGESPLANER UND WOCHENPLANER\n• Tag planen in 2 Minuten: Offenes, Auslastung, Wochenplan, Vorsatz\n• Abends den Tag abschließen: Fazit, Offenes auf morgen, Stimmung, ein paar Zeilen ins Tagebuch\n• Passt nicht alles in den Tag, warnt dich „Heute“ und hilft beim Entlasten\n• Wochenplan: drei wichtige Ergebnisse bis Sonntag\n\nTO-DO-LISTE UND KALENDER\n• Schnelleingabe: „Sport jeden Montag um 19 Uhr #gesundheit“ – Datum, Uhrzeit und Tag werden erkannt\n• Wiederholungen, Unteraufgaben, Tags, Prioritäten, Vorlagen\n• Erinnerungen mit „Erledigt“ und „Später“, auch wie ein Wecker\n• Kanban, Eisenhower-Matrix, Kalender mit Monat, Woche, 3 Tagen und Tag\n• „Heute“: Tagesplan, Gewohnheiten und Ausgaben auf einen Blick\n\nGEWOHNHEITSTRACKER UND ZIELE\n• Täglich, wöchentlich oder N-mal pro Woche, mit Zähler (z. B. 8 Gläser Wasser)\n• Gewohnheiten ablegen: Tage ohne Rückfall, Rekord, gespartes Geld\n• Serien und Stärke der Gewohnheit: ein verpasster Tag löscht nicht deinen Fortschritt\n• {{HEALTH}}\n• Ziele mit Etappen, 12 Zielvorlagen und fertige Systeme (Lernen, Sport, Geld, Schlaf)\n\nTAGEBUCH\n• Stimmung, Schreibimpulse und 3 Dinge, für die du dankbar bist\n• Vor einem Jahr und Jahr in Pixeln\n\nFOKUS UND POMODORO-TIMER\n• Pomodoro und Stoppuhr mit Aufgaben, Labels, Bericht „Wo die Zeit blieb“\n• 13 Klänge: Regen, Gewitter, Brandung, Bach, Lagerfeuer, Waldvögel, Café, Alphawellen, weißes, rosa, braunes Rauschen\n• Fokus-Zeitplan, Tagesziel, Atempause, Bildschirm bleibt an\n• {{TIMER}}\n\nHAUSHALTSBUCH\n• Ausgaben und Einnahmen, Konten, Budgets, Schulden, Abos\n• Warnung bei 80 % des Budgets; mögliche Abos werden erkannt\n• Mehrere Währungen, Import von Kontoauszügen als CSV\n\nNOTIZEN\n• Ordner, Vorlagen, [[Wiki-Links]], Tagesnotiz\n• Text aus Foto, Artikel aus Link, Import aus Obsidian\n\nKOSTENLOSER KI-ASSISTENT\n• Mindmap aus einer Idee, Aufgaben in Schritte teilen, Tag planen, Ausgaben prüfen\n• Vor dem ersten Senden fragt die App um Erlaubnis\n\n{{MADE_FOR}}\n\nDEINE DATEN GEHÖREN DIR\n• Auf deinem Gerät gespeichert, offline nutzbar, stündliche Cloud-Backups\n• Keine Werbung, keine Tracker\n\nOberfläche auf Deutsch und in 19 weiteren Sprachen. Sprachbefehle verstehen derzeit nur Russisch. Entwickler: JARVIS SOFT, Kasachstan. Website: supermind.kz",
+ "android": {
+  "HEALTH": "Schritte und Schlaf aus Health Connect haken Gewohnheiten automatisch ab",
+  "TIMER": "Timer in einer angehefteten Mitteilung",
+  "MADE_FOR": "FÜR ANDROID GEMACHT\n• Widgets: Heute, Kalender, Gewohnheiten, Mindmap, Finanzen, Fokus\n• Echter Wecker für wichtige Aufgaben, auch bei geschlossener App\n• Aufgaben in den Handykalender, Entsperren per Fingerabdruck\n• Synchronisierung mit Computer und Browser"
+ },
+ "ios": {
+  "HEALTH": "Schritte und Schlaf aus Apple Health haken Gewohnheiten automatisch ab",
+  "TIMER": "Timer auf dem Sperrbildschirm und in der Dynamic Island",
+  "MADE_FOR": "FÜR IPHONE UND IPAD GEMACHT\n• Widgets für Home- und Sperrbildschirm, Siri, Kurzbefehle, Spotlight\n• Aufgaben in den iPhone-Kalender, Face ID und App-Code\n• Synchronisierung mit Computer und Browser"
+ },
+ "news": "• SuperMind spricht jetzt Deutsch: die ganze App, Widgets, Erinnerungen und Datumsangaben\n• Die Schnelleingabe versteht Deutsch: „Sport jeden Montag um 19 Uhr #gesundheit“\n• Die App gibt es jetzt in 20 Sprachen: Einstellungen → Darstellung → Sprache",
+ "graphic": {
+  "line": "Mindmaps, Aufgaben und Notizen in einer App",
+  "chips": ["Mindmaps", "Aufgaben", "Kalender", "Gewohnheiten"]
+ }
+}

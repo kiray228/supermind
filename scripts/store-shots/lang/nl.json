@@ -1,0 +1,139 @@
+{
+ "captions": {
+  "map": ["Gratis mindmaps maken", "8 indelingen, opent en bewaart Xmind"],
+  "ritual": ["Plan je dag in 2 minuten", "Achterstand, drukte en weekplanning"],
+  "today": ["Taken, gewoontes en budget", "Je hele dag op één scherm"],
+  "tasks": ["To-dolijst met prioriteiten", "Herinneringen, herhalen en subtaken"],
+  "matrix": ["Eisenhowermatrix", "Urgent en belangrijk in vier vakken"],
+  "habits": ["Habit tracker voor je gewoontes", "Reeksen, tellers en afleren"],
+  "focus": ["Pomodoro timer met geluiden", "13 geluiden: regen, bos, branding, café"],
+  "finance": ["Huishoudboekje en budget", "Rekeningen, valuta, abonnementen, schulden"],
+  "notes": ["Notities met links", "Mappen, sjablonen en [[wikilinks]]"],
+  "calendar": ["Agenda en dagplanner", "Maand, week, 3 dagen en dag"]
+ },
+ "seed": {
+  "map": {
+   "title": "Opening koffiezaak",
+   "root": "Opening koffiezaak",
+   "branches": [
+    ["Concept", ["Menu en prijzen", "Industrieel interieur", "Logo"]],
+    ["Pand", ["Huur: 60 m²", "Verbouwing", "Meubels"]],
+    ["Team", ["Twee barista’s", "Shiftleider", "Training"]],
+    ["Marketing", ["Social media", "Proeverij", "Spaarkaart"]],
+    ["Financiën", ["Budget: € 15.000", "Lening apparatuur", "Terugverdiend: 14 mnd"]],
+    ["Leveranciers", ["Koffiebonen", "Melk", "Gebak"]]
+   ]
+  },
+  "map2": ["Bergvakantie", "Doelen voor 2027", "Werkstuk marketing"],
+  "lists": ["Werk", "Persoonlijk", "Koffiezaak"],
+  "tags": {"cafe": "koffiezaak", "sport": "sport", "home": "thuis", "shop": "boodschappen"},
+  "tasks": {
+   "call": "Koffiebonenleverancier bellen",
+   "deck": "Pitch voor de bank maken",
+   "deckSteps": ["Kwartaalcijfers", "Openingsplan", "Menuslides", "Naar Daan sturen"],
+   "lunch": "Lunch met Lotte",
+   "rent": "Huur betalen",
+   "mail": "E-mails beantwoorden",
+   "gym": "Trainen in de sportschool",
+   "groceries": "Weekboodschappen doen",
+   "run": "Rondje hardlopen",
+   "designer": "Interieurontwerper spreken",
+   "flowers": "Bloemen voor mama’s verjaardag",
+   "interview": "Gesprek met een barista",
+   "insurance": "Autoverzekering verlengen",
+   "dentist": "Tandartsafspraak maken",
+   "photos": "Foto’s van dit jaar uitzoeken",
+   "course": "Cursus geldzaken volgen",
+   "taxes": "Belastingaangifte doen",
+   "plan": "Week plannen"
+  },
+  "habits": ["8 glazen water drinken", "Ochtendgymnastiek", "Mediteren", "20 minuten lezen", "10.000 stappen"],
+  "quit": ["Geen suiker", "Minder social media"],
+  "week": ["Pitch naar de bank sturen", "Drie keer sporten", "Barista aannemen"],
+  "yearAgo": "Eerste dag van de baristacursus. De droom: een eigen koffiezaak met een grote tafel bij het raam.",
+  "unit": "glazen",
+  "fin": {
+   "accounts": ["Betaalrekening", "Contant", "Spaarrekening"],
+   "notes": {
+    "coffee": "Koffie to go",
+    "taxi": "Taxi",
+    "lunch": "Lunch met collega’s",
+    "market": "Supermarkt",
+    "bazaar": "Weekmarkt",
+    "utilities": "Gas, water en licht",
+    "mobile": "Mobiel abonnement",
+    "pharmacy": "Apotheek",
+    "cinema": "Bioscoop",
+    "salary": "Salaris",
+    "side": "Freelance: logo-ontwerp",
+    "book": "Boeken",
+    "gift": "Cadeau voor een vriend",
+    "clothes": "Winterjas"
+   },
+   "subs": ["Muziek", "Cloudopslag", "Sportschool"],
+   "debt": "Bram"
+  },
+  "notes": {
+   "folders": ["Werk", "Persoonlijk", "Ideeën"],
+   "idea": {
+    "title": "Ideeën voor de koffiezaak",
+    "blocks": [
+     ["p", "Alles voor het [[Ondernemingsplan koffiezaak]]. Leveranciers staan in de [[Leverancierslijst]]."],
+     ["h2", "Menu"],
+     ["bullet", "Speculaaslatte met gezouten karamel"],
+     ["bullet", "Matcha met kokosmelk"],
+     ["bullet", "Verse stroopwafels in het weekend"],
+     ["h2", "Sfeer"],
+     ["bullet", "Lange laptoptafel bij het raam"],
+     ["bullet", "Ruilboekenkast: breng er één, neem er één"],
+     ["h2", "Nog doen"],
+     ["todo", "Drie espressomachines vergelijken", true],
+     ["todo", "Bonen proeven met de barista’s", true],
+     ["todo", "Schets voor het krijtbordmenu", false],
+     ["quote", "Goede koffie is 30% boon, 30% water en 40% barista."]
+    ]
+   },
+   "plan": {
+    "title": "Ondernemingsplan koffiezaak",
+    "blocks": [
+     ["h2", "Cijfers"],
+     ["bullet", "Gemiddelde besteding: € 6,50"],
+     ["bullet", "120 gasten per dag in maand drie"],
+     ["p", "Menu-ideeën staan in [[Ideeën voor de koffiezaak]]."]
+    ]
+   },
+   "suppliers": {
+    "title": "Leverancierslijst",
+    "blocks": [
+     ["bullet", "Bonen: een lokale branderij"],
+     ["bullet", "Melk: een boerderij uit de buurt"],
+     ["bullet", "Gebak: de bakker om de hoek"]
+    ]
+   },
+   "books": {
+    "title": "Leeslijst voor de winter",
+    "blocks": [
+     ["todo", "Multatuli: ‘Max Havelaar’", true],
+     ["todo", "Een boek over gewoontes", false],
+     ["todo", "Iets luchtigs voor het weekend", false]
+    ]
+   },
+   "recipe": {
+    "title": "Oma’s hutspot",
+    "blocks": [
+     ["bullet", "Aardappelen: 1 kg"],
+     ["bullet", "Wortels: 1 kg, uien: 500 g"],
+     ["p", "Stamp alles grof, met een klontje boter en een rookworst erbij."]
+    ]
+   },
+   "trip": {
+    "title": "Weekendje Friese meren",
+    "blocks": [
+     ["todo", "Tent en slaapzakken", true],
+     ["todo", "B&B reserveren", false],
+     ["p", "Vrijdag om 7:00 vertrekken."]
+    ]
+   }
+  }
+ }
+}

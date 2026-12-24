@@ -3,7 +3,8 @@
  * Расчёты — в focus/focusStats.ts, здесь только окна и вёрстка.
  */
 import { useMemo, useState } from 'react';
-import { CalendarCheck, CaretRight, Plus, Tag, Trash, Wind } from '@phosphor-icons/react';
+import { CalendarCheck, Plus, Tag, Trash, Wind } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { durationLabel, type FocusSlot, type TasksData } from '../tasks/model';
 import { setPrefs } from '../tasks/store';
 import { setLabel, useFocus } from '../tasks/focusTimer';

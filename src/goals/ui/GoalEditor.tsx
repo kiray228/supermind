@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { toast } from '../../store/appStore';
 import { todayYmd } from '../../utils/mapTasks';
 import { uid } from '../../utils/tree';
-import { fmtNum, parseMoneyInput } from '../../finance/model';
+import { fmtInputNum, parseMoneyInput } from '../../finance/model';
 import { saveAccount, useFinance } from '../../finance/store';
 import { accountBalance, defaultSavingsName, NEW_SAVINGS_ACCOUNT, savingsBase, type SavingsDraft } from '../savings';
 import {
@@ -69,7 +69,7 @@ export function GoalEditor({ data, goal, preset, onClose }: { data: GoalsData; g
   const sv0 = init.savings;
   const [sv, setSv] = useState<SavingsDraft>({
     accountId: sv0?.accountId ?? NEW_SAVINGS_ACCOUNT,
-    amount: sv0?.amount ? fmtNum(sv0.amount) : '',
+    amount: fmtInputNum(sv0?.amount || undefined),
     newName: '',
     newCurrency: '',
     countExisting: !sv0?.base,

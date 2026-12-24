@@ -187,6 +187,12 @@ export function setupPlatform() {
     });
   }
   if (!isNative() && 'serviceWorker' in navigator && import.meta.env.PROD) {
+    // первый запуск: словарь языка загрузился раньше, чем service worker начал складывать файлы в кэш, — просим его ещё раз, чтобы язык был и без сети
+    if (!navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        for (const r of performance.getEntriesByType('resource')) if (/\/assets\/[^/]+\.js$/.test(r.name)) fetch(r.name).catch(() => {});
+      }, { once: true });
+    }
     // офлайн-кэш (service worker скачивает все файлы приложения) — после запуска, чтобы не отнимать сеть у первого экрана
     const register = () => setTimeout(() => navigator.serviceWorker.register('./sw.js').catch(() => {}), 3000);
     if (document.readyState === 'complete') register();

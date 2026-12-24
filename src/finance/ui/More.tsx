@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onBack } from '../../ui/dialogs';
-import { CaretLeft, DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, Wallet, type Icon } from '@phosphor-icons/react';
+import { DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, Wallet, type Icon } from '@phosphor-icons/react';
+import { CaretLeft } from '../../ui/dirIcons';
 import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { curSymbol, debtTotals, fmtMoney, parseMoneyInput, type FinanceData } from '../model';
+import { curSymbol, debtTotals, fmtMoney, parseRate, type FinanceData } from '../model';
 import { exportCsv } from '../csv';
 import { refreshRates, setFinancePrefs, useFinance } from '../store';
 import { autoRatesOn, RATES_SOURCE, usedCurrencies } from '../rates';
@@ -15,7 +16,7 @@ import { SubscriptionsSection } from './Recurring';
 import { ImportCsvSheet } from './ImportCsv';
 import { AmountInput, CurrencySelect } from './common';
 import { setFinTab, useFinUi } from './state';
-import { DEC, LOCALE, t, tn } from '../../i18n/index';
+import { DEC, LOCALE, t, nw } from '../../i18n/index';
 
 const SECTIONS: Record<string, string> = {
   accounts: t('Счета'),
@@ -68,7 +69,7 @@ export function More({ data }: { data: FinanceData }) {
     <div className="fn-stack">
       <div className="ls-group">
         <MenuRow icon={Wallet} tone="teal" title={t('Счета')} sub={t('{n} активных', { n: data.accounts.filter((a) => !a.archived).length })} onClick={() => open('accounts')} />
-        <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${data.categories.length} ${tn(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
+        <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${nw(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
         <MenuRow icon={Repeat} tone="indigo" title={t('Подписки и регулярные платежи')} sub={activeSubs ? t('{n} активных', { n: activeSubs }) : t('Netflix, аренда, кредит…')} onClick={() => open('subs')} />
         <MenuRow
           icon={HandCoins} tone="green"
@@ -189,7 +190,7 @@ function ratesTime(at: number): string {
 function RateRow({ code, main, value }: { code: string; main: string; value?: number }) {
   const [v, setV] = useState(value ? String(value).replace('.', DEC) : '');
   const commit = () => {
-    const n = v.trim() ? parseMoneyInput(v) : 0;
+    const n = v.trim() ? parseRate(v) : 0;
     if (v.trim() && !(n > 0)) return toast(t('Проверьте курс'));
     if ((n || undefined) === value) return;
     const rates = { ...(useFinance.getState().data?.prefs.rates ?? {}) };

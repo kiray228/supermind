@@ -14,7 +14,7 @@ export function norm(s: string): string {
   return out;
 }
 
-const WORD = /[\p{L}\p{N}]/u;
+const WORD = /[\p{L}\p{M}\p{N}]/u;
 const isWord = (c: string | undefined) => !!c && WORD.test(c);
 
 /** Типичные окончания: отбрасываются у длинных слов запроса */
@@ -28,7 +28,7 @@ export interface Token {
 
 export function tokenize(q: string): Token[] {
   return norm(q)
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean)
     .map((t) => {
       let st = t;

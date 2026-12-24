@@ -128,12 +128,13 @@ public class MapWidget extends AppWidgetProvider {
         // память RemoteViews ограничена — большой виджет рисуем чуть мельче
         while (w * h * scale * scale * 4 > 3_000_000 && scale > 1f) scale -= 0.25f;
         try {
-            Bitmap bmp = MapPreview.draw(map, w, h, scale, Lang.code(ctx));
+            Bitmap bmp = MapPreview.draw(map, w, h, scale, Lang.t(ctx, "Карта", "Map", "Карта", "Mapa"),
+                Lang.more(ctx) ? Lang.tr(ctx, "no branches") : Lang.t(ctx, "Пока без ветвей", "No branches yet", "Әзірге тармақ жоқ", "Aún sin ramas"));
             rv.setImageViewBitmap(R.id.w_map_img, bmp);
         } catch (Throwable t) {
             rv.setViewVisibility(R.id.w_map_img, View.GONE);
         }
-        rv.setContentDescription(R.id.w_map_img, Lang.en(ctx) ? "Map “" + map.optString("t") + "”" : Lang.es(ctx) ? "Mapa «" + map.optString("t") + "»" : Lang.kk(ctx) ? "«" + map.optString("t") + "» картасы" : "Карта «" + map.optString("t") + "»");
+        rv.setContentDescription(R.id.w_map_img, Lang.more(ctx) ? Lang.tr(ctx, "Map") + ": " + map.optString("t") : Lang.en(ctx) ? "Map “" + map.optString("t") + "”" : Lang.es(ctx) ? "Mapa «" + map.optString("t") + "»" : Lang.kk(ctx) ? "«" + map.optString("t") + "» картасы" : "Карта «" + map.optString("t") + "»");
         rv.setOnClickPendingIntent(android.R.id.background, SmWidgets.activityIntent(ctx, 5000 + wid, "open_map", map.optString("id"), null));
         m.updateAppWidget(wid, rv);
     }

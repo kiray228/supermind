@@ -4,7 +4,8 @@
  * Конец фразы приложение ловит само по паузе — кнопки «закончить» нет, но сфера по нажатию тоже заканчивает.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, CaretRight, ChatCircleText, Check, CheckCircle, CheckSquare, Microphone, NotePencil, Plant, SpeakerHigh, SpeakerSlash, Wallet, X } from '@phosphor-icons/react';
+import { ArrowUp, ChatCircleText, Check, CheckCircle, CheckSquare, Microphone, NotePencil, Plant, SpeakerHigh, SpeakerSlash, Wallet, X } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { canListen, listen, type Listening } from './listen';
 import { levelMeter } from './level';
 import { execute, interpret, type Done, type VoiceAction } from './run';
@@ -13,7 +14,7 @@ import { isIOS } from '../io/download';
 import { isNative } from '../platform';
 import { closeVoice, useVoice } from './state';
 import { speak, speakEnabled, setSpeakEnabled, stopSpeaking } from './speak';
-import { t } from '../i18n/index';
+import { t, quoted } from '../i18n/index';
 import { Orb } from './Orb';
 import { Sheet } from '../ui/sheet/Sheet';
 import './voice.css';
@@ -319,10 +320,10 @@ function VoiceSheet() {
           </div>
           {holding ? (
             <div ref={liveRef} className="vc-live">
-              {heard && <div className={`vc-heard${listening ? ' live' : ''}`}>«{heard}»</div>}
+              {heard && <div className={`vc-heard${listening ? ' live' : ''}`}>{quoted(heard)}</div>}
             </div>
           ) : heard ? (
-            <div className="vc-heard">«{heard}»</div>
+            <div className="vc-heard">{quoted(heard)}</div>
           ) : null}
           {holding && <div className={`vc-hint${listening ? '' : ' gone'}`}>{t('Закончу сам, когда вы замолчите')}</div>}
           {phase === 'done' && outcome === 'saved' && <div className="vc-hint">{t('Подтверждать не нужно — всё уже сохранено. Передумали — нажмите ✕.')}</div>}
@@ -361,7 +362,7 @@ function VoiceSheet() {
             <div className="vc-ex-title">{t('Например')}</div>
             {EXAMPLES.map((x) => (
               <button key={x} className="vc-ex" onClick={() => (setTyped(x), inputRef.current?.focus())}>
-                «{x}»
+                {quoted(x)}
               </button>
             ))}
           </div>

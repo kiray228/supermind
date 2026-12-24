@@ -1,7 +1,9 @@
-import { LOCALE, t, tn } from '../i18n/index';
+import { LOCALE, more, t, tn, nw } from '../i18n/index';
+import { fmtDate } from '../i18n/dates';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SkipForward, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
+import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
+import { SkipForward } from '../ui/dirIcons';
 import type { Countdown, TasksData } from '../tasks/model';
 import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
 import { deleteCountdown, ensureTasks, saveCountdown, setPrefs, toggleDone, useTasks } from '../tasks/store';
@@ -529,7 +531,7 @@ function StatsTab({ data }: { data: TasksData }) {
         <div className="grow">
           <div className="small muted">{t('Лучший день недели')}</div>
           <div className="bold">
-            {st.bestWd >= 0 ? `${WEEKDAYS[st.bestWd]} — ${st.maxWd} ${tn(st.maxWd, 'задача', 'задачи', 'задач')}` : t('Пока недостаточно данных')}
+            {st.bestWd >= 0 ? `${WEEKDAYS[st.bestWd]} — ${nw(st.maxWd, 'задача', 'задачи', 'задач')}` : t('Пока недостаточно данных')}
           </div>
         </div>
       </div>
@@ -624,8 +626,8 @@ function CountdownsTab({ data }: { data: TasksData }) {
               <span className="fx-cd-main">
                 <span className="fx-cd-title ellipsis">{c.title}</span>
                 <span className="tiny faint">
-                  {shortDate(target)} {fromYmd(target).getFullYear()}
-                  {c.yearly ? t(' · каждый год') + (years > 0 ? ` · ${years} ${tn(years, 'год', 'года', 'лет')}` : '') : ''}
+                  {more ? fmtDate(fromYmd(target), { day: 'numeric', month: 'short', year: 'numeric' }) : `${shortDate(target)} ${fromYmd(target).getFullYear()}`}
+                  {c.yearly ? t(' · каждый год') + (years > 0 ? ` · ${nw(years, 'год', 'года', 'лет')}` : '') : ''}
                 </span>
               </span>
               <span className="fx-cd-days">

@@ -40,6 +40,7 @@ import './views.css';
 import { IconTile } from '../ui/icons';
 import { hapticSelect } from '../ui/haptics';
 import { playDoneSound } from '../tasks/doneSound';
+import { SX } from '../ui/dir';
 
 // ---------- Типы и константы ----------
 
@@ -341,7 +342,7 @@ export default function Board() {
     const b = boardRef.current!;
     const color = COLORS[(b.columns.length * 3) % COLORS.length];
     commit({ ...b, columns: [...b.columns, { id: uid(), title: title.trim(), color }] });
-    setTimeout(() => scrollerRef.current?.scrollTo({ left: scrollerRef.current.scrollWidth, behavior: 'smooth' }), 50);
+    setTimeout(() => scrollerRef.current?.scrollTo({ left: SX * scrollerRef.current.scrollWidth, behavior: 'smooth' }), 50);
   };
 
   const patchColumn = (id: string, patch: Partial<BoardColumn>) => {
@@ -463,14 +464,17 @@ export default function Board() {
 
   /** Сдвиг прокрутки, при котором колонка встаёт к левому краю (с учётом scroll-padding) */
   const colLeft = (sc: HTMLElement, el: HTMLElement) => {
-    const pad = parseFloat(getComputedStyle(sc).scrollPaddingLeft) || 0;
-    return el.getBoundingClientRect().left - sc.getBoundingClientRect().left + sc.scrollLeft - pad;
+    const pad = parseFloat(getComputedStyle(sc).scrollPaddingInlineStart) || 0;
+    const a = el.getBoundingClientRect();
+    const b = sc.getBoundingClientRect();
+    // справа налево — от правого края: прокрутка там отрицательная, здесь — её модуль
+    return (SX > 0 ? a.left - b.left : b.right - a.right) + Math.abs(sc.scrollLeft) - pad;
   };
   const scrollToCol = useCallback((i: number, smooth = true) => {
     const sc = scrollerRef.current;
     const el = sc?.querySelectorAll<HTMLElement>('[data-col-id]')[i];
     if (!sc || !el) return;
-    sc.scrollTo({ left: Math.max(0, colLeft(sc, el)), behavior: smooth ? 'smooth' : 'auto' });
+    sc.scrollTo({ left: SX * Math.max(0, colLeft(sc, el)), behavior: smooth ? 'smooth' : 'auto' });
   }, []);
   /** После переноса через меню — показать колонку, куда ушла карточка (на телефоне) */
   const showCol = (colId: string) => {
@@ -491,14 +495,14 @@ export default function Board() {
       let best = 0;
       let dist = Infinity;
       cols.forEach((el, i) => {
-        const d = Math.abs(colLeft(sc, el) - sc.scrollLeft);
+        const d = Math.abs(colLeft(sc, el) - Math.abs(sc.scrollLeft));
         if (d < dist) {
           dist = d;
           best = i;
         }
       });
       // прокрутили до конца — на экране последняя колонка (и «Новая колонка»)
-      if (cols.length && sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2 && colLeft(sc, cols[cols.length - 1]) > sc.scrollLeft) best = cols.length - 1;
+      if (cols.length && Math.abs(sc.scrollLeft) + sc.clientWidth >= sc.scrollWidth - 2 && colLeft(sc, cols[cols.length - 1]) > Math.abs(sc.scrollLeft)) best = cols.length - 1;
       setActiveCol((a) => (a === best ? a : best));
     });
   };

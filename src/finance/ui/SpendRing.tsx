@@ -1,7 +1,8 @@
 /** Кольцо по категориям (расходы или доходы) за неделю, месяц или год — первый блок «Обзора».
  *  Нажатие или Enter на части кольца или строке — выделить категорию и её операции */
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CaretDown, CaretRight, Plus } from '@phosphor-icons/react';
+import { CaretDown, Plus } from '@phosphor-icons/react';
+import { CaretRight } from '../../ui/dirIcons';
 import { categoryMap, fmtMoney, periodRange, summarize, type FinanceData } from '../model';
 import { centerFont, ringSlices, sliceLabel, type RingSlice } from '../ringModel';
 import { openTxSheet, showOps } from './state';

@@ -1,0 +1,23 @@
+{
+ "title": "SuperMind: Lịch & Sơ đồ tư duy",
+ "subtitle": "Công việc, thói quen, thu chi",
+ "short": "Sơ đồ tư duy, to-do, thói quen, Pomodoro và quản lý chi tiêu. Không quảng cáo",
+ "keywords": "mindmap,xmind,todo,planner,pomodoro,ghi,chú,kế,hoạch,quản,lý,tiêu,nhắc,nhở,mục,tập,trung,nhật,ký",
+ "promo": "Sơ đồ tư duy, to-do list có nhắc việc, thói quen, ghi chú, Pomodoro và quản lý chi tiêu trong một ứng dụng miễn phí. Không quảng cáo, chạy được khi ngoại tuyến.",
+ "desc": "SuperMind là ứng dụng miễn phí tất cả trong một: sơ đồ tư duy, quản lý công việc và lịch, theo dõi thói quen, ghi chú, Pomodoro và quản lý chi tiêu cá nhân. Không quảng cáo, không đăng ký gói, không có bản trả phí. Dùng được khi ngoại tuyến.\n\nSƠ ĐỒ TƯ DUY (MINDMAP)\n• 8 kiểu: sơ đồ tư duy, sơ đồ logic, sơ đồ tổ chức, cây, dòng thời gian, xương cá, dấu ngoặc\n• Liên kết, đường bao, tổng kết, đánh dấu, hình ảnh, ghi chú\n• Dàn ý, Gantt, trình chiếu, đặt mật khẩu, lịch sử phiên bản\n• Nhập Xmind (cả XMind 8), FreeMind, Markdown, OPML; xuất PDF, PNG, Word, Excel, PowerPoint, Xmind\n• Sơ đồ bằng AI: mô tả chủ đề, nhận sơ đồ hoàn chỉnh\n• Chia sẻ sơ đồ qua liên kết: chỉ xem hoặc được sửa\n\nLẬP KẾ HOẠCH NGÀY VÀ TUẦN\n• Lên kế hoạch ngày trong 2 phút: việc tồn đọng, độ bận, kế hoạch tuần và ý định\n• Khép lại ngày buổi tối: kết quả, dời việc chưa xong sang mai, tâm trạng, vài dòng nhật ký\n• Việc nhiều hơn thời gian? Màn hình Hôm nay cảnh báo và giúp giảm tải\n• Kế hoạch tuần: ba kết quả chính trước Chủ Nhật\n\nTO-DO LIST, QUẢN LÝ CÔNG VIỆC VÀ LỊCH\n• Nhập nhanh: \"Tập gym mỗi thứ hai lúc 18:30 #thethao\" — tự nhận ngày, giờ, lặp và thẻ\n• Lặp lại linh hoạt, việc con, thẻ, ưu tiên, mẫu\n• Lời nhắc có nút Đã xong và Hoãn lại, nhắc như báo thức\n• Bảng Kanban, ma trận Eisenhower, lịch tháng, tuần, 3 ngày, ngày\n• Hôm nay: kế hoạch, thói quen và chi tiêu ở một chỗ\n\nTHEO DÕI THÓI QUEN VÀ MỤC TIÊU\n• Thói quen hàng ngày, hàng tuần hoặc N lần/tuần, có bộ đếm (vd: 8 ly nước)\n• Bỏ thói quen xấu: số ngày không tái phạm, kỷ lục, tiền tiết kiệm được\n• Chuỗi ngày và độ bền thói quen — lỡ một hôm không mất hết; tạm dừng vẫn giữ chuỗi\n• {{HEALTH}}\n• Mục tiêu có cột mốc, 12 mẫu mục tiêu và hệ thống có sẵn (học tập, thể thao, tài chính, giấc ngủ) chỉ một chạm\n\nNHẬT KÝ\n• Ngày của bạn thế nào: tâm trạng, câu gợi ý, 3 điều biết ơn\n• Một năm trước bạn đã viết gì; năm qua từng ô màu theo tâm trạng\n\nTẬP TRUNG VÀ POMODORO\n• Pomodoro và bấm giờ gắn với công việc, nhãn và báo cáo “Thời gian đi đâu”\n• 13 âm thanh nền: mưa, giông, sóng, suối, lửa trại, chim rừng, quán cà phê, sóng alpha, tiếng ồn trắng, hồng, nâu\n• Lịch tập trung, mục tiêu mỗi ngày, bài thở giải lao, màn hình luôn sáng\n• {{TIMER}}\n\nQUẢN LÝ CHI TIÊU\n• Ghi thu chi, tài khoản, ngân sách, nợ, gói đăng ký\n• Cảnh báo khi dùng 80% ngân sách; tự phát hiện khoản chi giống gói đăng ký\n• Nhiều loại tiền có tỷ giá, nhập sao kê CSV\n\nGHI CHÚ\n• Thư mục, mẫu, [[liên kết wiki]], ghi chú ngày\n• Văn bản từ ảnh, lưu bài viết từ liên kết, nhập từ Obsidian\n\nTRỢ LÝ AI MIỄN PHÍ\n• Sơ đồ từ một ý tưởng, chia việc thành các bước, lên kế hoạch ngày, xem lại chi tiêu\n• Ứng dụng hỏi ý bạn trước khi gửi dữ liệu lần đầu\n\n{{MADE_FOR}}\n\nDỮ LIỆU LÀ CỦA BẠN\n• Lưu trên thiết bị, chạy khi ngoại tuyến, sao lưu đám mây hằng giờ\n• Không quảng cáo, không trình theo dõi\n\nGiao diện tiếng Việt và 19 ngôn ngữ khác. Lệnh giọng nói hiện chỉ hiểu tiếng Nga. Nhà phát triển: JARVIS SOFT, Kazakhstan. Website: supermind.kz",
+ "android": {
+  "HEALTH": "Số bước và giấc ngủ từ Health Connect tự đánh dấu thói quen",
+  "TIMER": "Đồng hồ hiện trên thông báo ghim",
+  "MADE_FOR": "DÀNH CHO ANDROID\n• Tiện ích: Hôm nay, Lịch, Thói quen, Sơ đồ, Tài chính, Tập trung\n• Báo thức thật cho việc quan trọng — vẫn reo khi đóng ứng dụng\n• Thêm công việc vào lịch điện thoại, mở khóa bằng vân tay\n• Đồng bộ với máy tính và trình duyệt"
+ },
+ "ios": {
+  "HEALTH": "Số bước và giấc ngủ từ Apple Health tự đánh dấu thói quen",
+  "TIMER": "Đồng hồ trên Màn hình khóa và Dynamic Island",
+  "MADE_FOR": "DÀNH CHO IPHONE VÀ IPAD\n• Tiện ích Màn hình chính và Màn hình khóa, Siri và Phím tắt, Spotlight\n• Thêm công việc vào lịch iPhone, Face ID và mật mã\n• Đồng bộ với máy tính và trình duyệt"
+ },
+ "news": "• SuperMind đã có tiếng Việt: toàn bộ ứng dụng, tiện ích, lời nhắc và ngày tháng\n• Thêm nhanh hiểu tiếng Việt: “Tập gym mỗi thứ hai lúc 18:30 #thethao”\n• Ứng dụng hiện có 20 ngôn ngữ: Cài đặt → Giao diện → Ngôn ngữ",
+ "graphic": {
+  "line": "Sơ đồ, việc và ghi chú trong một app",
+  "chips": ["Sơ đồ", "Công việc", "Lịch", "Thói quen"]
+ }
+}

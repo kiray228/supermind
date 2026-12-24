@@ -71,7 +71,7 @@
   height: 22px;
   overflow: hidden;
   pointer-events: none;
-  border-top-left-radius: var(--kt-r-dock);
+  border-radius: var(--kt-r-dock) 0 0 0;
   /* над крайними кнопками риски колокола гаснут у скругления и у кнопки действия, а не режутся осколками */
   -webkit-mask-image: linear-gradient(90deg, transparent 3px, #000 15px, #000 calc(100% - 8px), transparent);
   mask-image: linear-gradient(90deg, transparent 3px, #000 15px, #000 calc(100% - 8px), transparent);

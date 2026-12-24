@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { ID } from '../types';
 import type { TaskItem } from './model';
 import { toast } from '../store/appStore';
-import { t, tn } from '../i18n/index';
+import { t, nw } from '../i18n/index';
 import { todayYmd, updateMapTask } from '../utils/mapTasks';
 import { planBulkWhen, type BulkSkipped, type BulkWhen } from './bulkWhen';
 import { undoMove } from './reschedule';
@@ -37,7 +37,7 @@ export function endSelect() {
   useBulk.setState({ ids: null });
 }
 
-export const tasksWord = (n: number) => `${n} ${tn(n, 'задача', 'задачи', 'задач')}`;
+export const tasksWord = (n: number) => `${nw(n, 'задача', 'задачи', 'задач')}`;
 
 /** Существующие (не удалённые навсегда) задачи из списка */
 const alive = (ids: ID[]) => ids.map(getTask).filter((t): t is TaskItem => !!t);

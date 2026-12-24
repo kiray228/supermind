@@ -6,7 +6,7 @@ import { enablePush, disablePush, isStandalone, pushActive, pushSupported, testP
 import { toast } from '../store/appStore';
 import { dirtyKeys } from '../store/kv';
 import { clockText, recount, usePendingSync } from '../store/pending';
-import { t, tn } from '../i18n/index';
+import { t, tn, nw } from '../i18n/index';
 import { fmtDateTime } from '../i18n/dates';
 import { askPassword, askText, confirmDialog } from './dialogs';
 import { isNative } from '../platform';
@@ -25,7 +25,7 @@ function ago(ms?: number): string {
 }
 
 /** «3 изменения» */
-const changesText = (n: number) => `${n} ${tn(n, 'изменение', 'изменения', 'изменений')}`;
+const changesText = (n: number) => `${nw(n, 'изменение', 'изменения', 'изменений')}`;
 
 /** Аккаунт: вход/регистрация и синхронизация между устройствами */
 export function AccountCard() {

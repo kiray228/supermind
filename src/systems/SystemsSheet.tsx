@@ -11,7 +11,7 @@ import { toast, useApp } from '../store/appStore';
 import { loadPlanner } from '../store/db';
 import { openGoal } from '../goals/store';
 import { freqLabel } from '../habits/model';
-import { t, tn } from '../i18n/index';
+import { t, nw } from '../i18n/index';
 import { LIFE_SYSTEMS, newHabitsOnly, systemGoal, systemHabits, type LifeSystem } from './systems';
 import { applySystem } from './apply';
 import './systems.css';
@@ -75,8 +75,8 @@ function SystemDetail({ sys, onBack, onClose }: { sys: LifeSystem; onBack?: () =
       const r = await applySystem(sys, { goal: withGoal, habits: pickedHabits, tasks: pickedTasks, map: withMap });
       const parts = [
         r.goalId ? t('цель') : '',
-        r.habits ? `${r.habits} ${tn(r.habits, 'привычка', 'привычки', 'привычек')}` : '',
-        r.tasks ? `${r.tasks} ${tn(r.tasks, 'задача', 'задачи', 'задач')}` : '',
+        r.habits ? `${nw(r.habits, 'привычка', 'привычки', 'привычек')}` : '',
+        r.tasks ? `${nw(r.tasks, 'задача', 'задачи', 'задач')}` : '',
         r.map ? t('карта') : '',
       ].filter(Boolean);
       toast(t('«{name}» готова: {what}', { name: sys.title, what: parts.join(', ') }));

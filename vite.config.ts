@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
+import { Features } from 'lightningcss'
 import { defineConfig, type Plugin } from 'vite'
 import pkg from './package.json' with { type: 'json' }
+import { rtl } from './rtl.ts'
 
 /** Метка сборки: по ней открытое приложение замечает, что на сайте уже новая версия (version.json) */
 const BUILD_ID = Date.now().toString(36)
@@ -14,7 +16,9 @@ function serviceWorker(): Plugin {
       // тяжёлое и нужное немногим (PDF-экспорт, SDK Claude для своего ключа) не скачиваем при установке:
       // загрузится и закэшируется при первом использовании (обработчик fetch ниже кладёт ответы в кэш)
       const optional = /(^|\/)(jspdf\.|html2canvas[.-]|purify\.es-|index\.es-|sdk-)/
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !optional.test(f))
+      // словари остальных языков (по 400 КБ на язык): нужен только свой, он попадёт в кэш при первом запуске
+      const otherLang = (f: string) => { const c = bundle[f]; return c.type === 'chunk' && c.moduleIds.some((m) => /[\\/]src[\\/]i18n[\\/]lang[\\/]/.test(m)) }
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !optional.test(f) && !otherLang(f))
       const assets = ['./', './index.html', ...files.map((f) => './' + f), './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest', './apple-touch-icon.png']
       const version = BUILD_ID
       const code = `const CACHE = 'supermind-${version}';
@@ -96,6 +100,9 @@ export default defineConfig({
   // IPv4: эмулятор Android подключается через adb reverse к 127.0.0.1
   server: { host: '127.0.0.1' },
   plugins: [react(), serviceWorker()],
+  // арабский: стороны в стилях → логические (rtl.ts)
+  // логические стороны не переводить обратно: Chrome 87 их понимает, а перевод через :lang(…) меняет приоритет правил
+  css: { postcss: { plugins: [rtl()] }, lightningcss: { exclude: Features.LogicalProperties } },
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: {
     // старые Android WebView (от Chrome 87) и iOS от 16.4: синтаксис переводится вниз, недостающее — в src/polyfills.ts

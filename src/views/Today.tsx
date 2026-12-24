@@ -3,7 +3,8 @@
  * Блоки открывают свой раздел целиком (календарь, привычки, финансы, задачи).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CaretRight, CheckCircle, MagnifyingGlass, Microphone, Note, Plant, Play, Wallet } from '@phosphor-icons/react';
+import { CheckCircle, MagnifyingGlass, Microphone, Note, Plant, Play, Wallet } from '@phosphor-icons/react';
+import { CaretRight } from '../ui/dirIcons';
 import { useApp } from '../store/appStore';
 import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
 import { openVoice } from '../voice/state';

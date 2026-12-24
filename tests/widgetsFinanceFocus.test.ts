@@ -6,6 +6,7 @@ import './fixtures/srcHooks.ts';
 
 const { financeWidget, focusIdle } = await import('../src/native/widgetCore.ts');
 const { emptyFinance } = await import('../src/finance/model.ts');
+const { MORE } = await import('../src/i18n/more.ts');
 const { actionFromUrl } = await import('../src/native/widgetUrl.ts');
 
 type Fin = ReturnType<typeof emptyFinance>;
@@ -111,12 +112,13 @@ test('Android: виджеты и иконки в манифесте, у кажд
   for (const a of aliases) assert.ok(java.includes(a.match(/android:name="\.(\w+)"/)![1]), 'плагин знает ' + a.match(/android:name="\.(\w+)"/)![1]);
 });
 
-test('Android: казахские и испанские подписи виджетов — для всех строк', () => {
+test('Android: подписи виджетов на всех языках — для всех строк', () => {
   const names = (p: string) => new Set([...read(p).matchAll(/<string name="(\w+)"/g)].map((x) => x[1]));
-  const ru = names('android/app/src/main/res/values/widget.xml');
-  for (const l of ['values-en', 'values-kk', 'values-es']) {
+  const en = names('android/app/src/main/res/values/widget.xml');
+  const more = Object.keys(MORE).map((c) => `values-${c === 'id' ? 'in' : c}`);
+  for (const l of ['values-ru', 'values-kk', 'values-es', ...more]) {
     const tr = names(`android/app/src/main/res/${l}/widget.xml`);
-    const missing = [...ru].filter((n) => !tr.has(n));
+    const missing = [...en].filter((n) => !tr.has(n));
     assert.deepEqual(missing, [], l);
   }
 });

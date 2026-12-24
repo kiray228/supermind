@@ -70,7 +70,23 @@ final class SmWidgets {
             // порядок «день месяц», как по-русски; полный месяц — «15 de diciembre», сокращённый — «15 dic» (без точки)
             return new SimpleDateFormat(ruPattern.replace("d MMMM", "d 'de' MMMM"), Lang.locale(ctx)).format(c.getTime()).replace(".", "");
         }
+        if (LangMore.has(lang)) {
+            // порядок и точки — по правилам языка: «12月24日», «24. Dez.», «24 déc.»; время — как в приложении, 24 часа
+            Locale loc = Lang.locale(ctx);
+            String p = enPattern.indexOf('H') >= 0 ? enPattern : android.text.format.DateFormat.getBestDateTimePattern(loc, enPattern.replaceAll("[^A-Za-z]", ""));
+            return latinDigits(new SimpleDateFormat(p, loc).format(c.getTime()));
+        }
         return new SimpleDateFormat("en".equals(lang) ? enPattern : ruPattern, Lang.locale(ctx)).format(c.getTime()).replace(".", "");
+    }
+
+    /** Арабские и индийские цифры → европейские: такие же, как в приложении */
+    static String latinDigits(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            sb.append(ch > 127 && Character.isDigit(ch) ? (char) ('0' + Character.digit(ch, 10)) : ch);
+        }
+        return sb.toString();
     }
 
     private static volatile DateFormatSymbols kkSymbols;
@@ -102,12 +118,13 @@ final class SmWidgets {
 
     /** Сумма по образцу из данных («0 ₸»); дробная часть — как в приложении: по-английски через точку, по-испански — как принято в системе */
     static String money(Context ctx, double v, String zs) {
-        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, decimalPoint(ctx));
+        return WidgetCore.fmtMoney(java.math.BigDecimal.valueOf(v), zs, decimalPoint(ctx), Lang.more(ctx) ? LangMore.group(Lang.code(ctx)) : WidgetCore.NBSP);
     }
 
     /** Десятичный разделитель: «.» по-английски, «,» по-русски и по-казахски; по-испански — системный (в Латинской Америке «.», в Испании «,») */
     static char decimalPoint(Context ctx) {
         if (Lang.en(ctx)) return '.';
+        if (Lang.more(ctx)) return LangMore.point(Lang.code(ctx));
         if (Lang.es(ctx)) {
             if ("es".equals(Locale.getDefault().getLanguage())) return java.text.DecimalFormatSymbols.getInstance(Locale.getDefault()).getDecimalSeparator();
             return '.';
