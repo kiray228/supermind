@@ -1,7 +1,9 @@
 /**
  * Перегрузка дня: хватит ли оставшегося времени на дела дня. Чистая логика — её используют «Сегодня» и ритуал дня.
  *
- * Считаются невыполненные задачи и дела из карт (без длительности — 30 минут, как в календаре) и встречи телефона.
+ * Считаются невыполненные задачи и дела из карт (без длительности — 30 минут, как в календаре), встречи телефона
+ * и события SuperMind (kind 'event'): событие со временем занимает своё время, на весь день (день рождения) — нисколько.
+ * Переносить события «Разгрузить» не предлагает: их время назначено.
  * Сегодня — только то, что ещё впереди: прошедшая часть задачи со временем не в счёт, окно — от «сейчас» до конца дня.
  */
 import { minutesOf } from '../tasks/model';
@@ -48,10 +50,10 @@ export function dayEndMin(pref: string | undefined): number {
   return Math.min(24 * 60, Math.max(12 * 60, v));
 }
 
-const counts = (it: LoadItem) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone');
+const counts = (it: LoadItem) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone' || it.kind === 'event');
 
-/** Сколько минут занимает дело без времени */
-export const untimedMinutes = (it: LoadItem) => it.task?.duration || (it.kind === 'phone' ? 0 : DEFAULT_MINUTES);
+/** Сколько минут занимает дело без времени (встреча или событие на весь день — нисколько) */
+export const untimedMinutes = (it: LoadItem) => (it.kind === 'phone' || it.kind === 'event' ? 0 : it.task?.duration || DEFAULT_MINUTES);
 
 /**
  * Загрузка дня. nowMin — минуты текущего времени для сегодняшнего дня (null — день целиком впереди).

@@ -39,6 +39,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { page: 'account', title: t('Одинаковые настройки'), words: 'устройства общие компьютер телефон' },
 
   { page: 'day', title: t('Напоминания'), words: 'уведомления звук' },
+  { page: 'day', title: t('Звук выполнения'), words: 'сигнал отметить задачу тишина' },
   { page: 'day', title: t('Уведомления'), words: 'разрешить push пуш' },
   { page: 'day', title: t('Проверить будильник'), words: 'звонок звук' },
   { page: 'day', title: t('Push-уведомления'), words: 'пуш браузер', need: 'web' },

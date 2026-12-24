@@ -32,6 +32,11 @@ html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { pa
 .cv-chip.done .ellipsis { text-decoration: line-through; }
 .cv-chip.overdue { color: var(--danger); }
 .cv-chip.cv-phone { background: color-mix(in srgb, var(--c) 7%, transparent); color: var(--text-2); }
+/* событие SuperMind (№13): без отметки; прошедшее — бледнее, но не зачёркнуто (его не «выполняли») */
+.cv-chip.cv-event { border-left-style: double; border-left-width: 4px; }
+.cv-chip.past, .cv-block.past { opacity: .55; }
+.cv-row-event.past { opacity: .6; }
+.cv-block.cv-event { border-left-style: double; border-left-width: 4px; }
 .cv-ghost {
   position: fixed; z-index: 150; pointer-events: none; max-width: 220px; padding: 5px 9px; border-radius: 7px;
   border-left: 3px solid var(--accent); background: var(--lg-solid); box-shadow: var(--shadow-lg); font-size: 12.5px;

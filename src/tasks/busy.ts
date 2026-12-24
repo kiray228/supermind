@@ -1,7 +1,7 @@
 /** Занятость дней: дела по дням (точки в календаре) и занятые промежутки выбранного дня. Чистая логика */
 import type { ID } from '../types';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
-import { daysBetween, isActive, minutesOf, occurrences, type TaskItem } from './model';
+import { daysBetween, isLive, minutesOf, occurrences, type TaskItem } from './model';
 
 /** Без длительности задача занимает столько же, сколько в календаре */
 const DEFAULT_MINUTES = 30;
@@ -24,10 +24,13 @@ function nearer(task: TaskItem, from: string): TaskItem {
   return k > 0 ? { ...task, date: addDaysYmd(task.date!, k * step) } : task;
 }
 
-/** Дни невыполненной задачи в [from, to] — как в календаре: прошедшие дни просроченной серии не копятся */
+/**
+ * Дни невыполненной задачи в [from, to] — как в календаре: прошедшие дни просроченной серии не копятся.
+ * События тоже занимают день и время (встреча в 15:00 — это занятое время)
+ */
 export function taskDays(task: TaskItem, from: string, to: string, today = todayYmd()): string[] {
   const date = task.date;
-  if (!date || date > to || !isActive(task)) return [];
+  if (!date || date > to || !isLive(task)) return [];
   if (!task.repeat) return date >= from ? [date] : [];
   const base = date >= from ? occurrences(task, date, date) : [];
   const lo = today > from ? today : from;

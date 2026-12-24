@@ -7,9 +7,10 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '../../../i18n/index';
 import { Chip, ChipRow } from '../../../ui/kit/Chip';
-import type { TaskItem } from '../../model';
+import { isEvent, type TaskItem } from '../../model';
+import { toast } from '../../../store/appStore';
 import { afterAdd, clearQuick, emptyQuick, keepWhenWords, resolveQuick, saidWhen, typeQuick, type QuickState } from '../../quickResolve';
-import { addTask, openQuickAdd, useTasks } from '../../store';
+import { addTask, openQuickAdd, openTask, useTasks } from '../../store';
 import { askNotifyIfNeeded } from '../../sync';
 import { whenCtx, whenSummary } from '../../when';
 import { handDraft, plainMode } from './draft';
@@ -34,6 +35,8 @@ export function SmartInput({ preset, onAdded }: { preset: Partial<TaskItem>; com
     if (!task) return;
     setSt(afterAdd(st));
     if (task.date && task.reminders.length) void askNotifyIfNeeded();
+    // «событие: …» в списке задач: событие живёт в календаре — здесь его не будет, говорим, куда оно ушло
+    if (isEvent(task)) toast(t('Событие добавлено в календарь'), { label: t('Открыть'), run: () => openTask(task.id) });
     onAdded?.(task);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {

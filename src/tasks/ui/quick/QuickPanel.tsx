@@ -7,7 +7,7 @@
  * Черновик (текст и выбранное) живёт до отправки или «Очистить»: закрыли окно — при следующем открытии он на месте.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CalendarBlank, CalendarCheck, Clock, DotsThree, Flag, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
+import { CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
 import { fmtDate } from '../../../i18n/dates';
 import { t, nw } from '../../../i18n/index';
 import { haptic, hapticSuccess } from '../../../ui/haptics';
@@ -24,7 +24,7 @@ import { Menu, MenuItem } from '../../../ui/menu/Menu';
 import { motionLevel, track } from '../../../ui/motion/motion';
 import { openLayer, nextOrder } from '../../../ui/overlay/stack';
 import { registerQuickInput } from '../../../ui/keyboard';
-import { dayLabel, INBOX, type Priority, type TaskItem } from '../../model';
+import { dayLabel, INBOX, isEvent, type Priority, type TaskItem } from '../../model';
 import { afterAdd, applyWhen, clearQuick, emptyQuick, keepWhenWords, nextPreset, quickDraft, resolveQuick, saidWhen, setQuickDate, setQuickTags, typeQuick, type QuickPreset, type QuickResult, type QuickState } from '../../quickResolve';
 import { addTask, openTask, useTasks } from '../../store';
 import { toast } from '../../../store/appStore';
@@ -42,7 +42,7 @@ import { PriorityPage } from '../pages/PriorityPage';
 import { TagsPage } from '../pages/TagsPage';
 import { priorityColor, priorityName, priorityShort } from '../pages/pageCore';
 import { addAiSteps } from './aiSteps';
-import { clearDraft, loadDraft, plainMode, saveDraft, setPlainMode, takeHanded } from './draft';
+import { clearDraft, loadDraft, plainMode, rememberKind, saveDraft, setPlainMode, takeHanded } from './draft';
 import { QuickText } from './QuickText';
 import { useQuickVoice } from './useQuickVoice';
 import './quick.css';
@@ -141,6 +141,18 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     setPage(p);
   };
   const setTags = (next: string[]) => setSt(setQuickTags(st, r, next, place.tags));
+  /** «Задача / Событие» (№13): событие — без отметки выполнения; в календаре выбор запоминается */
+  const ev = r.event;
+  const toggleKind = () => {
+    setKept(null);
+    setManual({ kind: ev ? 'task' : 'event' });
+    if (place.kindMemo) rememberKind(place.kindMemo, !ev);
+  };
+  const kindChip = (
+    <Chip key="kind" selected={ev} icon={<CalendarDots weight={ev ? 'fill' : 'regular'} aria-hidden="true" />} onClick={toggleKind}>
+      {t('Событие')}
+    </Chip>
+  );
 
   // «Входящие» — на языке интерфейса, как в списке разделов (имя в данных — на языке, на котором их создали)
   const listName = (id = INBOX) => (id === INBOX ? t('Входящие') : (data?.lists.find((l) => l.id === id)?.name ?? t('Входящие')));
@@ -163,7 +175,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     const where = listName(first.listId) + (map ? ` · ${map.docTitle}` : '');
     setReceipt({
       n: (receipt?.n ?? 0) + 1,
-      text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${whenSummary(first, today)} · ${where}`,
+      text: made.length > 1 ? `${t('Добавлено: {n}', { n: made.length })} · ${where}` : `${isEvent(first) ? t('Событие') + ' · ' : ''}${whenSummary(first, today)} · ${where}`,
       action: made.length > 1 ? undefined : { label: t('Открыть'), onClick: () => (onClose(), openTask(first.id)) },
     });
     setSt(afterAdd(st));
@@ -335,8 +347,9 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
 
   // ---------- строка следующего шага ----------
   const said = saidWhen(r);
+  // у события дата есть всегда: «×» у даты нет
   const valueChip = (
-    <Chip kind="value" mark={said} onClick={() => setPage('date')} onClear={() => setDay(undefined)} clearLabel={t('Убрать дату')}>
+    <Chip kind="value" mark={said} onClick={() => setPage('date')} onClear={ev ? undefined : () => setDay(undefined)} clearLabel={t('Убрать дату')}>
       {whenSummary(r.when, today)}
     </Chip>
   );
@@ -356,6 +369,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     const days = [...(hint && !quick.some((q) => q.date === hint) ? [{ id: 'hint', date: hint }] : []), ...quick].sort((a, b) => (a.date === hint ? -1 : b.date === hint ? 1 : 0));
     row = (
       <ChipRow label={t('Дата')}>
+        {kindChip}
         {days.map((q) => (
           <Chip key={q.id} onClick={() => setDay(q.date)}>
             {name(q.date, q.id)}
@@ -370,6 +384,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     const rem10 = draft.reminders.includes(-10);
     row = (
       <ChipRow label={t('Дата')}>
+        {kindChip}
         {valueChip}
         {said && <Chip onClick={keepWords}>{t('Оставить словами')}</Chip>}
         {!draft.time && <Chip onClick={pickTime}>{t('Время…')}</Chip>}
@@ -412,15 +427,15 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     >
       <Instrument
         grip
-        label={t('Новая задача')}
+        label={ev ? t('Новое событие') : t('Новая задача')}
         over={receipt && <Receipt key={receipt.n} text={receipt.text} action={receipt.action} onDone={() => setReceipt(null)} />}
         board={
           <div className="kt-qa-board" data-qa-drag="">
             <QuickText
               value={st.text}
               parts={r.parts}
-              label={t('Что нужно сделать?')}
-              placeholder={many ? t('Каждая строка — отдельная задача') : t('Что нужно сделать?')}
+              label={ev ? t('Что за событие?') : t('Что нужно сделать?')}
+              placeholder={many ? t('Каждая строка — отдельная задача') : ev ? t('Что за событие?') : t('Что нужно сделать?')}
               hidden={!open}
               inputRef={(el) => {
                 text.current = el;

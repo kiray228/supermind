@@ -2,7 +2,8 @@ import { AIError, streamText } from '../ai/claude';
 import { daysBetween } from '../tasks/model';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
 import type { Goal, LifeArea } from './model';
-import { t } from '../i18n/index';
+import { lang, t } from '../i18n/index';
+import { LANG_RU } from '../ai/lang';
 
 export interface AiStage {
   title: string;
@@ -23,7 +24,7 @@ const SYSTEM = `Ты — коуч по достижению целей. Разб
 - от 3 до 7 этапов, в каждом 2–6 шагов;
 - шаги конкретные и выполнимые, начинаются с глагола, 2–8 слов;
 - days — через сколько дней от сегодня этап должен быть завершён (числа по возрастанию);
-- язык — как у цели (по умолчанию русский).`;
+- язык — как у цели (по умолчанию — ${LANG_RU[lang]}).`;
 
 /** Попросить ИИ разбить цель на этапы и шаги */
 export async function aiBreakdown(goal: Goal, area: LifeArea | undefined, opts: { signal?: AbortSignal; onText?: (s: string) => void } = {}): Promise<StageDraft[]> {

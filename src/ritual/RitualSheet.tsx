@@ -246,7 +246,8 @@ function PlanStep({ today }: { today: string }) {
   const by = useDayItems(today, today, today, now);
   const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
   const [unload, setUnload] = useState(false);
-  const items = useMemo(() => (by[today] ?? []).filter((it) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone')), [by, today]);
+  // события (№13) тоже занимают время дня — как встречи телефона
+  const items = useMemo(() => (by[today] ?? []).filter((it) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone' || it.kind === 'event')), [by, today]);
   const nm = nowMin();
   const load = dayLoad(items, nm, dayEnd);
   const heavy = isOverloaded(load);

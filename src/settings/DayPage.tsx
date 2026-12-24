@@ -1,11 +1,12 @@
 /** Настройки → «Напоминания и день»: уведомления, напоминания по умолчанию, брифинг, ритуал дня */
 import { useEffect, useState } from 'react';
-import { Alarm, BellRinging, Eye as EyeIcon, SunHorizon } from '@phosphor-icons/react';
+import { Alarm, BellRinging, Eye as EyeIcon, SpeakerHigh, SunHorizon } from '@phosphor-icons/react';
 import { isAndroidApp, isNative } from '../platform';
 import { t } from '../i18n/index';
 import { isIOS } from '../io/download';
 import { ALLDAY_REMINDER_OPTIONS, TIMED_REMINDER_OPTIONS } from '../tasks/model';
 import { ensureTasks, setPrefs, useTasks } from '../tasks/store';
+import { playDoneSound } from '../tasks/doneSound';
 import {
   alarmFullScreen,
   exactAlarmState,
@@ -76,6 +77,17 @@ export function DayPage() {
           subtitle={t('О задачах и привычках')}
           checked={p.notify}
           onChange={(v) => setPrefs({ notify: v })}
+        />
+        <SwitchRow
+          icon={<IconTile icon={SpeakerHigh} tone="green" size="list" />}
+          title={t('Звук выполнения')}
+          subtitle={t('Короткий сигнал, когда отмечаете задачу. В беззвучном режиме телефона молчит')}
+          checked={p.doneSound !== false}
+          onChange={(v) => {
+            setPrefs({ doneSound: v });
+            // включили — сразу дать услышать
+            if (v) playDoneSound(true);
+          }}
         />
         {perm && (
           <ListRow

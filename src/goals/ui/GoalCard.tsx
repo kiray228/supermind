@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArrowRight, CaretRight } from '../../ui/dirIcons';
-import { deadlineInfo, goalProgress, nextStep, periodLabel, type Goal, type LifeArea, type TaskLookup } from '../model';
+import { deadlineInfo, goalPace, goalProgress, goalProgressInfo, nextStep, paceShort, periodLabel, stalledDays, type Goal, type LifeArea, type TaskLookup } from '../model';
 import { openGoal, setGoalStatus } from '../store';
 import { GoalDeleteAsk } from './GoalDeleteAsk';
 import { savingsInfo } from '../savings';
@@ -11,7 +11,7 @@ import { useFinance } from '../../finance/store';
 import { ActionSheet } from '../../finance/ui/common';
 import { mergeHandlers, useLongPress, useSwipeActions } from '../../ui/gestures';
 import { SwipeBg } from '../../ui/SwipeBg';
-import { t } from '../../i18n/index';
+import { nw, t } from '../../i18n/index';
 
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
  *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
@@ -27,6 +27,11 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
   const swipe = useSwipeActions({ onDelete: () => setAsk(true) });
   const pct = goalProgress(goal, look);
   const dl = deadlineInfo(goal, today);
+  // темп: «в графике / отстаёт / опережает» и отметка на полосе, где цель должна быть к сегодня
+  const pace = goalPace(goal, goalProgressInfo(goal, look), today);
+  const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
+  // две недели и дольше без движения — метка вместо темпа (она важнее)
+  const stalled = stalledDays(goal, look, today);
   const next = savings ? null : nextStep(goal, look);
   const color = areaColor(area);
   // у копилки внутри строки есть своя кнопка «Пополнить» — кнопку в кнопку вкладывать нельзя
@@ -83,6 +88,12 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               <span className={'gl-due is-' + (goal.status === 'paused' ? 'paused' : goal.status === 'archived' ? 'none' : dl.state)}>
                 {goal.status === 'paused' ? t('отложена') : goal.status === 'archived' ? t('в архиве') : dl.text}
               </span>
+              {/* метка-«таблетка»: не хватает места (телефон) — уходит на вторую строку, срок не обрезается */}
+              {stalled !== null ? (
+                <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: nw(stalled, 'день', 'дня', 'дней') })}</span>
+              ) : (
+                paced && <span className={'gl-pace-tag is-' + pace.state}>{paceShort(pace)}</span>
+              )}
             </span>
             {savings && <SavingsCardRow goal={goal} />}
             {next && (
@@ -92,8 +103,9 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
               </span>
             )}
             <span className="gl-card-foot">
-              <ProgressBar pct={pct} color={color} />
+              <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
               <span className="gl-card-pct">{pct}%</span>
+              {pct < 100 && goal.status === 'active' && <span className="gl-card-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             </span>
           </span>
           <CaretRight className="gl-card-chev" size={15} weight="bold" />

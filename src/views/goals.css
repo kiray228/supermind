@@ -69,6 +69,8 @@
 .gl-sum-chip b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .gl-sum-chip.is-danger, .gl-sum-chip.is-danger b { color: var(--danger); }
 .gl-sum-chip.is-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.gl-sum-chip.is-warn, .gl-sum-chip.is-warn b { color: var(--warn); }
+.gl-sum-chip.is-warn { background: color-mix(in srgb, var(--warn) 13%, transparent); }
 
 /* напоминание о колесе баланса — компактная строка с крестиком */
 .gl-wheel-tip { display: flex; align-items: center; min-height: 44px; background: var(--surface); border-radius: var(--radius-group); overflow: hidden; }
@@ -142,6 +144,8 @@
 .gl-card-foot { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
 .gl-card-foot .gl-bar { flex: 1; height: 5px; }
 .gl-card-pct { font-size: 13px; font-weight: 600; color: var(--text-2); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+/* «осталось 35%» — пожелание №19: сколько ещё до цели */
+.gl-card-left { margin-left: -4px; font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gl-card .gl-due { display: block; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .gl-card .gl-due::first-letter { text-transform: none; }
 .gl-card .gl-due.is-soon { color: var(--warn); }
@@ -172,6 +176,57 @@
 .gl-ring-in { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .gl-bar { display: block; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--rc) 14%, var(--surface-3)); overflow: hidden; }
 .gl-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--rc); transition: width .4s ease; }
+/* линия темпа: где цель должна быть к сегодня — тонкая риска поверх полосы */
+.gl-bar.has-mark { position: relative; overflow: visible; }
+.gl-bar.has-mark > span { border-radius: 999px; }
+.gl-bar-mark {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: var(--text); opacity: .55; pointer-events: none;
+}
+
+/* Темп: метка в строке цели и блок в карточке цели */
+.gl-card-meta:has(.gl-pace-tag) { flex-wrap: wrap; row-gap: 4px; }
+.gl-pace-tag { flex-shrink: 0; white-space: nowrap; font-weight: 500; font-size: 12.5px; line-height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.gl-pace-tag.is-on, .gl-pace-tag.is-ahead { color: var(--ok); }
+.gl-pace-tag.is-behind { color: var(--warn); }
+.gl-pace { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.gl-pace-pill {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 650;
+  background: var(--fill-3); color: var(--text-2);
+}
+.gl-pace-pill.is-on, .gl-pace-pill.is-ahead { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.gl-pace-pill.is-behind { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.gl-pace-pill.is-late { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.gl-pace-line { color: var(--text-2); }
+.gl-pace-line.is-warn { color: var(--warn); }
+
+/* Привычки цели */
+.gl-habit { --hc: var(--accent); gap: 8px; }
+.gl-check.gl-habit-check.on { background: var(--hc); border-color: var(--hc); }
+.gl-check.gl-habit-check:not(.on) { border-color: color-mix(in srgb, var(--hc) 60%, var(--separator)); color: var(--hc); }
+.gl-habit-ic { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.gl-habit-main { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
+.gl-habit-name { font-size: 15px; }
+.gl-habit-go { align-self: flex-start; }
+.gl-target-habit { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--text-2); }
+.gl-target-habit .btn { height: 36px; }
+
+/* График прогресса: факт и пунктир линии темпа */
+.gl-chart { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.gl-chart-svg { display: block; width: 100%; height: 96px; overflow: visible; }
+.gl-chart-grid { stroke: var(--separator); stroke-width: 1; }
+.gl-chart-area { fill: color-mix(in srgb, var(--rc) 14%, transparent); stroke: none; }
+.gl-chart-line { fill: none; stroke: var(--rc); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.gl-chart-pace { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.gl-chart-today { stroke: var(--text-3); stroke-width: 1; opacity: .6; }
+.gl-chart-axis { position: relative; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.gl-chart-now { position: absolute; top: 0; transform: translateX(-50%); }
+.gl-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--text-2); }
+.gl-chart-key { display: inline-flex; align-items: center; gap: 5px; }
+.gl-chart-key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--rc); }
+.gl-chart-key i.is-pace { border-top: 2px dashed var(--text-3); }
+.gl-gain { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gl-gain.is-up { color: var(--ok); }
 
 /* ---------- Окна ---------- */
 .gl-more { width: 44px; height: 44px; }
@@ -204,6 +259,9 @@
 .gl-progress { gap: 10px; }
 .gl-progress-top { display: flex; align-items: baseline; gap: 10px; }
 .gl-big-pct { font-size: 30px; font-weight: 750; letter-spacing: -.02em; color: var(--c); font-variant-numeric: tabular-nums; line-height: 1; }
+.gl-left { font-size: 14px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* подзадачи задачи: «2/4» */
+.gl-subs { flex-shrink: 0; padding: 1px 6px; border-radius: 999px; background: var(--fill-3); color: var(--text-2); font-variant-numeric: tabular-nums; font-weight: 600; }
 .gl-progress .gl-bar { height: 8px; }
 .gl-progress .gl-due { font-size: 13px; }
 .gl-elapsed { margin-top: -4px; }
@@ -540,3 +598,62 @@
 .gl-sv-new { margin-top: 10px; }
 .gl-sv-goal { margin-top: 12px; }
 :root:not([data-theme='dark']) .gl-sv-op-v.is-up { color: #248a3d; }
+
+/* ---------- Обзор недели ---------- */
+.gl-wheel-tip-ic.is-review { color: var(--accent); }
+.gl-pace-tag.is-stalled { color: var(--warn); }
+.gl-hist-dot.is-checkin { background: var(--text-3); }
+.gl-hist-dot.m-good { background: var(--ok); }
+.gl-hist-dot.m-ok { background: var(--warn); }
+.gl-hist-dot.m-bad { background: var(--danger); }
+.gl-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.gl-rv-steps { display: flex; gap: 4px; margin-bottom: 6px; }
+.gl-rv-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-2, var(--separator)); }
+.gl-rv-steps i.is-done { background: var(--accent); opacity: .45; }
+.gl-rv-steps i.is-now { background: var(--accent); }
+.gl-rv-count { margin-bottom: 10px; }
+.gl-rv { display: flex; flex-direction: column; gap: 10px; }
+.gl-rv-head { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gl-rv-emoji { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; font-size: 24px; border-radius: 12px; background: color-mix(in srgb, var(--c) 16%, transparent); }
+.gl-rv-name { display: flex; flex-direction: column; min-width: 0; }
+.gl-rv-title { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.gl-rv-open { color: var(--text-3); flex-shrink: 0; }
+.gl-rv-bar { display: flex; align-items: center; gap: 10px; }
+.gl-rv-bar .gl-bar { flex: 1; }
+.gl-rv-bar b { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.gl-rv-week { color: var(--text-2); }
+.gl-rv-week.is-up { color: var(--ok); font-weight: 500; }
+.gl-rv-stall { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.gl-rv-stall > div { flex: 1; min-width: 0; }
+.gl-rv-stall .tiny { color: var(--text-2); margin-top: 2px; }
+.gl-rv-stall .btn { flex-shrink: 0; gap: 5px; }
+.gl-rv-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--separator); }
+.gl-rv-label { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
+.gl-rv-items { display: flex; flex-direction: column; }
+.gl-rv-item-text { min-width: 0; }
+.gl-moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gl-mood { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; border-radius: 12px; border: 1.5px solid var(--separator); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; line-height: 1.15; cursor: pointer; text-align: center; }
+.gl-mood.on.is-good { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.gl-mood.on.is-ok { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.gl-mood.on.is-bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.gl-mood-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.gl-mood-dot.is-good { background: var(--ok); }
+.gl-mood-dot.is-ok { background: var(--warn); }
+.gl-mood-dot.is-bad { background: var(--danger); }
+.gl-rv-note { min-height: 0; resize: vertical; }
+.gl-rv-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 8px 0; }
+.gl-rv-done h3 { margin: 0; font-size: 20px; }
+.gl-rv-done-emoji { font-size: 44px; line-height: 1; }
+.gl-rv-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 6px; }
+.gl-rv-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 6px; border-radius: 12px; background: var(--surface); }
+.gl-rv-stats b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.gl-rv-stats span { font-size: 12px; color: var(--text-2); }
+.gl-rv-stats > .is-warn b { color: var(--warn); }
+.gl-rv-moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.gl-rv-moods span { display: inline-flex; align-items: center; gap: 6px; }
+.gl-rv-remind { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface); text-align: left; }
+
+/* ---------- Вехи и награда ---------- */
+.gl-celebrate-reward { margin-top: 8px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.gl-reward > svg { color: var(--warn); }
+.gl-editor .kt-field + .kt-field { margin-top: 8px; }
