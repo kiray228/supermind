@@ -21,7 +21,7 @@
  },
  {
   "name": "05-run-next",
-  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();",
+  "js": "await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Сохранить\").pop();if(!b)throw new Error('нет кнопки '+\"Сохранить\");b.click();await wait(900);})();await (async()=>{const b=[...document.querySelectorAll('button')].filter((e)=>e.offsetParent&&(e.textContent??'').trim()===\"Готово\").pop();if(!b)throw new Error('нет кнопки '+\"Готово\");b.click();await wait(900);})();",
   "wait": 1200
  },
  {
