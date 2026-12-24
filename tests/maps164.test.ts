@@ -15,6 +15,7 @@ const { layoutSheet } = await import('../src/layout/layout.ts');
 const { clearShift } = await import('../src/layout/tidy.ts');
 const cull = await import('../src/editor/cull.ts');
 const { sameNode } = await import('../src/editor/render.tsx');
+const groups = await import('../src/editor/groups.ts');
 const list = await import('../src/views/mapList.ts');
 const thumb = await import('../src/views/thumbText.ts');
 const { clone, findInSheet, findMany, indexSheet, walk } = await import('../src/utils/tree.ts');
@@ -158,6 +159,52 @@ test('граница и итог: подписать и убрать', () => {
   S().removeBoundary(sh().boundaries[0].id);
   S().removeSummary(sh().summaries[0].id);
   assert.equal(sh().boundaries.length + sh().summaries.length, 0);
+});
+
+describe('подписи границ и итоги', () => {
+  const map = (label: string, text = 'Вывод') => {
+    const branch = (id: string, n: number): Topic => ({ id, text: 'Ветка ' + id, children: Array.from({ length: n }, (_, i) => ({ id: id + i, text: 'Пункт ' + i, children: [] })) });
+    return makeSheet('logic-right', { id: 'r', text: 'Центр', children: [branch('a', 1), branch('b', 4), branch('c', 1)] }, { boundaries: [{ id: 'g', topicId: 'b', label }], summaries: [{ id: 's', topicId: 'b', text }] });
+  };
+  const cross = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  test('подпись не прячется под соседней темой, если есть свободный угол', () => {
+    const sheet = map('Важно');
+    const lay = layoutSheet(sheet);
+    const free = groups.boundaryBox(lay, sheet.boundaries[0])!;
+    // соседняя тема ровно там, где подпись стояла всегда, — над рамкой слева
+    const near = { ...lay.nodes.get('a')!, x: free.box.x, y: free.box.y - 30, w: 90, h: 28 };
+    const busy = groups.boundaryBox({ ...lay, order: [...lay.order.filter((n) => n.id !== 'a'), near] }, sheet.boundaries[0])!;
+    assert.deepEqual(busy.box, free.box, 'сама рамка на месте');
+    assert.ok(!cross(busy.tag!, near));
+    assert.equal(groups.boundaryBox(lay, { ...sheet.boundaries[0], label: '  ' })!.tag, null);
+  });
+
+  test('длинная подпись обрезается с многоточием, длинный итог переносится по строкам', () => {
+    const sheet = map('Очень длинная подпись границы, которую никто не дочитает до конца на экране телефона', 'слово '.repeat(80));
+    const lay = layoutSheet(sheet);
+    const { tag } = groups.boundaryBox(lay, sheet.boundaries[0])!;
+    assert.ok(tag!.w <= 280 && tag!.lines[0].endsWith('…'));
+    const sum = groups.summaryBox(lay, sheet.summaries[0], false)!.tag;
+    assert.equal(sum.lines.length, 5);
+    assert.ok(sum.lines[4].endsWith('…') && sum.w <= 262);
+  });
+
+  test('«Вписать» учитывает итог и границу — они не остаются за краем', () => {
+    for (const structure of ALL) {
+      const sheet = { ...map('Важно'), structure };
+      const lay = layoutSheet(sheet);
+      const all = groups.drawnBounds(lay, sheet);
+      const inside = (r: { x: number; y: number; w: number; h: number }) => r.x >= all.x - 0.01 && r.y >= all.y - 0.01 && r.x + r.w <= all.x + all.w + 0.01 && r.y + r.h <= all.y + all.h + 0.01;
+      assert.ok(inside(lay.bounds), structure);
+      assert.ok(inside(groups.summaryBox(lay, sheet.summaries[0], structure === 'org' || structure === 'tree')!.tag), structure);
+      assert.ok(inside(groups.boundaryBox(lay, sheet.boundaries[0])!.tag!), structure);
+    }
+    const plain = makeSheet('map', makeTree(20, 3));
+    const lay = layoutSheet(plain);
+    const b = groups.drawnBounds(lay, plain);
+    assert.deepEqual([b.x, b.y, b.w, b.h].map(Math.round), [lay.bounds.x, lay.bounds.y, lay.bounds.w, lay.bounds.h].map(Math.round));
+  });
 });
 
 // ---------- большая карта ----------

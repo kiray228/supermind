@@ -1,10 +1,10 @@
 import { memo } from 'react';
 import type { Boundary, Relationship, Summary } from '../types';
 import type { Guide } from '../layout/drop';
-import { type LayoutResult, type LNode, bracePath, formatDue, subtreeBounds } from '../layout/layout';
+import { type LayoutResult, type LNode, bracePath, formatDue } from '../layout/layout';
 import { FONT_FAMILY } from '../layout/measure';
 import { MARKER_MAP } from '../markers';
-import { t } from '../i18n/index';
+import { boundaryBox, summaryBox, SUMMARY_LINE } from './groups';
 
 export const ACCENT = '#ff4a2b';
 
@@ -415,20 +415,18 @@ export function RelationshipView({ lay, r, selected, color }: { lay: LayoutResul
 // ---------- Границы и итоги ----------
 
 export function BoundaryView({ lay, b }: { lay: LayoutResult; b: Boundary }) {
-  const bb = subtreeBounds(lay, b.topicId);
-  const n = lay.nodes.get(b.topicId);
-  if (!bb || !n) return null;
-  const pad = 10;
-  const col = b.color ?? n.color;
-  const label = b.label?.trim();
+  const g = boundaryBox(lay, b);
+  if (!g) return null;
+  const { box, tag } = g;
+  const col = b.color ?? lay.nodes.get(b.topicId)!.color;
   return (
     <g data-boundary={b.id}>
-      <rect x={bb.x - pad} y={bb.y - pad} width={bb.w + pad * 2} height={bb.h + pad * 2} rx={14} fill={col} fillOpacity={0.07} stroke={col} strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="7 5" />
-      {label && (
-        <g transform={`translate(${bb.x - pad},${bb.y - pad - 24})`} data-group={b.topicId} style={{ cursor: 'pointer' }}>
-          <rect width={Math.min(240, label.length * 7.5 + 18)} height={22} rx={6} fill={col} />
+      <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={14} fill={col} fillOpacity={0.07} stroke={col} strokeOpacity={0.7} strokeWidth={1.5} strokeDasharray="7 5" />
+      {tag && (
+        <g transform={`translate(${tag.x},${tag.y})`} data-group={b.topicId} style={{ cursor: 'pointer' }}>
+          <rect width={tag.w} height={tag.h} rx={6} fill={col} />
           <text x={9} y={15.5} fontSize={12.5} fontWeight={700} fill="#fff" fontFamily={FONT_FAMILY}>
-            {label}
+            {tag.lines[0]}
           </text>
         </g>
       )}
@@ -437,39 +435,25 @@ export function BoundaryView({ lay, b }: { lay: LayoutResult; b: Boundary }) {
 }
 
 export function SummaryView({ lay, s, vertical }: { lay: LayoutResult; s: Summary; vertical: boolean }) {
-  const bb = subtreeBounds(lay, s.topicId);
-  const n = lay.nodes.get(s.topicId);
-  if (!bb || !n) return null;
-  const col = s.color ?? n.color;
-  const text = s.text || t('Итог');
-  const tw = Math.min(260, text.length * 8 + 24);
-  // ветки стоят по-своему — итог с той стороны, куда растёт эта ветка
-  if (n.grow ? n.grow === 'v' || n.grow === 'i' : vertical) {
-    const s1 = n.grow && n.vdir < 0 ? -1 : 1;
-    const y = s1 > 0 ? bb.y + bb.h + 10 : bb.y - 10;
-    const y1 = y + 10 * s1;
-    const y2 = y + 18 * s1;
-    const d = `M${bb.x},${y} Q${bb.x},${y1} ${bb.x + 10},${y1} H${bb.x + bb.w / 2 - 8} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2},${y2} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2 + 8},${y1} H${bb.x + bb.w - 10} Q${bb.x + bb.w},${y1} ${bb.x + bb.w},${y}`;
-    return (
-      <g data-summary={s.id}>
-        <path d={d} fill="none" stroke={col} strokeWidth={1.8} />
-        <g transform={`translate(${bb.x + bb.w / 2 - tw / 2},${s1 > 0 ? y + 26 : y - 54})`} data-group={s.topicId} style={{ cursor: 'pointer' }}>
-          <rect width={tw} height={28} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
-          <text x={tw / 2} y={18.5} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{text}</text>
-        </g>
-      </g>
-    );
-  }
-  const dir = n.side;
-  const x = dir > 0 ? bb.x + bb.w + 12 : bb.x - 12;
-  const d = bracePath(x, bb.y, bb.y + bb.h, bb.y + bb.h / 2, dir === 1 ? -1 : 1, 10);
-  const tx = dir > 0 ? x + 18 : x - 18 - tw;
+  const g = summaryBox(lay, s, vertical);
+  if (!g) return null;
+  const { bb, tag, dir } = g;
+  const col = s.color ?? lay.nodes.get(s.topicId)!.color;
+  let d: string;
+  if (g.along === 'x') {
+    const y = dir > 0 ? bb.y + bb.h + 10 : bb.y - 10;
+    const y1 = y + 10 * dir;
+    const y2 = y + 18 * dir;
+    d = `M${bb.x},${y} Q${bb.x},${y1} ${bb.x + 10},${y1} H${bb.x + bb.w / 2 - 8} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2},${y2} Q${bb.x + bb.w / 2},${y1} ${bb.x + bb.w / 2 + 8},${y1} H${bb.x + bb.w - 10} Q${bb.x + bb.w},${y1} ${bb.x + bb.w},${y}`;
+  } else d = bracePath(dir > 0 ? bb.x + bb.w + 12 : bb.x - 12, bb.y, bb.y + bb.h, bb.y + bb.h / 2, dir === 1 ? -1 : 1, 10);
   return (
     <g data-summary={s.id}>
       <path d={d} fill="none" stroke={col} strokeWidth={1.8} />
-      <g transform={`translate(${tx},${bb.y + bb.h / 2 - 14})`} data-group={s.topicId} style={{ cursor: 'pointer' }}>
-        <rect width={tw} height={28} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
-        <text x={tw / 2} y={18.5} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{text}</text>
+      <g transform={`translate(${tag.x},${tag.y})`} data-group={s.topicId} style={{ cursor: 'pointer' }}>
+        <rect width={tag.w} height={tag.h} rx={8} fill="#fff" stroke={col} strokeWidth={1.5} />
+        {tag.lines.map((l, i) => (
+          <text key={i} x={tag.w / 2} y={18.5 + i * SUMMARY_LINE} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={col} fontFamily={FONT_FAMILY}>{l}</text>
+        ))}
       </g>
     </g>
   );

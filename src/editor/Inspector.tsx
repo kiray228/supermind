@@ -317,7 +317,7 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
       )}
       {tp.image && (
         <>
-          <label className="label"><ImageIcon size={12} /> {t('Изображение')}</label>
+          <label className="label"><ImageIcon size={12} /> {t('Картинка')}</label>
           <div className="col">
             <img src={tp.image.src} alt="" className="ins-image" />
             <div className="ins-quick">
@@ -325,7 +325,7 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
                 <ImageIcon size={14} /> {t('Заменить')}
               </button>
               <button className="btn btn-sm btn-ghost btn-danger" onClick={() => st.updateTopic(tp.id, { image: undefined })}>
-                <Trash size={14} /> {t('Удалить изображение')}
+                <Trash size={14} /> {t('Убрать')}
               </button>
             </div>
           </div>

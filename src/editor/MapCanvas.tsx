@@ -15,6 +15,7 @@ import { haptic, isTouchUI, keyboardInset, useKeyboardInset, visibleViewport } f
 import { t } from '../i18n/index';
 import { hapticSelect } from '../ui/haptics';
 import { motionLevel } from '../ui/motion/motion';
+import { drawnBounds } from './groups';
 import { CULL_FROM, edgeIn, nextCull, nodeIn, viewBox, type Box } from './cull';
 import { clampZoom, looksLikeMouse, PAD_HOLD_MS, wheelPixels, wheelZoomFactor } from './wheel';
 
@@ -261,7 +262,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     animateTo({ k, x: W / 2 - (b.x + b.w / 2) * k, y: H / 2 - (b.y + b.h / 2) * k }, animate);
   }, []);
 
-  const fit = useCallback((animate = true) => fitBounds(lay.bounds, animate), [lay, fitBounds]);
+  const fit = useCallback((animate = true) => fitBounds(drawnBounds(lay, sheet), animate), [lay, sheet, fitBounds]);
 
   const centerOn = useCallback(
     (id: ID, zoom?: number) => {
@@ -356,22 +357,18 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
   const initialFit = useCallback(() => {
     const el = wrapRef.current;
     if (!el || !el.clientWidth) return;
-    const b = lay.bounds;
+    const b = drawnBounds(lay, sheet);
     const small = el.clientWidth < 600;
     const pad = small ? 24 : 60;
     const fitsK = Math.min((el.clientWidth - pad) / b.w, (el.clientHeight - pad) / b.h);
     const r = lay.nodes.get(sheet.root.id)!;
     // слишком большая карта — не мельчим, а центрируем на главной теме
     const minK = small ? 0.48 : 0.5;
-    const v = fitsK >= 1 || fitsK < minK
-      ? (() => {
-          const k = fitsK >= 1 ? 1 : minK;
-          return { k, x: el.clientWidth / 2 - (r.x + r.w / 2) * k, y: el.clientHeight / 2 - (r.y + r.h / 2) * k };
-        })()
-      : (() => {
-          const k = Math.max(0.1, Math.min(1, fitsK));
-          return { k, x: el.clientWidth / 2 - (b.x + b.w / 2) * k, y: el.clientHeight / 2 - (b.y + b.h / 2) * k };
-        })();
+    const at = (k: number, cx: number, cy: number): View => ({ k, x: el.clientWidth / 2 - cx * k, y: el.clientHeight / 2 - cy * k });
+    const atRoot = (k: number) => at(k, r.x + r.w / 2, r.y + r.h / 2);
+    const whole = (v: View) => v.x + b.x * v.k >= 8 && v.x + (b.x + b.w) * v.k <= el.clientWidth - 8 && v.y + b.y * v.k >= 8 && v.y + (b.y + b.h) * v.k <= el.clientHeight - 8;
+    // небольшая карта — главная тема в середине, если при этом видно всё: у карты «вправо» ветки уходили за край
+    const v = fitsK < minK ? atRoot(minK) : fitsK >= 1 && whole(atRoot(1)) ? atRoot(1) : at(Math.min(1, fitsK), b.x + b.w / 2, b.y + b.h / 2);
     applyView(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lay, sheet.root.id]);
@@ -441,7 +438,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       const cx = n.x + n.w / 2;
       const sxOld = cx * v.k + v.x;
       const halfW = (n.w * k) / 2;
-      const keepX = sxOld - halfW > 8 && sxOld + halfW < el.clientWidth - 8;
+      // поле растёт вправо вместе с текстом — место под него нужно сразу
+      const grown = Math.max(n.w * k, Math.min(200, el.clientWidth / 2));
+      const keepX = sxOld - halfW > 8 && sxOld - halfW + grown < el.clientWidth - 8;
       const nx = keepX ? sxOld - cx * k : el.clientWidth / 2 - cx * k;
       const ny = targetY - (n.y + n.h / 2) * k;
       if (Math.abs(ny - lastY) < 2 && k === v.k) return;
