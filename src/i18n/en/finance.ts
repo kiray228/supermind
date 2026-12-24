@@ -36,8 +36,6 @@ const d: Record<string, string> = {
   '6 мес': '6 mo',
   '66 дней подряд с одной привычкой': '66-day streak on one habit',
   '7 активных дней подряд': '7 active days in a row',
-  'Claude анализирует ваши траты…': 'Claude is analyzing your spending…',
-  'Claude разберёт траты за {month} и подскажет, где сэкономить.': 'Claude will review your {month} spending and suggest where to save.',
   'Netflix, аренда, кредит…': 'Netflix, rent, loan…',
   '{date} в {time}': '{date} at {time}',
   '{left} {n} {days}': '{n} {days} {left}',

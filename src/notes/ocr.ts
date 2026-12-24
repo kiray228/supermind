@@ -1,13 +1,12 @@
 /**
  * «Текст с фото»: снимок → распознанный текст.
  *   iPhone — на устройстве (Apple Vision, плагин TextScan в ios/App/App/TextScanPlugin.swift), фото никуда не уходит;
- *   Android, браузер, компьютер — свой ключ Claude напрямую или бесплатный ИИ через сервер SuperMind (POST /ai/ocr).
+ *   Android, браузер, компьютер — бесплатный ИИ через сервер SuperMind (POST /ai/ocr), нужен вход в аккаунт.
  * ML Kit на Android не знает кириллицы, поэтому там — сервер. Перед отправкой фото — согласие на ИИ (src/ai/consent.ts).
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { useApp } from '../store/appStore';
 import { lang, t } from '../i18n/index';
-import { OCR_MAX_BYTES, OCR_PROMPT, OCR_STEPS, base64Bytes, fitWithin, layoutLines, ocrServerError, parseOcrReply, splitDataUrl, visionLanguages, type OcrLine } from './ocrCore';
+import { OCR_MAX_BYTES, OCR_STEPS, base64Bytes, fitWithin, layoutLines, ocrServerError, splitDataUrl, visionLanguages, type OcrLine } from './ocrCore';
 
 export class OcrError extends Error {}
 
@@ -18,12 +17,12 @@ interface TextScanPlugin {
 }
 const TextScan = registerPlugin<TextScanPlugin>('TextScan');
 
-/** Где распознаётся: на устройстве, через свой ключ Claude или через сервер */
-export type OcrEngine = 'device' | 'claude' | 'server';
+/** Где распознаётся: на устройстве или через сервер */
+export type OcrEngine = 'device' | 'server';
 
 export function ocrEngine(): OcrEngine {
   if (Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('TextScan')) return 'device';
-  return useApp.getState().settings.apiKey.trim() ? 'claude' : 'server';
+  return 'server';
 }
 
 /** iPhone: сканер документов (камера сама находит страницу и выравнивает её) */
@@ -101,52 +100,16 @@ async function viaServer(dataUrl: string, signal?: AbortSignal): Promise<string>
   }
 }
 
-async function viaClaude(dataUrl: string, signal?: AbortSignal): Promise<string> {
-  const img = splitDataUrl(dataUrl);
-  if (!img) throw new OcrError(t('Не удалось открыть изображение'));
-  const { AI_MODELS } = await import('../ai/claude');
-  const { apiKey, model } = useApp.getState().settings;
-  let Anthropic: typeof import('@anthropic-ai/sdk').default;
-  try {
-    Anthropic = (await import('@anthropic-ai/sdk')).default;
-  } catch {
-    throw new OcrError(t('Не удалось загрузить модуль ИИ. Проверьте интернет и попробуйте ещё раз.'));
-  }
-  const c = new Anthropic({ apiKey: apiKey.trim(), dangerouslyAllowBrowser: true });
-  try {
-    const r = await c.messages.create(
-      {
-        model: model || AI_MODELS[0].id,
-        max_tokens: 8192,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'image', source: { type: 'base64', media_type: img.mime as 'image/jpeg', data: img.data } },
-              { type: 'text', text: OCR_PROMPT },
-            ],
-          },
-        ],
-      },
-      { signal },
-    );
-    if (r.stop_reason === 'refusal') throw new OcrError(t('Claude отказался выполнять этот запрос. Попробуйте переформулировать.'));
-    return parseOcrReply(r.content.map((b) => (b.type === 'text' ? b.text : '')).join(''));
-  } catch (e) {
-    if (e instanceof OcrError) throw e;
-    if (e instanceof Anthropic.APIUserAbortError) throw new OcrError(t('Остановлено'));
-    if (e instanceof Anthropic.AuthenticationError) throw new OcrError(t('Неверный API-ключ. Проверьте его в Настройках.'));
-    if (e instanceof Anthropic.RateLimitError) throw new OcrError(t('Слишком много запросов или закончился баланс. Подождите немного.'));
-    if (e instanceof Anthropic.APIConnectionError) throw new OcrError(t('Нет соединения с сервером Claude. Проверьте интернет.'));
-    throw new OcrError(e instanceof Error ? e.message : String(e));
-  }
-}
-
-/** Спросить согласие (один раз), прежде чем фото уйдёт с устройства. false — не разрешили */
+/**
+ * Можно ли отправить фото: без входа — ошибка с просьбой войти (сервер всё равно откажет);
+ * затем согласие (спрашиваем один раз). false — не разрешили
+ */
 export async function ocrConsent(engine: OcrEngine): Promise<boolean> {
   if (engine === 'device') return true;
+  const { useCloud } = await import('../store/cloud');
+  if (!useCloud.getState().account) throw new OcrError(t('Войдите в аккаунт, чтобы распознавать текст с фото.'));
   const { askAiConsent } = await import('../ai/consent');
-  return askAiConsent(engine);
+  return askAiConsent();
 }
 
 /** Распознать текст на снимке (data URL после prepareImage). Пустая строка — текста нет */
@@ -155,7 +118,7 @@ export async function recognizeText(dataUrl: string, opts: { engine?: OcrEngine;
   if (engine === 'device') return onDevice(dataUrl);
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new OcrError(t('Нет интернета — распознать фото не получится'));
   if (!(await ocrConsent(engine))) throw new OcrError(t('ИИ выключен: отправка данных не разрешена. Включить — Настройки → «Искусственный интеллект» → «Отправлять данные ИИ».'));
-  return engine === 'claude' ? viaClaude(dataUrl, opts.signal) : viaServer(dataUrl, opts.signal);
+  return viaServer(dataUrl, opts.signal);
 }
 
 /** iPhone: отсканировать документ камерой и распознать. null — сканирование отменено */

@@ -69,18 +69,17 @@ describe('страницы для магазинов', () => {
 describe('согласие на отправку данных ИИ', () => {
   test('по умолчанию не дано; включается и выключается в настройках', () => {
     localStorage.removeItem('sm-ai-consent');
-    assert.equal(consent.aiConsentGiven('server'), false);
-    consent.setAiConsent('server', true);
-    assert.equal(consent.aiConsentGiven('server'), true);
-    assert.equal(consent.aiConsentGiven('claude'), false, 'на каждого поставщика ИИ — своё согласие');
-    consent.setAiConsent('server', false);
-    assert.equal(consent.aiConsentGiven('server'), false);
+    assert.equal(consent.aiConsentGiven(), false);
+    consent.setAiConsent(true);
+    assert.equal(consent.aiConsentGiven(), true);
+    consent.setAiConsent(false);
+    assert.equal(consent.aiConsentGiven(), false);
   });
   test('данное согласие — запрос уходит без окна', async () => {
-    consent.setAiConsent('claude', true);
-    assert.equal(await consent.askAiConsent('claude'), true);
-    await consent.requireAiConsent('claude');
-    consent.setAiConsent('claude', false);
+    consent.setAiConsent(true);
+    assert.equal(await consent.askAiConsent(), true);
+    await consent.requireAiConsent();
+    consent.setAiConsent(false);
   });
 });
 

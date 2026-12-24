@@ -53,7 +53,7 @@ function usePlanner(): PlannerData | null {
   return p;
 }
 
-export function BriefingCard({ hasKey, onCollapse }: { hasKey: boolean; onCollapse?: (v: boolean) => void }) {
+export function BriefingCard({ onCollapse }: { onCollapse?: (v: boolean) => void }) {
   const tasks = useTasks((s) => s.data);
   const goals = useGoals((s) => s.data);
   const finance = useFinance((s) => s.data);
@@ -303,27 +303,25 @@ export function BriefingCard({ hasKey, onCollapse }: { hasKey: boolean; onCollap
             </div>
           )}
 
-          {hasKey && (
-            <div className={`as-ai${ai ? ' has-text' : ''}`}>
-              {ai ? (
-                <>
-                  <div className="as-ai-head">
-                    <Sparkles size={15} /> {t('ИИ-план на день')}
-                    <button className="as-link" onClick={() => void runAi()} disabled={aiBusy} aria-label={t('Обновить сводку')}>
-                      <RefreshCw size={13} className={aiBusy ? 'spin' : undefined} /> {aiBusy ? t('пишу…') : t('обновить')}
-                    </button>
-                  </div>
-                  <Markdown text={ai} />
-                  {!aiBusy && <ReportAI text={ai} where="ИИ-план на день" />}
-                </>
-              ) : (
-                <button className="as-ai-btn" onClick={() => void runAi()} disabled={aiBusy}>
-                  <Sparkles size={16} /> {aiBusy ? t('Составляю план…') : t('ИИ-сводка на день')}
-                </button>
-              )}
-              {aiError && <div className="as-ai-err small">{aiError}</div>}
-            </div>
-          )}
+          <div className={`as-ai${ai ? ' has-text' : ''}`}>
+            {ai ? (
+              <>
+                <div className="as-ai-head">
+                  <Sparkles size={15} /> {t('ИИ-план на день')}
+                  <button className="as-link" onClick={() => void runAi()} disabled={aiBusy} aria-label={t('Обновить сводку')}>
+                    <RefreshCw size={13} className={aiBusy ? 'spin' : undefined} /> {aiBusy ? t('пишу…') : t('обновить')}
+                  </button>
+                </div>
+                <Markdown text={ai} />
+                {!aiBusy && <ReportAI text={ai} where="ИИ-план на день" />}
+              </>
+            ) : (
+              <button className="as-ai-btn" onClick={() => void runAi()} disabled={aiBusy}>
+                <Sparkles size={16} /> {aiBusy ? t('Составляю план…') : t('ИИ-сводка на день')}
+              </button>
+            )}
+            {aiError && <div className="as-ai-err small">{aiError}</div>}
+          </div>
         </div>
       )}
     </section>

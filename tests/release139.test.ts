@@ -29,13 +29,13 @@ describe('общие настройки устройств', () => {
     assert.deepEqual((merge.mergeValues('ui-prefs', b, a) as typeof m).v, m.v);
   });
 
-  test('ключ синхронизируется, а настройки с API-ключом — нет', () => {
+  test('общий список синхронизируется, а настройки устройства — нет', () => {
     assert.equal(kv.isSynced(sp.PREFS_KEY), true);
     assert.equal(kv.isSynced('settings'), false);
   });
 
-  test('изменение темы записывается в общий список, API-ключ — никогда', async () => {
-    useApp.getState().setSettings({ theme: 'dark', apiKey: 'sk-test-local' });
+  test('изменение темы записывается в общий список', async () => {
+    useApp.getState().setSettings({ theme: 'dark' });
     // запись асинхронная: под нагрузкой (весь набор тестов параллельно) 20 мс бывает мало — ждём до 2 с
     let p = sp.normalizePrefs(await kv.get(sp.PREFS_KEY));
     for (let i = 0; i < 100 && p.v['settings.theme'] !== 'dark'; i++) {
@@ -44,7 +44,6 @@ describe('общие настройки устройств', () => {
     }
     assert.equal(p.v['settings.theme'], 'dark');
     assert.ok(p.at['settings.theme'] > 1000);
-    assert.ok(!JSON.stringify(p).includes('sk-test-local'));
   });
 
   test('пришло с другого устройства — применяется к настройкам и localStorage', async () => {
@@ -56,7 +55,6 @@ describe('общие настройки устройств', () => {
     assert.ok(changed.includes('settings.accent'));
     assert.equal(useApp.getState().settings.accent, 'violet');
     assert.equal(useApp.getState().settings.theme, 'light');
-    assert.equal(useApp.getState().settings.apiKey, 'sk-test-local', 'ключ этого устройства не тронут');
     assert.equal(localStorage.getItem('sm-celebrate'), '0');
     const { assistantPrivacy } = await import('../src/assistant/privacy.ts');
     assert.equal(assistantPrivacy().finance, false);
