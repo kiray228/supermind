@@ -63,7 +63,7 @@ WIDGETS AND SHORTCUTS
 
 AI ASSISTANT (OPTIONAL)
 • A map from an idea, breaking a task into steps, answers from your notes
-• Free built-in AI or your own Claude key. The app asks before sending anything for the first time
+• Free built-in AI. The app asks before sending anything for the first time
 
 YOUR DATA IS YOURS
 • Everything is stored on your device and works without internet

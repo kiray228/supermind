@@ -1,4 +1,4 @@
-/** Окно «Создать карту с ИИ» — отдельным модулем: SDK Claude и список структур не нужны при запуске */
+/** Окно «Создать карту с ИИ» — отдельным модулем: список структур и окно не нужны при запуске */
 import { t } from '../i18n/index';
 import { useState } from 'react';
 import { Sparkles, Square } from 'lucide-react';
@@ -112,9 +112,9 @@ export default function AICreate({ onClose }: { onClose(): void }) {
           options={STRUCTURES.map((s) => ({ value: s.id, label: s.name, icon: <StructureIcon id={s.id} size={32} /> }))}
         />
       </div>
-      {(busy || out) && <pre className="ai-preview">{out || t('Думаю…')}</pre>}
+      {(busy || out) && <pre className="ai-preview copyable">{out || t('Думаю…')}</pre>}
       {!busy && out && <ReportAI text={out} where="Создать карту с ИИ" />}
-      {err && <div className="ai-err">{err}</div>}
+      {err && <div className="ai-err copyable">{err}</div>}
     </Sheet>
   );
 }

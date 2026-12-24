@@ -74,7 +74,7 @@ function parse(md: string): Block[] {
 export function Markdown({ text, className }: { text: string; className?: string }) {
   const blocks = parse(text);
   return (
-    <div className={`as-md${className ? ' ' + className : ''}`}>
+    <div className={`as-md copyable${className ? ' ' + className : ''}`}>
       {blocks.map((b, i) => {
         const k = String(i);
         switch (b.t) {

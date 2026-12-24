@@ -107,7 +107,7 @@ export function Thread({ messages, mine, names = AUTHOR }: { messages: Msg[]; mi
   return (
     <div className="sp-thread">
       {messages.map((m, i) => (
-        <div key={i} className={`sp-msg ${m.author} ${mine.includes(m.author) ? 'mine' : ''}`}>
+        <div key={i} className={`sp-msg copyable ${m.author} ${mine.includes(m.author) ? 'mine' : ''}`}>
           <span>
             {m.author === 'ai' && <Sparkle size={12} weight="fill" />} {names[m.author]} · {when(m.at)}
           </span>
@@ -223,7 +223,7 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
               <>
                 <Sparkle size={48} weight="fill" />
                 <h3>{t('Ответ на вопрос №{id}', { id: sent.id })}</h3>
-                <div className="sp-answer">{sent.answer}</div>
+                <div className="sp-answer copyable">{sent.answer}</div>
                 {sent.assistant ? (
                   <>
                     <button className="btn btn-primary sp-to-ai" onClick={() => toAssistant(sent.question)}>

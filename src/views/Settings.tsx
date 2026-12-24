@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
 import { canInstallPwa, installPwa, isAndroidApp, isDesktopApp, isIOSApp, isNative, onInstallChange, WINDOWS_SETUP_URL } from '../platform';
 import { AccountCard, PushCard } from '../ui/AccountCard';
 import { DataCard } from '../ui/DataCard';
@@ -9,6 +8,7 @@ import { ACCENTS, DEFAULT_ACCENT } from '../ui/appearance';
 import { isIOS } from '../io/download';
 import { ensureTasks, setPrefs, useTasks } from '../tasks/store';
 import { ALLDAY_REMINDER_OPTIONS, TIMED_REMINDER_OPTIONS } from '../tasks/model';
+import { playDoneSound } from '../tasks/doneSound';
 import {
   alarmFullScreen,
   calendarAccess,
@@ -35,7 +35,6 @@ import {
   type PhoneCalendar,
 } from '../tasks/sync';
 import { useApp, toast } from '../store/appStore';
-import { AI_MODELS, streamText, AIError } from '../ai/claude';
 import { openWhatsNew } from '../onboarding/state';
 import { openSupport } from '../ui/Support';
 import { reportAI } from '../ui/ReportAI';
@@ -64,11 +63,9 @@ import {
   BellRinging,
   CalendarBlank,
   CalendarPlus,
-  Cpu,
   Drop,
   Eye as EyeIcon,
   Info as InfoIcon,
-  Key,
   Moon,
   Repeat,
   Sparkle,
@@ -81,6 +78,7 @@ import {
   Vibrate,
   WindowsLogo,
   ArrowsClockwise,
+  SpeakerHigh,
 } from '@phosphor-icons/react';
 
 /** Подпись к «Движению»: обещаем только то, что это устройство умеет узнать (iPhone не сообщает ни память, ни заряд) */
@@ -113,16 +111,6 @@ export default function Settings() {
     else toast(t('У вас последняя версия — {version}', { version: APP_VERSION }));
   };
   const [errorReports, setErrorReportsState] = useState(errorReportsOn);
-  const [key, setKey] = useState(settings.apiKey);
-  // настройки читаются из базы после запуска: раздел, открытый сразу, сначала видит пустой ключ —
-  // подхватить сохранённый, иначе «Сохранить»/«Проверить» стёрли бы его
-  const [seenKey, setSeenKey] = useState(settings.apiKey);
-  if (settings.apiKey !== seenKey) {
-    setSeenKey(settings.apiKey);
-    setKey(settings.apiKey);
-  }
-  const [show, setShow] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [cheers, setCheers] = useState(celebrationsOn);
   const [buzz, setBuzz] = useState(hapticsOn);
   const [shared, setShared] = useState(prefsShared);
@@ -134,25 +122,6 @@ export default function Settings() {
     return () => window.removeEventListener('sm-prefs-changed', on);
   }, []);
 
-  const saveKey = () => {
-    setSettings({ apiKey: key.trim() });
-    toast(key.trim() ? t('Ключ сохранён') : t('Ключ удалён'));
-  };
-
-  const test = async () => {
-    saveKey();
-    setTesting(true);
-    try {
-      const r = await streamText({ system: 'Отвечай одним словом.', messages: [{ role: 'user', content: 'Скажи «работает»' }], effort: 'low' });
-      toast(t('✅ ИИ {answer}', { answer: r.trim().toLowerCase() }));
-    } catch (e) {
-      toast(e instanceof AIError ? e.message : String(e));
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const model = AI_MODELS.find((m) => m.id === settings.model) ?? AI_MODELS[0];
   const accent = settings.accent ?? DEFAULT_ACCENT;
 
   return (
@@ -165,51 +134,6 @@ export default function Settings() {
         <div className="settings">
           <AccountCard />
           <LockSettings />
-
-          <ListSection
-            header={t('Искусственный интеллект')}
-            footer={
-              <>
-                {t('ИИ-функции (генерация карт, мозговой штурм, задачи, резюме, перевод, чат) работают на Claude от Anthropic. Ключ можно получить на')}{' '}
-                <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
-                  console.anthropic.com
-                </a>
-                {t('. Он хранится только на этом устройстве и отправляется напрямую в Anthropic.')}
-              </>
-            }
-          >
-            <div className="ls-field has-icon">
-              <IconTile icon={Key} tone="magenta" size="list" />
-              <input
-                className="ls-input"
-                type={show ? 'text' : 'password'}
-                autoComplete="off"
-                placeholder={t('API-ключ sk-ant-…')}
-                aria-label={t('API-ключ')}
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                onBlur={saveKey}
-              />
-              <button className="icon-btn set-eye" onClick={() => setShow(!show)} aria-label={show ? t('Скрыть ключ') : t('Показать ключ')}>
-                {show ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-            <SelectRow
-              icon={<IconTile icon={Cpu} tone="indigo" size="list" />}
-              title={t('Модель')}
-              value={model.id}
-              display={model.name.split(' — ')[0].replace(/^Claude /, '')}
-              options={AI_MODELS.map((m) => ({ value: m.id, label: m.name }))}
-              onChange={(v) => setSettings({ model: v })}
-            />
-            <ListRow
-              icon={<IconTile icon={Sparkle} tone="violet" size="list" />}
-              title={testing ? t('Проверяю…') : t('Проверить подключение')}
-              tone="accent"
-              onClick={() => void test()}
-              disabled={!key.trim() || testing}
-            />
-          </ListSection>
 
           <AiPrivacySettings />
 
@@ -326,7 +250,7 @@ export default function Settings() {
 
           <ListSection
             header={t('Устройства')}
-            footer={t('Тема, цвет, стекло, фон, модель Claude, анимации, озвучка ответов и что видит ассистент — одинаковые на всех устройствах аккаунта. API-ключ, код-пароль и защита экрана всегда остаются только на этом устройстве.')}
+            footer={t('Тема, цвет, стекло, фон, анимации, озвучка ответов и что видит ассистент — одинаковые на всех устройствах аккаунта. Код-пароль и защита экрана всегда остаются только на этом устройстве.')}
           >
             <SwitchRow
               icon={<IconTile icon={ArrowsClockwise} tone="blue" size="list" />}
@@ -530,6 +454,17 @@ function TaskSettings() {
           subtitle={t('О задачах и привычках')}
           checked={p.notify}
           onChange={(v) => setPrefs({ notify: v })}
+        />
+        <SwitchRow
+          icon={<IconTile icon={SpeakerHigh} tone="green" size="list" />}
+          title={t('Звук выполнения')}
+          subtitle={t('Короткий сигнал, когда отмечаете задачу. В беззвучном режиме телефона молчит')}
+          checked={p.doneSound !== false}
+          onChange={(v) => {
+            setPrefs({ doneSound: v });
+            // включили — сразу дать услышать
+            if (v) playDoneSound(true);
+          }}
         />
         {perm && (
           <ListRow

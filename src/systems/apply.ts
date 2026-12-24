@@ -3,7 +3,7 @@ import type { Habit } from '../types';
 import { loadPlanner, savePlanner, saveDoc } from '../store/db';
 import { ensureTasks, addTask } from '../tasks/store';
 import { syncSoon } from '../tasks/sync';
-import { addGoal, ensureGoals, linkTask } from '../goals/store';
+import { addGoal, ensureGoals, linkHabit, linkTask } from '../goals/store';
 import { presetFromTemplate } from '../goals/templates';
 import { docFromMarkdown } from '../templates';
 import { newHabitsOnly, systemGoal, type LifeSystem } from './systems';
@@ -55,6 +55,15 @@ export async function applySystem(s: LifeSystem, pick: SystemPick): Promise<Syst
       // напоминания новых привычек
       syncSoon(1500);
       out.habits = fresh.length;
+    }
+    // привычки системы — в карточке цели: их видно там и можно отметить прямо из цели
+    if (out.goalId) {
+      const all = [...(p.habits ?? []), ...fresh].filter((h) => !h.deleted);
+      const key = (h: Habit) => h.name.trim().toLowerCase();
+      for (const h of pick.habits) {
+        const found = all.find((x) => key(x) === key(h));
+        if (found) linkHabit(out.goalId, found.id);
+      }
     }
   }
 

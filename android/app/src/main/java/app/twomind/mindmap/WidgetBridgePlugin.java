@@ -199,6 +199,26 @@ public class WidgetBridgePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /**
+     * Режим звонка телефона: normal, vibrate или silent. Звук выполнения задачи играет только в обычном режиме —
+     * в беззвучном и на вибрации молчит (Web Audio идёт по громкости медиа и сам о режиме не знает)
+     */
+    @PluginMethod
+    public void ringerMode(PluginCall call) {
+        String mode = "normal";
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+            int m = am == null ? android.media.AudioManager.RINGER_MODE_NORMAL : am.getRingerMode();
+            if (m == android.media.AudioManager.RINGER_MODE_SILENT) mode = "silent";
+            else if (m == android.media.AudioManager.RINGER_MODE_VIBRATE) mode = "vibrate";
+        } catch (Exception ignored) {
+            // неизвестно — как обычный режим
+        }
+        JSObject r = new JSObject();
+        r.put("mode", mode);
+        call.resolve(r);
+    }
+
     /** Открыть ссылку в браузере телефона (скачать новую версию APK) — только https */
     @PluginMethod
     public void openUrl(PluginCall call) {

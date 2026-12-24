@@ -4,10 +4,10 @@ import { AIError } from '../../ai/claude';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { dayLabel, dayLabelInline, daysBetween } from '../../tasks/model';
-import { openTask, toggleDone } from '../../tasks/store';
+import { openTask } from '../../tasks/store';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
 import { aiBreakdown } from '../ai';
-import { stageUnits, stepDone, taskClosed, type Goal, type GoalStage, type LifeArea, type TaskLookup } from '../model';
+import { stageUnits, stepDone, taskClosed, taskSubs, type Goal, type GoalStage, type LifeArea, type TaskLookup } from '../model';
 import {
   addStage,
   addStages,
@@ -18,6 +18,7 @@ import {
   moveStage,
   removeStages,
   toggleStageDone,
+  toggleGoalTask,
   toggleStep,
   unlinkTask,
   updateStage,
@@ -93,24 +94,37 @@ export function AddInput({ placeholder, onAdd, className }: { placeholder: strin
   );
 }
 
-/** Короткая строка задачи внутри цели */
-export function TaskMini({ goalId, taskId, look }: { goalId: string; taskId: string; look: TaskLookup }) {
+/** Короткая строка задачи внутри цели (fixed — без кнопки «отвязать», как в обзоре недели) */
+export function TaskMini({ goalId, taskId, look, fixed }: { goalId: string; taskId: string; look: TaskLookup; fixed?: boolean }) {
   const task = look(taskId);
   if (!task) return null;
   const closed = taskClosed(task);
+  const subs = closed ? null : taskSubs(task, look);
   return (
     <div className={'gl-item gl-task' + (closed ? ' is-done' : '')}>
-      <button className={'gl-check' + (closed ? ' on' : '')} onClick={() => toggleDone(task.id)} aria-label={closed ? t('Вернуть задачу') : t('Выполнить задачу')}>
+      <button className={'gl-check' + (closed ? ' on' : '')} onClick={() => toggleGoalTask(goalId, task.id)} aria-label={closed ? t('Вернуть задачу') : t('Выполнить задачу')}>
         {closed && <Check size={13} weight="bold" />}
       </button>
       <button className="gl-task-title grow" onClick={() => openTask(task.id)}>
         <span className="ellipsis">{task.title}</span>
+        {subs && <SubsBadge subs={subs} />}
         {task.date && <span className="tiny faint">{dayLabel(task.date)}</span>}
       </button>
-      <button className="icon-btn gl-mini-btn" onClick={() => unlinkTask(goalId, task.id)} aria-label={t('Отвязать задачу')} title={t('Отвязать от цели')}>
-        <X size={15} />
-      </button>
+      {!fixed && (
+        <button className="icon-btn gl-mini-btn" onClick={() => unlinkTask(goalId, task.id)} aria-label={t('Отвязать задачу')} title={t('Отвязать от цели')}>
+          <X size={15} />
+        </button>
+      )}
     </div>
+  );
+}
+
+/** «2/4» — сколько подзадач задачи выполнено (они двигают прогресс цели) */
+export function SubsBadge({ subs }: { subs: { done: number; total: number } }) {
+  return (
+    <span className="gl-subs tiny" title={t('Подзадачи: {done} из {total}', { done: subs.done, total: subs.total })}>
+      {subs.done}/{subs.total}
+    </span>
   );
 }
 
@@ -148,7 +162,7 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
             {done && <Check size={14} weight="bold" />}
           </button>
         ) : (
-          <ProgressRing pct={(u.done / u.total) * 100} size={26} stroke={3} color={done ? 'var(--ok)' : undefined}>
+          <ProgressRing pct={(u.share / u.total) * 100} size={26} stroke={3} color={done ? 'var(--ok)' : undefined}>
             <span className="gl-stage-num">{done ? <Check size={12} weight="bold" /> : index + 1}</span>
           </ProgressRing>
         )}
@@ -195,12 +209,14 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
         {stage.steps.map((s) => {
           const sd = stepDone(s, look);
           const task = s.taskId ? look(s.taskId) : undefined;
+          const subs = task && !sd ? taskSubs(task, look) : null;
           return (
             <div key={s.id} className={'gl-item' + (sd ? ' is-done' : '')}>
               <button className={'gl-check' + (sd ? ' on' : '')} onClick={() => toggleStep(goal.id, stage.id, s.id)} aria-label={sd ? t('Снять отметку') : t('Выполнить шаг')}>
                 {sd && <Check size={13} weight="bold" />}
               </button>
               <InlineText className="grow" value={s.title} done={sd} onCommit={(t) => updateStep(goal.id, stage.id, s.id, { title: t })} />
+              {subs && <SubsBadge subs={subs} />}
               {task ? (
                 <button className="icon-btn gl-mini-btn gl-linked" onClick={() => openTask(task.id)} aria-label={t('Открыть задачу')} title={task.date ? t('Задача · {date}', { date: dayLabel(task.date) }) : t('Открыть задачу')}>
                   <ArrowSquareOut size={15} />

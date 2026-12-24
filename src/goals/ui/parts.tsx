@@ -46,10 +46,12 @@ export function ProgressRing({ pct, size = 48, stroke = 4, color, children, clas
   );
 }
 
-export function ProgressBar({ pct, color }: { pct: number; color?: string }) {
+/** Полоса прогресса; mark — где должна быть цель к сегодня (линия темпа, как в Strides) */
+export function ProgressBar({ pct, color, mark }: { pct: number; color?: string; mark?: number }) {
   return (
-    <span className="gl-bar" style={{ '--rc': color ?? 'var(--accent)' } as CSSProperties}>
+    <span className={'gl-bar' + (mark !== undefined ? ' has-mark' : '')} style={{ '--rc': color ?? 'var(--accent)' } as CSSProperties}>
       <span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+      {mark !== undefined && <i className="gl-bar-mark" style={{ left: `${Math.max(0, Math.min(100, mark))}%` }} aria-hidden />}
     </span>
   );
 }

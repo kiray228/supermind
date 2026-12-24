@@ -3,7 +3,7 @@
  * {{дата}}, {{время}}, {{день недели}}, {{название}}, {{задачи}}, {{цели}}, {{вчера}} — при создании заметки подставятся.
  * Шаблон «Заметка дня» оформляет заметку дня. Модуль чистый — тесты гоняют его в Node; хранение и окна — templates.ts.
  */
-import { type Block, newBlock, stripInline } from './model';
+import { type Block, blockLevel, newBlock, stripInline } from './model';
 import { isEn, isEs, isKk, isRu, more, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { uid } from '../utils/tree';
@@ -215,8 +215,11 @@ export function fillTemplate(blocks: Block[], vars: TemplateVars): Block[] {
       const type = b.type === 'todo' || b.type === 'number' ? b.type : 'bullet';
       const items = list === 'tasks' ? (vars.tasks ?? []).map(asLink) : (vars.goals ?? []).map(goalLine);
       const uniq = [...new Set(items.filter(Boolean))];
-      if (uniq.length) for (const t of uniq) out.push(newBlock(type, { text: t }));
-      else if (list === 'tasks') out.push(newBlock(type, { text: '' }));
+      // подстановка в подпункте — пункты того же уровня
+      const lv = blockLevel(b);
+      const lvl = lv ? { level: lv } : {};
+      if (uniq.length) for (const t of uniq) out.push(newBlock(type, { text: t, ...lvl }));
+      else if (list === 'tasks') out.push(newBlock(type, { text: '', ...lvl }));
       continue;
     }
     const c: Block = { ...b, id: uid() };

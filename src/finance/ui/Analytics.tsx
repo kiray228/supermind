@@ -186,7 +186,7 @@ export function Analytics({ data }: { data: FinanceData }) {
           <IconTile icon={Sparkle} section="assistant" size="sm" />
           <span className="grow fn-ai-card-text">
             <span className="fn-ai-card-title">{t('ИИ-разбор месяца')}</span>
-            <span className="fn-ai-card-sub">{t('Claude разберёт траты за {month} и подскажет, где сэкономить.', { month: lowerDate(monthTitle(heatMonth)) })}</span>
+            <span className="fn-ai-card-sub">{t('ИИ разберёт траты за {month} и подскажет, где сэкономить.', { month: lowerDate(monthTitle(heatMonth)) })}</span>
           </span>
           <button className="btn btn-sm btn-tinted" onClick={() => setAi(true)}>
             {t('Разобрать@@finance')}
@@ -453,8 +453,8 @@ function AiSheet({ data, month, onClose }: { data: FinanceData; month: string; o
       primary={busy ? undefined : { label: t('Готово'), onClick: onClose }}
       secondary={busy ? { label: t('Остановить'), onClick: () => ctl.current?.abort() } : undefined}
     >
-      {!text && busy && <p className="muted">{t('Claude анализирует ваши траты…')}</p>}
-      <div className="fn-ai-text">{renderMd(text)}</div>
+      {!text && busy && <p className="muted">{t('ИИ анализирует ваши траты…')}</p>}
+      <div className="fn-ai-text copyable">{renderMd(text)}</div>
       {!busy && text && <ReportAI text={text} where="Финансы · ИИ-разбор" />}
     </Sheet>
   );

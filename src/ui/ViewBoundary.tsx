@@ -48,7 +48,7 @@ export class ViewBoundary extends Component<{ children: ReactNode }, { error: Er
             ? t('Проверьте интернет и попробуйте ещё раз. Ваши данные на месте.')
             : t('Что-то в данных помешало его показать. Ваши данные на месте — попробуйте вернуться на главную или перезапустить приложение.')}
         </p>
-        {!chunk && <p className="tiny faint view-crash-msg">{String(error.message || error).slice(0, 200)}</p>}
+        {!chunk && <p className="tiny faint view-crash-msg copyable">{String(error.message || error).slice(0, 200)}</p>}
         <div className="row view-crash-acts">
           <button className={chunk ? 'btn btn-primary' : 'btn'} onClick={() => void saveAndReload()}>
             {chunk ? t('Попробовать ещё раз') : t('Перезапустить')}

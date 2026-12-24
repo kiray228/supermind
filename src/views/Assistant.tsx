@@ -54,8 +54,6 @@ function toTurns(messages: ChatMessage[]): ChatTurn[] {
 }
 
 export default function Assistant() {
-  // ИИ есть у всех: свой ключ Claude или бесплатный ИИ на сервере
-  const hasKey = true;
   const messages = useChat((s) => s.messages);
   const loaded = useChat((s) => s.loaded);
   // заготовка из формы «Задать вопрос» (просьба к ИИ) — сразу в поле ввода; отправит человек сам
@@ -128,7 +126,7 @@ export default function Assistant() {
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = Math.min(el.scrollHeight, 160) + 'px';
-  }, [input, hasKey]);
+  }, [input]);
 
   async function send(raw: string) {
     const text = raw.trim();
@@ -213,12 +211,12 @@ export default function Assistant() {
   const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
   return (
-    <div className={`page as-page${kb ? ' kb-open' : ''}${hasKey ? '' : ' no-composer'}`}>
+    <div className={`page as-page${kb ? ' kb-open' : ''}`}>
       <div className="page-header">
         <IconTile section="assistant" size="sm" className="ph-tile" />
         <h1>{t('Ассистент')}</h1>
         <span className="grow" />
-        {hasKey && messages.length > 0 && (
+        {messages.length > 0 && (
           <button className="icon-btn" onClick={() => void onClear()} title={t('Очистить чат')} aria-label={t('Очистить чат')} disabled={busy}>
             <Trash2 />
           </button>
@@ -234,7 +232,7 @@ export default function Assistant() {
         }}
       >
         <div className="as-inner">
-          <BriefingCard hasKey={hasKey} />
+          <BriefingCard />
           <WeeklyReviewCard />
 
           {empty ? (
@@ -264,59 +262,57 @@ export default function Assistant() {
         </div>
       </div>
 
-      {hasKey && (
-        <div className="as-composer">
-          {!empty && !busy && !input && (
-            <div className="as-chips">
-              {SUGGESTIONS.map((s) => (
-                <button key={s.label} className="chip as-chip" onClick={() => pick(s)}>
-                  <s.icon size={13} />
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <form
-            className="as-input-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send(input);
+      <div className="as-composer">
+        {!empty && !busy && !input && (
+          <div className="as-chips">
+            {SUGGESTIONS.map((s) => (
+              <button key={s.label} className="chip as-chip" onClick={() => pick(s)}>
+                <s.icon size={13} />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <form
+          className="as-input-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            className="as-input"
+            rows={1}
+            value={input}
+            placeholder={t('Спросите или попросите что-нибудь…')}
+            enterKeyHint={coarse ? 'enter' : 'send'}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send(input);
+              }
             }}
-          >
-            <textarea
-              ref={inputRef}
-              className="as-input"
-              rows={1}
-              value={input}
-              placeholder={t('Спросите или попросите что-нибудь…')}
-              enterKeyHint={coarse ? 'enter' : 'send'}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send(input);
-                }
-              }}
-            />
-            {busy ? (
-              <button type="button" className="as-send stop" onClick={() => abortRef.current?.abort()} aria-label={t('Остановить')}>
-                <Square size={14} fill="currentColor" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="as-send"
-                disabled={!input.trim()}
-                aria-label={t('Отправить')}
-                // не забирать фокус у поля: клавиатура на телефоне не закрывается
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <ArrowUp size={18} />
-              </button>
-            )}
-          </form>
-        </div>
-      )}
+          />
+          {busy ? (
+            <button type="button" className="as-send stop" onClick={() => abortRef.current?.abort()} aria-label={t('Остановить')}>
+              <Square size={14} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="as-send"
+              disabled={!input.trim()}
+              aria-label={t('Отправить')}
+              // не забирать фокус у поля: клавиатура на телефоне не закрывается
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <ArrowUp size={18} />
+            </button>
+          )}
+        </form>
+      </div>
     </div>
   );
 }

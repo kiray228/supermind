@@ -7,6 +7,8 @@ import {
   Code,
   FileText,
   Highlighter,
+  IndentDecrease,
+  IndentIncrease,
   Italic,
   Link,
   List,
@@ -24,8 +26,11 @@ import {
   Image as ImageIcon,
   Link2,
   Loader2,
+  Maximize2,
   Mic,
+  Minimize2,
   MoreHorizontal,
+  PanelTop,
   Pin,
   PinOff,
   Plus,
@@ -44,17 +49,18 @@ import { AIError } from '../../ai/claude';
 import { downloadText, pickFile, safeFilename, isIOS } from '../../io/download';
 import { askText, onBack } from '../../ui/dialogs';
 import { addTask, ensureTasks, openTask } from '../../tasks/store';
-import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isTextBlock, LIST_TYPES, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
+import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown, stripInline } from '../model';
 import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
 import { imageFileToDataUrl, type Recognizer, type Recording, recordingSupported, speechSupported, startRecognition, startRecording } from '../media';
 import { applyNoteAI, NOTE_AI_LABELS, type NoteAIKind, runNoteAI } from '../ai';
 import { autosize, BlockView, type BlockCtx } from './BlockView';
-import { cloneBlocks, convertBlock, detectShortcut, listNumbers, nextTypeAfter, wrapSelection } from './editorOps';
+import { canShift, cloneBlocks, convertBlock, detectShortcut, nextTypeAfter, shiftLevel, wrapSelection } from './editorOps';
 import { BLOCK_ICONS, BlockMenuItems, FORMAT_MARKS, FormatMenuItems, type FormatKind, TypeMenuItems } from './EditorMenus';
 import { FolderPickItems } from './ListParts';
 import { folderPath } from '../folderTree';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from './Menu';
 import { KIND_ICON } from './kindIcons';
+import { setZen, toggleZenTools, useNotesLayout } from './notesLayout';
 import { KIND_LABEL } from '../brainDocs';
 import { normTitle } from '../links';
 import { brainItems } from '../related';
@@ -178,6 +184,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const folder = data?.folders.find((f) => f.id === meta?.folderId);
 
   const [menu, setMenu] = useState<MenuState>(null);
+  /** «весь экран»: только лист (выход — Esc, кнопка, «назад» на Android) */
+  const zen = useNotesLayout((s) => s.zen);
+  const zenTools = useNotesLayout((s) => s.zenTools);
   const [focusId, setFocusId] = useState<ID | null>(null);
   const [selId, setSelId] = useState<ID | null>(null);
   const [kb, setKb] = useState(false);
@@ -238,7 +247,30 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   // ---------- Окружение ----------
 
-  useEffect(() => onBack(() => (void close(), true)));
+  // «назад» в режиме «весь экран» — сначала выйти из него
+  useEffect(() =>
+    onBack(() => {
+      if (useNotesLayout.getState().zen) setZen(false);
+      else void close();
+      return true;
+    }),
+  );
+  // Ctrl+Shift+F (как «компактный режим» в Google Документах) — весь экран и обратно; Esc — выйти.
+  // Esc, который забрало открытое меню или подсказка в поле, сюда не доходит (окна слушают раньше, на document)
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyF') {
+        e.preventDefault();
+        setZen();
+      } else if (e.key === 'Escape' && !e.defaultPrevented && useNotesLayout.getState().zen) {
+        e.preventDefault();
+        setZen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -329,6 +361,13 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   const anchorId = () => selId ?? lastFocus.current;
 
   function split(id: ID, text: string, pos: number) {
+    // Enter на пустом подпункте — подняться на уровень выше (как в текстовых редакторах)
+    const blocks0 = blocksNow();
+    const cur = blocks0.find((b) => b.id === id);
+    if (cur && isListBlock(cur) && !text.trim() && shiftLevel(blocks0, id, -1)) {
+      shiftBlock(id, -1, true);
+      return;
+    }
     editOpenBody((bd) => {
       const i = bd.blocks.findIndex((b) => b.id === id);
       if (i < 0) return;
@@ -338,14 +377,18 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         focusBlock(id, 0);
         return;
       }
+      // новый пункт — того же уровня, что и текущий
+      const lv = isListBlock(b) ? listLevels(bd.blocks)[i] : 0;
+      const lvl = lv ? { level: lv } : {};
       if (pos === 0 && text) {
         bd.blocks[i] = { ...b, text };
-        bd.blocks.splice(i, 0, newBlock(LIST_TYPES.includes(b.type) ? b.type : 'p'));
+        bd.blocks.splice(i, 0, newBlock(LIST_TYPES.includes(b.type) ? b.type : 'p', LIST_TYPES.includes(b.type) ? lvl : {}));
         focusBlock(id, 0);
         return;
       }
       bd.blocks[i] = { ...b, text: text.slice(0, pos) };
-      const nb = newBlock(nextTypeAfter(b.type), { text: text.slice(pos) });
+      const nt = nextTypeAfter(b.type);
+      const nb = newBlock(nt, { text: text.slice(pos), ...(LIST_TYPES.includes(nt) ? lvl : {}) });
       bd.blocks.splice(i + 1, 0, nb);
       focusBlock(nb.id, 0);
     });
@@ -357,6 +400,11 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     if (i < 0) return;
     const b = blocks[i];
     const prev = blocks[i - 1];
+    // Backspace в начале подпункта — сначала на уровень выше, потом уже обычный текст
+    if (isListBlock(b) && shiftLevel(blocks, id, -1)) {
+      shiftBlock(id, -1, true);
+      return;
+    }
     if (b.type !== 'p') {
       editOpenBody((bd) => void (bd.blocks[i] = convertBlock(b, 'p')));
       focusBlock(id, 0);
@@ -395,6 +443,26 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       if (i < 0 || j < 0 || j >= bd.blocks.length) return;
       [bd.blocks[i], bd.blocks[j]] = [bd.blocks[j], bd.blocks[i]];
     });
+  }
+
+  /**
+   * Подпункт: сдвинуть пункт списка вправо или влево (вместе с его подпунктами). Курсор остаётся, где был.
+   * Нельзя — подсказка (quiet — без неё: Enter и Backspace тогда делают своё обычное)
+   */
+  function shiftBlock(id: ID, dir: 1 | -1, quiet = false): boolean {
+    const blocks = blocksNow();
+    const b = blocks.find((x) => x.id === id);
+    const next = shiftLevel(blocks, id, dir);
+    if (!next) {
+      if (!quiet) toast(!b || !isListBlock(b) ? t('Отступ — у пунктов списка') : dir > 0 ? t('Сначала нужен пункт выше — подпункт идёт под ним') : t('Пункт уже на верхнем уровне'));
+      return false;
+    }
+    const el = tas.current.get(id);
+    const had = !!el && document.activeElement === el;
+    const sel = el ? [el.selectionStart, el.selectionEnd] : null;
+    editOpenBody((bd) => void (bd.blocks = next));
+    if (had && sel) focusBlock(id, sel[0], sel[1]);
+    return true;
   }
 
   function convert(id: ID, type: BlockType) {
@@ -689,6 +757,12 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         return setWiki(null);
       }
     }
+    // Tab / Shift+Tab в пункте списка — подпункт и обратно
+    if (e.key === 'Tab' && !mod && !e.altKey && isListBlock(b)) {
+      e.preventDefault();
+      shiftBlock(b.id, e.shiftKey ? -1 : 1, true);
+      return;
+    }
     const s = el.selectionStart;
     const en = el.selectionEnd;
     const v = el.value;
@@ -916,7 +990,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       if (e instanceof AIError) {
         // текст ошибки — из ../ai/claude: русский или уже переведённый
         if (e.message === 'Остановлено' || e.message === t('Остановлено')) return;
-        toast(e.message, /API-ключ|API key/i.test(e.message) ? { label: t('Настройки'), run: () => useApp.getState().go('settings') } : undefined);
+        // не вошли в аккаунт — кнопка туда, где входят
+        const signIn = e.message === t('Войдите в аккаунт, чтобы пользоваться ИИ.');
+        toast(e.message, signIn ? { label: t('Настройки'), run: () => useApp.getState().go('settings') } : undefined);
       } else toast(t('Ошибка ИИ: {error}', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       if (aiAbort.current === ac) aiAbort.current = null;
@@ -1043,12 +1119,16 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
     );
   }
 
-  const nums = listNumbers(body.blocks);
+  const levels = listLevels(body.blocks);
+  const nums = listNumbers(body.blocks, levels);
   const isTpl = isTemplateNote(meta, templateFolderIds(data));
   const menuBlock = menu?.blockId ? body.blocks.find((b) => b.id === menu.blockId) : undefined;
   const menuBlockIdx = menuBlock ? body.blocks.indexOf(menuBlock) : -1;
   const focusedBlock = focusId ? body.blocks.find((b) => b.id === focusId) : undefined;
   const curType = focusedBlock && isTextBlock(focusedBlock) ? focusedBlock.type : undefined;
+  // отступ пункта списка: можно ли влево и вправо
+  const [canOut, canIn] = canShift(body.blocks, focusId);
+  const inList = !!focusedBlock && isListBlock(focusedBlock);
   const keep = (e: { preventDefault(): void }) => e.preventDefault();
   const tb = (label: string, icon: ReactNode, onClick: (el: HTMLElement) => void, opts: { active?: boolean; disabled?: boolean; cls?: string } = {}) => (
     <button
@@ -1066,7 +1146,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className={`nt-editor${kb ? ' kb-open' : ''}${page ? ' as-page' : ''}`}
+      className={`nt-editor${kb ? ' kb-open' : ''}${page ? ' as-page' : ''}${zen ? ' is-zen' : ''}${zen && zenTools ? ' zen-tools' : ''}`}
       // картинку перетащили в заметку — вставить (иначе браузер открыл бы файл и ушёл со страницы)
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
@@ -1093,6 +1173,10 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <ChevronDown size={14} />
         </button>
         <div className="grow" />
+        {/* «весь экран» — в шапке, а не в конце панели оформления: на планшете панель прокручивается и кнопку не видно */}
+        <button className="icon-btn nt-desk-only" onClick={() => setZen(true)} title={t('На весь экран') + ' · ' + MOD + SHIFT + 'F'} aria-label={t('На весь экран')}>
+          <Maximize2 />
+        </button>
         <button className={`icon-btn${meta.pinned ? ' active' : ''}`} onClick={() => togglePin(meta.id)} aria-label={meta.pinned ? t('Открепить') : t('Закрепить')}>
           {meta.pinned ? <PinOff /> : <Pin />}
         </button>
@@ -1118,6 +1202,8 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         {tb(BLOCK_LABELS.bullet + ' · ' + MOD + SHIFT + '8', <List />, () => toggleType('bullet'), { active: curType === 'bullet' })}
         {tb(BLOCK_LABELS.number + ' · ' + MOD + SHIFT + '7', <ListOrdered />, () => toggleType('number'), { active: curType === 'number' })}
         {tb(BLOCK_LABELS.todo + ' · ' + MOD + SHIFT + '9', <SquareCheck />, () => toggleType('todo'), { active: curType === 'todo' })}
+        {tb(t('Уменьшить отступ') + ' · ' + SHIFT + 'Tab', <IndentDecrease />, () => focusId && shiftBlock(focusId, -1), { disabled: !canOut })}
+        {tb(t('Увеличить отступ') + ' · Tab', <IndentIncrease />, () => focusId && shiftBlock(focusId, 1), { disabled: !canIn })}
         <span className="nt-rb-sep" />
         {tb(t('Вставить'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
         {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
@@ -1136,7 +1222,22 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         {tb(t('Повторить') + ' · ' + MOD + 'Y', <Redo2 />, redoOpenBody, { disabled: !canRedo })}
         <span className="nt-rb-sep" />
         {tb(page ? t('Обычный вид') : t('Вид листа'), <FileText />, togglePage, { active: page })}
+        {/* панель видна и во «весь экран» — оттуда же и выход (угловых кнопок тогда нет) */}
+        {zen && tb(t('Скрыть панель оформления'), <PanelTop />, toggleZenTools, { active: true })}
+        {zen && tb(t('Выйти из полноэкранного режима') + ' · Esc', <Minimize2 />, () => setZen(false), { active: true })}
       </div>
+
+      {/* «весь экран»: панели нет — свои кнопки в углу листа */}
+      {zen && (
+        <div className="nt-zen-bar">
+          <button className="icon-btn nt-desk-only" onClick={toggleZenTools} title={t('Панель оформления')} aria-label={t('Панель оформления')}>
+            <PanelTop />
+          </button>
+          <button className="icon-btn" onClick={() => setZen(false)} title={t('Выйти из полноэкранного режима') + ' · Esc'} aria-label={t('Выйти из полноэкранного режима')}>
+            <Minimize2 />
+          </button>
+        </div>
+      )}
 
       <div className="nt-scroll">
         <div className="nt-doc">
@@ -1180,7 +1281,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           </div>
           <div className="nt-blocks">
             {body.blocks.map((b, i) => (
-              <BlockView key={b.id} b={b} num={nums[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} ctx={ctx} />
+              <BlockView key={b.id} b={b} num={nums[i]} lvl={levels[i]} sole={body.blocks.length === 1 && b.type === 'p'} selected={selId === b.id} ctx={ctx} />
             ))}
           </div>
           <div
@@ -1240,6 +1341,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <div className="nt-tools">
             {tb(t('Добавить блок'), <Plus />, (el) => setMenu({ kind: 'type', anchor: el }))}
             {tb(t('Чек-лист'), <SquareCheck />, toggleTodo, { active: focusedBlock?.type === 'todo' })}
+            {/* в пункте списка — сразу и отступ: подпункт одним касанием */}
+            {inList && tb(t('Уменьшить отступ'), <IndentDecrease />, () => focusId && shiftBlock(focusId, -1), { disabled: !canOut })}
+            {inList && tb(t('Увеличить отступ'), <IndentIncrease />, () => focusId && shiftBlock(focusId, 1), { disabled: !canIn })}
             {tb(t('Оформление@@text'), <Bold />, (el) => setMenu({ kind: 'format', anchor: el }))}
             {tb(t('Ссылка на заметку'), <Link2 />, startWiki)}
             {tb(t('Фото'), <ImageIcon />, () => pickImage(anchorId()))}
@@ -1311,7 +1415,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
             b={menuBlock}
             first={menuBlockIdx === 0}
             last={menuBlockIdx === body.blocks.length - 1}
+            shift={canShift(body.blocks, menuBlock.id)}
             a={{
+              indent: (dir) => shiftBlock(menuBlock.id, dir),
               convert: (t) => convert(menuBlock.id, t),
               move: (dir) => moveBlock(menuBlock.id, dir),
               duplicate: () => insertBlocks(menuBlock.id, cloneBlocks([menuBlock])),
@@ -1335,6 +1441,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         <NtMenu anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon={meta.pinned ? <PinOff size={17} /> : <Pin size={17} />} label={meta.pinned ? t('Открепить') : t('Закрепить')} onClick={() => togglePin(meta.id)} />
           <MenuItem icon={<FolderInput size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'folder', anchor: menu.anchor }), 0)} />
+          <MenuItem icon={zen ? <Minimize2 size={17} /> : <Maximize2 size={17} />} label={zen ? t('Выйти из полноэкранного режима') : t('На весь экран')} onClick={() => setZen()} />
           <MenuItem icon={<Share2 size={17} />} label={t('Поделиться')} onClick={() => void share()} />
           <MenuItem icon={<Copy size={17} />} label={t('Копировать текст')} onClick={() => void copyText()} />
           <MenuItem icon={<Download size={17} />} label={t('Экспорт в Markdown')} onClick={exportMd} />
