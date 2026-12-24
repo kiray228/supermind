@@ -22,7 +22,7 @@ import { safeUrl } from '../utils/url';
 import { subtreeBounds } from '../layout/layout';
 import { isFreeStructure, topicPos } from '../layout/free';
 import { detachSpot, hasManual } from '../layout/drop';
-import { downloadBlob, downloadText, safeFilename } from '../io/download';
+import { downloadBlob, downloadText, isIOS, safeFilename } from '../io/download';
 import { sheetToMarkdown } from '../io/markdown';
 import { sheetToOpml } from '../io/opml';
 import { sheetToFreemind } from '../io/freemind';
@@ -252,8 +252,21 @@ export default function Editor() {
     toast(ids.length > 1 ? t('Темы стали задачами') : t('Тема стала задачей'), { label: t('Указать срок'), run: openNote });
   };
 
+  /** после «Копировать» из приложения уходили: в буфере уже может быть чужой текст */
+  const away = useRef(true);
+  useEffect(() => {
+    const onHide = () => void (document.visibilityState === 'hidden' && (away.current = true));
+    document.addEventListener('visibilitychange', onHide);
+    const off = useDoc.subscribe((s, p) => void (s.clipboard !== p.clipboard && (away.current = false)));
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      off();
+    };
+  }, []);
   /** «Вставить» из меню: то, что скопировано последним, — свои темы целиком или текст из другого приложения */
   const pasteHere = async (id: string) => {
+    // iPhone на каждое чтение буфера показывает своё «Вставить» — для только что скопированных тем оно лишнее
+    if (isIOS() && !away.current && useDoc.getState().clipboard) return useDoc.getState().paste(id);
     let text: string | null = null;
     try {
       text = await navigator.clipboard.readText();
