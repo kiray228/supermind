@@ -240,6 +240,8 @@ const d: Record<string, string> = {
 
   // ---------- выбор даты ----------
   'Разрешить точные будильники?': 'Allow exact alarms?',
+  'Событие обновлено из календаря': 'Event updated from the calendar',
+  'Событие удалено в календаре — оно в корзине': 'Event deleted in the calendar — it’s in the trash',
   'Задача обновлена из календаря': 'Task updated from the calendar',
   'Обновлено из календаря: {n}': 'Updated from the calendar: {n}',
   'Событие удалено в календаре — задача в корзине': 'Event deleted in the calendar — the task is in the trash',

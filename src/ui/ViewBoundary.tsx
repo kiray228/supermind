@@ -30,7 +30,7 @@ export class ViewBoundary extends Component<{ children: ReactNode }, { error: Er
       <div className="view-crash" role="alert">
         <h2>{t('Этот раздел не открылся')}</h2>
         <p className="muted">{t('Что-то в данных помешало его показать. Ваши данные на месте — попробуйте вернуться на главную или перезапустить приложение.')}</p>
-        <p className="tiny faint view-crash-msg">{String(this.state.error.message || this.state.error).slice(0, 200)}</p>
+        <p className="tiny faint view-crash-msg copyable">{String(this.state.error.message || this.state.error).slice(0, 200)}</p>
         <div className="row view-crash-acts">
           <button className="btn" onClick={() => location.reload()}>
             {t('Перезапустить')}

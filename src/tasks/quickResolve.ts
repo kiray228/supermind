@@ -21,6 +21,8 @@ import { dayForTime, draftOf, firstRepeatDay, normalizeWhen, remindersFor, whenC
 export interface QuickPreset extends Partial<TaskItem> {
   /** день экрана («Сегодня», открытый день календаря): подсказка, в задачу сама не попадает */
   hintDate?: string;
+  /** где запомнить выбор «Задача / Событие» (календарь: CAL_KIND_KEY в quick/draft.ts); в задачу не попадает */
+  kindMemo?: string;
 }
 
 /**
@@ -49,6 +51,8 @@ export interface QuickManual {
   tagsOff?: string[];
   /** «И в карту» (по желанию): ветка карты, куда ляжет задача; остаётся для следующей задачи, как список */
   map?: MapTarget | null;
+  /** «Задача / Событие» выбрано руками (task — именно задача, даже если «+» нажали в календаре с событием) */
+  kind?: 'event' | 'task';
 }
 
 export interface QuickOptions {
@@ -82,7 +86,15 @@ export interface QuickResult {
   ignored: ParsedPart[];
   /** готово для addTask */
   task: Partial<TaskItem>;
+  /** событие (№13), а не задача: выбрано руками, словом «событие:» в начале или местом «+» */
+  event: boolean;
 }
+
+/** «событие: …» / «event: …» / «evento: …» / «оқиға: …» в начале текста — это событие, слово в название не идёт */
+const EVENT_WORD = /^\s*(?:событие|event|evento|оқиға)\s*[:：]\s*/i;
+
+/** Текст начинается со слова «событие:» */
+export const saysEvent = (text: string) => EVENT_WORD.test(text);
 
 const bare = (s: string) => s.toLowerCase().replace(/_/g, ' ');
 
@@ -99,7 +111,9 @@ function first<T>(manual: T | null | undefined, text: T | undefined, preset: T |
 
 export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
   const manual = o.manual ?? {};
-  const { hintDate, ...preset } = o.preset ?? {};
+  const { hintDate, kindMemo: _memo, ...preset } = o.preset ?? {};
+  // событие: выбрано руками → «событие:» в тексте → место «+» (календарь, где выбирали событие)
+  const event = (manual.kind ?? (saysEvent(text) ? 'event' : undefined) ?? (preset.kind === 'event' ? 'event' : 'task')) === 'event';
   // дату сняли — время и повтор места ушли вместе с ней и с новой датой не вернутся
   const place: Partial<When> = manual.noDate ? {} : preset;
   const ctx = whenCtx(o.prefs, o.now);
@@ -139,6 +153,8 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
   else if (repeat) [date, dateFrom] = [firstRepeatDay(repeat, ctx.today, !!time && minutesOf(time) <= ctx.now), 'repeat'];
   // «в 15:00» на экране «Завтра» — на завтра: раз без даты нельзя, подсказка лучше, чем «сегодня»
   else if (time) [date, dateFrom] = [hintDate && hintDate > ctx.today && !manual.noDate ? hintDate : dayForTime(time, ctx), 'time'];
+  // у события дата есть всегда: день экрана, иначе сегодня
+  else if (event && !manual.noDate) [date, dateFrom] = [hintDate ?? ctx.today, 'default'];
   else if (o.prefs?.newTaskDate === 'today' && !manual.noDate) [date, dateFrom] = [ctx.today, 'default'];
   // «завтра каждый понедельник»: задача встанет на понедельник (как в addTask) — показываем сразу его
   if (date && repeat) date = snapToRule(repeat, date);
@@ -161,7 +177,7 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
     reminders: [...(chosen ?? (p.reminder !== undefined ? [parsedReminder(p.reminder, timed)] : usual))],
     alarm: manual.alarm ?? preset.alarm,
   });
-  const title = p.title;
+  const title = event ? p.title.replace(EVENT_WORD, '') : p.title;
   const priority = manual.priority ?? p.priority ?? preset.priority ?? 0;
   const listId = manual.listId ?? list?.id ?? preset.listId;
   const tags = [...new Set([...(preset.tags ?? []).filter((g) => !manual.tagsOff?.includes(g)), ...p.tags, ...(manual.tags ?? [])])];
@@ -176,8 +192,14 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
     parts: p.parts,
     ignored: p.ignored,
     // всё «когда» — только из when: снятое не возвращается из preset
-    task: { ...normalizeWhen({ ...preset, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}) },
+    task: withKind({ ...normalizeWhen({ ...preset, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}) }, event),
+    event,
   };
+}
+
+function withKind(task: Partial<TaskItem>, event: boolean): Partial<TaskItem> {
+  const { kind: _k, ...rest } = task;
+  return event ? { ...rest, kind: 'event' } : rest;
 }
 
 // ================= Состояние поля ввода =================
@@ -243,8 +265,8 @@ export function clearQuick(st: QuickState, r: QuickResult, what: 'date' | 'time'
   if (what === 'reminders') return { ...st, manual: { ...st.manual, reminders: [] } };
   if (what === 'repeat') return { ...rejectAll(st, r, ['repeat']), manual: { ...st.manual, repeat: null } };
   if (what === 'time') return { ...rejectAll(st, r, ['time']), manual: { ...st.manual, time: null, duration: null } };
-  const { priority, listId, tags, tagsOff } = st.manual;
-  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, tags, tagsOff, noDate: true }) };
+  const { priority, listId, tags, tagsOff, kind } = st.manual;
+  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, tags, tagsOff, kind, noDate: true }) };
 }
 
 const defined = (x: QuickManual): QuickManual => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined));
@@ -345,8 +367,8 @@ export function setQuickTags(st: QuickState, r: QuickResult, next: string[], own
  * а список и теги остаются на всю серию. Место, где нажали «+», дальше только подсказывает свой день (nextPreset).
  */
 export function afterAdd(st: QuickState): QuickState {
-  const { listId, tags, tagsOff, map } = st.manual;
-  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff, map }) };
+  const { listId, tags, tagsOff, map, kind } = st.manual;
+  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff, map, kind }) };
 }
 
 /** Место после первой задачи серии: его день, час и повтор становятся подсказкой, список и теги остаются */

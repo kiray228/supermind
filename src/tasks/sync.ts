@@ -8,7 +8,7 @@ import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn, nw } from '../i18n/index';
-import { dayLabelInline, isActive, minutesOf, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
+import { dayLabelInline, isActive, isEvent, isLive, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
 import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
@@ -20,6 +20,7 @@ import { quitStats, slipOn } from '../habits/quit';
 // тексты, нужные внутри функций, где `t` — это задача
 const MSG = {
   task: () => t('Задача'),
+  event: () => t('Событие'),
   taskFile: () => t('задача'),
   alreadyDone: () => t('Эта задача уже выполнена'),
   snoozed: (info: string) => t('Отложено · {info}', { info }),
@@ -107,6 +108,8 @@ export interface InAppReminder {
   extra?: Record<string, string>;
   /** будильник: звенит, пока не выключат */
   alarm?: boolean;
+  /** событие: без кнопки «Выполнено» */
+  ev?: boolean;
 }
 export const useReminders = create<{ items: InAppReminder[] }>(() => ({ items: [] }));
 export const dismissReminder = (key: string) => useReminders.setState((s) => ({ items: s.items.filter((i) => i.key !== key) }));
@@ -217,7 +220,8 @@ export function planReminders(fromMs: number, toMs: number): Promise<Planned[]> 
 
 const isActiveTask = (id: string) => {
   const t = getTask(id);
-  return !!t && isActive(t);
+  // отложенное напоминание события тоже в силе (у события нет отметки «выполнено»)
+  return !!t && isLive(t);
 };
 
 /** Отложенные напоминания веб-версии — тоже уходят на push-сервер */
@@ -234,11 +238,13 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
   // иначе пересчёт расписания после основного напоминания отменял бы уже запланированные повторы
   const back = d.prefs.nag > 0 ? 3 * d.prefs.nag * 60000 : 0;
   for (const f of reminderFires(d.tasks, fromMs - back, toMs)) {
-    const base = { taskId: f.task.id, date: f.date, sm: 1, ...(f.task.alarm ? { alarm: 1 } : {}) };
+    // событие: напоминание без «✓ Выполнено» (ev) и без настойчивых повторов — выполнять нечего
+    const ev = isEvent(f.task);
+    const base = { taskId: f.task.id, date: f.date, sm: 1, ...(f.task.alarm ? { alarm: 1 } : {}), ...(ev ? { ev: 1 } : {}) };
     if (f.at >= fromMs)
-      out.push({ id: hash(`${f.task.id}|${f.date}|${f.offset}`), at: f.at, title: (f.task.alarm ? '⏰ ' : '') + (f.task.title || t('Задача')), body: reminderBody(f.task, f.date, f.at), extra: base });
+      out.push({ id: hash(`${f.task.id}|${f.date}|${f.offset}`), at: f.at, title: (f.task.alarm ? '⏰ ' : ev ? '📅 ' : '') + (f.task.title || t('Задача')), body: reminderBody(f.task, f.date, f.at), extra: base });
     // «настойчивое» напоминание — ещё 3 раза, пока задача не выполнена (будильник звенит и так)
-    if (d.prefs.nag > 0 && !f.task.alarm && f.offset === Math.max(...f.task.reminders) && !nagSnoozed(f.task.id, f.date))
+    if (d.prefs.nag > 0 && !ev && !f.task.alarm && f.offset === Math.max(...f.task.reminders) && !nagSnoozed(f.task.id, f.date))
       for (let k = 1; k <= 3; k++) {
         const at = f.at + k * d.prefs.nag * 60000;
         if (at >= fromMs && at <= toMs) out.push({ id: hash(`${f.task.id}|${f.date}|nag${k}`), at, title: '⏰ ' + (f.task.title || t('Задача')), body: t('Ещё не выполнено · {info}', { info: reminderBody(f.task, f.date, at) }), extra: base });
@@ -491,15 +497,21 @@ export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: 
   const overdue = day <= addDaysYmd(toYmd(new Date()), 1) ? active.filter((t) => t.date! < day).length : 0;
   const due = p ? hm.activeHabits(p.habits ?? []).filter((h) => hm.dueOn(p.days ?? {}, h, day)) : [];
   const habits = due.filter((h) => !hm.doneOn(p?.days ?? {}, h, day)).length;
+  // события дня (№13): не задачи — отдельным счётом; повтор ищем по правилу (дата события — начало серии)
+  const events = tasks.filter((x) => isEvent(x) && isLive(x) && occurrences(x, day, day, 1).length > 0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
   const parts: string[] = [];
   parts.push(today.length ? t('Задач на сегодня: {n}', { n: today.length }) : t('Задач на сегодня нет'));
   if (overdue) parts.push(t('просрочено: {n}', { n: overdue }));
+  if (events.length) parts.push(t('событий: {n}', { n: events.length }));
   if (habits) parts.push(habits < due.length ? t('привычки: осталось {n} из {total}', { n: habits, total: due.length }) : t('привычек: {n}', { n: habits }));
   let body = parts.join(' · ');
   if (today[0]) {
     const time = today[0].time;
     const title = today[0].title || t('Задача');
     body += time ? t('. Главное: {title} в {time}', { title, time }) : t('. Главное: {title}', { title });
+  } else if (events[0]) {
+    const title = events[0].title || t('Событие');
+    body += events[0].time ? t('. Событие: {title} в {time}', { title, time: events[0].time }) : t('. Событие: {title}', { title });
   }
   return { title: t('☀️ Доброе утро! План на день'), body: body.length > 180 ? body.slice(0, 177) + '…' : body };
 }
@@ -527,6 +539,14 @@ function setupNative(): Promise<void> {
           id: 'sm-task',
           actions: [
             { id: 'done', title: t('✓ Выполнено') },
+            { id: 'snooze10', title: t('Отложить 10 мин') },
+            { id: 'snooze60', title: t('Через час') },
+          ],
+        },
+        // событие: только отложить — выполнять нечего
+        {
+          id: 'sm-event',
+          actions: [
             { id: 'snooze10', title: t('Отложить 10 мин') },
             { id: 'snooze60', title: t('Через час') },
           ],
@@ -636,7 +656,7 @@ async function handleAction(action: string, ex: Record<string, string>) {
   } else if (action === 'snooze10' || action === 'snooze60' || action === 'snooze') {
     await snoozeOne(t, action === 'snooze60' ? 60 : 10, ex.date || undefined);
   } else {
-    useApp.getState().go('tasks');
+    useApp.getState().go(isEvent(t) ? 'calendar' : 'tasks');
     openTask(t.id);
   }
 }
@@ -690,9 +710,9 @@ async function snoozeOne(t: TaskItem, minutes: number, forDate?: string) {
           schedule: { at: new Date(at), allowWhileIdle: true },
           isExactNotification: exact,
           channelId: 'sm-reminders',
-          actionTypeId: 'sm-task',
+          actionTypeId: isEvent(t) ? 'sm-event' : 'sm-task',
           ...(t.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
-          extra: { taskId: t.id, date: date ?? '', sm: 1, snooze: 1 },
+          extra: { taskId: t.id, date: date ?? '', sm: 1, snooze: 1, ...(isEvent(t) ? { ev: 1 } : {}) },
         },
       ],
     });
@@ -769,7 +789,7 @@ async function syncNative() {
         isExactNotification: exact,
         channelId: 'sm-reminders',
         ...(w.extra.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
-        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : 'sm-task',
+        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : w.extra.ev ? 'sm-event' : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),
@@ -823,6 +843,7 @@ async function syncAlarms(list: Planned[], late: Planned[] = []): Promise<Planne
       body: p.body,
       taskId: String(p.extra.taskId ?? ''),
       date: String(p.extra.date ?? ''),
+      ...(p.extra.ev ? { ev: true } : {}),
       local: localStamp(p.at),
     }));
     const failed = new Set((await SmAlarm.sync({ alarms })).failed ?? []);
@@ -914,7 +935,7 @@ export async function askAlarmPermissions(): Promise<void> {
 const ALARM_ASKED = 'sm-alarm-asked';
 /** Будильник включили на другом устройстве, а здесь разрешений нет — предупредить один раз */
 async function warnSilentAlarms() {
-  const has = tasksData()?.tasks.some((x) => x.alarm && x.date && isActive(x));
+  const has = tasksData()?.tasks.some((x) => x.alarm && x.date && isLive(x));
   if (!has || !tasksData()?.prefs.notify || localStorage.getItem(ALARM_ASKED)) return;
   // экран входа: спросим в следующий раз, уже внутри приложения
   const [{ useCloud }, { localOnly }] = await Promise.all([import('../store/cloud'), import('../ui/AuthGate')]);
@@ -954,7 +975,7 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   const alarm = data.alarm === '1';
   // будильник — и когда окно свёрнуто: звенит, пока не выключат
   if (document.visibilityState === 'visible' || alarm) {
-    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), date: data.date || undefined, title, body }] }));
+    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), ...(data.ev ? { ev: true } : {}), date: data.date || undefined, title, body }] }));
     if (alarm) ringWeb();
     else playChime();
   }
@@ -967,11 +988,12 @@ async function showWeb(title: string, body: string, data: Record<string, string>
     icon: './icon-192.png',
     badge: './icon-192.png',
     data,
-    requireInteraction: alarm || !!tasksData()?.prefs.nag,
+    requireInteraction: alarm || (!!tasksData()?.prefs.nag && !data.ev),
     ...(alarm ? { vibrate: [800, 400, 800, 400, 800, 400, 800], renotify: true } : {}),
     actions: data.taskId
       ? [
-          { action: 'done', title: t('✓ Выполнено') },
+          // у события выполнять нечего — только отложить
+          ...(data.ev ? [] : [{ action: 'done', title: t('✓ Выполнено') }]),
           { action: 'snooze', title: t('Отложить 10 мин') },
         ]
       : data.spend
@@ -1092,7 +1114,7 @@ function eventFor(t: TaskItem) {
   // пропущенные и перенесённые повторы — исключения серии (иначе в календаре телефона они остаются, а перенесённый — дважды)
   const skip = series?.skip ?? [];
   const exdate = skip.length ? skip.map((d) => (allDay ? d.replace(/-/g, '') + 'T000000Z' : utcStamp(startAt(t, d).getTime()))).join(',') : undefined;
-  return { title: (t.done ? '✓ ' : '') + (t.title || MSG.task()), description: taskDescription(t), start, end, allDay, rrule, ...(exdate ? { exdate } : {}) };
+  return { title: (t.done ? '✓ ' : '') + (t.title || (isEvent(t) ? MSG.event() : MSG.task())), description: taskDescription(t), start, end, allDay, rrule, ...(exdate ? { exdate } : {}) };
 }
 
 type TasksData = NonNullable<ReturnType<typeof tasksData>>;
@@ -1124,6 +1146,7 @@ async function pullCalendar(d: TasksData, idx: CalIndex): Promise<void> {
   const byId = new Map(events.map((e) => [e.id, e]));
   const missing: { taskId: string; at?: string }[] = [];
   let pulled = 0;
+  let event = false;
   for (const x of live) {
     const e = idx[x.id];
     const remote = byId.get(e.id);
@@ -1139,8 +1162,9 @@ async function pullCalendar(d: TasksData, idx: CalIndex): Promise<void> {
     if (!patch) continue;
     updateTask(x.id, patch);
     pulled++;
+    event = isEvent(x);
   }
-  if (pulled) toast(pulled === 1 ? t('Задача обновлена из календаря') : t('Обновлено из календаря: {n}', { n: pulled }));
+  if (pulled) toast(pulled === 1 ? (event ? t('Событие обновлено из календаря') : t('Задача обновлена из календаря')) : t('Обновлено из календаря: {n}', { n: pulled }));
   if (!missing.length) return;
   const cals = new Set((await SmCalendar.listCalendars()).calendars.map((c) => c.id));
   const gone = deletedByHand(missing, live.length, cals);
@@ -1157,7 +1181,7 @@ async function pullCalendar(d: TasksData, idx: CalIndex): Promise<void> {
     }
   }
   if (trashed.length)
-    toast(trashed.length === 1 ? t('Событие удалено в календаре — задача в корзине') : t('Удалено в календаре, задачи в корзине: {n}', { n: trashed.length }), {
+    toast(trashed.length === 1 ? (live.some((x) => x.id === trashed[0] && isEvent(x)) ? t('Событие удалено в календаре — оно в корзине') : t('Событие удалено в календаре — задача в корзине')) : t('Удалено в календаре, задачи в корзине: {n}', { n: trashed.length }), {
       label: t('Вернуть'),
       run: () => trashed.forEach(restoreTask),
     });
@@ -1545,7 +1569,8 @@ export function reminderAction(r: InAppReminder, action: 'done' | 'snooze' | 'op
   }
   else if (action === 'snooze') void snoozeOne(t, 10, r.date);
   else {
-    useApp.getState().go('tasks');
+    // событие живёт в календаре, задача — в списке задач
+    useApp.getState().go(isEvent(t) ? 'calendar' : 'tasks');
     openTask(t.id);
   }
 }

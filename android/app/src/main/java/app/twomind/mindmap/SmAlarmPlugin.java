@@ -64,6 +64,7 @@ public class SmAlarmPlugin extends Plugin {
                     .put("body", a.optString("body", ""))
                     .put("taskId", a.optString("taskId", ""))
                     .put("date", a.optString("date", ""))
+                    .put("ev", a.optBoolean("ev"))
                     // местное время «как на часах»: при смене часового пояса будильник звонит в те же 09:00
                     .put("local", a.optString("local", "")));
             }

@@ -115,7 +115,7 @@ export function MessageView({ msg, onRetry }: { msg: ChatMessage; onRetry?: () =
   if (msg.role === 'user')
     return (
       <div className="as-msg user">
-        <div className="as-bubble">{msg.text}</div>
+        <div className="as-bubble copyable">{msg.text}</div>
       </div>
     );
   return (
@@ -124,7 +124,7 @@ export function MessageView({ msg, onRetry }: { msg: ChatMessage; onRetry?: () =
         {msg.error ? <Flag size={15} /> : <Sparkles size={15} />}
       </span>
       <div className="as-bot-body">
-        {msg.error ? <div className="as-err-text">{msg.text}</div> : msg.text && <Markdown text={msg.text} />}
+        {msg.error ? <div className="as-err-text copyable">{msg.text}</div> : msg.text && <Markdown text={msg.text} />}
         {!!msg.actions?.length && <ActionList msg={msg} />}
         <div className="as-msg-tools">
           {!msg.error && msg.text && (

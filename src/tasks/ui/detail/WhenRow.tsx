@@ -55,7 +55,7 @@ function Half(p: { on: boolean; set: boolean; label: string; main: ReactNode; su
   );
 }
 
-export function WhenRow({ draft, ctx, slot, onSlot, onChange, onClear, busy, overdue, rest }: {
+export function WhenRow({ draft, ctx, slot, onSlot, onChange, onClear, busy, overdue, rest, keepDate }: {
   draft: WhenDraft;
   ctx: WhenCtx;
   slot: WhenSlot;
@@ -65,6 +65,8 @@ export function WhenRow({ draft, ctx, slot, onSlot, onChange, onClear, busy, ove
   onClear(): void;
   busy: BusyInterval[];
   overdue?: boolean;
+  /** дату убрать нельзя (событие: без даты его некуда поставить) — «×» нет */
+  keepDate?: boolean;
   /** то, что ниже раскрытия: доезжает пружиной */
   rest: RefObject<HTMLElement | null>;
 }) {
@@ -154,7 +156,7 @@ export function WhenRow({ draft, ctx, slot, onSlot, onChange, onClear, busy, ove
           type="button"
           className="tdx-wh-x"
           aria-label={t('Убрать дату, время и повтор')}
-          disabled={!draft.date}
+          disabled={!draft.date || keepDate}
           onClick={() => {
             hapticSelection();
             onClear();

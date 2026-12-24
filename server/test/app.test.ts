@@ -576,16 +576,16 @@ test('поддержка: автоответ ИИ на вопрос, переп�
   assert.equal(a1.data.assistant, true);
   assert.match(a1.data.answer!, /^Цю форму читають розробники/);
   assert.match(pushed.at(-1)!, /вопрос №\d+ · ИИ направил в Ассистент/);
-  assert.match(prompts.at(-1)!, /«Ещё» → «Ассистент»/);
+  assert.match(prompts.at(-1)!, /«Ещё» → «ИИ-ассистент»/);
   assert.doesNotMatch(prompts.at(-1)!, /«Тағы»/, 'интерфейс русский — путь только по-русски');
   // модель прислала одну метку — готовый ответ на языке интерфейса (казахский)
   const a2 = await req<Sent>('POST', '/feedback', { kind: 'question', text: 'Як добитися фінансової грамотності', lang: 'kk' }, asker);
   assert.equal(a2.data.assistant, true);
-  assert.match(a2.data.answer!, /«Тағы» → «Көмекші»/);
+  assert.match(a2.data.answer!, /«Тағы» → «ЖИ-көмекші»/);
   assert.match(prompts.at(-1)!, /Интерфейс у пользователя на казахском/);
   // старое приложение без lang — язык по тексту вопроса (украинский → русский интерфейс)
   const a3 = await req<Sent>('POST', '/feedback', { kind: 'question', text: 'Досягти фінансової грамотності за рік' }, asker);
-  assert.match(a3.data.answer!, /^Эту форму читают разработчики SuperMind.*«Ещё» → «Ассистент»/);
+  assert.match(a3.data.answer!, /^Эту форму читают разработчики SuperMind.*«Ещё» → «ИИ-ассистент»/);
   const asked = await req<Mine>('GET', '/feedback', undefined, asker);
   for (const x of asked.data.items) {
     assert.equal(x.status, 'answered');

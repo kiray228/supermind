@@ -108,6 +108,8 @@ export interface NativeAlarm {
   /** время «как на часах» (yyyy-MM-dd HH:mm): при смене часового пояса будильник звонит в то же время */
   local?: string;
   snooze?: number;
+  /** событие, а не задача: на экране звонка нет «Готово» */
+  ev?: boolean;
 }
 
 interface SmAlarmPlugin {

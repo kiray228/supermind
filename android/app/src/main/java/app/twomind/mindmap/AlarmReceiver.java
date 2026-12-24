@@ -47,7 +47,8 @@ public class AlarmReceiver extends BroadcastReceiver {
             .putExtra("title", alarm.optString("title", Lang.t(c, "Задача", "Task", "Тапсырма", "Tarea")))
             .putExtra("body", alarm.optString("body", ""))
             .putExtra("taskId", alarm.optString("taskId", ""))
-            .putExtra("date", alarm.optString("date", ""));
+            .putExtra("date", alarm.optString("date", ""))
+            .putExtra("ev", alarm.optBoolean("ev"));
         try {
             ContextCompat.startForegroundService(c, s);
         } catch (RuntimeException e) {
@@ -76,6 +77,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                     .put("body", Lang.t(c, "Отложено на 10 минут", "Snoozed for 10 minutes", "10 минутқа кейінге қалдырылды", "Pospuesta 10 minutos"))
                     .put("taskId", taskId)
                     .put("date", date)
+                    .put("ev", ex != null && ex.getBoolean("ev"))
                     .put("snooze", 1);
                 AlarmStore.put(c, id, o);
                 AlarmScheduler.set(c, id, at);

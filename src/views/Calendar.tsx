@@ -2,9 +2,11 @@ import { LOCALE, lowerDate, more, t } from '../i18n/index';
 import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
-import { dayLabel, isActive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
+import type { QuickPreset } from '../tasks/quickResolve';
+import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
+import { dayLabel, eventPast, isEvent, isLive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
 import { exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
@@ -71,6 +73,9 @@ function useNarrow(): boolean {
 }
 
 const snap = (m: number) => Math.round(m / SNAP) * SNAP;
+
+/** Новая запись из календаря: задача или событие — что выбирали здесь в прошлый раз (выбор запоминается) */
+const addHere = (p: QuickPreset) => openQuickAdd({ ...p, ...rememberedKind(CAL_KIND_KEY) });
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const shortMonth = (d: Date) => MONTHS[d.getMonth()].slice(0, 3);
 const utcYmd = (ms: number) => {
@@ -80,10 +85,13 @@ const utcYmd = (ms: number) => {
 
 // ---------- Элементы календаря ----------
 
-/** Одна запись в календаре: задача (или её повтор), событие телефона, задача из карты, привычка или срок цели */
+/**
+ * Одна запись в календаре: задача (или её повтор), событие SuperMind (event — без отметки, task — его данные),
+ * событие телефона, задача из карты, привычка или срок цели
+ */
 export interface Item {
   key: string;
-  kind: 'task' | 'phone' | 'map' | 'habit' | 'goal' | 'note';
+  kind: 'task' | 'event' | 'phone' | 'map' | 'habit' | 'goal' | 'note';
   date: string;
   title: string;
   /** минуты от полуночи; нет — на весь день */
@@ -104,6 +112,8 @@ export interface Item {
   goal?: GoalDue;
   /** заметка дня */
   noteId?: string;
+  /** событие уже прошло (показывается бледнее; отмечать нечего) */
+  past?: boolean;
 }
 
 export type ByDay = Record<string, Item[]>;
@@ -136,6 +146,29 @@ export function buildItems(
     if (task.source) linked.add(task.source.topicId);
     if (task.deleted || !task.date) continue;
     const lc = listColor.get(task.listId) ?? '#64748b';
+    if (isEvent(task)) {
+      // событие: цвет списка, без отметки и просрочки; прошедшие повторы остаются на своих днях
+      for (const d of occurrences(task, from, to, 100)) {
+        const base = d === task.date;
+        push({
+          key: `task:${task.id}:${d}`,
+          kind: 'event',
+          date: d,
+          title: task.title || t('Без названия'),
+          start: task.time ? minutesOf(task.time) : undefined,
+          dur: task.duration || 30,
+          color: lc,
+          listColor: lc,
+          done: false,
+          overdue: false,
+          base,
+          movable: base && isLive(task),
+          task,
+          past: eventPast(task, d, today, now),
+        });
+      }
+      continue;
+    }
     for (const d of occurrences(task, from, to, 100)) {
       const base = d === task.date;
       // просроченный повтор — только сам он: прошедшие дни после него не «копятся» (выполнение переносит на будущее)
@@ -153,7 +186,7 @@ export function buildItems(
         done: task.done || !!task.wontDo,
         overdue,
         base,
-        movable: base && isActive(task),
+        movable: base && isLive(task),
         task: task,
       });
     }
@@ -366,7 +399,15 @@ function openDaily(ymd: string) {
 }
 
 const kindIcon = (it: Item, size = 11) =>
-  it.kind === 'phone' ? <CalendarDays size={size} /> : it.kind === 'map' ? <Network size={size} /> : it.kind === 'habit' ? <Repeat size={size} /> : null;
+  it.kind === 'event' ? (
+    <CalendarClock size={size} />
+  ) : it.kind === 'phone' ? (
+    <CalendarDays size={size} />
+  ) : it.kind === 'map' ? (
+    <Network size={size} />
+  ) : it.kind === 'habit' ? (
+    <Repeat size={size} />
+  ) : null;
 
 /** Привычки в месяце и списке не показываются (каждый день — слишком много); только в днях/неделе */
 const noHabits = (list: Item[] | undefined) => (list ?? []).filter((it) => it.kind !== 'habit');
@@ -535,7 +576,7 @@ export default function Calendar() {
         )}
       </div>
 
-      <button className="cv-fab" onClick={() => openQuickAdd({ hintDate: cursor })} aria-label={t('Новая задача')}>
+      <button className="cv-fab" onClick={() => addHere({ hintDate: cursor })} aria-label={t('Новая задача или событие')}>
         <Plus size={26} />
       </button>
 
@@ -556,7 +597,7 @@ export default function Calendar() {
 // ---------- Общие элементы ----------
 
 function Chip({ it, onDown, onOpen }: { it: Item; onDown?: (e: RPointerEvent, it: Item) => void; onOpen: (it: Item) => void }) {
-  const cls = `cv-chip cv-${it.kind}${it.done ? ' done' : ''}${it.overdue ? ' overdue' : ''}${it.movable && onDown ? ' movable' : ''}`;
+  const cls = `cv-chip cv-${it.kind}${it.done ? ' done' : ''}${it.past ? ' past' : ''}${it.overdue ? ' overdue' : ''}${it.movable && onDown ? ' movable' : ''}`;
   return (
     <div
       className={cls}
@@ -574,6 +615,7 @@ function Chip({ it, onDown, onOpen }: { it: Item; onDown?: (e: RPointerEvent, it
 
 /** Строка списка: флажок, название, цвет списка, время */
 function Row({ it }: { it: Item }) {
+  if (it.task && it.kind === 'event') return <EventLine it={it} t={it.task} />;
   if (it.task) return <TaskLine it={it} t={it.task} />;
   // строка привычки открывает раздел «Привычки» (отметка — кружком)
   const open = () => (it.habit ? useApp.getState().go('habits') : activate(it));
@@ -599,6 +641,25 @@ function Row({ it }: { it: Item }) {
       <span className="grow ellipsis cv-row-title">{it.title}</span>
       {it.listColor && <i className="cv-row-dot" style={{ background: it.listColor }} />}
       <span className="cv-row-time">{timeLabel(it)}</span>
+    </div>
+  );
+}
+
+/** Событие: без отметки — значок события, название, время; прошедшее — бледнее.
+ *  Нажатие — карточка; свайп влево — удалить, долгое нажатие — меню (как у задачи, но без «Выполнить») */
+function EventLine({ it, t: task }: { it: Item; t: TaskItem }) {
+  const { swipe, handlers, bg, overlays } = useTaskActions(task, it.date);
+  return (
+    <div ref={swipe.wrap} className={`cv-row-wrap ${swipe.wrapClass}`}>
+      {bg}
+      <div className={`cv-row cv-row-event sw-row${it.past ? ' past' : ''}`} style={swipe.style} onClick={() => openTask(task.id)} {...handlers}>
+        <span className="cv-row-icon" style={{ color: it.color }} role="img" aria-label={t('Событие')}>
+          {kindIcon(it, 16)}
+        </span>
+        <span className="grow ellipsis cv-row-title">{it.title}</span>
+        <span className="cv-row-time">{timeLabel(it)}</span>
+      </div>
+      {overlays}
     </div>
   );
 }
@@ -741,7 +802,7 @@ function MonthView({
 
   const cellClick = (e: RMouseEvent, d: string) => {
     if (suppress.current || (e.target as HTMLElement).closest('.cv-chip, .cv-more')) return;
-    if (d === cursor) openQuickAdd({ date: d });
+    if (d === cursor) addHere({ date: d });
     else onSelect(d);
   };
 
@@ -828,7 +889,7 @@ function MonthView({
               ))}
             </div>
           ) : (
-            <button className="cv-none" onClick={() => openQuickAdd({ date: cursor })}>
+            <button className="cv-none" onClick={() => addHere({ date: cursor })}>
               {t('Нет задач — нажмите, чтобы добавить')}
             </button>
           )}
@@ -1049,7 +1110,7 @@ function TimeGrid({
     if (suppress.current || (e.target as HTMLElement).closest('.cv-block')) return;
     const r = e.currentTarget.getBoundingClientRect();
     const min = Math.floor(((e.clientY - r.top) / HOUR) * 2) * 30;
-    openQuickAdd({ date: d, time: timeOf(clamp(min, 0, 1410)) });
+    addHere({ date: d, time: timeOf(clamp(min, 0, 1410)) });
   };
 
   const block = (it: Item, start: number, dur: number, col: number, cols: number, ghost = false) => {
@@ -1065,7 +1126,7 @@ function TimeGrid({
       left: `calc(${(col / cols) * 100}% + 1px)`,
       width: `calc(${100 / cols}% - 3px)`,
     } as CSSProperties;
-    const cls = `cv-block cv-${it.kind}${it.done ? ' done' : ''}${it.overdue ? ' overdue' : ''}${it.movable ? ' movable' : ''}${
+    const cls = `cv-block cv-${it.kind}${it.done ? ' done' : ''}${it.past ? ' past' : ''}${it.overdue ? ' overdue' : ''}${it.movable ? ' movable' : ''}${
       ghost ? ' ghost' : drag?.it.key === it.key ? ' src' : ''
     }`;
     return (
@@ -1118,7 +1179,7 @@ function TimeGrid({
               key={d}
               className="cv-tg-adcell"
               onClick={(e) => {
-                if (!(e.target as HTMLElement).closest('.cv-chip')) openQuickAdd({ date: d });
+                if (!(e.target as HTMLElement).closest('.cv-chip')) addHere({ date: d });
               }}
             >
               {(items[d] ?? [])

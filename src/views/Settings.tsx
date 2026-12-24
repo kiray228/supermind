@@ -9,6 +9,7 @@ import { ACCENTS, DEFAULT_ACCENT } from '../ui/appearance';
 import { isIOS } from '../io/download';
 import { ensureTasks, setPrefs, useTasks } from '../tasks/store';
 import { ALLDAY_REMINDER_OPTIONS, TIMED_REMINDER_OPTIONS } from '../tasks/model';
+import { playDoneSound } from '../tasks/doneSound';
 import {
   alarmFullScreen,
   calendarAccess,
@@ -82,6 +83,7 @@ import {
   Vibrate,
   WindowsLogo,
   ArrowsClockwise,
+  SpeakerHigh,
 } from '@phosphor-icons/react';
 
 /** Подпись к «Движению»: обещаем только то, что это устройство умеет узнать (iPhone не сообщает ни память, ни заряд) */
@@ -532,6 +534,17 @@ function TaskSettings() {
           subtitle={t('О задачах и привычках')}
           checked={p.notify}
           onChange={(v) => setPrefs({ notify: v })}
+        />
+        <SwitchRow
+          icon={<IconTile icon={SpeakerHigh} tone="green" size="list" />}
+          title={t('Звук выполнения')}
+          subtitle={t('Короткий сигнал, когда отмечаете задачу. В беззвучном режиме телефона молчит')}
+          checked={p.doneSound !== false}
+          onChange={(v) => {
+            setPrefs({ doneSound: v });
+            // включили — сразу дать услышать
+            if (v) playDoneSound(true);
+          }}
         />
         {perm && (
           <ListRow

@@ -373,6 +373,17 @@ export interface Tone {
   partials: [number, number][];
 }
 
+/**
+ * Звук выполнения задачи: короткое «дзынь» из двух нот вверх (до-соль), меньше полсекунды.
+ * Тихий и светлый, чтобы не надоедал, когда отмечают десяток задач подряд.
+ */
+export function doneTones(): Tone[] {
+  return [
+    { f: 1046.5, at: 0, amp: 0.11, decay: 0.32, partials: [[1, 1], [2, 0.12], [3.01, 0.04]] },
+    { f: 1567.98, at: 0.075, amp: 0.13, decay: 0.55, partials: [[1, 1], [2, 0.1], [2.76, 0.05]] },
+  ];
+}
+
 export function endTones(kind: EndSound): Tone[] {
   switch (kind) {
     case 'chime':

@@ -29,6 +29,16 @@ import w4Money from './w4-money.ts';
 import w4Focus from './w4-focus.ts';
 import w4Journal from './w4-journal.ts';
 import w4Habits from './w4-habits.ts';
+import n5Goals from './n5-goals.ts';
+import n5Notes from './n5-notes.ts';
+import n5Finance from './n5-finance.ts';
+import n5Tasks from './n5-tasks.ts';
+import n5Habits from './n5-habits.ts';
+import n5Nav from './n5-nav.ts';
+import n5Settings from './n5-settings.ts';
+import n5Misc from './n5-misc.ts';
+import w5Tasks from './w5-tasks.ts';
+import w5Goals from './w5-goals.ts';
 
-const kk: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits };
+const kk: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits, ...n5Goals, ...n5Notes, ...n5Finance, ...n5Tasks, ...n5Habits, ...n5Nav, ...n5Settings, ...n5Misc, ...w5Tasks, ...w5Goals };
 export default kk;

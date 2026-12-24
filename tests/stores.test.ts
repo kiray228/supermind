@@ -28,6 +28,14 @@ describe('Google Play: разрешения', () => {
     assert.match(svc, /ch\.setSound\(alarmUri\(c\), alarmAttributes\(\)\)/);
     assert.match(read('android/app/src/main/java/app/twomind/mindmap/AlarmReceiver.java'), /AlarmService\.ringByNotification/);
   });
+  test('у события на будильнике нет «Готово» — и после «Отложить» тоже', () => {
+    const j = (f: string) => read(`android/app/src/main/java/app/twomind/mindmap/${f}.java`);
+    assert.match(j('AlarmService'), /static boolean canDone\(Bundle ex\) \{\s+return .*!ex\.getBoolean\("ev"\)/);
+    assert.match(j('AlarmService'), /if \(canDone\(ex\)\) b\.addAction/);
+    assert.match(j('AlarmActivity'), /canDone\(in\)/);
+    assert.match(j('SmAlarmPlugin'), /\.put\("ev", a\.optBoolean\("ev"\)\)/);
+    assert.equal(j('AlarmReceiver').match(/"ev"/g)?.length, 4);
+  });
   test('разрешили точные будильники — будильники ставятся заново', () => {
     assert.match(manifest, /SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED/);
   });

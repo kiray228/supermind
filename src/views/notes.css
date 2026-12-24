@@ -359,6 +359,11 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 .nt-check.on::before { background: var(--accent); border-color: var(--accent); }
 .nt-check svg { position: relative; color: #fff; }
 .nt-b-todo.is-checked .nt-ta, .nt-b-todo.is-checked .nt-tb-view { text-decoration: line-through; color: var(--text-3); }
+/* подпункты: отступ по уровню (маркер подпункта — под текстом родителя), маркеры • ◦ ▪, номера 1. a. i. */
+.nt-b.nt-lvl, .nt-embed-b.nt-lvl { padding-left: calc(var(--lvl, 0) * 28px); }
+.nt-lvl-1 > .nt-bullet::before { width: 7px; height: 7px; background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.nt-lvl-2 > .nt-bullet::before { width: 6px; height: 6px; border-radius: 1px; }
+.nt-lvl > .nt-num { width: auto; min-width: 24px; font-weight: 550; }
 .nt-b-quote { border-left: 3px solid var(--accent); padding-left: 12px; margin: 4px 0; color: var(--text-2); }
 .nt-b-callout { background: var(--accent-soft); border-radius: 12px; padding: 8px 12px 8px 8px; margin: 6px 0; }
 .nt-callout-ic { color: var(--accent); }
@@ -522,6 +527,55 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
 .nt-book-body > .nt-editor { min-width: 0; }
 @media (min-width: 761px) { .nt-fab.nt-book-fab { display: none; } }
 
+/* ================= Больше места для письма: свёрнутые колонки (компьютер и планшет) ================= */
+.nt-folders-btn { flex-shrink: 0; margin-inline-end: -2px; }
+.nt-folders-btn svg { width: 20px; height: 20px; }
+.nt-tabs-fold { flex-shrink: 0; align-self: center; width: 32px; height: 32px; margin-left: auto; position: sticky; right: 0; color: var(--text-3); background: var(--bg); }
+.nt-pages-head { display: flex; align-items: center; gap: 4px; min-height: 32px; margin: -2px -2px 2px 0; }
+.nt-pages-head .grow { min-width: 0; }
+.nt-pages-fold { flex-shrink: 0; width: 32px; height: 32px; color: var(--text-3); }
+.nt-sec-pick {
+  flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; border-radius: 9px;
+  border: var(--hairline) solid var(--separator); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left;
+  box-shadow: inset 3px 0 0 var(--fc, var(--accent));
+}
+.nt-sec-pick .ellipsis { flex: 1; min-width: 0; }
+.nt-sec-pick svg { flex-shrink: 0; color: var(--text-3); }
+@media (hover: hover) { .nt-sec-pick:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--separator)); } .nt-tabs-fold:hover, .nt-pages-fold:hover { color: var(--text); } }
+.nt-pages-rail { display: none; }
+@media (min-width: 761px) {
+  .nt-page.no-folders .nt-nav { display: none; }
+  .nt-page.no-folders .nt-title-btn h1 { cursor: pointer; }
+  .nt-title-chev { display: inline-block; color: var(--text-3); }
+  .nt-page.no-sections .nt-tabs { display: none; }
+  /* список страниц — полоска: развернуть, новая страница, раздел */
+  .nt-page.no-pages .nt-pages { flex: 0 0 52px; padding: 8px 6px; overflow: hidden; }
+  .nt-page.no-pages .nt-pages > :not(.nt-pages-rail) { display: none; }
+  .nt-page.no-pages .nt-pages-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .nt-pages-rail .icon-btn { width: 38px; height: 38px; color: var(--text-2); }
+  .nt-rail-sec .nt-fdot { width: 14px; height: 14px; }
+}
+
+/* ================= «Весь экран»: только лист, над панелями приложения и заметок ================= */
+.nt-editor.is-zen { position: fixed; inset: 0; z-index: 90; }
+.nt-editor.is-zen .nt-ed-head { display: none; }
+.nt-zen-bar {
+  position: absolute; z-index: 6; top: calc(10px + var(--safe-top)); right: 14px; display: flex; gap: 2px; padding: 3px; border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent); border: var(--hairline) solid var(--separator);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 4px 16px rgba(15, 23, 42, .08);
+  opacity: .6; transition: opacity .15s;
+}
+.nt-zen-bar:hover, .nt-zen-bar:focus-within { opacity: 1; }
+.nt-zen-bar .icon-btn { width: 36px; height: 36px; color: var(--text-2); background: none; box-shadow: none; }
+.nt-zen-bar .icon-btn svg { width: 19px; height: 19px; }
+@media (hover: hover) { .nt-zen-bar .icon-btn:hover { background: var(--fill-4); color: var(--text); } }
+@media (min-width: 761px) {
+  .nt-editor.is-zen:not(.zen-tools) .nt-ribbon { display: none; }
+  .nt-editor.is-zen.zen-tools .nt-zen-bar { display: none; }
+  .nt-editor.is-zen:not(.zen-tools) .nt-doc { padding-top: 56px; }
+  .nt-editor.is-zen.as-page:not(.zen-tools) .nt-doc { padding-top: 64px; }
+}
+
 /* ================= Телефон ================= */
 @media (max-width: 760px) {
   .nt-nav { display: none; }
@@ -548,11 +602,19 @@ button.nt-nav-fold.open svg { transform: rotate(90deg); }
   .nt-handle { display: none; }
   .nt-b-image > .nt-handle, .nt-b-audio > .nt-handle { display: inline-flex; }
   .nt-b-code { font-size: 16px; }
+  .nt-b.nt-lvl { padding-left: calc(var(--lvl, 0) * 24px); }
   .nt-caption { font-size: 16px; }
   .nt-toolbar { padding-bottom: calc(6px + var(--safe-bottom)); }
   .nt-editor.kb-open .nt-toolbar { padding-bottom: 6px; }
   .nt-tools { justify-content: flex-start; }
   .nt-ribbon { display: none; }
+  /* «весь экран» на телефоне: без шапки; нижняя панель — только пока открыта клавиатура */
+  .nt-editor.is-zen { inset: auto 0 auto 0; top: var(--vvt, 0px); height: var(--vvh, 100%); }
+  .nt-editor.is-zen:not(.kb-open) .nt-toolbar:not(.nt-recbar) { display: none; }
+  .nt-editor.is-zen .nt-doc { padding-top: calc(16px + var(--safe-top)); }
+  .nt-editor.is-zen .nt-title { padding-right: 48px; }
+  .nt-editor.is-zen .nt-zen-bar { right: 8px; opacity: .8; }
+  .nt-editor.is-zen .nt-zen-bar .icon-btn { width: 40px; height: 40px; }
   .nt-editor.as-page .nt-scroll { background: none; }
   .nt-editor.as-page .nt-doc { max-width: none; min-height: 0; margin: 0; padding: 16px 16px 0; border-radius: 0; background: none; box-shadow: none; }
   /* тетрадь: вкладки сверху, страницы во всю ширину; страница открывается поверх, как обычная заметка */

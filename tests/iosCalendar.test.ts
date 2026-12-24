@@ -370,6 +370,22 @@ describe('обратно: правки из календаря — в задач
     assert.equal(events[0].start, at(day(1), 18));
   });
 
+  test('«Событие» (не задача): пишется, правка возвращается, удаление — в корзину; остаётся событием', async () => {
+    const [ev] = await start({ kind: 'event', title: 'Концерт', date: day(1), time: '19:00' }, { title: 'Дело', date: day(1), time: '12:00' });
+    const own = events.find((e) => e.title === 'Концерт')!;
+    assert.equal(own.start, at(day(1), 19));
+    Object.assign(own, { start: at(day(4), 20), end: at(day(4), 22) });
+    await check();
+    const now = tasks.getTask(ev.id)!;
+    assert.deepEqual([now.kind, now.done, now.date, now.time, now.duration], ['event', false, day(4), '20:00', 120]);
+    events = events.filter((e) => e.title !== 'Концерт');
+    await check();
+    await minuteLater();
+    await check();
+    assert.ok(tasks.getTask(ev.id)!.deleted);
+    assert.equal(tasks.getTask(ev.id)!.kind, 'event');
+  });
+
   test('событие в календаре не менялось — задачу не трогаем', async () => {
     const [t] = await start({ title: 'На весь день', date: day(3) });
     const before = tasks.getTask(t.id)!.updatedAt;

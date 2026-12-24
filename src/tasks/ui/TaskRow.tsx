@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { ArrowDown, ArrowUp, Bell, CalendarDays, CalendarOff, Check, CheckSquare, Circle, CircleCheck, CornerDownRight, ListChecks, Network, Pin, PinOff, Repeat, SkipForward, Sun, Sunrise, Timer, AlignLeft, Trash2, Undo2 } from 'lucide-react';
 import { addDaysYmd, todayYmd } from '../../utils/mapTasks';
-import { dayLabelInline, isOverdue, whenLabel, type TaskItem, type TaskList } from '../model';
+import { dayLabelInline, isEvent, isOverdue, subtaskProgress, whenLabel, type TaskItem, type TaskList } from '../model';
 import { toast } from '../../store/appStore';
-import { moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
+import { kidsProgress, moveOccurrence, openTask, purgeTask, restoreTask, skipOccurrence, toggleDone, trashTask, updateTask, useTasks } from '../store';
 import { mergeHandlers, useLongPressDrag, useSwipeActions } from '../../ui/gestures';
 import { liftRow, registerDropZone, startTouchDrag } from './touchDrag';
 import { startSelect, toggleSelect, useBulk } from '../bulk';
@@ -13,11 +13,12 @@ import { t } from '../../i18n/index';
 import { Menu, MenuItem, MenuRow, MenuSep } from '../../ui/menu/Menu';
 import { hapticSuccess, hapticTick } from '../../ui/haptics';
 import { doneQueue, registerRow } from './doneMotion';
+import { playDoneSound } from '../doneSound';
 import { hideSwipeHint, SwipeHint } from './SwipeHint';
-import { TaskCheck, Tick } from './TaskCheck';
+import { EventMark, TaskCheck, Tick } from './TaskCheck';
 import './tasks.css';
 
-export { TaskCheck, Tick };
+export { EventMark, TaskCheck, Tick };
 
 /** «Вручную»: перенос внутри группы кнопками меню и перетаскиванием на строку */
 export interface Reorder {
@@ -47,9 +48,11 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
   /** показанный повтор (у обычной задачи — её дата) */
   const occ = occurrence ?? task.date;
   const repeating = !!task.repeat && !!occ && !trashed;
+  /** событие (№13): выполнять нечего — ни свайпа «Выполнить», ни пункта меню */
+  const ev = isEvent(task);
   const completing = useSyncExternalStore(doneQueue.subscribe, () => !future && doneQueue.has(task.id));
   const done = () => {
-    if (doneQueue.busy(task.id)) return;
+    if (ev || doneQueue.busy(task.id)) return;
     if (future) {
       hapticTick();
       toast(t('Сначала отметьте повтор {day}', { day: dayLabelInline(task.date!) }));
@@ -59,8 +62,12 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
       hapticTick();
       return toggleDone(task.id);
     }
-    // сначала видна галочка, потом меняется список (doneMotion.ts); повторное нажатие ничего не меняет
-    if (doneQueue.begin(task.id)) hapticSuccess();
+    // сначала видна галочка, потом меняется список (doneMotion.ts); повторное нажатие ничего не меняет.
+    // звук — сразу, в обработчике касания: иначе телефон его не пустит
+    if (doneQueue.begin(task.id)) {
+      hapticSuccess();
+      playDoneSound();
+    }
   };
   /** удалить всю серию повторов (или обычную задачу) */
   const removeAll = () => {
@@ -93,7 +100,7 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
   };
   // сенсорный экран: вправо — выполнить (в корзине — восстановить), влево — удалить; долгое нажатие — меню
   // долгое нажатие: отпустили — меню; повели — перетаскивание (если строку можно перетаскивать)
-  const swipe = useSwipeActions({ onDelete: swipeRemove, onRight: trashed ? () => restoreTask(task.id) : future ? undefined : swipeDone });
+  const swipe = useSwipeActions({ onDelete: swipeRemove, onRight: trashed ? () => restoreTask(task.id) : future || ev ? undefined : swipeDone });
   const { wrap } = swipe;
   useEffect(() => registerRow(task.id, wrap), [task.id, wrap]);
   // строку сдвинули влево до «Удалить» — про свайп уже знают
@@ -148,7 +155,7 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
                   <MenuItem icon={<Sunrise />} checked={occ === tomorrow} onClick={() => moveTo(tomorrow)}>
                     {t('Завтра')}
                   </MenuItem>
-                  {!repeating && (
+                  {!repeating && !ev && (
                     <MenuItem icon={<CalendarOff />} checked={!task.date} onClick={() => updateTask(task.id, { date: undefined })}>
                       {t('Без даты')}
                     </MenuItem>
@@ -158,9 +165,11 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
                   </MenuItem>
                 </MenuRow>
               )}
-              <MenuItem icon={task.done ? <Circle /> : <CircleCheck />} onClick={done}>
-                {task.done ? t('Отметить невыполненной') : t('Выполнить')}
-              </MenuItem>
+              {!ev && (
+                <MenuItem icon={task.done ? <Circle /> : <CircleCheck />} onClick={done}>
+                  {task.done ? t('Отметить невыполненной') : t('Выполнить')}
+                </MenuItem>
+              )}
               {task.done && (
                 <MenuItem icon={<CalendarDays />} onClick={() => setPicking(true)}>
                   {t('Выбрать дату')}
@@ -224,7 +233,7 @@ export function useTaskActions(task: TaskItem, occurrence?: string, dragRow?: Re
       )}
     </>
   );
-  const hint = !task.done && !task.wontDo && !trashed && !future && <SwipeHint skip={repeating} />;
+  const hint = !task.done && !task.wontDo && !trashed && !future && !ev && <SwipeHint skip={repeating} />;
   return { swipe, handlers, bg, overlays, hint, done, completing, future };
 }
 
@@ -273,7 +282,13 @@ export function TaskRow({
       : task.date === today && task.time
         ? stripToday(whenLabel(task, today))
         : whenLabel(task, today);
-  const checklistDone = task.checklist.filter((c) => c.done).length;
+  // подзадачи: пункты чек-листа и отдельные задачи из них — проценты и тонкая полоса (пожелание №19)
+  const kids = useTasks((s) => {
+    const k = s.data ? kidsProgress(s.data.tasks, task.id) : undefined;
+    return k ? `${k.done}/${k.total}` : '';
+  });
+  const [kd, kt] = kids ? kids.split('/').map(Number) : [0, 0];
+  const prog = subtaskProgress(task.checklist, { done: kd, total: kt });
   // подзадача: название родительской задачи
   const parentTitle = useTasks((s) => (task.parentId ? s.data?.tasks.find((t) => t.id === task.parentId && !t.deleted)?.title : undefined));
   const rowRef = useRef<HTMLDivElement>(null);
@@ -353,6 +368,8 @@ export function TaskRow({
             <span className={`tk-pick${picked ? ' on' : ''}`} aria-hidden>
               {picked && <Check size={13} strokeWidth={3.2} />}
             </span>
+          ) : isEvent(task) ? (
+            <EventMark color={list?.color} />
           ) : (
             <span className={future ? 'tk-check-future' : undefined}>
               <TaskCheck task={task} completing={completing} onToggle={done} />
@@ -363,7 +380,7 @@ export function TaskRow({
               {task.pinned && <Pin size={12} className="tk-pin" />}
               {task.title || <span className="faint">{t('Без названия')}</span>}
             </div>
-            {(when || task.repeat || task.reminders.length > 0 || task.checklist.length > 0 || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
+            {(when || task.repeat || task.reminders.length > 0 || prog || task.tags.length > 0 || task.source || task.notes || parentTitle) && (
               <div className="tk-meta">
                 {parentTitle !== undefined && (
                   <span className="tk-mi-text tk-parent">
@@ -373,9 +390,13 @@ export function TaskRow({
                 {showDate && when && <span className={`tk-when${overdue ? ' overdue' : task.date === today ? ' today' : ''}`}>{when}</span>}
                 {task.repeat && <Repeat size={12} className="tk-mi" />}
                 {task.date && task.reminders.length > 0 && !task.done && <Bell size={12} className="tk-mi" />}
-                {task.checklist.length > 0 && (
-                  <span className="tk-mi-text">
-                    <ListChecks size={12} /> {checklistDone}/{task.checklist.length}
+                {prog && (
+                  <span className={`tk-mi-text tk-prog${prog.pct === 100 ? ' full' : ''}`} title={t('Подзадачи: {n} из {m}', { n: prog.done, m: prog.total })} aria-label={t('Подзадачи: {n} из {m}', { n: prog.done, m: prog.total })}>
+                    <ListChecks size={12} aria-hidden />
+                    <span className="tk-prog-bar" aria-hidden>
+                      <i style={{ width: `${prog.pct}%` }} />
+                    </span>
+                    <span aria-hidden>{prog.pct}%</span>
                   </span>
                 )}
                 {task.notes?.trim() && <AlignLeft size={12} className="tk-mi" />}

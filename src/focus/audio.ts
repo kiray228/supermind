@@ -8,7 +8,7 @@
  *   (как у музыки), без него — обычная;
  * - после звонка или блокировки iPhone контекст «прерван» — при возврате он запускается заново.
  */
-import { endTones, makeSound, type EndSound, type SoundKind } from './soundGen';
+import { endTones, makeSound, type EndSound, type SoundKind, type Tone } from './soundGen';
 
 type AudioSessionNav = Navigator & { audioSession?: { type: string } };
 type AC = typeof AudioContext;
@@ -16,7 +16,7 @@ type AC = typeof AudioContext;
 let ctx: AudioContext | null = null;
 let hooked = false;
 
-function setSession(type: 'playback' | 'auto') {
+function setSession(type: 'playback' | 'ambient' | 'auto') {
   try {
     const s = (navigator as AudioSessionNav).audioSession;
     if (s && s.type !== type) s.type = type;
@@ -160,6 +160,27 @@ export function stopSound(fade = 0.4) {
 
 let pendingEnd = false;
 
+/** Сыграть ноты сейчас (контекст уже запущен) */
+function playTones(a: AudioContext, tones: Tone[], volume: number, lead = 0.05) {
+  const t0 = a.currentTime + lead;
+  for (const tone of tones) {
+    const t = t0 + tone.at;
+    for (const [mult, share] of tone.partials) {
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = 'sine';
+      o.frequency.value = tone.f * mult;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, tone.amp * share * volume), t + 0.012);
+      // высокие обертоны гаснут быстрее — звучит как настоящий металл
+      g.gain.exponentialRampToValueAtTime(0.0001, t + tone.decay / Math.sqrt(mult));
+      o.connect(g).connect(a.destination);
+      o.start(t);
+      o.stop(t + tone.decay + 0.1);
+    }
+  }
+}
+
 /** Сыграть сигнал. Контекст спит (не было касания) — сыграть, как только проснётся, но не позже чем через 3 с */
 export function playEnd(kind: EndSound, volume = 1) {
   const tones = endTones(kind);
@@ -168,23 +189,7 @@ export function playEnd(kind: EndSound, volume = 1) {
   if (!a) return;
   const run = () => {
     pendingEnd = false;
-    const t0 = a.currentTime + 0.05;
-    for (const tone of tones) {
-      const t = t0 + tone.at;
-      for (const [mult, share] of tone.partials) {
-        const o = a.createOscillator();
-        const g = a.createGain();
-        o.type = 'sine';
-        o.frequency.value = tone.f * mult;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, tone.amp * share * volume), t + 0.012);
-        // высокие обертоны гаснут быстрее — звучит как настоящий металл
-        g.gain.exponentialRampToValueAtTime(0.0001, t + tone.decay / Math.sqrt(mult));
-        o.connect(g).connect(a.destination);
-        o.start(t);
-        o.stop(t + tone.decay + 0.1);
-      }
-    }
+    playTones(a, tones, volume);
   };
   if (a.state === 'running') return run();
   pendingEnd = true;
@@ -194,5 +199,37 @@ export function playEnd(kind: EndSound, volume = 1) {
     .then(() => {
       if (pendingEnd && Date.now() - started < 3000) run();
     })
+    .catch(() => {});
+}
+
+// ---------- Короткие звуки интерфейса (выполнили задачу) ----------
+
+let cueTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Короткий звук отклика на касание. Зовётся прямо из обработчика касания — так телефон разрешает звук.
+ * iPhone: сессия «ambient» — переключатель «Без звука» его глушит, а музыка других приложений не прерывается
+ * (если сейчас играет фоновый звук фокуса, сессию не трогаем). Контекст не проснулся за 0,4 с — промолчать:
+ * запоздалый звук хуже, чем никакого. ready — проверка перед самим звуком (Android: беззвучный режим).
+ */
+export function playCue(tones: Tone[], volume = 1, ready?: Promise<boolean>) {
+  const a = audioCtx();
+  if (!a || !tones.length) return;
+  const started = Date.now();
+  const run = () => {
+    if (Date.now() - started > 400) return;
+    if (!cur) {
+      clearTimeout(cueTimer);
+      setSession('ambient');
+      const len = Math.max(...tones.map((x) => x.at + x.decay)) + 0.3;
+      cueTimer = setTimeout(() => !cur && setSession('auto'), len * 1000);
+    }
+    playTones(a, tones, volume, 0.01);
+  };
+  const go = () => (ready ? void ready.then((ok) => ok && run()).catch(() => {}) : run());
+  if (a.state === 'running') return go();
+  void a
+    .resume()
+    .then(go)
     .catch(() => {});
 }

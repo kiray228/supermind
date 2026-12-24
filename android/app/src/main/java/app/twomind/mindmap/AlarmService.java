@@ -217,6 +217,11 @@ public class AlarmService extends Service {
         return builder(this, ex, CHANNEL).setOngoing(true).build();
     }
 
+    /** «Готово» — только у задачи: у события и у проверки будильника выполнять нечего */
+    static boolean canDone(Bundle ex) {
+        return ex != null && !ex.getString("taskId", "").isEmpty() && !ex.getBoolean("ev");
+    }
+
     /** Уведомление будильника: экран поверх блокировки и кнопки «Выключить / Отложить / Готово» */
     private static NotificationCompat.Builder builder(Context c, Bundle ex, String channel) {
         Intent full = new Intent(c, AlarmActivity.class).putExtras(ex).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
@@ -237,7 +242,7 @@ public class AlarmService extends Service {
             .setDeleteIntent(action(c, AlarmReceiver.ACTION_STOP, ex, 14))
             .addAction(0, Lang.t(c, "Выключить", "Stop", "Өшіру", "Detener"), action(c, AlarmReceiver.ACTION_STOP, ex, 11))
             .addAction(0, Lang.t(c, "Отложить 10 мин", "Snooze 10 min", "10 мин кейін", "Posponer 10 min"), action(c, AlarmReceiver.ACTION_SNOOZE, ex, 12));
-        if (!ex.getString("taskId", "").isEmpty()) b.addAction(0, Lang.t(c, "✓ Готово", "✓ Done", "✓ Дайын", "✓ Listo"), action(c, AlarmReceiver.ACTION_DONE, ex, 13));
+        if (canDone(ex)) b.addAction(0, Lang.t(c, "✓ Готово", "✓ Done", "✓ Дайын", "✓ Listo"), action(c, AlarmReceiver.ACTION_DONE, ex, 13));
         return b;
     }
 
