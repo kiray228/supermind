@@ -404,7 +404,9 @@ export default function Tasks() {
           ? t('Выполненные')
           : sel.id === 'trash'
             ? t('Корзина')
-            : smart?.name ?? t('Задачи')
+            : !wide && sel.id === 'week' // на телефоне — как на вкладке: «Следующие 7 дней» в шапку не помещается
+              ? t('Ближайшие')
+              : smart?.name ?? t('Задачи')
         : sel.k === 'list'
           ? (curList?.emoji ? curList.emoji + ' ' : '') + (curList?.name ?? '')
           : sel.k === 'tag'

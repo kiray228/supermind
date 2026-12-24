@@ -24,3 +24,4 @@
   .mr-profile-main { gap: 10px; }
   .mr-profile-x b { white-space: normal; overflow-wrap: anywhere; }
 }
+@media (max-height: 720px) { .mr-wrap { gap: 10px; } .mr-profile-main { padding-block: 7px; } }

@@ -43,6 +43,7 @@ import { playDoneSound } from '../tasks/doneSound';
 import { SX } from '../ui/dir';
 import { ColumnsPlusRight } from '@phosphor-icons/react';
 import { useSectionNav } from '../nav/store';
+import { useWide } from '../nav/useWide';
 
 // ---------- Типы и константы ----------
 
@@ -517,6 +518,7 @@ export default function Board() {
   }, [colCount]);
 
   // «+» в панели: карточка в ту колонку, которая сейчас на экране
+  const wide = useWide();
   useSectionNav('board', { action: { label: t('Добавить карточку'), run: () => setAddingIn((board?.columns[activeCol] ?? board?.columns[0])?.id ?? null) } });
 
   // активная «таблетка» переключателя — всегда видна
@@ -768,7 +770,7 @@ export default function Board() {
       <div className="page kb-page">
         <div className="page-header">
           <IconTile section="board" size="sm" className="ph-tile" />
-          <h1>{t('Доска задач')}</h1>
+          <h1>{wide ? t('Доска задач') : t('Доска')}</h1>
         </div>
         <div className="page-body">
           <div className="empty">{t('Загрузка…')}</div>
@@ -798,7 +800,7 @@ export default function Board() {
     <div className="page kb-page">
       <div className="page-header">
         <IconTile section="board" size="sm" className="ph-tile" />
-        <h1>{t('Доска задач')}</h1>
+        <h1>{wide ? t('Доска задач') : t('Доска')}</h1>
         <div className="grow" />
         <div className="row">
           <button className="icon-btn" title={t('Обновить задачи из карт')} onClick={reloadMaps} disabled={loadingMaps}>

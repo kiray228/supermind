@@ -83,6 +83,7 @@
 .tk-title-back { flex: none; color: var(--accent); }
 /* название страницы внутри раздела длиннее названия раздела — на телефоне мельче, чтобы читалось целиком */
 @media (max-width: 760px) { :root .page-header .tk-title-btn:has(.tk-title-back) h1, :root .page-header .nt-title-btn:has(.tk-title-back) h1 { font-size: 21px; letter-spacing: -0.02em; } }
+@media (max-width: 380px) { :root .page-header :is(.tk-title-btn, .nt-title-btn):has(.tk-title-back) h1 { font-size: 19px; } }
 
 /* ================= Разделы плитками ================= */
 .nv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -98,6 +99,10 @@
 .nv-tile.is-on { box-shadow: inset 0 0 0 2px var(--accent); }
 .nv-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) { .nv-tile:hover { background: var(--fill-4); } }
+
+@media (max-width: 380px) { .nv-tile-tx { font-size: 12px; letter-spacing: -0.02em; } .nv-tile { padding-inline: 4px; } }
+/* невысокий экран: плитки ниже, чтобы «Настройки» и «Помощь» были видны сразу */
+@media (max-height: 720px) { .nv-tiles { gap: 8px; } .nv-tile { min-height: 70px; gap: 5px; padding-block: 8px 7px; } :root .nv-sheet .nv-tile { min-height: 62px; } }
 
 /* лист «Все разделы» */
 .nv-group + .nv-group { margin-top: 12px; }

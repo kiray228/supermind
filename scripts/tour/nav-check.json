@@ -11,7 +11,10 @@
   {"name": "w820-goals", "view": "goals", "width": 820, "height": 1180},
   {"name": "w820-calendar", "view": "calendar", "width": 820, "height": 1180},
   {"name": "w820-settings", "view": "settings", "width": 820, "height": 1180},
-  {"name": "hold-home", "view": "finance", "js": "if (innerWidth > 760) return; const hold = async (q) => { const e = document.querySelector(q); if (!e) throw new Error('нет ' + q); const r = e.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, isPrimary: true, button: 0, buttons: 1 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); await wait(560); e.dispatchEvent(new PointerEvent('pointerup', o)); e.click(); }; await hold('.sb-home'); await wait(500); if (!document.querySelector('.nv-sheet')) throw new Error('лист разделов не открылся');"},
+  {"name": "w820-mini", "view": "goals", "js": "localStorage.setItem('sm-side-mini', '1');", "width": 820, "height": 1180},
+  {"name": "w820-mini-on", "view": "goals", "reload": true, "width": 820, "height": 1180},
+  {"name": "mini-off", "js": "localStorage.setItem('sm-side-mini', '0');"},
+  {"name": "hold-home", "view": "finance", "js": "if (innerWidth > 760) return; const hold = async (q) => { const e = document.querySelector(q); if (!e) throw new Error('нет ' + q); const r = e.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, isPrimary: true, button: 0, buttons: 1 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); await wait(560); e.dispatchEvent(new PointerEvent('pointerup', o)); e.click(); }; await hold('.sb-home'); await wait(500); if (!document.querySelector('.nv-sheet')) throw new Error('лист разделов не открылся');", "reload": true},
   {"name": "hold-home-pick", "js": "if (innerWidth > 760) return; [...document.querySelectorAll('.nv-sheet .nv-tile')][2].click(); await wait(600); if (document.querySelector('.nv-sheet')) throw new Error('лист не закрылся');"},
   {"name": "hold-add", "view": "tasks", "js": "if (innerWidth > 760) return; const hold = async (q) => { const e = document.querySelector(q); if (!e) throw new Error('нет ' + q); const r = e.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, isPrimary: true, button: 0, buttons: 1 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); await wait(560); e.dispatchEvent(new PointerEvent('pointerup', o)); e.click(); }; await hold('.sb-add');", "wait": 1200},
   {"name": "tap-add", "view": "notes", "reload": true, "js": "if (innerWidth > 760) return; document.querySelector('.sb-add').click();", "wait": 1500},
@@ -22,11 +25,11 @@
   {"name": "bulk-end", "js": "const b = await import('/src/tasks/bulk.ts'); b.endSelect(); if (window.__o) throw new Error(window.__o);"},
   {"name": "morph-80", "view": "today", "js": "useApp.getState().go('finance'); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 80; });", "wait": 300},
   {"name": "morph-160", "js": "document.getAnimations().forEach((a) => { a.currentTime = 160; });", "wait": 200},
-  {"name": "map-editor", "view": "home", "reload": true, "js": "const s = useApp.getState(); const m = document.querySelector('.map-card button, .map-card'); m.click();", "wait": 2000},
-  {"name": "focus-run", "view": "focus", "reload": true, "js": "const nav = await import('/src/nav/store.ts'); nav.selectTab('focus','pomo'); await wait(300); nav.runAction('focus');", "wait": 1500},
+  {"name": "map-editor", "view": "home", "reload": true, "js": "document.querySelector('.home-continue').click(); await wait(1500); if (document.querySelector('.secbar, .tabbar')) throw new Error('панель видна в редакторе карты');", "wait": 2000},
   {"name": "font-130", "view": "tasks", "reload": true, "js": "document.documentElement.style.webkitTextSizeAdjust = '130%';"},
   {"name": "font-130-finance", "view": "finance"},
   {"name": "font-130-more", "view": "more"},
   {"name": "kb-search", "view": "settings", "reload": true, "js": "const i = document.querySelector('.set-search input'); i.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'напом'); i.dispatchEvent(new Event('input', { bubbles: true }));", "height": 470},
-  {"name": "lite", "view": "goals", "js": "document.documentElement.dataset.motion = 'lite'; useApp.getState().go('today'); await wait(300); useApp.getState().go('goals'); await new Promise(requestAnimationFrame); if (document.getAnimations().some((a) => a.effect.target.closest?.('.secbar'))) throw new Error('анимация в лёгком режиме');"}
+  {"name": "lite", "view": "goals", "js": "document.documentElement.dataset.motion = 'lite'; useApp.getState().go('today'); await wait(300); useApp.getState().go('goals'); await new Promise(requestAnimationFrame); if (document.getAnimations().some((a) => a.effect.target.closest?.('.secbar'))) throw new Error('анимация в лёгком режиме');"},
+  {"name": "focus-run", "view": "focus", "reload": true, "js": "const nav = await import('/src/nav/store.ts'); nav.selectTab('focus','pomo'); await wait(300); nav.runAction('focus');", "wait": 1500}
 ]
