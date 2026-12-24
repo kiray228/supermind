@@ -916,7 +916,9 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
       if (e instanceof AIError) {
         // текст ошибки — из ../ai/claude: русский или уже переведённый
         if (e.message === 'Остановлено' || e.message === t('Остановлено')) return;
-        toast(e.message, /API-ключ|API key/i.test(e.message) ? { label: t('Настройки'), run: () => useApp.getState().go('settings') } : undefined);
+        // не вошли в аккаунт — кнопка туда, где входят
+        const signIn = e.message === t('Войдите в аккаунт, чтобы пользоваться ИИ.');
+        toast(e.message, signIn ? { label: t('Настройки'), run: () => useApp.getState().go('settings') } : undefined);
       } else toast(t('Ошибка ИИ: {error}', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       if (aiAbort.current === ac) aiAbort.current = null;

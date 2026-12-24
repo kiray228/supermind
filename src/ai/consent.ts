@@ -1,63 +1,56 @@
 /**
- * Согласие на отправку данных стороннему ИИ — спрашиваем один раз перед первым запросом
- * (требование App Store 5.1.2(i) и раскрытие данных для Google Play). Отказ — запрос не уходит.
+ * Согласие на отправку данных ИИ (бесплатной модели через сервер SuperMind) — спрашиваем один раз перед первым
+ * запросом (требование App Store 5.1.2(i) и раскрытие данных для Google Play). Отказ — запрос не уходит.
  */
 import { AIError } from './claude';
 import { t } from '../i18n/index';
 
-export type AiProvider = 'server' | 'claude';
-
+/** Формат прежний, { server: когда разрешили }, — после обновления заново не спрашиваем */
 const KEY = 'sm-ai-consent';
 
-function given(): Partial<Record<AiProvider, number>> {
+export function aiConsentGiven(): boolean {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<AiProvider, number>>;
+    return !!(JSON.parse(localStorage.getItem(KEY) ?? '{}') as { server?: number }).server;
   } catch {
-    return {};
+    return false;
   }
 }
 
-export const aiConsentGiven = (p: AiProvider) => !!given()[p];
-
-export function setAiConsent(p: AiProvider, on: boolean) {
-  const g = given();
-  if (on) {
-    g[p] = Date.now();
-    declined.delete(p);
-  } else delete g[p];
+export function setAiConsent(on: boolean) {
+  if (on) declined = false;
   try {
-    localStorage.setItem(KEY, JSON.stringify(g));
+    localStorage.setItem(KEY, JSON.stringify(on ? { server: Date.now() } : {}));
   } catch {
     /* не страшно: спросим ещё раз */
   }
 }
 
-const TEXT: Record<AiProvider, string> = {
-  server:
-    t('Ваш запрос и нужные для ответа данные (например, текст карты или заметки, задачи и привычки дня) отправятся через сервер SuperMind бесплатной модели ИИ — Google Gemini или Groq. Эти сервисы могут использовать запросы для улучшения своих моделей. Финансы и настроение можно скрыть от ИИ в Настройках → «Искусственный интеллект».'),
-  claude: t('Ваш запрос и нужные для ответа данные (например, текст карты или заметки) отправятся напрямую в Anthropic (Claude) по вашему ключу.'),
-};
-
-const pending: Partial<Record<AiProvider, Promise<boolean>>> = {};
+let pending: Promise<boolean> | null = null;
 /** «Не сейчас» — до перезапуска больше не спрашиваем (фоновые функции ИИ не должны донимать окном) */
-const declined = new Set<AiProvider>();
+let declined = false;
 
 /** true — можно отправлять; спрашивает, если ещё не спрашивали (несколько запросов сразу — одно окно) */
-export async function askAiConsent(p: AiProvider): Promise<boolean> {
-  if (aiConsentGiven(p)) return true;
-  if (declined.has(p)) return false;
-  pending[p] ??= import('../ui/dialogs')
-    .then(({ confirmDialog }) => confirmDialog(t('Отправлять данные ИИ?'), TEXT[p], { okText: t('Разрешить'), cancelText: t('Не сейчас') }))
+export async function askAiConsent(): Promise<boolean> {
+  if (aiConsentGiven()) return true;
+  if (declined) return false;
+  pending ??= import('../ui/dialogs')
+    .then(({ confirmDialog }) =>
+      confirmDialog(
+        t('Отправлять данные ИИ?'),
+        t('Ваш запрос и нужные для ответа данные (например, текст карты или заметки, задачи и привычки дня) отправятся через сервер SuperMind бесплатной модели ИИ — Google Gemini или Groq. Эти сервисы могут использовать запросы для улучшения своих моделей. Финансы и настроение можно скрыть от ИИ в Настройках → «Искусственный интеллект».'),
+        { okText: t('Разрешить'), cancelText: t('Не сейчас') },
+      ),
+    )
     .then((ok) => {
-      if (ok) setAiConsent(p, true);
-      else declined.add(p);
+      if (ok) setAiConsent(true);
+      else declined = true;
       return ok;
     })
-    .finally(() => delete pending[p]);
-  return pending[p];
+    .finally(() => (pending = null));
+  return pending;
 }
 
 /** Для запросов к ИИ: без согласия — понятная ошибка вместо отправки */
-export async function requireAiConsent(p: AiProvider) {
-  if (!(await askAiConsent(p))) throw new AIError(t('ИИ выключен: отправка данных не разрешена. Включить — Настройки → «Искусственный интеллект» → «Отправлять данные ИИ».'));
+export async function requireAiConsent() {
+  if (!(await askAiConsent())) throw new AIError(t('ИИ выключен: отправка данных не разрешена. Включить — Настройки → «Искусственный интеллект» → «Отправлять данные ИИ».'));
 }

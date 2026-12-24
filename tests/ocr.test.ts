@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './tsResolve.ts';
 
-const { fitWithin, base64Bytes, splitDataUrl, layoutLines, joinTexts, ocrTextToBlocks, ocrNoteParts, visionLanguages, parseOcrReply, ocrServerError, OCR_NONE, OCR_STEPS, OCR_MAX_BYTES } = await import('../src/notes/ocrCore.ts');
+const { fitWithin, base64Bytes, splitDataUrl, layoutLines, joinTexts, ocrTextToBlocks, ocrNoteParts, visionLanguages, ocrServerError, OCR_STEPS, OCR_MAX_BYTES } = await import('../src/notes/ocrCore.ts');
 
 test('размер: большая сторона не больше max, маленькое фото не увеличивается', () => {
   assert.deepEqual(fitWithin(4032, 3024, 2000), { w: 2000, h: 1500 });
@@ -85,14 +85,11 @@ test('языки Vision: язык интерфейса первым, казах�
   assert.deepEqual(visionLanguages('es'), ['es-ES', 'en-US', 'ru-RU']);
 });
 
-test('ответ модели (свой ключ Claude): ограждения, «нет текста»', () => {
-  assert.equal(parseOcrReply('```\nHello\n```'), 'Hello');
-  assert.equal(parseOcrReply(OCR_NONE), '');
-  assert.equal(parseOcrReply('a\n\n\n\nb'), 'a\n\nb');
-});
-
 test('ошибки сервера → понятный текст', () => {
   assert.match(ocrServerError(429, 'x'), /исчерпан/);
+  assert.match(ocrServerError(502, 'x'), /недоступен/);
+  assert.match(ocrServerError(503, 'x'), /недоступен/);
+  assert.doesNotMatch(ocrServerError(429, 'x') + ocrServerError(503, 'x'), /Claude|ключ/);
   assert.match(ocrServerError(401, 'x'), /Войдите/);
   assert.match(ocrServerError(413, 'x'), /большое/);
   assert.match(ocrServerError(0, 'x'), /интернет/i);

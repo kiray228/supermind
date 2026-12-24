@@ -127,7 +127,7 @@ export async function buildContext(inputs?: BriefingInputs): Promise<string> {
   );
   parts.push(goalsBlock(inp.goals, inp.tasks));
   if (b.goals.length) parts.push(`Сроки целей и этапов на неделе: ${b.goals.map((g) => `${g.title} — ${g.date}`).join('; ')}`);
-  // что пользователь разрешил показывать ассистенту (Настройки → «Что видит ассистент»)
+  // что пользователь разрешил показывать ассистенту (Настройки → «Искусственный интеллект»)
   const privacy = assistantPrivacy();
   if (privacy.finance) {
     parts.push(financeBlock(inp.finance, today));

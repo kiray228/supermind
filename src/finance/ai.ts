@@ -1,5 +1,5 @@
 /**
- * «ИИ-разбор месяца»: краткая сводка месяца → советы Claude на русском.
+ * «ИИ-разбор месяца»: краткая сводка месяца → советы ИИ.
  */
 import { streamText } from '../ai/claude';
 import { fromYmd } from '../utils/mapTasks';

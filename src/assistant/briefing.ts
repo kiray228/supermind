@@ -275,7 +275,7 @@ export function briefingAsText(b: BriefingData): string {
   return lines.join('\n\n');
 }
 
-/** Попросить Claude о коротком мотивирующем плане на день (ответ кэшируется до конца дня) */
+/** Попросить ИИ о коротком мотивирующем плане на день (ответ кэшируется до конца дня) */
 export async function aiBrief(b: BriefingData, opts: { onText?: (s: string) => void; signal?: AbortSignal } = {}): Promise<string> {
   const text = await streamText({
     system: `Ты — тёплый и практичный личный ассистент в приложении SuperMind. По данным пользователя составь короткий мотивирующий план на день.

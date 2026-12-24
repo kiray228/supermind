@@ -702,7 +702,6 @@ const d: Record<string, string> = {
   'Текст на фото не найден — попробуйте снять ближе и ровнее': 'No se encontró texto en la foto. Intenta tomarla más cerca y más recta',
   'Текст скопирован': 'Texto copiado',
   'Текст распознаётся прямо на iPhone — фото никуда не отправляется.': 'El texto se reconoce directamente en tu iPhone. La foto no se envía a ningún lado.',
-  'Фото отправится на распознавание в Anthropic (Claude) по вашему ключу.': 'La foto se enviará a Anthropic (Claude) para su reconocimiento con tu clave.',
   'Фото отправится на распознавание: через сервер SuperMind в Google Gemini. На сервере SuperMind фото не сохраняется.': 'La foto se enviará a Google Gemini para su reconocimiento a través del servidor de SuperMind. El servidor de SuperMind no la guarda.',
   'Сфотографируйте страницу, доску или чек — или выберите снимок экрана. Текст можно будет поправить перед сохранением.': 'Toma una foto de una página, una pizarra o un recibo, o elige una captura de pantalla. Podrás editar el texto antes de guardarlo.',
   'Сканировать документ': 'Escanear documento',
