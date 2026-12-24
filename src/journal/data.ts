@@ -5,7 +5,7 @@
 import type { PlannerData } from '../types';
 import { get } from '../store/kv';
 import { DAILY_OLD, DAILY_SECTIONS } from '../notes/dailyCore';
-import { dailyNoteText, doneByDay, onThisDay, sameDayYearsAgo, type DoneTask, type YearAgo } from './yearsAgo';
+import { dailyNoteText, doneByDay, lately, onThisDay, sameDayMonthAgo, sameDayYearsAgo, snippet, weekAgo, type DoneTask, type WrittenNote, type YearAgo, ymdOfMs } from './yearsAgo';
 
 export async function loadPlannerData(): Promise<PlannerData> {
   const p = await get<PlannerData>('planner');
@@ -48,7 +48,28 @@ async function dailyTexts(ymds: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-/** Что было в этот день в прошлые годы (ymd — «сегодня» или другой день) */
+/** Обычные заметки, созданные в нужные дни: без корзины, шаблонов, конспектов ИИ и закрытых замком. Самые большие — первыми */
+async function writtenOn(ymds: string[]): Promise<Record<string, WrittenNote[]>> {
+  const out: Record<string, WrittenNote[]> = {};
+  try {
+    const [{ ensureNotes }, { isTemplateNote, templateFolderIds }] = await Promise.all([import('../notes/store'), import('../notes/templates')]);
+    const d = await ensureNotes();
+    const want = new Set(ymds);
+    const tpl = templateFolderIds(d);
+    for (const n of d.notes.slice().sort((a, b) => (b.wordCount ?? 0) - (a.wordCount ?? 0))) {
+      if (n.trashed || n.day || n.digest || isTemplateNote(n, tpl)) continue;
+      const ymd = ymdOfMs(n.createdAt);
+      if (!want.has(ymd) || (!n.title.trim() && !n.preview.trim())) continue;
+      const list = (out[ymd] ??= []);
+      if (list.length < 5) list.push({ id: n.id, title: n.title.trim(), text: snippet(n.preview, 160) });
+    }
+  } catch {
+    /* заметок нет — остальное покажем */
+  }
+  return out;
+}
+
+/** Что было в этот день: месяц и неделю назад и в прошлые годы (ymd — «сегодня» или другой день) */
 export async function loadOnThisDay(ymd: string): Promise<YearAgo[]> {
   const [planner, tasks] = await Promise.all([loadPlannerData(), doneTasks()]);
   const days: string[] = [];
@@ -56,6 +77,10 @@ export async function loadOnThisDay(ymd: string): Promise<YearAgo[]> {
     const d = sameDayYearsAgo(ymd, n);
     if (d) days.push(d);
   }
-  const notes = await dailyTexts(days);
-  return onThisDay({ days: planner.days, habits: planner.habits, done: tasks.done, archive: tasks.archive, notes }, ymd, 40, doneByDay(tasks.done));
+  for (const d of [sameDayMonthAgo(ymd), weekAgo(ymd)]) if (d) days.push(d);
+  const [notes, written] = await Promise.all([dailyTexts(days), writtenOn(days)]);
+  const src = { days: planner.days, habits: planner.habits, done: tasks.done, archive: tasks.archive, notes, written };
+  const doneMap = doneByDay(tasks.done);
+  // от ближнего к дальнему
+  return [...lately(src, ymd, doneMap).reverse(), ...onThisDay(src, ymd, 40, doneMap)];
 }

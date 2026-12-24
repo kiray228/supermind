@@ -1,6 +1,7 @@
 /**
  * «В этот день»: что было в тот же месяц и число год, два и больше лет назад — настроение, запись дня,
- * заметка дня, сделанные задачи, привычки. Чистые функции; данные собирает data.ts.
+ * заметка дня, другие заметки, сделанные задачи, привычки; ближе года — что человек написал месяц и неделю назад.
+ * Чистые функции; данные собирает data.ts.
  */
 import type { Habit, PlannerData } from '../types';
 import { doneOn } from '../habits/model';
@@ -12,6 +13,14 @@ export interface DoneTask {
   at: number;
 }
 
+/** Обычная заметка, написанная в какой-то день */
+export interface WrittenNote {
+  id: string;
+  title: string;
+  /** начало текста */
+  text: string;
+}
+
 export interface OnThisDaySource {
   days: PlannerData['days'];
   habits?: Habit[];
@@ -19,19 +28,24 @@ export interface OnThisDaySource {
   done?: DoneTask[];
   /** заметка дня (её текст без шаблона): YYYY-MM-DD → текст */
   notes?: Record<string, string>;
+  /** обычные заметки по дню создания */
+  written?: Record<string, WrittenNote[]>;
   /** сколько задач сделано в дни, чьи записи уже вытеснены из журнала: YYYY-MM-DD → число */
   archive?: Record<string, number>;
 }
 
 export interface YearAgo {
-  /** сколько лет назад */
+  /** сколько лет назад; 0 — ближе года (near) */
   years: number;
+  near?: 'week' | 'month';
   /** тот же день тогда, YYYY-MM-DD */
   ymd: string;
   mood?: string;
   /** запись дня целиком (без лишних пробелов по краям) */
   journal: string;
   note?: string;
+  /** обычные заметки этого дня */
+  written?: WrittenNote[];
   taskCount: number;
   /** первые названия сделанных задач */
   tasks: string[];
@@ -95,19 +109,56 @@ export function onThisDay(src: OnThisDaySource, ymd: string, maxYears = 40, done
   const out: YearAgo[] = [];
   for (let n = 1; n <= maxYears; n++) {
     const day = sameDayYearsAgo(ymd, n);
-    if (!day) continue;
-    const d = src.days[day];
-    const mood = d?.mood?.trim() || undefined;
-    const journal = (d?.journal ?? '').trim();
-    const note = (src.notes?.[day] ?? '').trim() || undefined;
-    const done = doneMap.get(day) ?? [];
-    const habitCount = habitsDone(d, day, src.days, src.habits);
-    const taskCount = done.length || src.archive?.[day] || 0;
-    if (!mood && !journal && !note && !taskCount && !habitCount) continue;
-    out.push({ years: n, ymd: day, mood, journal, note, taskCount, tasks: done.slice(0, 3).map((x) => x.title.trim()), habitCount });
+    const e = day && dayRecord(src, day, doneMap);
+    if (e) out.push({ years: n, ...e });
   }
   return out;
 }
+
+/** Всё, что было в один день; null — ничего */
+function dayRecord(src: OnThisDaySource, day: string, doneMap: Map<string, DoneTask[]>): Omit<YearAgo, 'years'> | null {
+  const d = src.days[day];
+  const mood = d?.mood?.trim() || undefined;
+  const journal = (d?.journal ?? '').trim();
+  const note = (src.notes?.[day] ?? '').trim() || undefined;
+  const written = src.written?.[day]?.length ? src.written[day] : undefined;
+  const done = doneMap.get(day) ?? [];
+  const habitCount = habitsDone(d, day, src.days, src.habits);
+  const taskCount = done.length || src.archive?.[day] || 0;
+  if (!mood && !journal && !note && !written && !taskCount && !habitCount) return null;
+  return { ymd: day, mood, journal, note, ...(written ? { written } : {}), taskCount, tasks: done.slice(0, 3).map((x) => x.title.trim()), habitCount };
+}
+
+/** То же число месяц назад; null — такого дня не было (31-е) */
+export function sameDayMonthAgo(ymd: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 2, Number(m[3]));
+  return d.getDate() === Number(m[3]) ? ymdOfMs(d.getTime()) : null;
+}
+
+/** Неделю назад */
+export function weekAgo(ymd: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  return m && ymdOfMs(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - 7).getTime());
+}
+
+/** Месяц и неделю назад — только дни, где человек что-то написал: сделанные задачи недельной давности и так помнятся */
+export function lately(src: OnThisDaySource, ymd: string, doneMap = doneByDay(src.done)): YearAgo[] {
+  const out: YearAgo[] = [];
+  for (const near of ['month', 'week'] as const) {
+    const day = near === 'month' ? sameDayMonthAgo(ymd) : weekAgo(ymd);
+    const e = day && dayRecord(src, day, doneMap);
+    if (e && (e.journal || e.note || e.written)) out.push({ years: 0, near, ...e });
+  }
+  return out;
+}
+
+/** Что показать на «Сегодня» одной карточкой: ближайший из прошлых годов, а без них — месяц, затем неделю назад */
+export const agoForToday = (list: YearAgo[]): YearAgo | undefined => list.find((e) => !e.near) ?? list.find((e) => e.near === 'month') ?? list[0];
+
+/** Заметка, которую карточка показывает целиком: запись дня и заметка дня главнее */
+export const soleNote = (e: YearAgo): WrittenNote | undefined => (e.journal || e.note ? undefined : e.written?.[0]);
 
 /** Блок заметки: нужны только тип и текст */
 export interface NoteBlockLike {

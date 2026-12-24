@@ -12,5 +12,18 @@ const d: Record<string, string> = {
   'Изменить напоминание': 'Cambiar el recordatorio',
   'Убрать напоминание': 'Quitar el recordatorio',
   'Из заметки «{title}»': 'De la nota «{title}»',
+  'Неделю назад': 'Hace una semana',
+  'Месяц назад': 'Hace un mes',
+  'Заметка станет такой, какой была {day} в {time}. Нынешний текст останется в истории, а сразу после — можно отменить.': 'La nota volverá a como estaba {day} a las {time}. El texto actual quedará en el historial y podrás deshacerlo justo después.',
+  'Копия сохранена в «Заметках»': 'Copia guardada en Notas',
+  'Других версий пока нет. Версия сохраняется, когда вы открываете и закрываете заметку, и каждые 10 минут правок — на этом устройстве.': 'Aún no hay otras versiones. Se guarda una al abrir y cerrar la nota y cada 10 minutos de edición, en este dispositivo.',
+  'Вернётся строк: {n}': 'Líneas que vuelven: {n}',
+  'Пропадёт строк: {n}': 'Líneas que desaparecen: {n}',
+  'Изменится строк: {n}': 'Líneas que cambian: {n}',
+  'Отличается заголовком или порядком строк': 'Solo cambia el título o el orden de las líneas',
+  'Не сохранилось фото и записей: {n}': 'Fotos y grabaciones no guardadas: {n}',
+  'Фото не сохранилось': 'La foto no se guardó',
+  'Выберите версию, чтобы посмотреть, какой была заметка.': 'Elige una versión para ver cómo era la nota.',
+  'изменено: {n}': 'cambiadas: {n}',
 };
 export default d;

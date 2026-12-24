@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../../i18n/index';
 import {
   AudioLines,
@@ -9,6 +9,7 @@ import {
   Code,
   FileText,
   Highlighter,
+  History,
   IndentDecrease,
   IndentIncrease,
   Italic,
@@ -54,6 +55,7 @@ import { ensureTasks, openTask, useTasks } from '../../tasks/store';
 import { whenLabel } from '../../tasks/model';
 import { askNoteReminder, clearNoteReminder, settleOpen, taskFromBlock } from '../taskLink';
 import { tasksByBlock } from '../taskLinkCore';
+import { keepVersion } from '../history';
 import { useReminderLabels } from './useReminders';
 import { type Block, BLOCK_LABELS, type BlockType, type NoteBody, fmtDuration, isBodyEmpty, isListBlock, isTextBlock, LIST_TYPES, listLevels, listNumbers, markdownToBlocks, MAX_AUDIO_SEC, newBlock, noteDate, noteToMarkdown } from '../model';
 import { addFolder, appendBlocksToNote, backInTrail, duplicateNote, editOpenBody, hasNoteTrail, loadNoteBody, moveNote, openNote, redoOpenBody, togglePin, trashNote, undoOpenBody, useNotes } from '../store';
@@ -74,6 +76,8 @@ import { headingsOf, sectionBlocks } from '../embedCore';
 import { takeSection } from './wikiNav';
 import { createFromTemplate, isTemplateNote, openTemplates, templateFolderIds } from '../templates';
 import { TEMPLATE_VARS } from '../templatesCore';
+
+const NoteHistory = lazy(() => import('./NoteHistory'));
 
 type MenuState = { kind: 'type' | 'format' | 'block' | 'note' | 'folder' | 'style' | 'remind'; anchor: MenuAnchor; blockId?: ID; replace?: boolean } | null;
 /** noteId — заметка, в которой начали запись (запись идёт туда, даже если открыли другую) */
@@ -200,6 +204,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
   }, [ready, openId]);
 
   const [menu, setMenu] = useState<MenuState>(null);
+  const [history, setHistory] = useState(false);
   /** «весь экран»: только лист (выход — Esc, кнопка, «назад» на Android) */
   const zen = useNotesLayout((s) => s.zen);
   const zenTools = useNotesLayout((s) => s.zenTools);
@@ -1000,6 +1005,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
         toast(t('Заметку изменили, пока ИИ работал, — улучшение не применено. Запустите ещё раз'));
         return;
       }
+      if (now) void keepVersion(id, now);
       editOpenBody((bd) => void (bd.blocks = applyNoteAI(kind, bd.blocks, res)));
       toast(kind === 'improve' ? t('Текст улучшен') : t('Готово'), { label: t('Отменить'), run: undoOpenBody });
     } catch (e) {
@@ -1478,6 +1484,7 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           <MenuItem icon={<Share2 size={17} />} label={t('Поделиться')} onClick={() => void share()} />
           <MenuItem icon={<Copy size={17} />} label={t('Копировать текст')} onClick={() => void copyText()} />
           <MenuItem icon={<Download size={17} />} label={t('Экспорт в Markdown')} onClick={exportMd} />
+          <MenuItem icon={<History size={17} />} label={t('История версий')} onClick={() => setHistory(true)} />
           <MenuItem icon={<ScanText size={17} />} label={t('Вставить текст с фото')} onClick={() => photoText(anchorId() ?? null)} />
           <MenuSep />
           {(Object.keys(NOTE_AI_LABELS) as NoteAIKind[]).map((k) => (
@@ -1495,6 +1502,12 @@ export function NoteEditor({ onClose }: { onClose: () => void }) {
           />
           <MenuItem icon={<Trash2 size={17} />} label={t('Удалить')} danger onClick={() => trashNote(meta.id)} />
         </NtMenu>
+      )}
+
+      {history && (
+        <Suspense fallback={null}>
+          <NoteHistory noteId={meta.id} onClose={() => setHistory(false)} />
+        </Suspense>
       )}
 
       {viewer && (

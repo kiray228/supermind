@@ -6,6 +6,7 @@
 import { del, get, keys, set } from './kv';
 import type { ID, MindDoc, Topic } from '../types';
 import { countTopics } from '../utils/tree';
+import { thinTimes } from '../notes/historyCore';
 
 export interface MapVersion {
   at: number;
@@ -16,7 +17,6 @@ export interface MapVersion {
 
 const key = (id: ID) => `hist:${id}`;
 const EVERY = 10 * 60_000;
-const HOUR = 3600_000;
 const MAX = 50;
 /** не больше ~8 МБ истории на карту */
 const MAX_BYTES = 8_000_000;
@@ -41,16 +41,7 @@ export const sameContent = (a: MindDoc, b: MindDoc) => a.title === b.title && JS
 
 /** Какие версии оставить: последние 2 часа — все, до двух суток — последняя в каждом часе, дальше — в каждом дне */
 export function thin(list: MapVersion[], now = Date.now()): MapVersion[] {
-  const seen = new Set<string>();
-  const out: MapVersion[] = [];
-  for (const v of list.slice().sort((a, b) => b.at - a.at)) {
-    const age = now - v.at;
-    const d = new Date(v.at);
-    const bucket = age < 2 * HOUR ? `v${v.at}` : age < 48 * HOUR ? `h${Math.floor(v.at / HOUR)}` : `d${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    if (seen.has(bucket)) continue;
-    seen.add(bucket);
-    out.push(v);
-  }
+  const out = thinTimes(list, now);
   // по размеру: самые старые уходят первыми
   let bytes = 0;
   const kept: MapVersion[] = [];
