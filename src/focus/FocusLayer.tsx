@@ -434,9 +434,11 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 function NoteLine({ start: at }: { start: number }) {
   const [text, setText] = useState('');
   const live = useRef(text);
+  /** печатали ли здесь: стёрли строку — убрать и запись */
+  const typed = useRef(false);
   const save = () => {
     const s = useTasks.getState().data?.focus.find((x) => x.start === at);
-    if (s && live.current.trim()) setFocusNote(s.id, live.current);
+    if (s && typed.current) setFocusNote(s.id, live.current);
   };
   useEffect(() => {
     live.current = text;
@@ -456,7 +458,7 @@ function NoteLine({ start: at }: { start: number }) {
         (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
-      <input className="foz-note" value={text} maxLength={200} placeholder={t('Что успели?')} aria-label={t('Что успели?')} enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+      <input className="foz-note" value={text} maxLength={200} placeholder={t('Что успели?')} aria-label={t('Что успели?')} enterKeyHint="done" onChange={(e) => ((typed.current = true), setText(e.target.value))} />
     </form>
   );
 }
