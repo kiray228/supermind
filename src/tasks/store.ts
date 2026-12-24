@@ -333,7 +333,22 @@ export function restoreSnapshot(id: ID, snap: Snapshot) {
  * Отметить выполненной / снять отметку. Для повторяющихся — перенос на следующий повтор (с кнопкой «Отменить»).
  * Выполнение звучит (doneSound.ts); quiet — без звука: массовая отметка или звук уже сыграл при касании (doneMotion)
  */
+/**
+ * Обёртка вокруг отметки задачи и подзадач в любом разделе. Её ставят цели (goals/store): запоминают свой прогресс
+ * до отметки и после поздравляют с вехой 25/50/75% или предлагают завершить цель. Так задачи не импортируют цели.
+ */
+export type DoneWrap = (taskId: ID, run: () => void) => void;
+let doneWrap: DoneWrap | null = null;
+export function setDoneWrap(fn: DoneWrap | null) {
+  doneWrap = fn;
+}
+const withDoneWrap = (id: ID, run: () => void) => (doneWrap ? doneWrap(id, run) : run());
+
 export function toggleDone(id: ID, quiet = false) {
+  withDoneWrap(id, () => toggleDoneNow(id, quiet));
+}
+
+function toggleDoneNow(id: ID, quiet: boolean) {
   const t = getTask(id);
   // у события нет отметки выполнения
   if (!t || isEvent(t)) return;
@@ -573,6 +588,10 @@ export function setWontDo(id: ID) {
 
 /** Изменить подзадачи по самому свежему состоянию задачи (правки подряд не перетирают друг друга) */
 export function updateChecklist(id: ID, fn: (c: ChecklistItem[]) => ChecklistItem[]) {
+  withDoneWrap(id, () => updateChecklistNow(id, fn));
+}
+
+function updateChecklistNow(id: ID, fn: (c: ChecklistItem[]) => ChecklistItem[]) {
   mutateTask(id, (x) => {
     const now = Date.now();
     const was = new Map(x.checklist.map((c) => [c.id, c.done]));

@@ -1,5 +1,6 @@
 import { streamText } from '../ai/claude';
-import { t } from '../i18n/index';
+import { lang, t } from '../i18n/index';
+import { LANG_RU } from '../ai/lang';
 import { type Block, markdownToBlocks, newBlock, type NoteBody, noteToMarkdown } from './model';
 
 export type NoteAIKind = 'summary' | 'improve' | 'plan';
@@ -19,7 +20,7 @@ export const IMPROVE_LIMIT = 12000;
 
 const PROMPTS: Record<NoteAIKind, string> = {
   summary:
-    'Ты кратко резюмируешь заметки. Ответ — ТОЛЬКО Markdown без вступлений: 1–2 предложения сути, затем 3–6 ключевых пунктов списком «- ». Язык — как в заметке (по умолчанию русский).',
+    `Ты кратко резюмируешь заметки. Ответ — ТОЛЬКО Markdown без вступлений: 1–2 предложения сути, затем 3–6 ключевых пунктов списком «- ». Язык — как в заметке (по умолчанию — ${LANG_RU[lang]}).`,
   improve:
     'Ты редактор. Улучши текст заметки: исправь ошибки, сделай формулировки ясными, убери повторы, сохрани смысл, факты, тон и структуру (заголовки «#», списки «- », «1. », чек-листы «- [ ]» / «- [x]», цитаты «>»). Не добавляй ничего от себя. Ответ — ТОЛЬКО итоговый Markdown без пояснений. Строки «*[Изображение…]*» и «*[Голосовая запись…]*» не выводи.',
   plan:

@@ -5,7 +5,7 @@ import { toast } from '../store/appStore';
 import { t } from '../i18n/index';
 import { uid } from '../utils/tree';
 import { addDaysYmd, todayYmd, toYmd } from '../utils/mapTasks';
-import { addTask, ensureTasks, getTask, openTask, toggleDone, useTasks } from '../tasks/store';
+import { addTask, ensureTasks, getTask, openTask, setDoneWrap, toggleDone, useTasks } from '../tasks/store';
 import { addTransaction, deleteTransaction, ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney } from '../finance/model';
 import { savingsInfo, setSavingsSource } from './savings';
@@ -16,6 +16,7 @@ import {
   AREA_COLORS,
   fmtNum,
   goalProgressRaw,
+  linkedTaskIds,
   makeTaskLookup,
   crossedMilestone,
   milestoneText,
@@ -366,13 +367,43 @@ function milestone(id: string, before: number) {
   else toast(milestoneText(m, g.title));
 }
 
+/** Идёт подсчёт вех: вложенная отметка задачи (шаг цели → его задача) второй раз не поздравляет */
+let offerDepth = 0;
+
 function withOffer(id: string, fn: () => void) {
   const g = getGoal(id);
   const before = g ? goalProgressRaw(g, lookup()) : 0;
-  fn();
+  offerDepth++;
+  try {
+    fn();
+  } finally {
+    offerDepth--;
+  }
   offerComplete(id, before);
   milestone(id, before);
 }
+
+/**
+ * Задачу или подзадачу отметили в любом разделе («Задачи», «Сегодня», календарь…): вехи и «Прогресс 100%»
+ * для активных целей с задачами. Подзадачи учтены: прогресс цели считает доли по задачам и их подзадачам.
+ */
+setDoneWrap((_taskId, run) => {
+  const d = useGoals.getState().data;
+  if (offerDepth || !d) return run();
+  const look = lookup();
+  const before = d.goals.filter((g) => g.status === 'active' && linkedTaskIds(g).length).map((g) => [g.id, goalProgressRaw(g, look)] as const);
+  if (!before.length) return run();
+  offerDepth++;
+  try {
+    run();
+  } finally {
+    offerDepth--;
+  }
+  for (const [id, b] of before) {
+    offerComplete(id, b);
+    milestone(id, b);
+  }
+});
 
 /** Отметить задачу цели из карточки цели (с вехами и «прогресс 100%») */
 export function toggleGoalTask(goalId: string, taskId: string) {

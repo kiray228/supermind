@@ -26,6 +26,7 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
+import { inLang } from '../../ai/lang';
 import { uid } from '../../utils/tree';
 import { toast, useApp } from '../../store/appStore';
 import { openDoc } from '../../actions';
@@ -167,7 +168,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
     try {
       const { streamText } = await import('../../ai/claude');
       const r = await streamText({
-        system: 'Ты помощник по планированию. Разбей задачу на 3–8 конкретных выполнимых шагов. Ответ — только список шагов, по одному на строку, без нумерации и пояснений, на русском.',
+        system: `Ты помощник по планированию. Разбей задачу на 3–8 конкретных выполнимых шагов. Ответ — только список шагов, по одному на строку, без нумерации и пояснений, ${inLang()}.`,
         messages: [{ role: 'user', content: `Задача: ${task.title}${task.notes ? `\nОписание: ${task.notes}` : ''}` }],
         effort: 'low',
       });
