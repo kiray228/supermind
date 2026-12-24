@@ -71,3 +71,26 @@ export function setPlainMode(on: boolean) {
     /* не запомнилось — действует до закрытия окна */
   }
 }
+
+/** Где запоминается выбор «Задача / Событие»: в календаре (там чаще добавляют события). У остальных мест — задача */
+export const CAL_KIND_KEY = 'sm-cal-kind';
+
+/** Запомненный выбор для места «+»: событие — { kind: 'event' }; и ключ, куда запомнить новый выбор */
+export function rememberedKind(key: string): { kind?: 'event'; kindMemo: string } {
+  let ev = false;
+  try {
+    ev = localStorage.getItem(key) === 'event';
+  } catch {
+    /* нет хранилища — задача */
+  }
+  return ev ? { kind: 'event', kindMemo: key } : { kindMemo: key };
+}
+
+export function rememberKind(key: string, event: boolean) {
+  try {
+    if (event) localStorage.setItem(key, 'event');
+    else localStorage.removeItem(key);
+  } catch {
+    /* не запомнилось — в следующий раз задача */
+  }
+}

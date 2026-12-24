@@ -13,7 +13,7 @@ import { leaveEditor, openDoc } from '../actions';
 import type { MindDoc, Topic } from '../types';
 import { norm } from './match';
 import { ensureTasks, openTask } from '../tasks/store';
-import { dayLabel, INBOX } from '../tasks/model';
+import { dayLabel, INBOX, isEvent } from '../tasks/model';
 import { ensureNotes, loadNoteBody, openNote } from '../notes/store';
 import { bodyPlainText } from '../notes/model';
 import { ensureGoals, openGoal } from '../goals/store';
@@ -115,6 +115,7 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 // в циклах ниже `t` — задача или тема, поэтому подписи переведены заранее
 const L_WONT = t('Не буду делать');
 const L_DONE = t('Выполнена');
+const L_EVENT = t('Событие');
 const L_INBOX = t('Входящие');
 const L_TOPIC = t('Тема');
 const plain = (s: string) => (s.includes('<') ? s.replace(/<[^>]+>/g, ' ') : s);
@@ -130,7 +131,7 @@ async function tasksSource(): Promise<Entry[]> {
     const list = lists.get(t.listId);
     const closed = t.done || !!t.wontDo;
     const sub = [
-      closed ? (t.wontDo ? L_WONT : L_DONE) : '',
+      closed ? (t.wontDo ? L_WONT : L_DONE) : isEvent(t) ? L_EVENT : '',
       t.date ? dayLabel(t.date) + (t.time ? ' ' + t.time : '') : '',
       list && list.id !== INBOX ? (list.emoji ? list.emoji + ' ' : '') + list.name : '',
       t.tags.length ? t.tags.map((x) => '#' + x).join(' ') : '',

@@ -454,7 +454,7 @@ function AiSheet({ data, month, onClose }: { data: FinanceData; month: string; o
       secondary={busy ? { label: t('Остановить'), onClick: () => ctl.current?.abort() } : undefined}
     >
       {!text && busy && <p className="muted">{t('Claude анализирует ваши траты…')}</p>}
-      <div className="fn-ai-text">{renderMd(text)}</div>
+      <div className="fn-ai-text copyable">{renderMd(text)}</div>
       {!busy && text && <ReportAI text={text} where="Финансы · ИИ-разбор" />}
     </Sheet>
   );

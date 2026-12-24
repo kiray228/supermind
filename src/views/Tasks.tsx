@@ -46,6 +46,7 @@ import {
   compareTasks,
   dayLabel,
   isActive,
+  isEvent,
   LIST_COLORS,
   longDate,
   matchesWhen,
@@ -81,6 +82,7 @@ import {
 import { exportTasksIcs } from '../tasks/sync';
 import { TaskCheck, TaskRow, type Reorder } from '../tasks/ui/TaskRow';
 import { stepTarget } from '../tasks/order';
+import { playDoneSound } from '../tasks/doneSound';
 import { BulkBar } from '../tasks/ui/BulkBar';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
@@ -136,6 +138,8 @@ function applyFilter(t: TaskItem, f: TaskFilter, today: string) {
 function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string, dateless = false): boolean {
   if (sel.k === 'smart' && sel.id === 'trash') return !!t.deleted;
   if (t.deleted) return false;
+  // события (№13) живут в календаре и на «Сегодня»; здесь — только в поиске и корзине
+  if (isEvent(t)) return false;
   switch (sel.k) {
     case 'list':
       return t.listId === sel.id;
@@ -773,6 +777,7 @@ function setTagColor(tag: string, color: string) {
 
 async function toggleMap(m: MapTask, set: (fn: (ts: MapTask[]) => MapTask[]) => void) {
   const done = m.task.status !== 'done';
+  if (done) playDoneSound();
   const patch = done ? { status: 'done' as const, progress: 100 } : { status: 'todo' as const };
   set((ts) => ts.map((x) => (x.docId === m.docId && x.topicId === m.topicId ? { ...x, task: { ...x.task, ...patch } } : x)));
   await updateMapTask(m.docId, m.topicId, patch).catch(() => undefined);

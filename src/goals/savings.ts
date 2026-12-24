@@ -115,6 +115,25 @@ export function savingsNext(g: Pick<Goal, 'savings'>): string | null {
 
 // ---------- Темп и подсказки ----------
 
+/** Движения по счёту по дням (в валюте цели): доход и перевод на счёт — плюс, расход и перевод со счёта — минус */
+export function accountFlows(fin: FinanceData | null, accountId: string, currency: string, from: string, to: string): { d: string; v: number }[] {
+  const acc = fin?.accounts.find((a) => a.id === accountId);
+  if (!fin || !acc) return [];
+  const out: { d: string; v: number }[] = [];
+  for (const t of fin.transactions) {
+    if (t.date < from || t.date > to) continue;
+    let v = 0;
+    if (t.type === 'income' && t.accountId === accountId) v = t.amount;
+    else if (t.type === 'expense' && t.accountId === accountId) v = -t.amount;
+    else if (t.type === 'transfer') {
+      if (t.accountId === accountId) v -= t.amount;
+      if (t.toAccountId === accountId) v += t.toAmount ?? t.amount;
+    }
+    if (v) out.push({ d: t.date, v: convertCur(v, acc.currency, currency, fin.prefs) });
+  }
+  return out;
+}
+
 /** Чистый приток на счёт за последние 30 дней (в валюте цели) */
 export function savingsPace30(fin: FinanceData | null, accountId: string, currency: string, today = todayYmd()): number {
   const acc = fin?.accounts.find((a) => a.id === accountId);

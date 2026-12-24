@@ -1,6 +1,8 @@
 /**
  * Подзадачи окна задачи (design-final §6, прививка из A): ствол-ветка в левом поле — линия 2 px, у выполненных
- * она цвета метки; короткие перемычки к кружкам. Строки 44, счёт словами «2 из 5» в заголовке, «+ Подзадача».
+ * она цвета метки; короткие перемычки к кружкам. Строки 44, «+ Подзадача».
+ * В заголовке — «2 из 5 · 40%» и тонкая полоса под ним: сколько готово до выполнения задачи
+ * (пункты и отдельные задачи из них вместе — пожелание №19).
  * Текст пишется, когда курсор уходит из строки; Enter — новая строка ниже, ⌫ в пустой — убрать, Alt+↑/↓ — переставить.
  */
 import { useRef, useState } from 'react';
@@ -9,7 +11,7 @@ import { t } from '../../../i18n/index';
 import { hapticSelection } from '../../../ui/haptics';
 import { motionLevel } from '../../../ui/motion/motion';
 import { uid } from '../../../utils/tree';
-import type { ChecklistItem } from '../../model';
+import { subtaskProgress, type ChecklistItem } from '../../model';
 
 type SetList = (fn: (c: ChecklistItem[]) => ChecklistItem[]) => void;
 
@@ -119,14 +121,29 @@ function AddRow({ onAdd }: { onAdd(text: string): void }) {
   );
 }
 
-export function Subtasks({ list, setList, onPromote }: { list: ChecklistItem[]; setList: SetList; onPromote(id: string): void }) {
-  const done = list.filter((c) => c.done).length;
+/** kids — отдельные задачи из пунктов (выполнено из скольких): идут в общий счёт */
+export function Subtasks({ list, setList, onPromote, kids }: { list: ChecklistItem[]; setList: SetList; onPromote(id: string): void; kids?: { done: number; total: number } }) {
+  const prog = subtaskProgress(list, kids);
   return (
     <section className="tdx-subs" aria-label={t('Подзадачи')}>
       <h3 className="tdx-sec">
         {t('Подзадачи')}
-        {list.length > 0 && <span>{t('{n} из {m}', { n: done, m: list.length })}</span>}
+        {prog && <span>{t('{n} из {m}', { n: prog.done, m: prog.total })}</span>}
+        {prog && <b className={'tdx-pct' + (prog.pct === 100 ? ' is-full' : '')}>{prog.pct}%</b>}
       </h3>
+      {prog && (
+        <div
+          className={'tdx-prog' + (prog.pct === 100 ? ' is-full' : '')}
+          role="progressbar"
+          aria-label={t('Готово подзадач')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={prog.pct}
+          aria-valuetext={prog.pct === 100 ? t('Все подзадачи готовы') : t('Осталось {n} из {m}', { n: prog.total - prog.done, m: prog.total })}
+        >
+          <i style={{ width: `${prog.pct}%` }} />
+        </div>
+      )}
       <ul className="tdx-tree">
         {list.map((c, i) => (
           <Row

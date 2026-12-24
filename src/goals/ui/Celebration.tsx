@@ -6,7 +6,7 @@ import { t } from '../../i18n/index';
 
 const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#facc15'];
 
-/** Конфетти и значок цели после её выполнения */
+/** Конфетти и значок цели после её выполнения (и на половине пути); награда — если её задали */
 export function Celebration() {
   const c = useGoals((s) => s.celebrate);
   useEffect(() => {
@@ -42,8 +42,9 @@ export function Celebration() {
       ))}
       <div className="gl-celebrate-card">
         <div className="gl-celebrate-emoji">{c.emoji || '🏆'}</div>
-        <div className="gl-celebrate-title">{t('Цель достигнута!')}</div>
+        <div className="gl-celebrate-title">{c.half ? t('Половина пути!') : t('Цель достигнута!')}</div>
         <div className="gl-celebrate-sub">{c.title}</div>
+        {c.reward && <div className="gl-celebrate-reward">🎁 {t('Награда: {reward}', { reward: c.reward })}</div>}
       </div>
     </div>,
     document.body,
