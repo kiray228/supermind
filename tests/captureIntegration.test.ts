@@ -11,6 +11,7 @@ const notes = await import('../src/notes/store.ts');
 const model = await import('../src/notes/model.ts');
 const tasks = await import('../src/tasks/store.ts');
 const daily = await import('../src/notes/daily.ts');
+const { readDayJournal } = await import('../src/notes/dayJournal.ts');
 const share = await import('../src/native/share.ts');
 const voice = await import('../src/voice/run.ts');
 const { todayYmd } = await import('../src/utils/mapTasks.ts');
@@ -43,11 +44,13 @@ describe('заметка дня: записи', () => {
     assert.ok(!(await lines(id)).some((x) => x.includes('Придумал идею')));
   });
 
-  test('итоги дня — в свой раздел', async () => {
+  test('итоги дня — в общую запись дня, а не вторым дневником в заметке; отмена убирает', async () => {
     const { actions } = await voice.interpret('Итоги дня: закрыл проект');
-    await voice.execute(actions[0]);
-    const l = await lines(daily.dailyNoteOf(todayYmd())!);
-    assert.match(l.at(-1)!, /· Закрыл проект$/);
+    const done = await voice.execute(actions[0]);
+    assert.match(await readDayJournal(todayYmd()), /· Закрыл проект$/);
+    assert.ok(!(await lines(daily.dailyNoteOf(todayYmd())!)).some((x) => x.includes('Закрыл проект')));
+    await done.undo!();
+    assert.doesNotMatch(await readDayJournal(todayYmd()), /Закрыл проект/);
   });
 
   test('открытая заметка дня — запись появляется в редакторе', async () => {

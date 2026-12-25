@@ -33,7 +33,7 @@ export async function collectItems(): Promise<BrainItem[]> {
   // шаблоны — заготовки, а не мысли: в связях не участвуют
   const tplFolders = templateFolderIds(notes);
   for (const n of notes.notes)
-    if (!n.trashed && !isTemplateNote(n, tplFolders)) out.push({ id: n.id, kind: 'note', title: n.title, at: n.updatedAt, preview: n.preview, ...(n.folderId ? { folderId: n.folderId } : {}) });
+    if (!n.trashed && !n.locked && !isTemplateNote(n, tplFolders)) out.push({ id: n.id, kind: 'note', title: n.title, at: n.updatedAt, preview: n.preview, ...(n.folderId ? { folderId: n.folderId } : {}) });
   // остальные разделы — по возможности: не загрузился один, связи остальных всё равно работают
   const [maps, tasks, goals] = await Promise.all([listDocs().catch(() => []), ensureTasks().catch(() => null), ensureGoals().catch(() => null)]);
   for (const m of maps) if (!m.trashed && !m.locked) out.push({ id: itemId('map', m.id), kind: 'map', title: m.title || t('Без названия'), at: m.updatedAt, preview: m.topicCount ? `${t('Карта')} · ${nw(m.topicCount, 'тема', 'темы', 'тем')}` : t('Карта') });
@@ -53,6 +53,7 @@ export async function itemText(id: string): Promise<NoteDoc | null> {
   const { kind, raw } = parseItemId(id);
   if (kind === 'note') {
     const m = useNotes.getState().data?.notes.find((n) => n.id === raw);
+    if (m?.locked) return null;
     return noteDoc(await loadNoteBody(raw), m?.day ? 'daily' : m?.source ? 'article' : 'plain', await skeletonFor(m?.tpl));
   }
   if (kind === 'map') {

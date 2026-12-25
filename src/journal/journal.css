@@ -57,6 +57,9 @@
 .jr-year-mood span:first-child { font-size: 26px; line-height: 1; }
 .jr-year-text { margin: 0; font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .jr-year-row { display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+/* обычная заметка того дня — открывается касанием */
+button.jr-year-note { width: 100%; min-height: 44px; padding: 0; border: none; background: none; font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+.jr-year-note span:last-child { color: var(--accent-text, var(--accent)); }
 .jr-year-k { font-weight: 700; color: var(--text); }
 
 /* ---------- Год в пикселях ---------- */

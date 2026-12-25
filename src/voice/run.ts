@@ -368,7 +368,7 @@ export async function execute(a: VoiceAction): Promise<Done> {
       };
     }
     case 'add_journal': {
-      const { appendToDaily, openDailyNote, removeBlocks } = await import('../notes/daily');
+      const { appendToDaily, openDailyNote, undoDaily } = await import('../notes/daily');
       const r = await appendToDaily(a.text, a.section);
       if (!r) return { ok: false, label: t('Дневник'), title: a.text, meta: t('Не удалось записать') };
       // длинная мысль без ИИ: разобрать на заметку и задачи, когда ИИ станет доступен
@@ -381,7 +381,7 @@ export async function execute(a: VoiceAction): Promise<Done> {
         meta: a.later ? t('в заметку дня · ИИ разберёт на заметку и задачи, когда появится связь') : t('в заметку дня'),
         undo: async () => {
           q?.dropQueued((x) => x.kind === 'dictation' && x.journal?.noteId === r.noteId && x.journal.blockIds[0] === r.blockIds[0]);
-          await removeBlocks(r.noteId, r.blockIds);
+          await undoDaily(r);
         },
         open: () => void openDailyNote(),
       };

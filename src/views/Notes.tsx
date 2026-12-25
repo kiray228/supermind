@@ -1,7 +1,7 @@
 import { LOCALE, t } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, BellOff, BookOpen, Check, ChevronDown, ChevronRight, ChevronsDown, ChevronsLeft, ChevronsRight, ChevronsUp, Copy, Download, Newspaper, NotebookPen, FolderInput, FolderPlus, FolderTree, LayoutTemplate, Lock, LockOpen, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RotateCcw, ScanText, Search, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import type { ID } from '../types';
 import { askText, confirmDialog } from '../ui/dialogs';
 import { toast } from '../store/appStore';
@@ -33,6 +33,9 @@ import { FolderDialog, FolderPickItems, NoteCard } from '../notes/ui/ListParts';
 import { childFolders, folderPath, folderRows, notebookOf, parentOf, subtreeIds } from '../notes/folderTree';
 import { Sheet } from '../ui/sheet/Sheet';
 import { MenuItem, MenuLabel, MenuSep, NtMenu, type MenuAnchor } from '../notes/ui/Menu';
+import { QuickLine } from '../notes/ui/QuickLine';
+import { useReminderLabels } from '../notes/ui/useReminders';
+import { saveQuickDraft } from '../notes/quickDraft';
 import './notes.css';
 import { IconTile } from '../ui/icons';
 
@@ -107,6 +110,7 @@ const openDaily = () =>
 export default function Notes() {
   const data = useNotes((s) => s.data);
   const openId = useNotes((s) => s.openId);
+  const reminds = useReminderLabels();
   const [sel, setSelState] = useState<Sel>(() => readLS<Sel>('sm-notes-sel', { k: 'all' }));
   const [sort, setSortState] = useState<NotesSort>(() => readLS<NotesSort>('sm-notes-sort', 'updated'));
   const [query, setQuery] = useState<string | null>(null);
@@ -210,7 +214,8 @@ export default function Notes() {
     const cur = st.openId ? st.data?.notes.find((n) => n.id === st.openId) : undefined;
     if (cur && cur.folderId === selFolder) return;
     const first = bookPages(st.data?.notes.filter((n) => !n.trashed && n.folderId === selFolder) ?? [], sort)[0];
-    if (first) void openNote(first.id);
+    // закрытую кодом сами не открываем: окно кода — только по нажатию
+    if (first && !first.locked) void openNote(first.id);
     else if (st.openId) void openNote(null);
   }, [inBook, selFolder, sort]);
 
@@ -287,8 +292,10 @@ export default function Notes() {
   const rest = groupPinned ? list.filter((n) => !n.pinned) : list;
   const folderOf = (n: NoteMeta) => (sel.k === 'folder' && !q ? undefined : data.folders.find((f) => f.id === n.folderId));
 
+  const place = { folderId: sel.k === 'folder' ? sel.id : undefined, pinned: sel.k === 'pinned' };
   const create = () => {
-    const m = createNote({ folderId: sel.k === 'folder' ? sel.id : undefined, pinned: sel.k === 'pinned' });
+    // в строке быстрой записи уже есть текст — «+» продолжает его в редакторе
+    const m = (!nb && saveQuickDraft(place)) || createNote(place);
     if (sel.k === 'trash') setSel({ k: 'all' });
     setQuery(null);
     if (m) void openNote(m.id);
@@ -359,7 +366,7 @@ export default function Notes() {
     <GrowList key={group + '|' + JSON.stringify(sel) + '|' + (q ?? '') + '|' + sort} items={ns} className="nt-grid">
       {(n) => (
         <div key={n.id} data-note={n.id} className="nt-cell">
-          <NoteCard n={n} folder={folderOf(n)} onOpen={open} onMenu={onCardMenu} />
+          <NoteCard n={n} folder={folderOf(n)} remind={reminds.get(n.id)} onOpen={open} onMenu={onCardMenu} />
         </div>
       )}
     </GrowList>
@@ -560,6 +567,7 @@ export default function Notes() {
           {book || (
           <>
           <div className="page-body nt-list">
+            {!isTrash && !q && query === null && <QuickLine folderId={place.folderId} pinned={place.pinned} />}
             {curFolder && !q && (curPath.length > 1 || subs.length > 0) && (
               <div className="nt-subs">
                 {curPath.length > 1 && (
@@ -759,7 +767,14 @@ export default function Notes() {
           ) : (
             <>
               <MenuItem icon={menuNote.pinned ? <PinOff size={17} /> : <Pin size={17} />} label={menuNote.pinned ? t('Открепить') : t('Закрепить')} onClick={() => togglePin(menuNote.id)} />
+              <MenuItem icon={<Bell size={17} />} label={reminds.has(menuNote.id) ? t('Изменить напоминание') : t('Напомнить')} onClick={() => void import('../notes/taskLink').then((m) => m.askNoteReminder(menuNote.id))} />
+              {reminds.has(menuNote.id) && <MenuItem icon={<BellOff size={17} />} label={t('Убрать напоминание')} onClick={() => void import('../notes/taskLink').then((m) => m.clearNoteReminder(menuNote.id))} />}
               <MenuItem icon={<FolderInput size={17} />} label={t('Переместить в папку')} onClick={() => setTimeout(() => setMenu({ kind: 'move', id: menuNote.id, anchor: menu.anchor }), 0)} />
+              <MenuItem
+                icon={menuNote.locked ? <LockOpen size={17} /> : <Lock size={17} />}
+                label={menuNote.locked ? t('Снять замок') : t('Закрыть кодом')}
+                onClick={() => void import('../notes/ui/NoteLock').then((m) => (menuNote.locked ? m.askUnlockNote(menuNote.id) : m.askLockNote(menuNote.id)))}
+              />
               <MenuItem icon={<Copy size={17} />} label={t('Дублировать')} onClick={() => void duplicateNote(menuNote.id)} />
               <MenuItem icon={<Trash2 size={17} />} label={t('Удалить')} danger onClick={() => trashNote(menuNote.id)} />
             </>

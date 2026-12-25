@@ -10,27 +10,10 @@ import { confirmDialog } from '../ui/dialogs';
 import { Sheet } from '../ui/sheet/Sheet';
 import { clone, countTopics, uid } from '../utils/tree';
 import type { MindDoc, Topic } from '../types';
-import { LOCALE, lowerDate, t, tn, nw, quoted } from '../i18n/index';
-import { fmtDate } from '../i18n/dates';
+import { versionDay, versionDayInline, versionGroups, versionTime } from '../ui/versionDates';
+import { t, tn, nw, quoted } from '../i18n/index';
 import './map-history.css';
 
-const time = (at: number) => new Date(at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-
-function dayLabel(at: number): string {
-  const d = new Date(at);
-  const today = new Date();
-  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((start(today) - start(d)) / 86_400_000);
-  if (diff === 0) return t('Сегодня');
-  if (diff === 1) return t('Вчера');
-  return fmtDate(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
-}
-
-/** «сегодня» / «вчера» внутри фразы; дату по-английски не переводим в строчные */
-const dayInline = (at: number) => {
-  const s = dayLabel(at);
-  return s === t('Сегодня') || s === t('Вчера') ? s.toLowerCase() : lowerDate(s);
-};
 const topicsWord = (n: number) => `${nw(n, 'тема', 'темы', 'тем')}`;
 const untitled = () => t('Без названия');
 
@@ -57,22 +40,13 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
   const versions = useMemo(() => (doc && list ? list.filter((v) => !sameContent(v.doc, doc)) : []), [list, doc]);
   const sel = versions.find((v) => v.at === selAt) ?? null;
   const diff = useMemo(() => (sel && doc ? diffVersion(sel.doc, doc) : null), [sel, doc]);
-  const groups = useMemo(() => {
-    const out: { day: string; items: MapVersion[] }[] = [];
-    for (const v of versions) {
-      const day = dayLabel(v.at);
-      const last = out[out.length - 1];
-      if (last?.day === day) last.items.push(v);
-      else out.push({ day, items: [v] });
-    }
-    return out;
-  }, [versions]);
+  const groups = useMemo(() => versionGroups(versions), [versions]);
 
   if (!doc) return null;
   const current = doc.sheets.reduce((n, s) => n + countTopics(s), 0);
 
   const restore = async (v: MapVersion) => {
-    if (!(await confirmDialog(t('Восстановить версию?'), t('Карта станет такой, какой была {day} в {time}. Текущее состояние останется в истории, а сразу после — можно отменить.', { day: dayInline(v.at), time: time(v.at) }), { okText: t('Восстановить') }))) return;
+    if (!(await confirmDialog(t('Восстановить версию?'), t('Карта станет такой, какой была {day} в {time}. Текущее состояние останется в истории, а сразу после — можно отменить.', { day: versionDayInline(v.at), time: versionTime(v.at) }), { okText: t('Восстановить') }))) return;
     setBusy(true);
     try {
       const cur = useDoc.getState().doc;
@@ -95,7 +69,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
     setBusy(true);
     try {
       const now = Date.now();
-      const copy: MindDoc = { ...clone(v.doc), id: uid(), title: t('{title} ({day}, {time})', { title: v.doc.title || t('Карта'), day: dayInline(v.at), time: time(v.at) }), createdAt: now, updatedAt: now };
+      const copy: MindDoc = { ...clone(v.doc), id: uid(), title: t('{title} ({day}, {time})', { title: v.doc.title || t('Карта'), day: versionDayInline(v.at), time: versionTime(v.at) }), createdAt: now, updatedAt: now };
       await saveDoc(copy);
       useApp.setState({ docsVersion: now });
       toast(t('Копия сохранена в «Мои карты»'));
@@ -142,7 +116,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
                     <div className="mh-day">{g.day}</div>
                     {g.items.map((v) => (
                       <button key={v.at} className={`mh-row${v.at === selAt ? ' active' : ''}`} onClick={() => setSelAt(v.at)}>
-                        <span className="mh-time">{time(v.at)}</span>
+                        <span className="mh-time">{versionTime(v.at)}</span>
                         <span className="mh-meta">
                           {topicsWord(v.topics)}
                           {v.title !== doc.title && <> · {quoted(v.title)}</>}
@@ -159,7 +133,7 @@ export default function MapHistory({ onClose }: { onClose(): void }) {
               {sel && diff ? (
                 <>
                   <div className="mh-pv-head">
-                    <div className="mh-pv-title">{dayLabel(sel.at)}, {time(sel.at)}</div>
+                    <div className="mh-pv-title">{versionDay(sel.at)}, {versionTime(sel.at)}</div>
                     <div className="mh-diff">
                       {diff.removed > 0 && <span className="mh-plus">{t('{verb} {count}', { verb: tn(diff.removed, 'вернётся', 'вернутся', 'вернутся'), count: topicsWord(diff.removed) })}</span>}
                       {diff.added > 0 && <span className="mh-minus">{t('{verb} {count}', { verb: tn(diff.added, 'пропадёт', 'пропадут', 'пропадут'), count: topicsWord(diff.added) })}</span>}

@@ -245,7 +245,7 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
     const ev = isEvent(f.task);
     const base = { taskId: f.task.id, date: f.date, sm: 1, ...(f.task.alarm ? { alarm: 1 } : {}), ...(ev ? { ev: 1 } : {}) };
     if (f.at >= fromMs)
-      out.push({ id: hash(`${f.task.id}|${f.date}|${f.offset}`), at: f.at, title: (f.task.alarm ? '⏰ ' : ev ? '📅 ' : '') + (f.task.title || t('Задача')), body: reminderBody(f.task, f.date, f.at), extra: base });
+      out.push({ id: hash(`${f.task.id}|${f.date}|${f.offset}`), at: f.at, title: (f.task.alarm ? '⏰ ' : ev ? (f.task.noteRef ? '📝 ' : '📅 ') : '') + (f.task.title || t('Задача')), body: reminderBody(f.task, f.date, f.at), extra: base });
     // «настойчивое» напоминание — ещё 3 раза, пока задача не выполнена (будильник звенит и так)
     if (d.prefs.nag > 0 && !ev && !f.task.alarm && f.offset === Math.max(...f.task.reminders) && !nagSnoozed(f.task.id, f.date))
       for (let k = 1; k <= 3; k++) {
@@ -667,10 +667,13 @@ async function handleAction(action: string, ex: Record<string, string>) {
     if (!completeOccurrence(t.id, ex.date || undefined)) toast(MSG.alreadyDone());
   } else if (action === 'snooze10' || action === 'snooze60' || action === 'snooze') {
     await snoozeOne(t, action === 'snooze60' ? 60 : 10, ex.date || undefined);
-  } else {
-    useApp.getState().go(isEvent(t) ? 'calendar' : 'tasks');
-    openTask(t.id);
-  }
+  } else openFromNotice(t);
+}
+
+/** Уведомление открыли: событие живёт в календаре, задача — в списке задач, напоминание о заметке открывает её саму */
+function openFromNotice(t: TaskItem) {
+  if (!t.noteRef || t.noteRef.block) useApp.getState().go(isEvent(t) ? 'calendar' : 'tasks');
+  openTask(t.id);
 }
 
 /** Отложенное напоминание (не трогает срок задачи) */
@@ -1470,6 +1473,8 @@ export function initTaskSync() {
       syncSoon();
     }
   });
+  // пункты заметок, ставшие задачами, и напоминания о заметках
+  void import('../notes/taskLink').then((m) => m.initNoteLinks());
   // сроки целей — тоже в напоминаниях: изменили цель — пересчитать
   void import('../goals/store').then(({ useGoals }) => {
     let pg = useGoals.getState().data;
@@ -1580,11 +1585,7 @@ export function reminderAction(r: InAppReminder, action: 'done' | 'snooze' | 'op
     if (!completeOccurrence(t.id, r.date)) toast(MSG.alreadyDone());
   }
   else if (action === 'snooze') void snoozeOne(t, 10, r.date);
-  else {
-    // событие живёт в календаре, задача — в списке задач
-    useApp.getState().go(isEvent(t) ? 'calendar' : 'tasks');
-    openTask(t.id);
-  }
+  else openFromNotice(t);
 }
 
 export { timeOf };

@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { t } from '../../i18n/index';
-import { FileText, Lightbulb, Mic, MoreHorizontal } from 'lucide-react';
+import { CalendarCheck, FileText, Lightbulb, Mic, MoreHorizontal } from 'lucide-react';
 import type { ID } from '../../types';
 import { type Block, type BlockType, fmtDuration } from '../model';
 import { hasMarkup, renderInline } from '../inline';
@@ -25,6 +25,8 @@ export interface BlockCtx {
   select(id: ID): void;
   transcriptToText(id: ID): void;
   viewImage(src: string): void;
+  /** открыть задачу, сделанную из этого пункта */
+  openTask(id: ID): void;
 }
 
 const PH: Partial<Record<BlockType, string>> = {
@@ -67,7 +69,7 @@ const INLINE_BASE = {
   wikiExists: (title: string) => !!findByTitle(title),
 };
 
-const TextBlock = memo(function TextBlock({ b, num, lvl, sole, ctx }: { b: Block; num: number; lvl: number; sole: boolean; ctx: BlockCtx }) {
+const TextBlock = memo(function TextBlock({ b, num, lvl, sole, task, ctx }: { b: Block; num: number; lvl: number; sole: boolean; task?: string; ctx: BlockCtx }) {
   const [editing, setEditing] = useState(false);
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const text = b.text ?? '';
@@ -120,6 +122,12 @@ const TextBlock = memo(function TextBlock({ b, num, lvl, sole, ctx }: { b: Block
           onPaste={(e) => ctx.onPaste(e, b, e.currentTarget)}
         />
       </div>
+      {task !== undefined && (
+        <button type="button" className="nt-b-task" onPointerDown={(e) => e.preventDefault()} onClick={() => ctx.openTask(b.id)} aria-label={t('Открыть задачу') + (task ? ': ' + task : '')} title={t('Открыть задачу')}>
+          <CalendarCheck size={14} aria-hidden="true" />
+          {task || t('Задача')}
+        </button>
+      )}
     </div>
   );
 });
@@ -178,8 +186,8 @@ const MediaBlock = memo(function MediaBlock({ b, selected, ctx }: { b: Block; se
   );
 });
 
-/** lvl — уровень подпункта для показа (listLevels) */
-export function BlockView({ b, num, lvl, sole, selected, ctx }: { b: Block; num: number; lvl: number; sole: boolean; selected: boolean; ctx: BlockCtx }) {
+/** lvl — уровень подпункта для показа (listLevels); task — из пункта сделана задача: её срок ('' — без срока) */
+export function BlockView({ b, num, lvl, sole, selected, task, ctx }: { b: Block; num: number; lvl: number; sole: boolean; selected: boolean; task?: string; ctx: BlockCtx }) {
   if (b.type === 'divider' || b.type === 'image' || b.type === 'audio') return <MediaBlock b={b} selected={selected} ctx={ctx} />;
-  return <TextBlock b={b} num={num} lvl={lvl} sole={sole} ctx={ctx} />;
+  return <TextBlock b={b} num={num} lvl={lvl} sole={sole} task={task} ctx={ctx} />;
 }

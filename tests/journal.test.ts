@@ -71,6 +71,29 @@ describe('«В этот день»', () => {
     assert.equal(otd.sameDayYearsAgo('вчера', 1), null);
   });
 
+  test('месяц и неделю назад: только то, что написано; 31-го в коротком месяце нет', () => {
+    const days: Days = { '2026-04-12': day({ journal: 'Месяц как открылись' }), '2026-05-05': day({ mood: '🙂' }) };
+    const done = [{ id: '1', title: 'Дело', at: new Date(2026, 4, 5, 10).getTime() }];
+    assert.deepEqual(otd.lately({ days, done }, '2026-05-12').map((e) => [e.near, e.ymd]), [['month', '2026-04-12']]);
+    const written = { '2026-05-05': [{ id: 'n', title: 'Идея меню', text: 'завтраки' }] };
+    assert.deepEqual(otd.lately({ days, done, written }, '2026-05-12').map((e) => e.near), ['month', 'week']);
+    assert.equal(otd.sameDayMonthAgo('2026-05-31'), null);
+    assert.equal(otd.sameDayMonthAgo('2026-01-15'), '2025-12-15');
+    assert.equal(otd.weekAgo('2026-01-03'), '2025-12-27');
+  });
+
+  test('на «Сегодня»: сначала прошлые годы, потом месяц, потом неделя; заметка — если нет записи дня', () => {
+    const e = (p: object) => ({ years: 0, ymd: '', journal: '', taskCount: 0, tasks: [], habitCount: 0, ...p }) as Parameters<typeof otd.agoForToday>[0][number];
+    const [week, month, year] = [e({ near: 'week' }), e({ near: 'month' }), e({ years: 1 })];
+    assert.equal(otd.agoForToday([week, month, year]), year);
+    assert.equal(otd.agoForToday([week, month]), month);
+    assert.equal(otd.agoForToday([week]), week);
+    assert.equal(otd.agoForToday([]), undefined);
+    const written = [{ id: 'n', title: 'Идея', text: '' }];
+    assert.equal(otd.soleNote(e({ written }))?.id, 'n');
+    assert.equal(otd.soleNote(e({ written, journal: 'День' })), undefined);
+  });
+
   test('отрывок: пробелы сжаты, обрезка по слову с «…»', () => {
     assert.equal(otd.snippet('  коротко \n  и ясно '), 'коротко и ясно');
     const s = otd.snippet('слово '.repeat(40), 30);

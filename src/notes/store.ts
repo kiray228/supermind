@@ -22,6 +22,8 @@ import {
   normalizeBody,
 } from './model';
 import { canNest, childFolders, parentOf } from './folderTree';
+import { notesOpen, useNoteLock } from './noteLock';
+import { dropHistory, keepVersion, keepVersionSometimes, sweepHistory } from './history';
 
 const KEY = 'notes';
 export const noteBodyKey = (id: ID) => 'note:' + id;
@@ -35,6 +37,8 @@ interface NotesState {
   canRedo?: boolean;
   /** текст открытой заметки ещё не пришёл на это устройство (или не прочитался) — редактор не показывается */
   openMissing?: boolean;
+  /** заметка закрыта кодом — ждём код, текст не загружен */
+  openLocked?: boolean;
 }
 
 export const useNotes = create<NotesState>(() => ({ data: null, openId: null, openBody: null, canUndo: false }));
@@ -70,6 +74,7 @@ export function ensureNotes(): Promise<NotesData> {
       const d = normalize(await get<NotesData>(KEY));
       useNotes.setState({ data: d });
       index.loaded();
+      if (d.gone && Object.keys(d.gone).length) setTimeout(() => void sweepHistory(d.gone!), 15_000);
       return d;
     })().catch((e) => {
       loading = null;
@@ -166,13 +171,14 @@ async function writeNow(id: ID, body: NoteBody): Promise<void> {
     toast(t('Не удалось сохранить заметку'));
     return;
   }
+  if (useNotes.getState().openId === id) keepVersionSometimes(id, body);
   textCache.set(id, { at: body.updatedAt, text: searchNorm(body.title + '\n' + bodyPlainText(body)) });
   // только эта карточка — без копирования всего индекса (на каждую паузу в наборе)
   const cur = useNotes.getState().data;
   const i = cur ? cur.notes.findIndex((n) => n.id === id) : -1;
   if (cur && i >= 0) {
     const notes = cur.notes.slice();
-    notes[i] = { ...structuredClone(cur.notes[i]), ...metaFromBody(body, size), updatedAt: body.updatedAt };
+    notes[i] = { ...structuredClone(cur.notes[i]), ...metaFromBody(body, size), ...(cur.notes[i].locked ? { preview: '' } : {}), updatedAt: body.updatedAt };
     useNotes.setState({ data: { ...cur, notes } });
     index.schedule();
   }
@@ -217,6 +223,12 @@ export async function reloadNotes(): Promise<void> {
     redo = [];
     return;
   }
+  // заметку закрыли кодом на другом устройстве — или сняли с неё замок
+  if (shutOpen()) return;
+  if (useNotes.getState().openLocked) {
+    if (!useNotes.getState().data?.notes.find((n) => n.id === openId)?.locked) void openNote(openId, true);
+    return;
+  }
   if (pending.has(openId)) return;
   // текст заметки, которого ждали, мог прийти с этой синхронизацией
   if (useNotes.getState().openMissing) return void openNote(openId, true);
@@ -225,6 +237,8 @@ export async function reloadNotes(): Promise<void> {
   if (s.openId !== openId || pending.has(openId) || !s.openBody) return;
   const sig = (b: NoteBody) => JSON.stringify([b.title, b.blocks]);
   if (sig(disk) !== sig(s.openBody)) {
+    // текст с другого устройства заменяет тот, что на экране, — прежний остаётся в «Истории версий»
+    void keepVersion(openId, s.openBody);
     undo = [];
     redo = [];
     useNotes.setState({ openBody: disk, canUndo: false });
@@ -246,6 +260,8 @@ let redo: NoteBody[] = [];
 let lastTypeAt = 0;
 /** начало текущего шага набора: при непрерывном наборе новый шаг каждые 4 с (иначе одно «Отменить» стирало минуты) */
 let groupAt = 0;
+/** Текст заметки, каким его открыли (null — открыли пустую) */
+let opened: NoteBody | null = null;
 /** Цепочка переходов по связанным заметкам: «назад» возвращает к предыдущей, а не к списку */
 let trail: ID[] = [];
 
@@ -258,11 +274,14 @@ export async function openNote(id: ID | null, keepTrail = false) {
   undo = [];
   redo = [];
   lastTypeAt = 0;
+  opened = null;
   if (!id) {
     useNotes.setState({ openId: null, openBody: null, canUndo: false });
     return;
   }
-  useNotes.setState({ openId: id, openBody: null, canUndo: false, openMissing: false });
+  const shut = !!useNotes.getState().data?.notes.find((n) => n.id === id)?.locked && !notesOpen();
+  useNotes.setState({ openId: id, openBody: null, canUndo: false, openMissing: false, openLocked: shut });
+  if (shut) return;
   let failed = false;
   const body = await loadNoteBody(id).catch(() => ((failed = true), emptyBody()));
   if (useNotes.getState().openId !== id) return;
@@ -270,7 +289,11 @@ export async function openNote(id: ID | null, keepTrail = false) {
   // иначе закрытие удалило бы заметку на всех устройствах, а набранное затёрло бы настоящий текст
   const meta = useNotes.getState().data?.notes.find((n) => n.id === id);
   if (failed || (isBodyEmpty(body) && metaHasContent(meta))) useNotes.setState({ openMissing: true });
-  else useNotes.setState({ openBody: body });
+  else {
+    useNotes.setState({ openBody: body });
+    opened = isBodyEmpty(body) ? null : body;
+    void keepVersion(id, body, body.updatedAt || Date.now());
+  }
 }
 
 /** Открыть связанную заметку: текущая запоминается, «назад» вернёт к ней */
@@ -298,12 +321,26 @@ export function backInTrail(): boolean {
   return false;
 }
 
-/** Закрыть заметку: пустая удаляется без следа, иначе — сохраняется сразу */
+/** Закрыть заметку: сохраняется сразу; пустая новая удаляется без следа, а та, из которой всё стёрли, — в корзину с прежним текстом */
 function closeCurrent() {
   const { openId, openBody } = useNotes.getState();
   if (!openId) return;
-  if (openBody && isBodyEmpty(openBody)) purgeNote(openId);
-  else void writeBody(openId);
+  if (openBody && isBodyEmpty(openBody)) {
+    if (!opened) return purgeNote(openId);
+    saveNoteBody(openId, opened);
+    void writeBody(openId);
+    trashNote(openId);
+    return;
+  }
+  void writeBody(openId);
+  if (openBody) void keepVersion(openId, openBody);
+}
+
+/** Кто следит за отметками пунктов открытой заметки (связанные задачи — taskLink.ts) */
+type ChecksWatch = (noteId: ID, prev: NoteBody, next: NoteBody) => void;
+let checksWatch: ChecksWatch | null = null;
+export function onChecksChanged(fn: ChecksWatch) {
+  checksWatch = fn;
 }
 
 /**
@@ -325,6 +362,7 @@ export function editOpenBody(fn: (b: NoteBody) => NoteBody | void, kind: 'struct
   const next = fn(draft) ?? draft;
   useNotes.setState({ openBody: next, canUndo: true, canRedo: false });
   saveNoteBody(s.openId, next);
+  if (kind === 'struct') checksWatch?.(s.openId, s.openBody, next);
 }
 
 export function undoOpenBody() {
@@ -335,6 +373,7 @@ export function undoOpenBody() {
   if (s.openBody) redo.push(s.openBody);
   useNotes.setState({ openBody: prev, canUndo: undo.length > 0, canRedo: redo.length > 0 });
   saveNoteBody(s.openId, prev);
+  if (s.openBody) checksWatch?.(s.openId, s.openBody, prev);
 }
 
 /** Повторить отменённое */
@@ -346,6 +385,7 @@ export function redoOpenBody() {
   if (s.openBody) undo.push(s.openBody);
   useNotes.setState({ openBody: next, canUndo: true, canRedo: redo.length > 0 });
   saveNoteBody(s.openId, next);
+  if (s.openBody) checksWatch?.(s.openId, s.openBody, next);
 }
 
 // ---------- Заметки ----------
@@ -375,6 +415,40 @@ export function updateNoteMeta(id: ID, patch: Partial<Pick<NoteMeta, 'folderId' 
     if (!m.tpl) delete m.tpl;
   });
 }
+
+/** Закрыть кодом или снять замок. Текст заметки не меняется — меняется только то, где он виден */
+export async function setNoteLocked(id: ID, on: boolean) {
+  const body = on ? null : await loadNoteBody(id).catch(() => null);
+  textCache.delete(id);
+  mutateNotes((d) => {
+    const m = d.notes.find((n) => n.id === id);
+    if (!m) return;
+    if (on) Object.assign(m, { locked: true, preview: '' });
+    else {
+      delete m.locked;
+      if (body) m.preview = metaFromBody(body, 0).preview ?? '';
+    }
+    m.updatedAt = Date.now();
+  });
+  if (on) shutOpen();
+}
+
+/** Открытая заметка закрыта кодом, а код не введён — убрать текст с экрана (сохранив правки) */
+function shutOpen(): boolean {
+  const s = useNotes.getState();
+  if (!s.openId || !s.openBody || notesOpen() || !s.data?.notes.find((n) => n.id === s.openId)?.locked) return false;
+  void writeBody(s.openId);
+  void keepVersion(s.openId, s.openBody);
+  undo = [];
+  redo = [];
+  useNotes.setState({ openBody: null, canUndo: false, canRedo: false, openLocked: true });
+  return true;
+}
+useNoteLock.subscribe((s) => {
+  const { openId, openLocked } = useNotes.getState();
+  if (!s.open) shutOpen();
+  else if (openId && openLocked) void openNote(openId, true);
+});
 
 export const togglePin = (id: ID) => updateNoteMeta(id, { pinned: !useNotes.getState().data?.notes.find((n) => n.id === id)?.pinned });
 export const moveNote = (id: ID, folderId: ID | undefined) => updateNoteMeta(id, { folderId });
@@ -422,6 +496,7 @@ export function purgeNote(id: ID) {
     if (d.cards?.some((c) => c.noteId === id)) d.cards = d.cards.filter((c) => c.noteId !== id);
   });
   void del(noteBodyKey(id)).catch(() => undefined);
+  void dropHistory(id);
 }
 
 export function emptyNotesTrash() {
@@ -460,10 +535,13 @@ export async function searchNotes(query: string, notes: NoteMeta[], alive: () =>
     if (!alive()) return res;
     const part = stale.slice(i, i + 200);
     // несохранённые и записываемые тела — из памяти, остальные — одним чтением
-    const fromDisk = part.filter((n) => !pending.has(n.id) && !writing.has(n.id));
+    // у закрытых кодом ищется только название
+    for (const n of part) if (n.locked) textCache.set(n.id, { at: n.updatedAt, text: searchNorm(n.title) });
+    const fromDisk = part.filter((n) => !n.locked && !pending.has(n.id) && !writing.has(n.id));
     const disk = fromDisk.length ? await getMany<NoteBody>(fromDisk.map((n) => noteBodyKey(n.id))).catch(() => fromDisk.map(() => undefined)) : [];
     const byId = new Map(fromDisk.map((n, j) => [n.id, disk[j]]));
     for (const n of part) {
+      if (n.locked) continue;
       const raw = byId.has(n.id) ? byId.get(n.id) : await loadNoteBody(n.id).catch(() => undefined);
       const body = raw ? normalizeBody(raw) : null;
       textCache.set(n.id, { at: n.updatedAt, text: searchNorm((body?.title || n.title) + '\n' + (body ? bodyPlainText(body) : n.preview)) });

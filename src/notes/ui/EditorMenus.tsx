@@ -32,7 +32,7 @@ import {
   Trash2,
   Type,
 } from 'lucide-react';
-import { type Block, BLOCK_LABELS, type BlockType, isTextBlock } from '../model';
+import { type Block, BLOCK_LABELS, type BlockType, isListBlock, isTextBlock } from '../model';
 import { MenuItem, MenuLabel, MenuSep } from './Menu';
 
 export const BLOCK_ICONS: Record<BlockType, ReactNode> = {
@@ -118,8 +118,8 @@ export interface BlockMenuActions {
   view(): void;
 }
 
-/** Действия с блоком; shift — можно ли сдвинуть пункт списка [влево, вправо] */
-export function BlockMenuItems({ b, a, first, last, shift = [false, false] }: { b: Block; a: BlockMenuActions; first: boolean; last: boolean; shift?: [boolean, boolean] }) {
+/** Действия с блоком; shift — можно ли сдвинуть пункт списка [влево, вправо]; hasTask — из пункта уже сделана задача */
+export function BlockMenuItems({ b, a, first, last, shift = [false, false], hasTask }: { b: Block; a: BlockMenuActions; first: boolean; last: boolean; shift?: [boolean, boolean]; hasTask?: boolean }) {
   return (
     <>
       {isTextBlock(b) && (
@@ -137,7 +137,7 @@ export function BlockMenuItems({ b, a, first, last, shift = [false, false] }: { 
       )}
       {shift[1] && <MenuItem icon={<IndentIncrease size={17} />} label={t('Увеличить отступ')} hint="Tab" onClick={() => a.indent(1)} />}
       {shift[0] && <MenuItem icon={<IndentDecrease size={17} />} label={t('Уменьшить отступ')} hint={SHIFT_TAB} onClick={() => a.indent(-1)} />}
-      {b.type === 'todo' && <MenuItem icon={<ListTodo size={17} />} label={t('Создать задачу из пункта')} onClick={a.makeTask} />}
+      {(isListBlock(b) || b.type === 'p') && !!b.text?.trim() && <MenuItem icon={<ListTodo size={17} />} label={hasTask ? t('Открыть задачу') : t('Создать задачу из пункта')} onClick={a.makeTask} />}
       {b.type === 'audio' && !!b.transcript?.trim() && <MenuItem icon={<FileText size={17} />} label={t('Расшифровку — в текст')} onClick={a.toText} />}
       {b.type === 'image' && <MenuItem icon={<Maximize2 size={17} />} label={t('Открыть')} onClick={a.view} />}
       {!first && <MenuItem icon={<ArrowUp size={17} />} label={t('Выше')} onClick={() => a.move(-1)} />}

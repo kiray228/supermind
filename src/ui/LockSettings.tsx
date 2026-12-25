@@ -3,14 +3,16 @@ import { EyeSlash, Fingerprint, LockKey, Timer, Password } from '@phosphor-icons
 import { toast } from '../store/appStore';
 import { IconTile } from './icons';
 import { ListRow, ListSection, SelectRow, SwitchRow } from './list';
-import { biometricAvailable, biometricKind, biometricLabels, biometricOn, disableLock, LOCK_AFTER_OPTIONS, lockConfig, secureWindow, setBiometric, setLockAfter, setPin, setSecure, useLock } from './lock';
+import { biometricAvailable, biometricKind, biometricLabels, biometricOn, disableLock, LOCK_AFTER_OPTIONS, lockAppToo, lockConfig, secureWindow, setBiometric, setLockAfter, setPin, setSecure, useLock } from './lock';
 import { isAndroidApp } from '../platform';
+import { CodeSheet } from './CodeSheet';
 import { PinPad } from './LockScreen';
+import { hasLockedNotes } from '../notes/noteLock';
 import { Sheet } from './sheet/Sheet';
 import { t } from '../i18n/index';
 
-/** Установка кода: придумать и повторить */
-function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+/** Установка кода: придумать и повторить. save — как сохранить (у замка заметок код не запирает приложение) */
+export function PinSetup({ onClose, onDone, save = setPin, hint }: { onClose: () => void; onDone: () => void; save?: (pin: string) => Promise<void>; hint?: string }) {
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +30,7 @@ function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void
     }
     setBusy(true);
     try {
-      await setPin(pin);
+      await save(pin);
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : t('Не удалось сохранить код'));
@@ -43,7 +45,7 @@ function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void
       <PinPad
         key={first ? 'repeat' : 'first'}
         title={first ? t('Повторите код') : t('Придумайте код')}
-        hint={first ? undefined : t('От 4 до 6 цифр')}
+        hint={first ? undefined : (hint ?? t('От 4 до 6 цифр'))}
         error={error}
         busy={busy}
         onDone={(p) => void done(p)}
@@ -56,6 +58,8 @@ function PinSetup({ onClose, onDone }: { onClose: () => void; onDone: () => void
 export function LockSettings() {
   const enabled = useLock((s) => s.enabled);
   const [setup, setSetup] = useState(false);
+  /** есть закрытые заметки — сначала прежний код: чтобы запирать и приложение или сменить код */
+  const [ask, setAsk] = useState<'on' | 'change' | null>(null);
   const [after, setAfter] = useState(() => lockConfig()?.after ?? 1);
   const [secure, setSecureState] = useState(secureWindow);
   const [bio, setBio] = useState(biometricOn);
@@ -79,11 +83,14 @@ export function LockSettings() {
         subtitle={enabled ? t('Включён') : t('Чтобы финансы и дневник не открыл посторонний')}
         checked={enabled}
         onChange={(v) => {
-          if (v) setSetup(true);
-          else {
-            disableLock();
-            toast(t('Код-пароль выключен'));
-          }
+          // код уже есть у закрытых заметок: иначе новый код открыл бы их кому угодно
+          if (v) return lockConfig() ? setAsk('on') : setSetup(true);
+          void hasLockedNotes()
+            .catch(() => true)
+            .then((keep) => {
+              disableLock(keep);
+              toast(keep ? t('Код-пароль выключен. Закрытые заметки по-прежнему открываются кодом') : t('Код-пароль выключен'));
+            });
         }}
       />
       {enabled && (
@@ -110,7 +117,7 @@ export function LockSettings() {
               }}
             />
           )}
-          <ListRow icon={<IconTile icon={Password} tone="gray" size="list" />} title={t('Сменить код')} chevron onClick={() => setSetup(true)} />
+          <ListRow icon={<IconTile icon={Password} tone="gray" size="list" />} title={t('Сменить код')} chevron onClick={() => void hasLockedNotes().catch(() => true).then((has) => (has ? setAsk('change') : setSetup(true)))} />
         </>
       )}
       {isAndroidApp() && (
@@ -122,6 +129,20 @@ export function LockSettings() {
           onChange={(v) => {
             setSecure(v);
             setSecureState(v);
+          }}
+        />
+      )}
+      {ask && (
+        <CodeSheet
+          title={t('Код-пароль')}
+          reason={t('Разблокировать приложение')}
+          onClose={() => setAsk(null)}
+          onOk={() => {
+            setAsk(null);
+            if (ask === 'change') return setSetup(true);
+            lockAppToo();
+            setAfter(lockConfig()?.after ?? 1);
+            toast(t('Код-пароль включён'));
           }}
         />
       )}

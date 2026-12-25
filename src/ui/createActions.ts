@@ -14,15 +14,9 @@ export async function createThing(kind: CreateKind) {
       openQuickAdd();
       return;
     }
-    case 'note': {
-      const { createNote, ensureNotes, openNote } = await import('../notes/store');
-      await ensureNotes();
-      const m = createNote();
-      if (!m) return;
-      await openNote(m.id);
-      await nav('notes');
+    case 'note':
+      await (await import('../notes/ui/openers')).openQuickNote();
       return;
-    }
     case 'photoText': {
       const { openPhotoText } = await import('../notes/photoText');
       await openPhotoText();

@@ -11,8 +11,8 @@ import { hapticSelection } from '../ui/haptics';
 import { dailyTitle, weekdayOf } from '../notes/dailyCore';
 import { fmtDate } from '../i18n/dates';
 import { addDaysYmd, fromYmd, todayYmd } from '../utils/mapTasks';
-import { agoPreview, useOnThisDay, yearsAgoLabel } from './ago';
-import { snippet, type YearAgo } from './yearsAgo';
+import { agoLabel, agoPreview, useOnThisDay, yearsAgoLabel } from './ago';
+import { agoForToday, snippet, soleNote, type YearAgo } from './yearsAgo';
 import { moodName } from './moods';
 import { openOnThisDay } from './openers';
 import './journal.css';
@@ -29,6 +29,8 @@ const hiddenToday = () => {
   }
 };
 
+const openNoteById = (id: string) => void import('../notes/taskLink').then((m) => m.openNoteOf({ id }));
+
 /**
  * Компактная карточка «В этот день» для экрана «Сегодня». Без пропсов: данные грузит сама, пусто или скрыто — ничего не рисует.
  * Крестик прячет карточку до завтра (на этом устройстве).
@@ -37,19 +39,20 @@ export function OnThisDayCard() {
   const [hidden, setHidden] = useState(hiddenToday);
   const today = todayYmd();
   const list = useOnThisDay(today);
-  if (hidden || !list || !list.length) return null;
-  const first = list[0];
+  const first = list && agoForToday(list);
+  if (hidden || !first) return null;
   const { mood, text } = agoPreview(first);
-  const more = list.length - 1;
+  const more = first.near ? 0 : list.filter((e) => !e.near).length - 1;
+  const note = soleNote(first);
   return (
     <section className="jr-otd" aria-label={t('В этот день@@years')}>
-      <button type="button" className="jr-otd-main" onClick={() => void openOnThisDay(today)}>
+      <button type="button" className="jr-otd-main" onClick={() => (note ? openNoteById(note.id) : void openOnThisDay(today))}>
         <span className="jr-otd-ic">
           <ClockCounterClockwise size={22} weight="duotone" />
         </span>
         <span className="jr-otd-body">
           <span className="jr-otd-head">
-            <b>{yearsAgoLabel(first.years)}</b>
+            <b>{agoLabel(first)}</b>
             {more > 0 && <span className="jr-otd-more">{t('ещё {n} {years}', { n: more, years: tn(more, 'год', 'года', 'лет') })}</span>}
           </span>
           <span className="jr-otd-text">
@@ -83,7 +86,7 @@ export function OnThisDayCard() {
 /** «Год назад: 🙂 …» — тихая строка под настроением; открывает лист. Нет записей — ничего */
 export function YearAgoLink({ date }: { date: string }) {
   const list = useOnThisDay(date);
-  const first = list?.[0];
+  const first = list?.find((e) => !e.near);
   if (!first) return null;
   const { mood, text } = agoPreview(first);
   return (
@@ -96,12 +99,12 @@ export function YearAgoLink({ date }: { date: string }) {
 
 // ---------- Лист ----------
 
-function YearBlock({ e }: { e: YearAgo }) {
+function YearBlock({ e, onOpen }: { e: YearAgo; onOpen: (id: string) => void }) {
   const name = moodName(e.mood);
   return (
     <section className="jr-year">
       <header className="jr-year-head">
-        <b>{yearsAgoLabel(e.years)}</b>
+        <b>{agoLabel(e)}</b>
         <span>{dailyTitle(e.ymd)}</span>
       </header>
       {e.mood && (
@@ -117,6 +120,12 @@ function YearBlock({ e }: { e: YearAgo }) {
           <span>{snippet(e.note, 240)}</span>
         </div>
       )}
+      {e.written?.map((n) => (
+        <button key={n.id} type="button" className="jr-year-row jr-year-note" onClick={() => onOpen(n.id)}>
+          <span className="jr-year-k">{t('Заметка')}</span>
+          <span>{n.title || n.text}</span>
+        </button>
+      ))}
       {e.taskCount > 0 && (
         <div className="jr-year-row">
           <span className="jr-year-k">{t('Сделано {n} {tasks}', { n: e.taskCount, tasks: tn(e.taskCount, 'задача', 'задачи', 'задач') })}</span>
@@ -160,7 +169,16 @@ export function OnThisDaySheet({ ymd, onClose }: { ymd: string; onClose: () => v
       ) : list.length === 0 ? (
         <div className="jr-empty">{t('В этот день в прошлые годы записей нет')}</div>
       ) : (
-        list.map((e) => <YearBlock key={e.ymd} e={e} />)
+        list.map((e) => (
+          <YearBlock
+            key={e.ymd}
+            e={e}
+            onOpen={(id) => {
+              onClose();
+              openNoteById(id);
+            }}
+          />
+        ))
       )}
     </Sheet>
   );
