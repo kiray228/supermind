@@ -43,7 +43,7 @@ const inApp = (js) => evaluate(`(async()=>{
   const { useApp } = await import('/src/store/appStore.ts');
   const click = (text, root = document) => {
     const all = [...root.querySelectorAll('button,a,[role=button],[role=menuitem],[role=tab],[role=switch],label')].filter((e) => e.offsetParent);
-    const el = all.find((e) => (e.textContent ?? '').trim() === text || e.getAttribute('aria-label') === text) ?? all.find((e) => (e.textContent ?? '').includes(text));
+    const el = all.find((e) => (e.textContent ?? '').trim() === text || e.getAttribute('aria-label') === text) ?? all.find((e) => (e.textContent ?? '').includes(text)) ?? all.find((e) => (e.getAttribute('aria-label') ?? '').startsWith(text));
     if (!el) throw new Error('нет кнопки: ' + text);
     el.click();
   };
@@ -85,6 +85,7 @@ try {
       if (s.width || s.height) await send('Emulation.setDeviceMetricsOverride', size());
     } catch (e) {
       failed++;
+      errs.push(`шаг ${s.name}: ${e.message}`);
       console.log(`ОШИБКА в шаге ${s.name}:`, e.message);
       await shot(s.name + '-ОШИБКА').catch(() => {});
     }

@@ -64,7 +64,8 @@ jobs:
         run: |
           npx vite --port 5217 --strictPort --host 127.0.0.1 > ../vite.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:5217/ > /dev/null && break; sleep 1; done
-          node ../tools/scripts/tour/tour.mjs ../shots $VIEW "$WHAT"
+          # сорванный шаг сценария — предупреждение (подробности в errors.txt), а не «провал»: иначе GitHub шлёт письмо о каждом
+          node ../tools/scripts/tour/tour.mjs ../shots $VIEW "$WHAT" || echo "::warning::не все шаги сняты — см. errors.txt"
       - name: Имя архива
         if: always()
         env:

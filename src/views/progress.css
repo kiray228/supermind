@@ -190,7 +190,7 @@
   .pg-hero .lvl-ring { width: 92px !important; height: 92px !important; }
   .pg-hero .lvl-ring svg { width: 92px; height: 92px; }
   .pg-hero-lvl { font-size: 32px; }
-  .pg-hero-title { font-size: 22px; }
+  .pg-hero-title { font-size: clamp(17px, 5.1vw, 22px); }
   .pg-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pg-achs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 6px; }
   .pg-ach-ic { width: 58px; height: 58px; }
