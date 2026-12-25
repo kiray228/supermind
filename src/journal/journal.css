@@ -104,3 +104,32 @@ button.jr-year-note { width: 100%; min-height: 44px; padding: 0; border: none; b
   border: none; border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer;
 }
 .jr-pixels-btn:active { background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); }
+
+/* ---------- «Что повлияло»: метки под настроением и вывод ---------- */
+.mf { margin: 0 0 14px; }
+.mf-title { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.mf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-chips > * { flex: none; max-width: 100%; }
+.mf-need { margin: 0 0 14px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); }
+.mf-line {
+  display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 14px; padding: 10px 12px; border: none; border-radius: 14px;
+  background: var(--tint); color: var(--ink); font: inherit; font-size: 14.5px; line-height: 1.35; text-align: left; cursor: pointer;
+}
+.mf-line svg { flex: none; color: var(--mark); }
+.mf-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mf-line .mf-go { color: var(--ink-2); }
+.mf-line:active { background: var(--tint-2); }
+
+.ml { margin-top: 18px; padding-top: 16px; border-top: var(--hairline) solid var(--separator); }
+.ml h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.ml p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.ml .ml-foot { margin-top: 14px; font-size: 13px; }
+.ml-row { margin-top: 14px; display: flex; flex-direction: column; gap: 5px; }
+.ml-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+.ml-head b { min-width: 0; font-size: 15.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ml-head span { flex: none; }
+.ml-bar { display: grid; grid-template-columns: minmax(84px, auto) 1fr 40px; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); }
+.ml-bar i { height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.ml-bar u { display: block; height: 100%; border-radius: 4px; background: var(--mark); }
+.ml-bar.rest u { background: var(--ink-3); }
+.ml-v { text-align: end; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -21,6 +21,8 @@ export function agoPreview(e: YearAgo): { mood: string; text: string } {
   const w = soleNote(e);
   if (w) return { mood: e.mood ?? '', text: quoted(snippet(w.title || w.text, 90)) };
   if (e.taskCount) return { mood: e.mood ?? '', text: t('Сделано {n} {tasks}', { n: e.taskCount, tasks: tn(e.taskCount, 'задача', 'задачи', 'задач') }) };
+  const hn = e.habitNotes?.[0];
+  if (hn) return { mood: e.mood ?? '', text: `${hn.name}: ${snippet(hn.text, 70)}` };
   if (e.habitCount) return { mood: e.mood ?? '', text: t('Привычек отмечено: {n}', { n: e.habitCount }) };
   return { mood: e.mood ?? '', text: e.mood ? moodName(e.mood) : '' };
 }

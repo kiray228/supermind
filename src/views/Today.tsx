@@ -11,13 +11,15 @@ import { openVoice } from '../voice/state';
 import { FirstSteps } from '../onboarding/FirstSteps';
 import { useFirstSteps } from '../onboarding/useFirstSteps';
 import { createThing } from '../ui/createActions';
-import { activeHabits } from '../habits/model';
+import { activeHabits, activeQuitHabits } from '../habits/model';
 import { isActive, minutesOf, type TaskItem } from '../tasks/model';
 import { todayYmd } from '../utils/mapTasks';
 import { loadPlanner } from '../store/db';
 import type { Habit, PlannerData } from '../types';
 import { habitsForDay, type BriefHabit } from '../assistant/briefing';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
+import { suggestPart, unfinished } from '../habits/routine';
+import { openRoutine, startLabel, useRun } from '../habits/routineStore';
 import { ensureFinance, useFinance } from '../finance/store';
 import { fmtMoney, fmtPerDay, summarize } from '../finance/model';
 import { todayMoney, type TodayMoney } from '../finance/todayMoney';
@@ -92,6 +94,7 @@ export default function Today() {
   // шаг цели, который уже стоит в карточке «Неделя», в плане дня не повторяем (у новичка этой карточки нет)
   const week = useMemo(() => (newcomer ? [] : weekPlanOf(planner?.days, today)), [newcomer, planner, today]);
   const noHabits = !!planner && activeHabits(planner.habits).length === 0;
+  const quits = activeQuitHabits(planner?.habits).length;
 
   return (
     <div className="page td-page">
@@ -115,7 +118,7 @@ export default function Today() {
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
           {!newcomer && <WeekPlanCard planner={planner} today={today} />}
-          {planner && (habits.length > 0 ? <HabitsRow habits={habits} planner={planner} today={today} /> : <HabitsEmpty none={noHabits} />)}
+          {planner && (habits.length > 0 ? <HabitsRow habits={habits} planner={planner} today={today} /> : <HabitsEmpty none={noHabits} quits={quits} />)}
           {!newcomer && <OnThisDayCard />}
           {fin && money?.used ? (
             <MoneyCard m={money} />
@@ -215,6 +218,15 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
   const [noteId, setNoteId] = useState<string | null>(null);
   const done = habits.filter((h) => h.done).length;
   const opened = habits.slice(0, 8).find((h) => h.id === noteId && h.note);
+  // «Начать утро»: пройти привычки части дня подряд, с таймером; начатое сегодня — «Продолжить»
+  const run = useRun();
+  const start = useMemo(() => {
+    const days = planner?.days ?? {};
+    const list = activeHabits(planner?.habits);
+    if (run && run.part !== 'one' && unfinished(run, days, list, today)) return { part: run.part, going: true };
+    const part = suggestPart(days, list, today, new Date().getHours());
+    return part && { part, going: false };
+  }, [planner, run, today]);
   const tap = async (b: BriefHabit) => {
     const h = (planner?.habits as Habit[] | undefined)?.find((x) => x.id === b.id);
     if (!h) return;
@@ -235,6 +247,11 @@ function HabitsRow({ habits, planner, today }: { habits: BriefHabit[]; planner: 
         <span>
           {t('Привычки · {done} из {total}', { done, total: habits.length })}
         </span>
+        {start && (
+          <button className="td-link td-habits-go" onClick={() => void openRoutine(start.part)} title={t('Привычки подряд, с таймером')}>
+            <Play size={13} weight="fill" /> {startLabel(start.part, start.going)}
+          </button>
+        )}
         <button className="td-link" onClick={() => go('habits')}>
           {t('Все')}
         </button>
@@ -373,13 +390,13 @@ function MoneyCard({ m }: { m: TodayMoney }) {
 }
 
 /** Привычек нет совсем или на сегодня ни одной: подсказка и кнопка завести */
-function HabitsEmpty({ none }: { none: boolean }) {
+function HabitsEmpty({ none, quits }: { none: boolean; quits: number }) {
   const go = useApp((s) => s.go);
   return (
     <section className="td-card">
       <div className="td-card-h">
         <span>{t('Привычки')}</span>
-        {!none && (
+        {(!none || quits > 0) && (
           <button className="td-link" onClick={() => go('habits')}>
             {t('Все')}
           </button>
@@ -387,7 +404,8 @@ function HabitsEmpty({ none }: { none: boolean }) {
       </div>
       <div className="td-habits-empty">
         <p>{none ? t('Здесь будут ваши привычки — отмечайте их одним касанием') : t('На сегодня привычек нет')}</p>
-        <button className="btn btn-tinted" onClick={() => void createThing('habit')}>
+        {/* новичку — раздел с готовыми привычками в одно касание, остальным — сразу окно новой */}
+        <button className="btn btn-tinted" onClick={() => (none ? go('habits') : void createThing('habit'))}>
           <Plant size={19} weight="bold" /> {t('Завести привычку')}
         </button>
       </div>

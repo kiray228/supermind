@@ -245,6 +245,21 @@
 }
 .hp-minus:active { transform: scale(0.9); }
 
+/* запись к отметке: карандаш у выполненной, сама запись — под названием */
+.hp-write {
+  width: 40px; height: 44px; flex-shrink: 0; margin-inline-end: -4px; padding: 0; border: none; border-radius: 50%; background: none;
+  color: var(--text-3); display: inline-flex; align-items: center; justify-content: center;
+}
+@media (hover: hover) { .hp-write:hover { color: var(--text); } }
+.hp-write:active { transform: scale(0.9); }
+.hp-written { display: flex; align-items: flex-start; gap: 5px; min-width: 0; font-size: 14px; line-height: 1.35; color: var(--text); }
+.hp-written svg { flex: none; margin-top: 2px; color: var(--text-3); }
+.hp-written span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* «Начать» в заголовке части дня: зона касания 44, вид — как у «Сегодня» */
+.hp-go { position: relative; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
+.hp-go::after { content: ''; position: absolute; inset: -5px 0; }
+
 /* отметка: «пружинка», расходящееся кольцо и радость иконки */
 .hp-card.burst .hp-check { animation: hp-pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .hp-card.burst .hp-check::after {
@@ -267,7 +282,7 @@
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px -18px rgba(16, 24, 40, 0.3);
 }
 .hp-empty-art {
-  width: 124px; height: 124px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #16a34a;
+  width: 92px; height: 92px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #16a34a;
   background: radial-gradient(circle at 35% 30%, rgba(74, 222, 128, 0.32), rgba(34, 197, 94, 0.1) 70%);
   box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.22);
 }
@@ -285,7 +300,10 @@
   box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 @media (hover: hover) { .hp-btn-primary:hover { filter: brightness(1.05); } }
-.hp-quick-title { margin-top: 16px; font-size: 14px; font-weight: 750; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.hp-quickstart { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.hp-empty .hp-quickstart { align-items: center; }
+.hp-empty-day { width: 100%; max-width: 640px; margin: 0 auto; }
+.hp-quick-title { margin-top: 8px; font-size: 14px; font-weight: 750; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
 .hp-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; width: 100%; max-width: 760px; }
 .hp-quick-item {
   --hc: var(--accent);
@@ -375,11 +393,20 @@
   .hp-tile { width: 54px; height: 54px; font-size: 28px; border-radius: 17px; }
   .hp-check, .hp-check-ring { width: 54px !important; height: 54px !important; }
   .hp-daycard { padding: 16px; }
-  .hp-empty { padding: 28px 16px 22px; }
+  .hp-daycard-head h2 { font-size: 18.5px; }
+  .hp-empty { padding: 20px 12px 18px; gap: 8px; }
+  .hp-empty-art { width: 64px; height: 64px; }
+  .hp-empty-art svg { width: 34px; height: 34px; }
+  .hp-empty h2 { margin: 2px 0 0; font-size: 21px; }
+  .hp-empty p { font-size: 15px; line-height: 1.4; }
+  .hp-empty .hp-quickstart { gap: 10px; }
   .hp-empty-actions .hp-btn { flex: 1 1 100%; }
   .hp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hp-quick-item { font-size: 15px; padding: 0 10px 0 8px; gap: 8px; }
-  .hp-quick-ic { width: 38px; height: 38px; font-size: 21px; }
+  /* «Медитация» и «Прогулка» не налезают на «+» и на узком экране */
+  .hp-quick-item { font-size: 14px; padding: 0 8px 0 7px; gap: 6px; }
+  .hp-quick-item > svg { width: 15px; height: 15px; }
+  .hp-quick-ic { width: 26px; height: 26px; font-size: 21px; background: none; }
+  .hp-quick-name { line-height: 1.25; overflow-wrap: anywhere; }
 }
 @media (max-width: 380px) {
   .hp-title { font-size: 28px; }
@@ -387,6 +414,11 @@
   .hp-tile { width: 50px; height: 50px; font-size: 26px; }
   .hp-check, .hp-check-ring { width: 52px !important; height: 52px !important; }
   .hp-name { font-size: 16.5px; }
+  .hp-group-head { gap: 8px; padding: 0; }
+  .hp-group-head h2 { font-size: 18.5px; }
+  .hp-go { padding: 0 10px; }
+  .hp-empty h2 { font-size: 19px; }
+  .hp-quick-item:not(.added) > svg { display: none; }
 }
 @media (min-width: 520px) and (max-width: 999px) {
   .hp-moods { grid-template-columns: repeat(8, minmax(0, 1fr)); }

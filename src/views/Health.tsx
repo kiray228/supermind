@@ -11,7 +11,7 @@ import { toast, useApp } from '../store/appStore';
 import { syncSoon } from '../tasks/sync';
 import { addDaysYmd, todayYmd, toYmd } from '../utils/mapTasks';
 import { activeHabits, compareByTime, doneOn, dueOn, isCounter } from '../habits/model';
-import { bumpHabitOn, toggleHabitOn } from '../habits/store';
+import { bumpHabitOn, dropNewHabit, openHabit, toggleHabitOn } from '../habits/store';
 import { habitFromPreset, type HabitPreset } from '../habits/library';
 import { HEALTH_PRESETS, isHealthHabit } from '../habits/health';
 import { HabitRow } from '../habits/ui';
@@ -51,10 +51,11 @@ async function addPreset(p: HabitPreset) {
   const habits = pl.habits ?? [];
   if (habits.some((h) => !h.deleted && h.name.toLowerCase() === p.name.toLowerCase())) return;
   const now = Date.now();
-  await savePlanner({ ...pl, days: pl.days ?? {}, habits: [...habits, { ...habitFromPreset(p), createdAt: now, updatedAt: now }] });
+  const h: Habit = { ...habitFromPreset(p), createdAt: now, updatedAt: now };
+  await savePlanner({ ...pl, days: pl.days ?? {}, habits: [...habits, h] });
   window.dispatchEvent(new Event('sm-planner-changed'));
   syncSoon(300);
-  toast(t('Добавлено: {name}', { name: p.name }));
+  toast(t('Добавлено: {name}', { name: p.name }), { label: t('Отменить'), run: () => void dropNewHabit(h.id) });
 }
 
 const SOURCE_NAME: Record<HealthSource, string> = { apple: t('Apple «Здоровье»'), connect: 'Health Connect' };
@@ -191,7 +192,7 @@ export default function Health() {
             <ListSection header={t('Сегодня')}>
               <div className="hl-habits">
                 {due.map((h) => (
-                  <HabitRow key={h.id} h={h} days={days} date={today} onTap={() => tap(h)} onMinus={() => tap(h, -1)} onOpen={() => go('habits')} />
+                  <HabitRow key={h.id} h={h} days={days} date={today} onTap={() => tap(h)} onMinus={() => tap(h, -1)} onOpen={() => void openHabit(h.id)} />
                 ))}
               </div>
             </ListSection>

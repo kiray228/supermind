@@ -39,6 +39,19 @@ describe('«В этот день»', () => {
     assert.equal(otd.onThisDay({ days, habits }, '2026-05-12')[0].habitCount, 1);
   });
 
+  test('записи к отметкам привычек и метки настроения видны; удалённых привычек и стёртых записей нет', () => {
+    const days: Days = { '2025-05-12': day({ mood: '😄', factors: ['f:sport'], habitNotes: { a: '40 кг', b: '', gone: 'старое' } }), '2024-05-12': day({ habitNotes: { a: '35 кг' } }) };
+    const habits = [
+      { id: 'a', name: 'Зал', icon: '🏋️' },
+      { id: 'b', name: 'Вода' },
+      { id: 'gone', name: 'Старая', deleted: 5 },
+    ] as unknown as NonNullable<Parameters<typeof otd.onThisDay>[0]['habits']>;
+    const [x, y] = otd.onThisDay({ days, habits }, '2026-05-12');
+    assert.deepEqual(x.habitNotes, [{ name: 'Зал', icon: '🏋️', text: '40 кг' }]);
+    assert.deepEqual(x.factors, ['f:sport']);
+    assert.equal(y.habitNotes?.[0].text, '35 кг', 'день только с записью — тоже день');
+  });
+
   test('сделанные задачи: сколько и три названия; одна задача в день — одна', () => {
     const done = [
       { id: '1', title: 'Отчёт', at: at('2025-05-12', 9) },

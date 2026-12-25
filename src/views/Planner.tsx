@@ -31,7 +31,7 @@ import { useToday } from '../ui/useToday';
 import type { MapTask } from '../utils/mapTasks';
 import { openDoc } from '../actions';
 import { toast } from '../store/appStore';
-import { activeHabits, activeQuitHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, withDone, withoutHabit } from '../habits/model';
+import { activeHabits, activeQuitHabits, cleanHabit, countOn, doneOn, dueOn, historyDays, isCounter, reminderTimeOf, withCount, touchedOn, withDone, withHabitBack, withoutHabit } from '../habits/model';
 import { noteHabitDone } from '../habits/store';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager, HabitsToday } from '../habits/ui';
 import { slipFlow } from '../habits/quitActions';
@@ -353,7 +353,7 @@ export default function Planner() {
     const touched: Record<string, PlannerDay> = {};
     const days = { ...p.days };
     for (const [k, d] of Object.entries(p.days)) {
-      if (!d.habits?.includes(h.id) && !d.skipped?.includes(h.id) && !d.slips?.includes(h.id) && d.habitCounts?.[h.id] == null) continue;
+      if (!touchedOn(d, h.id)) continue;
       touched[k] = d;
       days[k] = withoutHabit(d, h.id);
     }
@@ -369,15 +369,7 @@ export default function Planner() {
         const c = dataRef.current;
         if (!c) return;
         const next = { ...c.days };
-        for (const [k, old] of Object.entries(touched)) {
-          const cur: PlannerDay = { ...(next[k] ?? { journal: '', tasks: [] }) };
-          if (old.habits?.includes(h.id)) cur.habits = [...new Set([...(cur.habits ?? []), h.id])];
-          if (old.skipped?.includes(h.id)) cur.skipped = [...new Set([...(cur.skipped ?? []), h.id])];
-          if (old.slips?.includes(h.id)) cur.slips = [...new Set([...(cur.slips ?? []), h.id])];
-          const n = old.habitCounts?.[h.id];
-          if (n != null) cur.habitCounts = { ...cur.habitCounts, [h.id]: n };
-          next[k] = cur;
-        }
+        for (const [k, old] of Object.entries(touched)) next[k] = withHabitBack(next[k] ?? { journal: '', tasks: [] }, old, h.id);
         // свежая отметка времени — восстановленная привычка побеждает удаление и на других устройствах
         commit({ ...c, habits: c.habits.map((x) => (x.id === h.id ? { ...orig, updatedAt: Date.now() } : x)), days: next });
         syncSoon(300);

@@ -1,0 +1,27 @@
+/* ================= Запись к отметке привычки: лента и линия в карточке (src/habits/dayNoteUi.tsx) ================= */
+.hn { margin-top: 18px; }
+.hn-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.hn-list { display: flex; flex-direction: column; margin: 0 -8px; }
+.hn-row {
+  display: flex; flex-direction: row; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 11px 8px; border: none; border-radius: 12px;
+  background: none; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.4; text-align: left; cursor: pointer;
+}
+@media (hover: hover) { .hn-row:hover { background: var(--well); } }
+.hn-row:active { background: var(--well); }
+.hn-mark { flex: none; width: 16px; color: var(--ok); font-size: 12px; text-align: center; }
+.hn-mark svg { vertical-align: -2px; }
+.hn-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hn-date { flex: none; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.hn-more { min-height: 44px; padding: 0; border: none; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.hn-chart { padding: 12px 14px 14px; margin-bottom: 6px; border-radius: 16px; background: var(--well); }
+.hn-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hn-chart-head b { font-size: 20px; font-weight: 700; color: var(--ink); }
+.hn-range { margin-inline-start: auto; }
+/* запас по краям — чтобы точка на концах линии не резалась */
+.hn-plot { padding: 12px 5px 6px; touch-action: pan-y; cursor: crosshair; direction: ltr; }
+.hn-area { position: relative; height: 56px; }
+.hn-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hn-area polyline { fill: none; stroke: var(--hc, var(--mark)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hn-cross { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--ink-3); opacity: .6; }
+.hn-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--hc, var(--mark)); box-shadow: 0 0 0 2px var(--well); }
