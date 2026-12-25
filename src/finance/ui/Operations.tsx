@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
-import { DownloadSimple, FunnelSimple, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { DownloadSimple, FileArrowUp, FunnelSimple, MagnifyingGlass, Plus, Receipt, X } from '@phosphor-icons/react';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
@@ -22,6 +22,8 @@ import {
 import { exportCsv } from '../csv';
 import { ListMotion } from '../../ui/motion/ListMotion';
 import { dayTitle, Sheet, TxRow } from './common';
+import { ImportCsvSheet } from './ImportCsv';
+import { IconTile } from '../../ui/icons';
 import { Choice } from '../../ui/kit/Choice';
 import { Segmented } from '../../ui/kit/Segmented';
 import { DateField } from '../../ui/kit/date/DateField';
@@ -29,6 +31,13 @@ import { DEFAULT_FILTER, openTxSheet, setFilter, useFinUi, type OpsFilter } from
 import { t, nw } from '../../i18n/index';
 
 const PAGE = 150;
+
+const types: { value: OpsFilter['type']; label: string }[] = [
+  { value: 'all', label: t('Все') },
+  { value: 'expense', label: t('Расходы') },
+  { value: 'income', label: t('Доходы') },
+  { value: 'transfer', label: t('Переводы') },
+];
 
 export function filterRange(f: OpsFilter, today = todayYmd()): Range | null {
   switch (f.period) {
@@ -50,6 +59,8 @@ export function filterRange(f: OpsFilter, today = todayYmd()): Range | null {
 export function applyFilter(d: FinanceData, f: OpsFilter): Transaction[] {
   const r = filterRange(f);
   const q = f.q.trim().toLowerCase();
+  // сумму ищут и так, как она написана на экране: «1 500», «12,5»
+  const sum = /^[\d\s.,]+$/.test(q) ? q.replace(/\s/g, '').replace(',', '.') : '';
   const cats = categoryMap(d);
   const accs = accountMap(d);
   return d.transactions
@@ -59,8 +70,8 @@ export function applyFilter(d: FinanceData, f: OpsFilter): Transaction[] {
       if (f.categoryId && (f.categoryId === '-' ? !!t.categoryId || t.type === 'transfer' : t.categoryId !== f.categoryId)) return false;
       if (r && (t.date < r.from || t.date > r.to)) return false;
       if (q) {
-        const hay = [t.note, t.categoryId ? cats.get(t.categoryId)?.name : '', accs.get(t.accountId)?.name, t.tags.join(' '), String(t.amount)].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
+        const hay = [t.note, t.categoryId ? cats.get(t.categoryId)?.name : '', accs.get(t.accountId)?.name, t.toAccountId ? accs.get(t.toAccountId)?.name : '', t.tags.join(' '), String(t.amount)].join(' ').toLowerCase();
+        if (!hay.includes(q) && !(sum && String(t.amount).includes(sum))) return false;
       }
       return true;
     })
@@ -72,6 +83,7 @@ export function Operations({ data }: { data: FinanceData }) {
   const [limit, setLimit] = useState(PAGE);
   const root = useRef<HTMLDivElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const accs = useMemo(() => accountMap(data), [data]);
   const cats = useMemo(() => categoryMap(data), [data]);
   // поиск по десяткам тысяч операций — с отложенным текстом: ввод не подтормаживает
@@ -109,6 +121,25 @@ export function Operations({ data }: { data: FinanceData }) {
     void downloadText(exportCsv(data, list), t('Финансы {date}.csv', { date: todayYmd() }), 'text/csv').catch(() => toast(t('Не удалось сохранить файл')));
   };
 
+  // записей нет совсем: искать и отбирать нечего
+  if (!data.transactions.length)
+    return (
+      <div className="empty fn-debt-empty">
+        <IconTile icon={Receipt} tone="green" size="lg" />
+        <div className="bold">{t('Операции')}</div>
+        <div>{t('Операций пока нет. Нажмите «+», чтобы добавить первый расход или доход.')}</div>
+        <div className="row fn-debt-empty-actions">
+          <button className="btn btn-tinted" onClick={() => openTxSheet()}>
+            <Plus size={16} weight="bold" /> {t('Добавить')}
+          </button>
+          <button className="btn btn-tinted" onClick={() => setImporting(true)}>
+            <FileArrowUp size={16} weight="bold" /> {t('Импорт из CSV')}
+          </button>
+        </div>
+        {importing && <ImportCsvSheet data={data} onClose={() => setImporting(false)} />}
+      </div>
+    );
+
   return (
     <div className="fn-stack fn-ops" ref={root}>
       <ListMotion root={root} scope={JSON.stringify([f, limit])} />
@@ -128,15 +159,10 @@ export function Operations({ data }: { data: FinanceData }) {
       </div>
       <Segmented
         label={t('Тип операций')}
-        className="fn-kseg"
+        className={'fn-kseg' + (types.some((x) => x.label.length > 9) ? ' is-long' : '')}
         value={f.type}
         onChange={(v) => setFilter({ type: v })}
-        options={[
-          { value: 'all', label: t('Все') },
-          { value: 'expense', label: t('Расходы') },
-          { value: 'income', label: t('Доходы') },
-          { value: 'transfer', label: t('Переводы') },
-        ]}
+        options={types}
       />
       <div className="fn-ops-sum small">
         <button className={'chip fn-filter-chip' + (nFilters ? ' active' : '')} onClick={() => setFiltersOpen(true)}>
@@ -158,7 +184,7 @@ export function Operations({ data }: { data: FinanceData }) {
       {filtersOpen && <FiltersSheet data={data} f={f} onClose={() => setFiltersOpen(false)} />}
 
       {!list.length ? (
-        <div className="empty">{data.transactions.length ? t('Ничего не найдено') : t('Операций пока нет. Нажмите «+», чтобы добавить.')}</div>
+        <div className="empty">{t('Ничего не найдено')}</div>
       ) : (
         groups.map((g) => (
           <section key={g.date} className="fn-day" data-lm="" data-flip={g.date}>

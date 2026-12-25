@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { get } from '../store/kv';
 import { blobSync } from '../store/blobSync';
+import { revert } from './undo';
 import { uid } from '../utils/tree';
 import { todayYmd } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
@@ -11,7 +12,9 @@ import {
   accountMap,
   advanceSub,
   budgetAlerts,
+  carryPatch,
   detachTransfers,
+  monthKey,
   normalizeFinance,
   r2,
   type Account,
@@ -128,6 +131,16 @@ export function mutateFinance(fn: (d: FinanceData) => void) {
 
 export const financeData = () => useFinance.getState().data;
 
+/** Выполнить действие и получить его отмену: всё, что оно убрало, поправило или добавило, вернётся как было */
+export function undoable(run: () => void): () => void {
+  const before = financeData();
+  run();
+  const after = financeData();
+  return () => {
+    if (before && after && before !== after) mutateFinance((d) => revert(d, before, after));
+  };
+}
+
 // ---------- Общие операции с сущностями ----------
 
 type Entity<K extends EntityKey> = FinanceData[K][number];
@@ -198,7 +211,8 @@ export function addTransaction(p: TxDraft, opts: { silent?: boolean; id?: string
     transactions: [...x.transactions, t],
     // последний счёт — удобство этого устройства: время изменения настроек не трогаем,
     // иначе при слиянии он перетёр бы курсы и валюту, изменённые на другом устройстве
-    prefs: x.prefs.lastAccountId !== t.accountId || alert?.warned ? { ...x.prefs, lastAccountId: t.accountId, ...(alert?.warned ? { budgetWarned: alert.warned } : {}) } : x.prefs,
+    // перевод счёт не меняет: переложили доллары на карту — кофе после этого всё равно платят картой
+    prefs: (t.type !== 'transfer' && x.prefs.lastAccountId !== t.accountId) || alert?.warned ? { ...x.prefs, ...(t.type !== 'transfer' ? { lastAccountId: t.accountId } : {}), ...(alert?.warned ? { budgetWarned: alert.warned } : {}) } : x.prefs,
   }));
   if (alert?.text) toast(alert.text);
   return t;
@@ -389,19 +403,28 @@ export function moveCategory(id: string, dir: -1 | 1) {
 
 // ---------- Бюджеты ----------
 
-/** Задать месячный лимит (categoryId не указан — общий бюджет). limit ≤ 0 — удалить */
-export function setBudget(categoryId: string | undefined, limit: number) {
+/** Задать месячный лимит (categoryId не указан — общий бюджет). carry — переносить остаток на следующий месяц */
+export function setBudget(categoryId: string | undefined, limit: number, carry = false) {
+  if (!(limit > 0)) return;
   mutateFinance((d) => {
     const old = d.budgets.find((b) => (b.categoryId ?? '') === (categoryId ?? ''));
-    if (!(limit > 0)) {
-      if (old) removeIn(d, 'budgets', old.id);
-      return;
-    }
     // createdAt сохраняется при правке: от него считаются месяцы «бюджет соблюдён» (у старых записей — updatedAt)
     const createdAt = old ? (old.createdAt ?? old.updatedAt) : Date.now();
-    const b: Budget = clean({ id: old?.id ?? uid(), categoryId, limit: r2(limit), createdAt, updatedAt: 0 });
+    const b: Budget = clean({ ...old, id: old?.id ?? uid(), categoryId, limit: r2(limit), createdAt, updatedAt: 0 });
+    const next = carryPatch(d.prefs.budgetCarry, old ?? b, carry, b.limit, monthKey(todayYmd()));
+    if (next !== d.prefs.budgetCarry) d.prefs = { ...d.prefs, budgetCarry: next, updatedAt: Date.now() };
     upsertIn(d, 'budgets', b);
   });
+}
+
+/** Убрать лимит. Возвращает отмену: тот же бюджет с датой начала и накопленным переносом */
+export function removeBudget(id: string): () => void {
+  const b = useFinance.getState().data?.budgets.find((x) => x.id === id);
+  if (b) mutateFinance((d) => removeIn(d, 'budgets', id));
+  // перенос остаётся в настройках: без бюджета он ни на что не влияет, а при отмене всё возвращается как было
+  return () => {
+    if (b) mutateFinance((d) => upsertIn(d, 'budgets', b));
+  };
 }
 
 // ---------- Подписки ----------

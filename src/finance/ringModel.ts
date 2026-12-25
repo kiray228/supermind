@@ -39,6 +39,6 @@ export function centerFont(text: string): number {
 }
 
 /** Подпись части для экранного диктора и подсказки */
-export function sliceLabel(s: { name: string }, amount: string, pct: number): string {
+export function sliceLabel(s: { name: string }, amount: string, pct: number | string): string {
   return `${s.name}: ${amount}, ${pct}%`;
 }

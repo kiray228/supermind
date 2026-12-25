@@ -3,7 +3,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CaretDown, Plus } from '@phosphor-icons/react';
 import { CaretRight } from '../../ui/dirIcons';
-import { categoryMap, fmtMoney, periodRange, summarize, type FinanceData } from '../model';
+import { categoryMap, fmtMoney, pctText, periodRange, summarize, type FinanceData } from '../model';
 import { centerFont, ringSlices, sliceLabel, type RingSlice } from '../ringModel';
 import { openTxSheet, showOps } from './state';
 import { useToday } from './common';
@@ -93,14 +93,14 @@ export function SpendRing({ data }: { data: FinanceData }) {
         <span className="fn-ring-name">
           {s.emoji} {s.name}
         </span>
-        <span className="fn-ring-pct">{Math.round((s.value / total) * 100)}%</span>
+        <span className="fn-ring-pct">{pctText(s.value, total)}</span>
         <b>{money(s.value)}</b>
       </button>
     );
   };
 
   const centerMain = picked ? money(picked.value) : money(total);
-  const pct = picked ? Math.round((picked.value / total) * 100) : 0;
+  const pct = picked ? pctText(picked.value, total).slice(0, -1) : '';
   const side = cats.slice(0, SIDE);
   const rest = cats.slice(SIDE);
 
@@ -199,7 +199,7 @@ function Ring({ slices, total, sel, onPick, label, fmt, children }: { slices: Ri
         {slices.map((s, i) => {
           const len = lens[i];
           const w = sel === s.id ? WIDTH + 7 : WIDTH;
-          const p = Math.round((s.value / total) * 100);
+          const p = pctText(s.value, total).slice(0, -1);
           return (
             <circle
               key={s.id}

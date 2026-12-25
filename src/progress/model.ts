@@ -7,7 +7,7 @@ import type { DocMeta, Habit, PlannerData } from '../types';
 import type { TasksData } from '../tasks/model';
 import type { GoalsData } from '../goals/model';
 import type { FinanceData } from '../finance/model';
-import { accountMap, txMain } from '../finance/model';
+import { accountMap, budgetLimits, txMain } from '../finance/model';
 import { t } from '../i18n/index';
 import type { NotesData } from '../notes/model';
 import { bestStreak, freqOf } from '../habits/model';
@@ -414,6 +414,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
     }
     // бюджет соблюдён: завершённые месяцы после установки бюджета, траты не превысили лимит
     const curMonth = today.slice(0, 7);
+    const limits = budgetLimits(f, today);
     for (const b of f.budgets) {
       if (!(b.limit > 0)) continue;
       // createdAt не меняется при правке лимита (у старых записей его нет — берём updatedAt)
@@ -421,7 +422,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
       for (const m of expenseMonths) {
         if (m <= from || m >= curMonth) continue;
         const v = spent.get(b.categoryId ? m + '|' + b.categoryId : m) ?? 0;
-        if (v <= b.limit) {
+        if (v <= limits(b, m).limit) {
           c.budgetMonths++;
           add('finance', lastDayOfMonth(m), XP.budgetMonth);
         }

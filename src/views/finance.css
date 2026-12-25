@@ -95,6 +95,47 @@
 .fn-upcoming > svg { flex-shrink: 0; }
 .fn-empty-inline { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 
+/* «Хватит ли до зарплаты»: строка под счетами, касание открывает остаток по дням */
+.fn-fc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; width: 100%; min-height: 44px; padding: 0; border: none; background: none; color: var(--text); text-align: left; font: inherit; }
+.fn-fc-l { display: flex; flex-direction: column; gap: 1px; flex: 1 1 116px; min-width: 0; }
+.fn-fc-t { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.fn-fc-l small { font-size: 13px; line-height: 1.3; color: var(--text-2); }
+.fn-fc-l small.fn-neg { color: var(--danger); }
+.fn-fc-r { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.fn-fc-v { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fn-fc-row svg { flex: none; color: var(--text-3); transition: transform .2s ease; }
+.fn-fc-row svg.is-up { transform: rotate(180deg); }
+.fn-fc-row svg.fn-fc-go { transform: rotate(-90deg); }
+.fn-fc-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fn-fc-read { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.fn-fc-read b { font-size: 16px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.fn-fc-read b.fn-neg { color: var(--danger); }
+.fn-fc-list { display: flex; flex-direction: column; }
+.fn-fc-ev { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; min-width: 0; }
+.fn-fc-ev + .fn-fc-ev { border-top: var(--hairline) solid var(--separator); }
+.fn-fc-ev-d { flex: 0 0 62px; color: var(--text-2); }
+
+/* линия остатка (LineChart) */
+.fn-line { position: relative; width: 100%; min-width: 0; touch-action: pan-y; cursor: crosshair; outline: none; border-radius: 8px; direction: ltr; -webkit-tap-highlight-color: transparent; }
+.fn-line:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.fn-line svg { display: block; overflow: visible; }
+.fn-line-g0 { stop-color: var(--accent); stop-opacity: .22; }
+.fn-line-g1 { stop-color: var(--accent); stop-opacity: 0; }
+.fn-line-path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fn-line .is-under .fn-line-path { stroke: var(--danger); }
+.fn-line-under { fill: color-mix(in srgb, var(--danger) 16%, transparent); }
+.fn-line-base { stroke: var(--separator); stroke-width: 1; }
+.fn-line-cross { stroke: var(--text-3); stroke-width: 1; }
+.fn-line-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.fn-line-dot.is-in { fill: var(--ok); }
+.fn-line-dot.is-under, .fn-line-cur.is-under { fill: var(--danger); }
+.fn-line-cur { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.fn-line-tx { fill: var(--text-2); font-size: 11.5px; font-weight: 500; }
+.fn-line-tx.is-sel { fill: var(--text); font-weight: 700; }
+.fn-worth-big { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fn-worth-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; font-size: 14px; color: var(--text-2); }
+.fn-worth-row .fn-worth-big { color: var(--text); }
+
 /* ---------- Полоса бюджета ---------- */
 .fn-progress { --bar: var(--ok); display: block; height: 8px; border-radius: 999px; background: var(--fill-3); overflow: hidden; }
 .fn-progress.is-thin { height: 6px; }
@@ -245,6 +286,7 @@
 /* ---------- «Ещё» ---------- */
 .fn-sub-head { margin: -4px 0 0 -6px; }
 .fn-sub-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+@media (max-width: 420px) { .fn-sub-head h2 { font-size: 20px; line-height: 1.2; white-space: normal; } }
 .fn-menu-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 14px; border: none; background: none;
   text-align: left; color: var(--text);
@@ -266,7 +308,10 @@
   border: none; background: none; text-align: left; color: var(--text);
 }
 @media (hover: hover) { .fn-item-main:hover { background: var(--fill-4); } }
-.fn-item-main .fn-money { font-weight: 650; }
+.fn-item-main .fn-money { font-weight: 650; margin-left: auto; }
+/* длинная сумма уходит на вторую строку, а не съедает название */
+.fn-item-main:has(> .fn-tx-main) { flex-wrap: wrap; row-gap: 0; }
+.fn-item-main > .fn-tx-main { flex: 1 1 72px; }
 .fn-reorder { display: flex; flex-shrink: 0; }
 .fn-reorder .icon-btn { width: 30px; height: 30px; }
 .fn-reorder .icon-btn svg { width: 16px; height: 16px; }
@@ -432,6 +477,9 @@
   .page.is-scrolled .fn-header > .icon-btn svg { width: 19px; height: 19px; }
   .page.is-scrolled .fn-header > .segmented { min-width: 0; }
   .page.is-scrolled .fn-header > .segmented > button { flex: 1 1 auto; min-width: 0; padding: 0 7px; font-size: 13px; }
+  /* длинные подписи («Операциялар», «Presupuesto») в свёрнутую шапку не влезают: ряд прокручивается, а не слипается */
+  html:not([lang='ru'], [lang='en']) .page.is-scrolled .fn-header > .segmented { overflow: auto hidden; scrollbar-width: none; }
+  html:not([lang='ru'], [lang='en']) .page.is-scrolled .page-header.fn-header > .segmented.fn-tabs > button { flex: 1 0 auto; padding: 0 7px; }
 }
 .fn-dcard-meta.fn-neg, .fn-drow-sub.fn-neg { color: var(--danger); }
 
@@ -592,6 +640,11 @@
 .fn-txi-sc-b { width: calc(var(--p1, 0) * 100%); background: var(--mark); }
 .fn-txi-scale > .fn-txi-sc-c { left: calc(var(--p1, 0) * 100%); width: calc(var(--p2, 0) * 100%); background: var(--warn-mark); transition: width var(--dur-2, .2s) var(--ease-out, ease); }
 
+/* привычные траты одним касанием: ряд во всю ширину окна, листается вбок */
+.fn-txi-freq { margin: 0 calc(-1 * var(--sh-pad, 20px)) 6px; }
+.fn-txi-freq .kt-chiprow { --kt-row-pad: var(--sh-pad, 20px); }
+.fn-txi-freq b { font-weight: 640; font-variant-numeric: tabular-nums; }
+
 /* поле: калькулятор и «Записать» */
 .fn-txi-pad { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding-top: 2px; }
 .fn-txi-pad > .kt-kp { flex: 1 1 auto; height: auto; min-height: 0; }
@@ -602,11 +655,11 @@
 /* окна поменьше (design-final §7: 360×640): строка «За что» скрыта до касания — написанное видно на кнопке дока */
 @media (max-height: 700px) and (max-width: 640px) {
   .fn-txi-note:not(:focus) { height: 0; margin: 0; opacity: 0; }
-  /* лишняя строка (подсказка категории, время и метки, «Зачислено») — шкала уступает ей место, подпись с суммами остаётся */
-  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-scale { display: none; }
-  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-cap { margin-bottom: 0; }
-  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) .fn-txi-sum { min-height: 52px; line-height: 52px; }
-  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to) :is(.fn-txi-sug, .fn-txi-meta) { margin-bottom: 2px; }
+  /* лишняя строка (подсказка категории, время и метки, «Зачислено», привычные траты) — шкала уступает ей место, подпись с суммами остаётся */
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to, .fn-txi-freq) .fn-txi-scale { display: none; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to, .fn-txi-freq) .fn-txi-cap { margin-bottom: 0; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to, .fn-txi-freq) .fn-txi-sum { min-height: 52px; line-height: 52px; }
+  .fn-txi-board:has(.fn-txi-sug, .fn-txi-meta, .fn-txi-to, .fn-txi-freq) :is(.fn-txi-sug, .fn-txi-meta) { margin-bottom: 2px; }
   /* итог выражения и так на кнопке «Записать 16 850 ₸» — на низком экране строку не тратим */
   .fn-txi-eq { display: none; }
   .fn-txi-row { --fn-sum: 50px; }
@@ -662,6 +715,17 @@
 .fn-filter-dates { align-items: start; }
 @media (max-width: 420px) { .fn-form-stack > .fn-grid2 { gap: 14px; } }
 .fn-kseg { width: 100%; }
+/* четыре слова в ряд на телефоне: поля поуже, иначе «Переводы» обрезаны на 390 и «Расходы» на 360 */
+@media (max-width: 420px) {
+  html .kt-seg.fn-kseg > .kt-seg-item, .kt-seg.fn-kseg .kt-seg-lens > .kt-seg-text { padding: 0 4px; }
+}
+@media (max-width: 370px) {
+  html .kt-seg.fn-kseg > .kt-seg-item, .kt-seg.fn-kseg .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 14px; }
+}
+/* «Transferencias», «Аударымдар» — мельче, но целиком */
+@media (max-width: 420px) {
+  html .kt-seg.fn-kseg.is-long > .kt-seg-item, .kt-seg.fn-kseg.is-long .kt-seg-lens > .kt-seg-text { padding: 0 2px; font-size: 12.5px; letter-spacing: -0.03em; }
+}
 /* карточка долга: шапка окна без заголовка — аватар сразу под ней, без заезда под край прокрутки */
 .fn-debt-card .fn-dcard-hero { margin-top: 0; }
 .fn-debt-card .fn-dact { min-height: 64px; }

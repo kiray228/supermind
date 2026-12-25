@@ -5,10 +5,12 @@ import { addDaysYmd } from '../../utils/mapTasks';
 import {
   accountMap,
   balances,
+  budgetLimits,
   categoryMap,
   convertedTotal,
   curSymbol,
   fmtMoney,
+  fmtPerDay,
   monthEnd,
   monthStart,
   monthTitle,
@@ -27,6 +29,7 @@ import { ensureGoals, useGoals } from '../../goals/store';
 import { savingsByAccount } from '../../goals/savings';
 import { CurTotals, dayTitle, Money, Progress, TxRow, useToday } from './common';
 import { DebtSummary } from './Debts';
+import { ForecastCard } from './ForecastCard';
 import { SpendRing } from './SpendRing';
 import { openMore, openTxSheet, setFinTab, showOps } from './state';
 import { t } from '../../i18n/index';
@@ -57,14 +60,22 @@ export function Overview({ data }: { data: FinanceData }) {
   }, [data.transactions]);
   // блок «Долги» — только когда есть открытые долги (записать новый можно на вкладке «Долги»)
   const hasDebts = data.debts.some((d) => !d.closed);
-  const upcoming = useMemo(() => upcomingPayments(data, '0000-01-01', addDaysYmd(today, 14)).slice(0, 8), [data, today]);
+  // по одному сроку на платёж — ближайший: «Оплачено» закрывает именно его, а не тот, что в строке ниже
+  const upcoming = useMemo(() => {
+    const seen = new Set<string>();
+    return upcomingPayments(data, '0000-01-01', addDaysYmd(today, 14)).filter((p) => !seen.has(p.subscriptionId) && seen.add(p.subscriptionId)).slice(0, 8);
+  }, [data, today]);
   const tb = totalBudget(data);
+  // лимиты этого месяца — с переносом остатка, как на вкладке «Бюджет»
+  const limits = useMemo(() => budgetLimits(data, today), [data, today]);
+  const tbLimit = tb ? limits(tb, today).limit : 0;
   const catBudgets = data.budgets.filter((b) => b.categoryId && cats.has(b.categoryId));
   const accounts = sortedAccounts(data);
   // счета-копилки целей: значок «цель N%»
   const goals = useGoals((s) => s.data);
   useEffect(() => void ensureGoals().catch(() => undefined), []);
   const piggy = useMemo(() => savingsByAccount(goals, data), [goals, data]);
+  const piggyIds = useMemo(() => new Set(piggy.keys()), [piggy]);
 
   return (
     <div className="fn-stack">
@@ -96,7 +107,8 @@ export function Overview({ data }: { data: FinanceData }) {
                   </span>
                 )}
               </span>
-              <Money v={bal.get(a.id) ?? 0} cur={a.currency} />
+              {/* длинная сумма не помещается в карточку — короче, но целиком */}
+              <Money v={bal.get(a.id) ?? 0} cur={a.currency} compact={fmtMoney(bal.get(a.id) ?? 0, a.currency).replace(/\D/g, '').length > 9} />
               {/* счёт в другой валюте — сколько это в основной */}
               {a.currency !== main && toMain(bal.get(a.id) ?? 0, a.currency, data.prefs) !== null && (
                 <span className="fn-acc-card-main">≈ {fmtMoney(toMain(bal.get(a.id) ?? 0, a.currency, data.prefs)!, main, { compact: true })}</span>
@@ -109,6 +121,8 @@ export function Overview({ data }: { data: FinanceData }) {
           </button>
         </div>
       </section>
+
+      <ForecastCard data={data} today={today} skip={piggyIds} />
 
       <section className="card fn-panel">
         <div className="fn-panel-head">
@@ -132,7 +146,7 @@ export function Overview({ data }: { data: FinanceData }) {
           </div>
           <div className="fn-kpi">
             <span className="fn-kpi-label">{t('Итого')}</span>
-            <Money v={month.income - month.expense} cur={main} sign compact className={month.income - month.expense < 0 ? 'is-neg' : 'is-pos'} />
+            <Money v={month.income - month.expense} cur={main} sign compact className={month.income < month.expense ? 'is-neg' : month.income > month.expense ? 'is-pos' : ''} />
           </div>
         </div>
       </section>
@@ -173,14 +187,14 @@ export function Overview({ data }: { data: FinanceData }) {
           <div className="fn-budget-main">
             <div className="row fn-budget-line">
               <span className="grow">
-                <Money v={month.expense} cur={main} /> <span className="faint">{t('из {amount}', { amount: fmtMoney(tb.limit, main) })}</span>
+                <Money v={month.expense} cur={main} /> <span className="faint">{t('из {amount}', { amount: fmtMoney(tbLimit, main) })}</span>
               </span>
-              <span className={'small ' + (tb.limit - month.expense < 0 ? 'fn-neg' : 'muted')}>
-                {tb.limit - month.expense < 0 ? t('Перерасход {amount}', { amount: fmtMoney(month.expense - tb.limit, main) }) : t('Осталось {amount}', { amount: fmtMoney(tb.limit - month.expense, main) })}
+              <span className={'small ' + (tbLimit - month.expense < 0 ? 'fn-neg' : 'muted')}>
+                {tbLimit - month.expense < 0 ? t('Перерасход {amount}', { amount: fmtMoney(month.expense - tbLimit, main) }) : t('Осталось {amount}', { amount: fmtMoney(tbLimit - month.expense, main) })}
               </span>
             </div>
-            <Progress spent={month.expense} limit={tb.limit} />
-            {tb.limit > month.expense && <div className="small muted">{t('Можно тратить {amount} в день', { amount: fmtMoney(perDayLeft(tb.limit, month.expense, today, today) ?? 0, main) })}</div>}
+            <Progress spent={month.expense} limit={tbLimit} />
+            {tbLimit > month.expense && <div className="small muted">{t('Можно тратить {amount} в день', { amount: fmtPerDay(perDayLeft(tbLimit, month.expense, today, today) ?? 0, main) })}</div>}
           </div>
         ) : (
           !catBudgets.length && <p className="small muted fn-m0">{t('Задайте лимит на месяц — приложение подскажет, сколько можно тратить в день.')}</p>
@@ -188,16 +202,17 @@ export function Overview({ data }: { data: FinanceData }) {
         {catBudgets.slice(0, 4).map((b) => {
           const c = cats.get(b.categoryId!)!;
           const spent = month.byCat.get(c.id) ?? 0;
+          const { limit } = limits(b, today);
           return (
             <div key={b.id} className="fn-mini-budget">
               <div className="row small">
                 <span>{c.emoji}</span>
                 <span className="grow ellipsis">{c.name}</span>
                 <span className="muted">
-                  {fmtMoney(spent, main, { compact: true })} / {fmtMoney(b.limit, main, { compact: true })}
+                  {fmtMoney(spent, main, { compact: true })} / {fmtMoney(limit, main, { compact: true })}
                 </span>
               </div>
-              <Progress spent={spent} limit={b.limit} thin />
+              <Progress spent={spent} limit={limit} thin />
             </div>
           );
         })}

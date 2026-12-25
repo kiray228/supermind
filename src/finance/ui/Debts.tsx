@@ -15,7 +15,7 @@ import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
 import { IconTile } from '../../ui/icons';
 import { curSymbol, dateLong, dateShort, debtLeft, debtPaid, debtTotals, fmtMoney, parseMoneyInput, sortedAccounts, type Debt, type FinanceData, fmtInputNum } from '../model';
-import { addDebtPayment, addTransaction, deleteDebt, deleteTransaction, financeData, removeDebtPayment, saveDebt } from '../store';
+import { addDebtPayment, addTransaction, deleteDebt, deleteTransaction, financeData, removeDebtPayment, saveDebt, undoable } from '../store';
 import { CurrencySelect, CurTotals, MoneyField, Sheet, SwitchLine, useToday } from './common';
 import { closeDebt, openDebt, useFinUi } from './state';
 import { LOCALE, t } from '../../i18n/index';
@@ -288,10 +288,12 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
     const v = parseMoneyInput(pay ?? '');
     if (!(v > 0)) return toast(t('Введите сумму'));
     const amt = Math.min(v, left || v);
-    addDebtPayment(debt.id, amt);
-    record(amt);
+    const undo = undoable(() => {
+      addDebtPayment(debt.id, amt);
+      record(amt);
+    });
     setPay(null);
-    toast(amt >= left - 0.005 ? t('Долг погашен полностью') : t('Возврат {amount} записан', { amount: fmtMoney(amt, debt.currency) }));
+    toast(amt >= left - 0.005 ? t('Долг погашен полностью') : t('Возврат {amount} записан', { amount: fmtMoney(amt, debt.currency) }), { label: t('Вернуть'), run: undo });
   };
 
   const payAll = () => {
@@ -308,6 +310,11 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
         if (tx) deleteTransaction(tx.id, false);
       },
     });
+  };
+
+  const dropPayment = (id: string) => {
+    const undo = undoable(() => removeDebtPayment(debt.id, id));
+    toast(t('Возврат удалён'), { label: t('Вернуть'), run: undo });
   };
 
   const reopen = () => saveDebt({ ...debt, closed: false });
@@ -415,7 +422,7 @@ function DebtCard({ data, debt }: { data: FinanceData; debt: Debt }) {
                 title={fmtMoney(p.amount, debt.currency)}
                 value={dateLong(p.date)}
                 trailing={
-                  <button className="icon-btn fn-icon-44" onClick={() => removeDebtPayment(debt.id, p.id)} aria-label={t('Удалить возврат')}>
+                  <button className="icon-btn fn-icon-44" onClick={() => dropPayment(p.id)} aria-label={t('Удалить возврат')}>
                     <Trash size={18} />
                   </button>
                 }

@@ -1,5 +1,6 @@
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { accountMap, addMonthsYmd, advanceSub, txCurrency, type FinanceData, type SubPeriod, type Transaction } from './model';
+import { t } from '../i18n/index';
 
 // ================= «Похоже на подписку» =================
 // Ищем в расходах повторы: то же описание, близкая сумма, шаг около месяца или года.
@@ -163,4 +164,16 @@ export function detectSubscriptions(d: FinanceData, today: string, max = 20): Su
   }
   const yearly = (c: SubCandidate) => (c.period === 'year' ? c.amount : c.amount * 12);
   return [...best.values()].sort((a, b) => yearly(b) - yearly(a)).slice(0, max);
+}
+
+/** Последняя записанная зарплата — заготовка регулярного дохода: сумма, счёт и следующая дата (через месяц, не в прошлом) */
+export function lastSalary(d: FinanceData, today: string): { name: string; amount: number; accountId: string; nextDate: string } | { name: string; amount?: undefined; accountId?: undefined; nextDate?: undefined } {
+  const name = d.categories.find((c) => c.id === 'i-salary')?.name ?? t('Зарплата');
+  let last: Transaction | undefined;
+  for (const x of d.transactions) if (x.type === 'income' && x.categoryId === 'i-salary' && x.date <= today && (!last || x.date > last.date || (x.date === last.date && x.amount > last.amount))) last = x;
+  if (!last || !accountMap(d).has(last.accountId)) return { name };
+  const day = Number(last.date.slice(8));
+  let nextDate = addMonthsYmd(last.date, 1, day);
+  for (let i = 2; nextDate <= today && i < 600; i++) nextDate = addMonthsYmd(last.date, i, day);
+  return { name: last.note?.trim() || name, amount: last.amount, accountId: last.accountId, nextDate };
 }

@@ -9,6 +9,7 @@ import {
   accountMap,
   addMonthsYmd,
   categoryMap,
+  curSymbol,
   daysBetweenYmd,
   daysInMonth,
   fmtMoney,
@@ -26,13 +27,16 @@ import {
   type PeriodKind,
   type Range,
   type TxType,
+  pctText,
 } from '../model';
 import { runFinanceAi } from '../ai';
+import { worthByMonth } from '../worth';
 import { IconTile } from '../../ui/icons';
 import { ReportAI } from '../../ui/ReportAI';
 import { dayTitle, Money, Sheet, Stepper, TxRow, useToday } from './common';
-import { DEC, lowerDate, t } from '../../i18n/index';
-import { openTxSheet, showOps } from './state';
+import { DEC, lowerDate, nw, t } from '../../i18n/index';
+import { LineChart } from './LineChart';
+import { openMore, openTxSheet, showOps } from './state';
 import { RateWarning } from './RateWarning';
 
 export function Analytics({ data }: { data: FinanceData }) {
@@ -112,7 +116,7 @@ export function Analytics({ data }: { data: FinanceData }) {
           icon={<PiggyBank size={15} weight="bold" />}
           label={t('Норма сбережений')}
           tone={savings !== null && savings < 0 ? 'expense' : undefined}
-          value={savings === null ? '—' : `${savings}%`}
+          value={savings === null ? '—' : savings < -100 ? '< −100%' : `${savings < 0 ? '−' : ''}${Math.abs(savings)}%`}
         />
       </div>
 
@@ -168,7 +172,7 @@ export function Analytics({ data }: { data: FinanceData }) {
                   <span className="fn-dot" style={{ background: x.color }} />
                   <span>{x.emoji}</span>
                   <span className="grow ellipsis">{x.name}</span>
-                  <span className="tiny faint">{Math.round((x.v / total) * 100)}%</span>
+                  <span className="tiny faint">{pctText(x.v, total)}</span>
                   <Money v={x.v} cur={main} className="small" />
                 </button>
               ))}
@@ -178,6 +182,8 @@ export function Analytics({ data }: { data: FinanceData }) {
       </section>
 
       <MonthBars data={data} endMonth={monthStart(range.to)} />
+
+      <Worth data={data} today={today} end={range.to} />
 
       <Heatmap data={data} initial={heatMonth} key={heatMonth} />
 
@@ -335,6 +341,70 @@ function MonthBars({ data, endMonth }: { data: FinanceData; endMonth: string }) 
         <span className="grow" />
         <span>{t('В среднем расходы: {amount}/мес', { amount: fmtMoney(avgExp, main, { compact: true }) })}</span>
       </div>
+    </section>
+  );
+}
+
+// ---------- Всего на счетах по месяцам ----------
+
+function Worth({ data, today, end }: { data: FinanceData; today: string; end: string }) {
+  const [n, setN] = useState(12);
+  const [sel, setSel] = useState<number | null>(null);
+  const main = data.prefs.mainCurrency;
+  // 7 точек — это 6 месяцев перемен: видно, с чего начали
+  const { points, missing } = useMemo(() => worthByMonth(data, today, n + 1, end), [data, today, n, end]);
+  if (missing.length)
+    return (
+      <section className="card fn-panel">
+        <div className="fn-panel-head">
+          <h3>{t('Всего на счетах')}</h3>
+        </div>
+        <button className="fn-link small fn-self-start" onClick={() => openMore('settings')}>
+          {t('Укажите курсы валют, чтобы видеть общий итог в {cur}', { cur: curSymbol(main) })}
+        </button>
+      </section>
+    );
+  // один месяц — ещё не график
+  if (points.length < 2) return null;
+  const last = points.length - 1;
+  const i = Math.min(sel ?? last, last);
+  const p = points[i];
+  const prev = sel === null ? points[0] : points[i - 1];
+  const diff = prev ? p.v - prev.v : 0;
+  const months = sel === null ? last : 1;
+  const step = points.length > 8 ? 2 : 1;
+  return (
+    <section className="card fn-panel">
+      <div className="fn-panel-head">
+        <h3>{t('Всего на счетах')}</h3>
+        <div className="segmented fn-seg-sm">
+          <button className={n === 6 ? 'active' : ''} onClick={() => (setN(6), setSel(null))}>
+            {t('6 мес')}
+          </button>
+          <button className={n === 12 ? 'active' : ''} onClick={() => (setN(12), setSel(null))}>
+            {t('12 мес')}
+          </button>
+        </div>
+      </div>
+      <div className="fn-worth-row" aria-live="polite">
+        <span className="fn-worth-big">{fmtMoney(p.v, main, { compact: Math.abs(p.v) >= 1e9 })}</span>
+        <span>{monthTitle(`${p.month}-01`)}</span>
+        {prev && (
+          <span className={diff > 0 ? 'fn-pos' : diff < 0 ? 'fn-neg' : undefined}>
+            {t('{amount} за {months}', { amount: fmtMoney(diff, main, { sign: true, compact: true }), months: nw(months, 'месяц', 'месяца', 'месяцев') })}
+          </span>
+        )}
+      </div>
+      <LineChart
+        points={points.map((x) => ({ id: x.month, v: x.v }))}
+        height={164}
+        zero={points[0].v < points[last].v * 0.5}
+        sel={sel}
+        onSel={setSel}
+        axis={points.map((x, k) => ({ i: k, text: MONTHS_SHORT[Number(x.month.slice(5)) - 1] })).filter((_, k) => (last - k) % step === 0)}
+        label={t('Всего на счетах по месяцам: {list}', { list: points.map((x) => `${monthTitle(`${x.month}-01`)} — ${fmtMoney(x.v, main, { compact: true })}`).join(', ') })}
+      />
+      {data.accounts.some((a) => a.currency !== main) && <p className="tiny faint fn-m0">{t('Другие валюты — по нынешнему курсу')}</p>}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { curSymbol, debtTotals, fmtMoney, parseRate, type FinanceData } from '../model';
+import { curSymbol, debtTotals, fmtMoney, parseRate, sortedAccounts, type FinanceData } from '../model';
 import { exportCsv } from '../csv';
 import { refreshRates, setFinancePrefs, useFinance } from '../store';
 import { autoRatesOn, RATES_SOURCE, usedCurrencies } from '../rates';
@@ -58,7 +58,7 @@ export function More({ data }: { data: FinanceData }) {
 
   const activeSubs = data.subscriptions.filter((s) => s.active).length;
   const dt = debtTotals(data);
-  const openDebts = data.debts.filter((d) => !d.closed).length;
+  const names = sortedAccounts(data).map((a) => a.name);
 
   const exportAll = () => {
     if (!data.transactions.length) return toast(t('Операций пока нет'));
@@ -68,17 +68,14 @@ export function More({ data }: { data: FinanceData }) {
   return (
     <div className="fn-stack">
       <div className="ls-group">
-        <MenuRow icon={Wallet} tone="teal" title={t('Счета')} sub={t('{n} активных', { n: data.accounts.filter((a) => !a.archived).length })} onClick={() => open('accounts')} />
+        <MenuRow icon={Wallet} tone="teal" title={t('Счета')} sub={names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') || t('Счетов пока нет.')} onClick={() => open('accounts')} />
         <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${nw(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
-        <MenuRow icon={Repeat} tone="indigo" title={t('Подписки и регулярные платежи')} sub={activeSubs ? t('{n} активных', { n: activeSubs }) : t('Netflix, аренда, кредит…')} onClick={() => open('subs')} />
+        <MenuRow icon={Repeat} tone="indigo" title={t('Подписки и регулярные платежи')} sub={activeSubs ? nw(activeSubs, 'платёж', 'платежа', 'платежей') : t('Netflix, аренда, кредит…')} onClick={() => open('subs')} />
         <MenuRow
           icon={HandCoins} tone="green"
           title={t('Долги')}
           sub={
-            openDebts
-              ? t('{n} открытых', { n: openDebts }) +
-                (Object.keys(dt.owe).length ? t(' · я должен {list}', { list: Object.entries(dt.owe).map(([c, v]) => fmtMoney(v, c, { compact: true })).join(', ') }) : '')
-              : t('«Я должен» и «Мне должны»')
+            [debtLine(t('Мне должны'), dt.lent), debtLine(t('Я должен'), dt.owe)].filter(Boolean).join(' · ') || t('«Я должен» и «Мне должны»')
           }
           onClick={() => setFinTab('debts')}
         />
@@ -92,6 +89,12 @@ export function More({ data }: { data: FinanceData }) {
       {importing && <ImportCsvSheet data={data} onClose={() => setImporting(false)} />}
     </div>
   );
+}
+
+/** «Мне должны: 20 000 ₸» — по каждой валюте; ничего нет — пусто */
+function debtLine(title: string, totals: Record<string, number>): string {
+  const list = Object.entries(totals).filter(([, v]) => v > 0);
+  return list.length ? `${title}: ${list.map(([c, v]) => fmtMoney(v, c, { compact: true })).join(', ')}` : '';
 }
 
 function MenuRow({ icon, tone, title, sub, onClick }: { icon: Icon; tone: Tone; title: string; sub?: string; onClick: () => void }) {

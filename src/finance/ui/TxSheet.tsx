@@ -35,6 +35,7 @@ import { Sheet } from '../../ui/sheet/Sheet';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Button } from '../../ui/kit/Button';
 import { Segmented } from '../../ui/kit/Segmented';
+import { Chip, ChipRow } from '../../ui/kit/Chip';
 import { Tiles } from '../../ui/kit/Tiles';
 import { Dock, type DockItem } from '../../ui/kit/dock/Dock';
 import { FieldArea } from '../../ui/kit/dock/FieldArea';
@@ -67,6 +68,7 @@ import { addTransaction, deleteTransaction, mergeSplit, refreshRates, saveCatego
 import { autoRatesOn } from '../rates';
 import { historyIndex } from '../csv';
 import { suggestCategory } from '../suggest';
+import { frequentTx, type Frequent } from '../frequent';
 import { duplicateTx, Sheet as FinSheet } from './common';
 import { closeTxSheet, openMore, useFinUi } from './state';
 import { balanceAfter, exprOf, exprShown, gaugeOf, hasOp } from './txMath';
@@ -141,6 +143,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   /** куда идут цифры: сумма или «зачислено» у перевода между валютами */
   const [target, setTarget] = useState<'amount' | 'to'>('amount');
   const [accountId, setAccountId] = useState(init.accountId ?? lastAcc ?? '');
+  const [firstAcc] = useState(accountId);
   const [toAccountId, setToAccountId] = useState(init.toAccountId ?? accounts.find((a) => a.id !== (init.accountId ?? lastAcc))?.id ?? '');
   const [catByKind, setCatByKind] = useState<Record<CatKind, string>>({
     expense: init.type !== 'income' ? (init.categoryId ?? '') : '',
@@ -202,6 +205,9 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   const conv = foreign ? convertAmount(value, inCur, acc!.currency, data.prefs) : value;
   const auto = autoRatesOn(data.prefs);
   const crossCur = type === 'transfer' && !!acc && !!toAcc && acc.currency !== toAcc.currency;
+  /** «Зачислено»: пока не вписали сами — по курсу; банк зачислил иначе — сумму можно набрать */
+  const byRate = crossCur && !toExpr ? r2(convertAmount(value, acc!.currency, toAcc!.currency, data.prefs) ?? 0) : 0;
+  const credited = byRate > 0 ? byRate : toValue;
   // выбрали валюту без курса — подгрузить курс (если курсы автоматические)
   useEffect(() => {
     if (foreign && auto && convertAmount(1, inCur, acc!.currency, data.prefs) === null) void refreshRates(true, undefined, [inCur]);
@@ -218,6 +224,25 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     const first = [acc?.currency, data.prefs.mainCurrency, ...accounts.map((a) => a.currency), ...Object.keys(data.prefs.rates)].filter((c): c is string => !!c);
     return [...new Set([...first, ...CURRENCIES.map((c) => c.code)])];
   }, [acc, accounts, data.prefs]);
+
+  // привычные операции: пока ничего не выбрано — одно касание заполняет «За что», категорию, счёт и сумму
+  const [filled, setFilled] = useState(false);
+  const usual = useMemo(() => (edit || type === 'transfer' ? [] : frequentTx(data, kind, today)), [edit, type, kind, data, today]);
+  const showUsual = usual.length > 0 && !filled && !note.trim() && !cat;
+  /** сумму подставили — первая цифра с клавиатуры пишет новую, а не дописывает к ней */
+  const fresh = useRef(false);
+  const applyFrequent = (f: Frequent) => {
+    touched.current[kind] = true;
+    setFilled(true);
+    setNote(f.note ?? '');
+    setCatByKind((c) => ({ ...c, [kind]: f.categoryId ?? '' }));
+    // сумму уже набрали — она главнее; счёт меняем, только если человек его не выбирал сам
+    if (value > 0) return;
+    if (accountId === firstAcc) setAccountId(f.accountId);
+    setCur(accountId === firstAcc ? f.currency : (acc?.currency ?? f.currency));
+    setExpr(exprOf(accountId === firstAcc || f.currency === acc?.currency ? f.amount : undefined));
+    fresh.current = true;
+  };
 
   // введённое руками: пока оно не сохранено, окно не закрыть случайно
   const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur]);
@@ -253,7 +278,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
         setPg('to');
         return toast(t('Выберите другой счёт зачисления'));
       }
-      const tv = crossCur ? toValue : v;
+      const tv = crossCur ? credited : v;
       if (!(tv > 0)) {
         toSum('to');
         return toast(t('Введите сумму зачисления'));
@@ -343,8 +368,10 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   };
 
   const key = (k: string) => {
-    if (target === 'to' && crossCur) setToExpr((s) => moneyKey(s, k).expr);
-    else setExpr((s) => moneyKey(s, k).expr);
+    if (target === 'to' && crossCur) return setToExpr((s) => moneyKey(s, k).expr);
+    const anew = fresh.current && /^[\d,]/.test(k);
+    fresh.current = false;
+    setExpr((s) => moneyKey(anew ? '' : s, k).expr);
   };
 
   // компьютер: цифры и действия с клавиатуры, Enter — записать (пока окно сверху и курсор не в поле ввода)
@@ -412,7 +439,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
       };
     }
     if (!acc) return null;
-    const next = { type, amount: r2(conv ?? 0), accountId, toAccountId, toAmount: crossCur ? toValue : undefined };
+    const next = { type, amount: r2(conv ?? 0), accountId, toAccountId, toAmount: crossCur ? credited : undefined };
     const after = balanceAfter(bal.get(acc.id) ?? 0, acc.id, next, edit);
     return {
       left:
@@ -617,7 +644,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
           <button type="button" className={'fn-txi-to' + (target === 'to' ? ' is-on' : '')} onClick={() => toSum('to')}>
             <span className="fn-txi-to-l">{t('Зачислено')}</span>
             <span className="fn-txi-to-v">
-              {exprShown(toExpr) || '0'}
+              {byRate > 0 ? `≈ ${exprShown(exprOf(byRate))}` : exprShown(toExpr) || '0'}
               {caretOn && target === 'to' && <i className="fn-txi-caret" aria-hidden="true" />}
             </span>
             <span className="fn-txi-to-c">{hasOp(toExpr) ? `= ${fmtNum(toValue)} ` : ''}{curSymbol(toAcc!.currency)}</span>
@@ -651,6 +678,17 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
             else save();
           }}
         />
+        {showUsual && (
+          <div className="fn-txi-freq">
+            <ChipRow label={type === 'income' ? t('Привычные доходы') : t('Привычные траты')}>
+              {usual.map((f) => (
+                <Chip key={f.key} icon={<span aria-hidden="true">{f.emoji}</span>} onClick={() => applyFrequent(f)}>
+                  {f.title.length > 22 ? f.title.slice(0, 21).trimEnd() + '…' : f.title} {!(value > 0) && <b>{fmtMoney(f.amount, f.currency)}</b>}
+                </Chip>
+              ))}
+            </ChipRow>
+          </div>
+        )}
         {(time || tags.length > 0) && (
           <div className="fn-txi-meta">
             {time && (
