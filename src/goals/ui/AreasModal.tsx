@@ -4,7 +4,8 @@ import { confirmDialog } from '../../ui/dialogs';
 import { AREA_COLORS, sortedAreas, type GoalsData, type LifeArea } from '../model';
 import { addArea, deleteArea, moveArea, updateArea } from '../store';
 import { Sheet } from './parts';
-import { AddInput, InlineText } from './Stages';
+import { AddInput } from './AddInput';
+import { InlineText } from './Stages';
 import { LOCALE, t } from '../../i18n/index';
 
 /** Сферы жизни: переименование, значок, цвет, порядок, удаление */

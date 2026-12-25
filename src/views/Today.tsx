@@ -29,6 +29,8 @@ import { haptic } from '../editor/touch';
 import { CalendarCard } from './today/CalendarCard';
 import { RitualCard } from '../ritual/RitualCard';
 import { WeekPlanCard } from '../ritual/WeekPlan';
+import { weekPlanOf } from '../ritual/model';
+import { TodayGoals } from '../goals/ui/TodayGoals';
 import { OnThisDayCard } from '../journal/OnThisDay';
 import './today.css';
 import './finance.css';
@@ -87,6 +89,8 @@ export default function Today() {
   const [dayEmpty, setDayEmpty] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  // шаг цели, который уже стоит в карточке «Неделя», в плане дня не повторяем (у новичка этой карточки нет)
+  const week = useMemo(() => (newcomer ? [] : weekPlanOf(planner?.days, today)), [newcomer, planner, today]);
   const noHabits = !!planner && activeHabits(planner.habits).length === 0;
 
   return (
@@ -105,6 +109,7 @@ export default function Today() {
             today={today}
             tasks={tasks}
             onEmpty={setDayEmpty}
+            goals={planner && <TodayGoals key={today} today={today} week={week} />}
             starter={newcomer && !(card && stepsOpen) ? <Starter today={today} /> : undefined}
           />
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}

@@ -29,8 +29,9 @@ import { promptsFor } from '../journal/prompts';
 import { MOODS } from '../journal/moods';
 import { t, tn } from '../i18n/index';
 import { clockLabel, dayLoad, isOverloaded, placeable } from './load';
-import { appendText, mondayOfYmd, planFromTexts, weekPlanOf, withRitual, WEEK_GOALS_MAX, type RitualPart } from './model';
+import { appendText, mondayOfYmd, planFromDrafts, weekPlanOf, withRitual, type PlanDraft, type RitualPart } from './model';
 import { saveWeekPlan, updatePlannerDay } from './day';
+import { weekDrafts, WeekFields } from './WeekFields';
 import './ritual.css';
 
 type Step = 'late' | 'plan' | 'week' | 'mind' | 'review' | 'habits' | 'mood';
@@ -73,7 +74,7 @@ export function RitualSheet({ part, today, planner, onClose }: { part: RitualPar
   const [prompt] = useState(() => promptsFor(part === 'am' ? 'morning' : 'evening', today, 1)[0] ?? (part === 'am' ? t('Что сделает этот день хорошим?') : t('Что сегодня получилось?')));
   const [answer, setAnswer] = useState('');
   const [mood, setMood] = useState<string | undefined>(day?.mood);
-  const [week, setWeek] = useState<string[]>(() => Array.from({ length: WEEK_GOALS_MAX }, () => ''));
+  const [week, setWeek] = useState<PlanDraft[]>(() => weekDrafts());
   const [busy, setBusy] = useState(false);
 
   const next = () => {
@@ -92,7 +93,7 @@ export function RitualSheet({ part, today, planner, onClose }: { part: RitualPar
     setBusy(true);
     try {
       const monday = mondayOfYmd(today);
-      const plan = planFromTexts(week, []);
+      const plan = planFromDrafts(week, []);
       if (plan.length) await saveWeekPlan(monday, plan);
       const note = answer.trim() ? `${prompt}\n${answer.trim()}` : '';
       await updatePlannerDay(today, (d) => {
@@ -129,7 +130,7 @@ export function RitualSheet({ part, today, planner, onClose }: { part: RitualPar
       onClose={onClose}
       back={back}
       locked={busy}
-      dirty={!!answer.trim() || week.some((w) => w.trim())}
+      dirty={!!answer.trim() || week.some((w) => w.text.trim())}
       secondary={i > 0 ? { label: t('Назад'), onClick: () => back() } : undefined}
       primary={{ label: last ? t('Готово') : t('Дальше'), onClick: next, busy }}
     >
@@ -143,20 +144,7 @@ export function RitualSheet({ part, today, planner, onClose }: { part: RitualPar
 
       {step === 'late' && <LateStep tasks={overdue} onDone={next} />}
       {step === 'plan' && <PlanStep today={today} />}
-      {step === 'week' && (
-        <div className="wp-fields">
-          {week.map((v, k) => (
-            <Field
-              key={k}
-              label={t('Результат {n}', { n: k + 1 })}
-              value={v}
-              placeholder={[t('Например: сдать отчёт'), t('Например: 3 тренировки'), t('Например: дочитать книгу')][k]}
-              maxLength={140}
-              onChange={(x) => setWeek((cur) => cur.map((y, j) => (j === k ? x : y)))}
-            />
-          ))}
-        </div>
-      )}
+      {step === 'week' && <WeekFields drafts={week} onChange={setWeek} />}
       {step === 'mind' && <Field label={prompt} multiline value={answer} placeholder={t('Например: закончить главное до обеда')} onChange={setAnswer} />}
       {step === 'review' && <ReviewStep today={today} todays={todays} habits={habits} fin={fin} data={data} />}
       {step === 'habits' && <HabitsStep habits={habits} planner={planner} today={today} />}

@@ -11,6 +11,7 @@ import {
   GOAL_PRIORITIES,
   goalProgress,
   goalProgressInfo,
+  isUnplanned,
   linkedTaskIds,
   MODES,
   moodEmoji,
@@ -35,7 +36,8 @@ import { Chip } from '../../ui/kit/Chip';
 import { Slider } from '../../ui/kit/Slider';
 import { Button } from '../../ui/kit/Button';
 import { areaColor, areaOf, ProgressBar, ProgressRing, Sheet, useTaskLookup } from './parts';
-import { AddInput, StagesSection, TaskMini } from './Stages';
+import { AddInput } from './AddInput';
+import { StagesSection, TaskMini } from './Stages';
 import { SavingsBlock } from './Savings';
 import { ProgressChart } from './Chart';
 import { HabitsSection, TargetHabit } from './GoalHabits';
@@ -59,6 +61,8 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
   const color = areaColor(area);
   const pct = goalProgress(goal, look);
   const info = goalProgressInfo(goal, look);
+  // плана ещё нет: процент был бы выдумкой — показываем, сколько сделано
+  const loose = isUnplanned(goal) && goal.status === 'active';
   const dl = deadlineInfo(goal, today);
   const elapsed = goal.status === 'active' ? timeElapsed(goal, today) : null;
   // график по дням: из дат шагов, подзадач, задач, истории числа и движений копилки
@@ -139,8 +143,8 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
 
         <section className="gl-sec gl-progress" style={{ '--c': color } as CSSProperties}>
           <div className="gl-progress-top">
-            <span className="gl-big-pct">{pct}%</span>
-            {pct < 100 && goal.status !== 'done' && <span className="gl-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
+            {loose ? <b className="gl-loose">{info.done ? t('сделано: {steps}', { steps: nw(info.done, 'шаг', 'шага', 'шагов') }) : t('Начало пути')}</b> : <span className="gl-big-pct">{pct}%</span>}
+            {!loose && pct < 100 && goal.status !== 'done' && <span className="gl-left">{t('осталось {n}%', { n: 100 - pct })}</span>}
             <span className={'gl-due is-' + dl.state}>{dl.text}</span>
           </div>
           <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
@@ -151,7 +155,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
             </div>
           )}
           <PaceBlock goal={goal} pace={pace} pct={pct} stalled={stalledDays(goal, look, today)} />
-          <ProgressChart goal={goal} series={series} color={color} today={today} />
+          {!loose && <ProgressChart goal={goal} series={series} color={color} today={today} />}
           {goal.mode !== 'savings' && (
             // чипы, а не сегменты: четыре слова («Тапсырмалар», «Вручную») в равные доли на узком экране не помещаются
             <div className="hgf-chips gl-mode-chips" role="group" aria-label={t('Как считать прогресс')}>
@@ -166,7 +170,7 @@ export function GoalDetail({ data, goal, onClose, onEdit }: { data: GoalsData; g
           {goal.mode === 'manual' && <ManualSlider goal={goal} />}
           {goal.mode === 'target' && <TargetBlock goal={goal} />}
           {goal.mode === 'stages' && (
-            <div className="small muted">{info.total ? t('Выполнено {done} из {total} шагов', { done: info.done, total: info.total }) : t('Добавьте этапы и шаги ниже — прогресс посчитается сам')}</div>
+            <div className="small muted">{loose && info.total ? t('Когда шагов станет три и больше, появится процент') : info.total ? t('Выполнено {done} из {total} шагов', { done: info.done, total: info.total }) : t('Добавьте этапы и шаги ниже — прогресс посчитается сам')}</div>
           )}
           {goal.mode === 'tasks' && (
             <div className="small muted">{info.total ? t('Выполнено {done} из {total} задач', { done: info.done, total: info.total }) : t('Создайте или привяжите задачи — прогресс посчитается по ним')}</div>

@@ -10,6 +10,7 @@ import {
   goalPace,
   goalProgress,
   goalProgressInfo,
+  isUnplanned,
   lastCheckin,
   linkedTaskIds,
   moodEmoji,
@@ -124,6 +125,9 @@ function ReviewStep({ goal, data, look, today, answer, onAnswer }: { goal: Goal;
   const pct = goalProgress(goal, look);
   const series = progressSeries(goal, look, today);
   const pace = goalPace(goal, goalProgressInfo(goal, look), today, recentRate(series, today));
+  // плана ещё нет — вместо процента, сколько сделано
+  const loose = isUnplanned(goal);
+  const made = loose ? goalProgressInfo(goal, look).done : 0;
   const paced = pace.state === 'on' || pace.state === 'ahead' || pace.state === 'behind';
   const week = seriesGain(series, 7, today);
   const stalled = stalledDays(goal, look, today);
@@ -142,10 +146,14 @@ function ReviewStep({ goal, data, look, today, answer, onAnswer }: { goal: Goal;
       </button>
       <div className="gl-rv-bar">
         <ProgressBar pct={pct} color={color} mark={paced ? pace.expected : undefined} />
-        <b>{pct}%</b>
+        {!loose && <b>{pct}%</b>}
       </div>
       <div className={'small gl-rv-week' + (week !== null && week > 0.5 ? ' is-up' : '')}>
-        {week === null
+        {loose
+          ? made
+            ? t('сделано: {steps}', { steps: nw(made, 'шаг', 'шага', 'шагов') })
+            : t('Начало пути')
+          : week === null
           ? t('Цели меньше недели')
           : week > 0.5
             ? t('За неделю: {gain}', { gain: `+${Math.round(week)}%` })

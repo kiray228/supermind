@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowSquareOut, ArrowUp, Check, CircleNotch, DotsThree, ListPlus, Plus, Sparkle, Stop, Trash, X } from '@phosphor-icons/react';
-import { AIError } from '../../ai/claude';
-import { toast } from '../../store/appStore';
+import { ArrowDown, ArrowSquareOut, ArrowUp, Check, DotsThree, ListPlus, Sparkle, Trash, X } from '@phosphor-icons/react';
 import { confirmDialog } from '../../ui/dialogs';
 import { dayLabel, dayLabelInline, daysBetween } from '../../tasks/model';
 import { openTask } from '../../tasks/store';
 import { fromYmd, todayYmd } from '../../utils/mapTasks';
-import { aiBreakdown } from '../ai';
 import { stageUnits, stepDone, taskClosed, taskSubs, type Goal, type GoalStage, type LifeArea, type TaskLookup } from '../model';
 import {
   addStage,
-  addStages,
   addStep,
+  addSteps,
   createGoalTask,
   deleteStage,
   deleteStep,
   moveStage,
-  removeStages,
   toggleStageDone,
   toggleGoalTask,
   toggleStep,
@@ -25,6 +21,8 @@ import {
   updateStep,
 } from '../store';
 import { ProgressRing } from './parts';
+import { AddInput } from './AddInput';
+import { StepsSheet } from './StepsSheet';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { DateGrid } from '../../ui/kit/date/DateGrid';
@@ -58,39 +56,6 @@ export function InlineText({ value, onCommit, className, placeholder, done }: { 
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
     />
-  );
-}
-
-/** Поле «добавить…»: Enter добавляет и очищает */
-export function AddInput({ placeholder, onAdd, className }: { placeholder: string; onAdd: (v: string) => void; className?: string }) {
-  const [v, setV] = useState('');
-  const add = () => {
-    const t = v.trim();
-    if (!t) return;
-    onAdd(t);
-    setV('');
-  };
-  return (
-    <div className={'gl-add' + (className ? ' ' + className : '')}>
-      <Plus size={16} />
-      <input
-        value={v}
-        placeholder={placeholder}
-        onChange={(e) => setV(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            add();
-          }
-        }}
-        enterKeyHint="done"
-      />
-      {v.trim() && (
-        <button className="btn btn-sm btn-primary" onClick={add}>
-          {t('Добавить')}
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -249,8 +214,7 @@ function StageBlock({ goal, stage, index, look }: { goal: Goal; stage: GoalStage
 }
 
 export function StagesSection({ goal, area, look }: { goal: Goal; area?: LifeArea; look: TaskLookup }) {
-  const [busy, setBusy] = useState<AbortController | null>(null);
-  const [chars, setChars] = useState(0);
+  const [split, setSplit] = useState(false);
   let done = 0;
   let total = 0;
   for (const st of goal.stages) {
@@ -258,30 +222,6 @@ export function StagesSection({ goal, area, look }: { goal: Goal; area?: LifeAre
     done += u.done;
     total += u.total;
   }
-
-  const acRef = useRef<AbortController | null>(null);
-  // закрыли окно — запрос к ИИ прекращаем
-  useEffect(() => () => acRef.current?.abort(), []);
-
-  const runAi = async () => {
-    if (busy) {
-      busy.abort();
-      return;
-    }
-    const ac = new AbortController();
-    acRef.current = ac;
-    setBusy(ac);
-    setChars(0);
-    try {
-      const drafts = await aiBreakdown(goal, area, { signal: ac.signal, onText: (s) => setChars(s.length) });
-      const ids = addStages(goal.id, drafts);
-      toast(t('ИИ добавил этапов: {n}', { n: ids.length }), { label: t('Отменить'), run: () => removeStages(goal.id, ids) });
-    } catch (e) {
-      if (!ac.signal.aborted) toast(e instanceof AIError || e instanceof Error ? e.message : t('Ошибка ИИ'));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   return (
     <section className="gl-sec">
@@ -293,10 +233,8 @@ export function StagesSection({ goal, area, look }: { goal: Goal; area?: LifeAre
           </span>
         )}
         <div className="grow" />
-        <button className={'btn btn-sm gl-ai-btn' + (busy ? ' is-busy' : '')} onClick={() => void runAi()}>
-          {busy ? <CircleNotch size={14} className="gl-spin" /> : <Sparkle size={14} />}
-          {busy ? (chars ? t('Думаю… {n}', { n: chars }) : t('Думаю…')) : t('ИИ: разбить цель на шаги')}
-          {busy && <Stop size={11} className="gl-stop" />}
+        <button className="btn btn-sm gl-ai-btn" onClick={() => setSplit(true)}>
+          <Sparkle size={14} weight="fill" /> {t('Разбить на шаги')}
         </button>
       </div>
       {goal.stages.length === 0 && <div className="small faint gl-sec-empty">{t('Разбейте цель на этапы со своими сроками и шагами — так её проще достичь.')}</div>}
@@ -306,6 +244,7 @@ export function StagesSection({ goal, area, look }: { goal: Goal; area?: LifeAre
         ))}
       </div>
       <AddInput placeholder={t('Новый этап')} onAdd={(t) => addStage(goal.id, t)} />
+      {split && <StepsSheet goal={goal} area={area} onAccept={(list) => addSteps(goal.id, list)} onClose={() => setSplit(false)} />}
     </section>
   );
 }

@@ -119,11 +119,13 @@ interface Props {
   tasks: TaskItem[];
   /** новичку: что показать вместо «На сегодня задач нет» */
   starter?: ReactNode;
+  /** ближайшие шаги целей — под делами сегодняшнего дня */
+  goals?: ReactNode;
   /** пуст ли сегодняшний день (вызывается, пока выбран он) */
   onEmpty?: (empty: boolean) => void;
 }
 
-export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) {
+export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: Props) {
   const go = useApp((s) => s.go);
   const loaded = useTasks((s) => !!s.data);
   const [pick, setPick] = useState<string | null>(null);
@@ -359,6 +361,8 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
           {soon.map((x) => row(nodateLine(x)))}
         </div>
       )}
+      {showStarter ? starter : empty && <p className="td-empty">{isToday ? t('На сегодня задач нет') : t('На этот день задач нет')}</p>}
+      {isToday && goals}
       {nodate.length > 0 && (
         <div className="td-group" data-lm="">
           <div className="td-sub">
@@ -372,7 +376,6 @@ export function CalendarCard({ around, today, tasks, starter, onEmpty }: Props) 
           )}
         </div>
       )}
-      {showStarter ? starter : empty && <p className="td-empty">{isToday ? t('На сегодня задач нет') : t('На этот день задач нет')}</p>}
 
       <div className="td-plan-foot">
         {/* у новичка «Добавить задачу» уже есть выше */}

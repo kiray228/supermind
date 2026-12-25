@@ -16,6 +16,7 @@ import {
   AREA_COLORS,
   fmtNum,
   goalProgressRaw,
+  isUnplanned,
   linkedTaskIds,
   makeTaskLookup,
   crossedMilestone,
@@ -27,10 +28,12 @@ import {
   normalizeGoal,
   normalizeGoalsData,
   sortedAreas,
+  stepDone,
   taskClosed,
   type CheckinMood,
   type Goal,
   type GoalHistoryEntry,
+  type GoalMove,
   type GoalsData,
   type GoalsPrefs,
   type GoalStage,
@@ -39,6 +42,7 @@ import {
   type LifeArea,
   type WheelSnapshot,
 } from './model';
+import { goalSteps } from './today';
 
 /** Сроки целей и этапов; выполненность этапов — с учётом задач шагов */
 export const goalsDueBetween = (data: GoalsData | null | undefined, from: string, to: string) => goalsDueBetweenModel(data, from, to, lookup());
@@ -203,6 +207,15 @@ function log(g: Goal, text: string, extra: Partial<GoalHistoryEntry> = {}) {
   if (g.history.length > HISTORY_MAX) g.history.splice(0, g.history.length - HISTORY_MAX);
 }
 
+/** Сняли сегодняшнюю отметку шага — запись «выполнен» убираем: иначе снятый шаг считается движением цели */
+function unlog(g: Goal, text: string) {
+  const today = todayYmd();
+  for (let i = g.history.length - 1; i >= 0; i--) {
+    const h = g.history[i];
+    if (h.kind === 'step' && h.text === text && toYmd(new Date(h.at)) === today) return void g.history.splice(i, 1);
+  }
+}
+
 export function getGoal(id: string): Goal | undefined {
   return useGoals.getState().data?.goals.find((g) => g.id === id);
 }
@@ -345,32 +358,40 @@ export function setGoalStatus(id: string, status: GoalStatus) {
   else if (status === 'archived') toast(t('Цель перенесена в архив'));
 }
 
-/** Предложить завершить цель, когда прогресс дошёл до 100% */
-function offerComplete(id: string, before: number) {
+/** Предложить завершить цель, когда прогресс дошёл до 100%. true — сообщение показано */
+function offerComplete(id: string, before: number): boolean {
   const g = getGoal(id);
-  if (!g || g.status !== 'active') return;
+  if (!g || g.status !== 'active') return false;
   const after = goalProgressRaw(g, lookup());
-  if (after >= 100 && before < 100) toast(t('Прогресс 100%! Завершить цель?'), { label: t('Завершить'), run: () => setGoalStatus(id, 'done') });
+  if (after < 100 || before >= 100) return false;
+  toast(t('Прогресс 100%! Завершить цель?'), { label: t('Завершить'), run: () => setGoalStatus(id, 'done') });
+  return true;
 }
 
 /** Вехи, отмеченные в этом сеансе: снял и снова поставил шаг — второй раз не поздравляем */
 const celebrated = new Set<string>();
 
-/** Прогресс перешёл 25 / 50 / 75%: половину пути празднуем конфетти, остальное — коротким сообщением */
-function milestone(id: string, before: number) {
+/** Прогресс перешёл 25 / 50 / 75%: половину пути празднуем конфетти, остальное — коротким сообщением (true — показано) */
+function milestone(id: string, before: number): boolean {
   const g = getGoal(id);
-  if (!g || g.status !== 'active') return;
+  // у цели без плана процент условный — «половины пути» нет
+  if (!g || g.status !== 'active' || isUnplanned(g)) return false;
   const m = crossedMilestone(before, goalProgressRaw(g, lookup()));
-  if (!m || celebrated.has(`${id}:${m}`)) return;
+  if (!m || celebrated.has(`${id}:${m}`)) return false;
   celebrated.add(`${id}:${m}`);
-  if (m === 50) useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), half: true } });
-  else toast(milestoneText(m, g.title));
+  if (m === 50) {
+    useGoals.setState({ celebrate: { emoji: g.emoji, title: g.title, at: Date.now(), half: true } });
+    return false;
+  }
+  toast(milestoneText(m, g.title));
+  return true;
 }
 
 /** Идёт подсчёт вех: вложенная отметка задачи (шаг цели → его задача) второй раз не поздравляет */
 let offerDepth = 0;
 
-function withOffer(id: string, fn: () => void) {
+/** Изменить цель и поздравить с вехой; true — уже показано сообщение (своё «Отменить» поверх него не ставим) */
+function withOffer(id: string, fn: () => void): boolean {
   const g = getGoal(id);
   const before = g ? goalProgressRaw(g, lookup()) : 0;
   offerDepth++;
@@ -379,8 +400,8 @@ function withOffer(id: string, fn: () => void) {
   } finally {
     offerDepth--;
   }
-  offerComplete(id, before);
-  milestone(id, before);
+  const offered = offerComplete(id, before);
+  return milestone(id, before) || offered;
 }
 
 /**
@@ -406,13 +427,13 @@ setDoneWrap((_taskId, run) => {
 });
 
 /** Отметить задачу цели из карточки цели (с вехами и «прогресс 100%») */
-export function toggleGoalTask(goalId: string, taskId: string) {
-  withOffer(goalId, () => toggleDone(taskId));
+export function toggleGoalTask(goalId: string, taskId: string): boolean {
+  return withOffer(goalId, () => toggleDone(taskId));
 }
 
 /** Ручной процент. Подряд идущие изменения ползунка — одна запись в истории */
-export function setManualProgress(id: string, pct: number) {
-  withOffer(id, () =>
+export function setManualProgress(id: string, pct: number): boolean {
+  return withOffer(id, () =>
     editGoal(id, (g) => {
       g.manual = Math.round(pct);
       const last = g.history[g.history.length - 1];
@@ -427,9 +448,9 @@ export function setManualProgress(id: string, pct: number) {
 }
 
 /** Числовая цель: прибавить (или убавить) значение */
-export function bumpTarget(id: string, delta: number, note?: string) {
-  if (!delta) return;
-  withOffer(id, () =>
+export function bumpTarget(id: string, delta: number, note?: string): boolean {
+  if (!delta) return false;
+  return withOffer(id, () =>
     editGoal(id, (g) => {
       if (!g.target) return;
       g.target.current = Math.round((g.target.current + delta) * 1000) / 1000;
@@ -486,13 +507,77 @@ function findStage(g: Goal, stageId: string): GoalStage | undefined {
   return g.stages.find((s) => s.id === stageId);
 }
 
+/**
+ * Цель заводили с одним первым шагом (unplanned). Шагов стало три и больше, и впереди видно хотя бы два —
+ * план есть: дальше обычный прогресс, темп и вехи.
+ */
+function settlePlan(g: Goal) {
+  if (!g.unplanned) return;
+  const list = goalSteps(g, lookup());
+  if (list.length >= 3 && list.filter((x) => !x.done).length >= 2) delete g.unplanned;
+}
+
 export function addStage(goalId: string, title: string, deadline?: string): GoalStage {
   const st: GoalStage = { id: uid(), title, steps: [], taskIds: [], ...(deadline ? { deadline } : {}) };
-  editGoal(goalId, (g) => void g.stages.push(st));
+  editGoal(goalId, (g) => {
+    g.stages.push(st);
+    settlePlan(g);
+  });
   return st;
 }
 
-/** Добавить сразу несколько этапов с шагами (ИИ-разбивка). Возвращает id новых этапов */
+/** Этап, куда попадают шаги, добавленные без захода в цель: текущий или новый «Шаги» */
+function stageForSteps(g: Goal): GoalStage {
+  const look = lookup();
+  const own = g.stages.filter((s) => s.steps.length);
+  const cur = own.find((s) => s.steps.some((x) => !stepDone(x, look))) ?? own[own.length - 1];
+  if (cur) return cur;
+  const st: GoalStage = { id: uid(), title: t('Шаги'), steps: [], taskIds: [] };
+  g.stages.push(st);
+  return st;
+}
+
+/**
+ * Добавить шаги, не выбирая этап (первый шаг из списка, разбивка на шаги). «Отменить» убирает их.
+ * Способ счёта, при котором шаги ничего не двигают, меняется на «Этапы» — если им ещё не пользовались.
+ */
+export function addSteps(goalId: string, titles: string[]): string[] {
+  const steps: GoalStep[] = titles.map((x) => x.trim()).filter(Boolean).map((title) => ({ id: uid(), title, done: false }));
+  const was = getGoal(goalId);
+  if (!steps.length || !was) return [];
+  const { mode, unplanned } = was;
+  let stageId = '';
+  editGoal(goalId, (g) => {
+    // плана ещё не было: один-два шага — это начало, а не вся цель
+    const blank = !g.stages.length && !linkedTaskIds(g).length && (g.mode === 'stages' || g.mode === 'tasks' || (g.mode === 'manual' && g.manual === 0));
+    const st = stageForSteps(g);
+    stageId = st.id;
+    st.steps.push(...steps);
+    if (blank || (g.mode === 'manual' && g.manual === 0)) {
+      g.mode = 'stages';
+      if (steps.length < 3) g.unplanned = true;
+    }
+    settlePlan(g);
+  });
+  const ids = steps.map((x) => x.id);
+  toast(steps.length === 1 ? t('Шаг добавлен') : t('Добавлено шагов: {n}', { n: steps.length }), {
+    label: t('Отменить'),
+    run: () =>
+      editGoal(goalId, (g) => {
+        const st = findStage(g, stageId);
+        if (!st) return;
+        st.steps = st.steps.filter((x) => !ids.includes(x.id));
+        // этап «Шаги», созданный для них, пустым не оставляем
+        if (!st.steps.length && !st.taskIds.length && !was.stages.some((x) => x.id === stageId)) g.stages = g.stages.filter((x) => x.id !== stageId);
+        g.mode = mode;
+        if (unplanned) g.unplanned = true;
+        else delete g.unplanned;
+      }),
+  });
+  return ids;
+}
+
+/** Добавить сразу несколько этапов с шагами (цель от ассистента). Возвращает id новых этапов */
 export function addStages(goalId: string, items: { title: string; deadline?: string; steps: string[] }[]): string[] {
   const stages: GoalStage[] = items.map((it) => ({
     id: uid(),
@@ -504,14 +589,10 @@ export function addStages(goalId: string, items: { title: string; deadline?: str
   editGoal(goalId, (g) => {
     g.stages.push(...stages);
     if (g.mode === 'manual' && g.manual === 0) g.mode = 'stages';
+    settlePlan(g);
     log(g, t('Добавлено этапов: {n}', { n: stages.length }), { kind: 'info' });
   });
   return stages.map((s) => s.id);
-}
-
-/** Удалить несколько этапов (отмена ИИ-разбивки) */
-export function removeStages(goalId: string, ids: string[]) {
-  editGoal(goalId, (g) => void (g.stages = g.stages.filter((s) => !ids.includes(s.id))));
 }
 
 export function updateStage(goalId: string, stageId: string, patch: Partial<Omit<GoalStage, 'id'>>) {
@@ -537,8 +618,8 @@ export function moveStage(goalId: string, stageId: string, dir: -1 | 1) {
 }
 
 /** Отметка этапа без шагов и задач */
-export function toggleStageDone(goalId: string, stageId: string) {
-  withOffer(goalId, () =>
+export function toggleStageDone(goalId: string, stageId: string): boolean {
+  return withOffer(goalId, () =>
     editGoal(goalId, (g) => {
       const st = findStage(g, stageId);
       if (!st) return;
@@ -546,13 +627,19 @@ export function toggleStageDone(goalId: string, stageId: string) {
       if (st.done) {
         st.doneAt = Date.now();
         log(g, t('Этап выполнен: {title}', { title: st.title }), { kind: 'step' });
-      } else delete st.doneAt;
+      } else {
+        delete st.doneAt;
+        unlog(g, t('Этап выполнен: {title}', { title: st.title }));
+      }
     }),
   );
 }
 
 export function addStep(goalId: string, stageId: string, title: string) {
-  editGoal(goalId, (g) => void findStage(g, stageId)?.steps.push({ id: uid(), title, done: false }));
+  editGoal(goalId, (g) => {
+    findStage(g, stageId)?.steps.push({ id: uid(), title, done: false });
+    settlePlan(g);
+  });
 }
 
 export function updateStep(goalId: string, stageId: string, stepId: string, patch: Partial<Omit<GoalStep, 'id'>>) {
@@ -570,14 +657,14 @@ export function deleteStep(goalId: string, stageId: string, stepId: string) {
 }
 
 /** Отметить шаг. Если из шага создана задача — она отмечается вместе с ним */
-export function toggleStep(goalId: string, stageId: string, stepId: string) {
+export function toggleStep(goalId: string, stageId: string, stepId: string): boolean {
   const g = getGoal(goalId);
   const s = g && findStage(g, stageId)?.steps.find((x) => x.id === stepId);
-  if (!g || !s) return;
+  if (!g || !s) return false;
   const task = s.taskId ? getTask(s.taskId) : undefined;
   const live = task && !task.deleted ? task : undefined;
   const wasDone = s.done || (!!live && taskClosed(live));
-  withOffer(goalId, () => {
+  return withOffer(goalId, () => {
     editGoal(goalId, (x) => {
       const st = findStage(x, stageId);
       const sp = st?.steps.find((y) => y.id === stepId);
@@ -586,10 +673,108 @@ export function toggleStep(goalId: string, stageId: string, stepId: string) {
       if (sp.done) {
         sp.doneAt = Date.now();
         log(x, t('Шаг выполнен: {title}', { title: sp.title }), { kind: 'step' });
-      } else delete sp.doneAt;
+      } else {
+        delete sp.doneAt;
+        unlog(x, t('Шаг выполнен: {title}', { title: sp.title }));
+      }
     });
     if (live && (wasDone ? taskClosed(live) : !live.repeat && !taskClosed(live))) toggleDone(live.id);
   });
+}
+
+// ---------- Отметка в одно касание (карточка в списке, «Сегодня», план недели) ----------
+
+/**
+ * Сделать ближайшее действие цели. Сообщение с «Отменить» — если веха или «Прогресс 100%» не показали своё.
+ * Копилку пополняют в её окне, первый шаг пишут — это делает экран.
+ */
+export function doMove(goalId: string, m: GoalMove) {
+  const g = getGoal(goalId);
+  if (!g) return;
+  switch (m.kind) {
+    case 'step':
+      if (!toggleStep(goalId, m.stageId, m.id)) toast(t('Шаг сделан: {title}', { title: m.title }), { label: t('Отменить'), run: () => markStep(goalId, m.id, false) });
+      return;
+    case 'stage':
+      if (!toggleStageDone(goalId, m.id)) toast(t('Шаг сделан: {title}', { title: m.title }), { label: t('Отменить'), run: () => markStep(goalId, m.id, false) });
+      return;
+    case 'task':
+      // у задачи своё сообщение с «Отменить»
+      toggleGoalTask(goalId, m.id);
+      return;
+    case 'number': {
+      const said = bumpTarget(goalId, m.delta);
+      const x = getGoal(goalId);
+      const h = x?.history[x.history.length - 1];
+      if (said || !h) return;
+      toast(`${g.emoji || '🎯'} ${h.text}`, {
+        label: t('Отменить'),
+        run: () =>
+          editGoal(goalId, (y) => {
+            if (!y.target || !y.history.some((z) => z.id === h.id)) return;
+            y.target.current = Math.round((y.target.current - m.delta) * 1000) / 1000;
+            y.history = y.history.filter((z) => z.id !== h.id);
+          }),
+      });
+      return;
+    }
+    case 'percent': {
+      const before = g.manual;
+      const last = g.history[g.history.length - 1];
+      const said = setManualProgress(goalId, before + m.delta);
+      const x = getGoal(goalId);
+      const h = x?.history[x.history.length - 1];
+      if (said || !h) return;
+      toast(`${g.emoji || '🎯'} ${h.text}`, {
+        label: t('Отменить'),
+        run: () =>
+          editGoal(goalId, (y) => {
+            y.manual = before;
+            // подряд идущие изменения — одна запись: вернуть её прежней, новую — убрать
+            y.history = last?.id === h.id ? y.history.map((z) => (z.id === h.id ? last : z)) : y.history.filter((z) => z.id !== h.id);
+          }),
+      });
+      return;
+    }
+    case 'finish':
+      setGoalStatus(goalId, 'done');
+  }
+}
+
+/** Отметить (или снять отметку) шаг, этап без шагов или задачу цели по id. true — состояние изменилось */
+export function markStep(goalId: string, stepId: string, done: boolean): boolean {
+  const g = getGoal(goalId);
+  const s = g && goalSteps(g, lookup()).find((x) => x.id === stepId);
+  if (!s || s.done === done) return false;
+  if (s.kind === 'step') toggleStep(goalId, s.stageId!, stepId);
+  else if (s.kind === 'stage') toggleStageDone(goalId, stepId);
+  else toggleGoalTask(goalId, stepId);
+  return true;
+}
+
+// ---------- «Скрыть до завтра» (на этом устройстве) ----------
+
+const SKIP_KEY = 'sm-goals-skip';
+
+/** Цели, скрытые с «Сегодня» до завтра */
+export function skippedGoals(today = todayYmd()): Set<string> {
+  try {
+    const x = JSON.parse(localStorage.getItem(SKIP_KEY) ?? 'null') as { day?: string; ids?: string[] } | null;
+    return new Set(x?.day === today && Array.isArray(x.ids) ? x.ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function skipGoal(id: string, on: boolean, today = todayYmd()) {
+  const ids = skippedGoals(today);
+  if (on) ids.add(id);
+  else ids.delete(id);
+  try {
+    localStorage.setItem(SKIP_KEY, JSON.stringify({ day: today, ids: [...ids] }));
+  } catch {
+    /* без хранилища строка вернётся при следующем открытии */
+  }
 }
 
 // ---------- Задачи ----------

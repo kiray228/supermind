@@ -37,26 +37,51 @@ export function weekPlanOf(days: PlannerData['days'] | undefined, ymd: string): 
   return Array.isArray(list) ? list.filter((g) => g && typeof g.text === 'string' && g.text.trim()) : [];
 }
 
+/** Строка плана в окне: текст и шаг цели, из которого она взята */
+export interface PlanDraft {
+  text: string;
+  goalId?: string;
+  stepId?: string;
+}
+
 /**
  * Новый план из строк: пустые прочь, не больше трёх. Строка, которая уже была в плане, сохраняет id и отметку —
- * правка плана посреди недели не сбрасывает «получилось».
+ * правка плана посреди недели не сбрасывает «получилось». Связь с шагом цели берётся из черновика.
  */
-export function planFromTexts(texts: string[], prev: WeekGoal[]): WeekGoal[] {
+export function planFromDrafts(drafts: PlanDraft[], prev: WeekGoal[]): WeekGoal[] {
   const byText = new Map(prev.map((g) => [g.text.trim().toLowerCase(), g]));
   const out: WeekGoal[] = [];
-  for (const raw of texts) {
-    const text = raw.trim().replace(/\s+/g, ' ').slice(0, 140);
+  for (const d of drafts) {
+    const text = d.text.trim().replace(/\s+/g, ' ').slice(0, 140);
     if (!text) continue;
     if (out.some((g) => g.text.toLowerCase() === text.toLowerCase())) continue;
     const old = byText.get(text.toLowerCase());
-    out.push(old ? { ...old, text } : { id: uid(), text });
+    const link = d.goalId && d.stepId ? { goalId: d.goalId, stepId: d.stepId, ...(old?.viaStep && old.done ? { viaStep: true } : {}) } : {};
+    out.push({ id: old?.id ?? uid(), text, ...(old?.done ? { done: true } : {}), ...link });
     if (out.length >= WEEK_GOALS_MAX) break;
   }
   return out;
 }
 
+/** То же из одних строк: связь с целью остаётся у строк, которые уже были в плане */
+export function planFromTexts(texts: string[], prev: WeekGoal[]): WeekGoal[] {
+  const key = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase();
+  return planFromDrafts(
+    texts.map((text) => {
+      const old = prev.find((g) => key(g.text) === key(text));
+      return { text, goalId: old?.goalId, stepId: old?.stepId };
+    }),
+    prev,
+  );
+}
+
 export function withWeekGoalDone(list: WeekGoal[], id: string, done: boolean): WeekGoal[] {
-  return list.map((g) => (g.id === id ? (done ? { ...g, done: true } : { id: g.id, text: g.text }) : g));
+  return list.map((g) => {
+    if (g.id !== id) return g;
+    const { done: _d, viaStep: _v, ...rest } = g;
+    // результат из шага цели отмечается вместе с шагом
+    return done ? { ...rest, done: true, ...(g.goalId && g.stepId ? { viaStep: true } : {}) } : rest;
+  });
 }
 
 /** Сколько из плана получилось */
