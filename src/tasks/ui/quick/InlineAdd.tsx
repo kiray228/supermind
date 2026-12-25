@@ -5,11 +5,13 @@
  * текст и выбранное уходят в окно быстрого ввода, где есть дата, время, список, теги.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { FlagPennant } from '@phosphor-icons/react';
 import { t } from '../../../i18n/index';
 import { Chip, ChipRow } from '../../../ui/kit/Chip';
 import { isEvent, type TaskItem } from '../../model';
 import { toast } from '../../../store/appStore';
-import { afterAdd, clearQuick, emptyQuick, keepWhenWords, resolveQuick, saidWhen, typeQuick, type QuickState } from '../../quickResolve';
+import { deadlineLabel } from '../../deadline';
+import { afterAdd, clearDeadline, clearQuick, emptyQuick, keepWhenWords, resolveQuick, saidWhen, typeQuick, type QuickState } from '../../quickResolve';
 import { addTask, openQuickAdd, openTask, useTasks } from '../../store';
 import { askNotifyIfNeeded } from '../../sync';
 import { whenCtx, whenSummary } from '../../when';
@@ -82,6 +84,11 @@ export function SmartInput({ preset, onAdded }: { preset: Partial<TaskItem>; com
             {r.when.date && (
               <Chip kind="value" mark={saidWhen(r)} onClick={more} onClear={() => setSt(clearQuick(st, r, 'date'))} clearLabel={t('Убрать дату')}>
                 {whenSummary(r.when, today)}
+              </Chip>
+            )}
+            {r.deadline && (
+              <Chip kind="value" mark icon={<FlagPennant weight="fill" aria-hidden="true" />} onClear={() => setSt(clearDeadline(st, r))} clearLabel={t('Убрать срок')}>
+                {deadlineLabel(r.deadline, today)}
               </Chip>
             )}
             {saidWhen(r) && <Chip onClick={() => setSt(keepWhenWords(st, r))}>{t('Оставить словами')}</Chip>}

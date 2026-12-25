@@ -4,6 +4,7 @@ import { CalendarDays, Check, CheckCheck, Flag, Folder, Hash, Trash2, X } from '
 import { addDaysYmd, PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { onBack } from '../../ui/dialogs';
 import { toast } from '../../store/appStore';
+import { sectionsOf } from '../sections';
 import { allTags, useTasks } from '../store';
 import { bulkComplete, bulkTag, bulkTrash, bulkUpdate, bulkWhen, endSelect, selectAll, useBulk } from '../bulk';
 import { commonWhen } from '../bulkWhen';
@@ -146,15 +147,20 @@ export function BulkBar({ visible }: { visible: string[] }) {
           <MenuLabel>{t('Переместить в список')}</MenuLabel>
           {[...data.lists]
             .sort((a, b) => a.order - b.order)
-            .map((l) => (
+            .flatMap((l) => [
               <MenuItem
                 key={l.id}
                 icon={l.emoji ? <span className="tk-emoji">{l.emoji}</span> : <i className="tk-dot" style={{ background: l.color }} />}
                 onClick={() => run(() => bulkUpdate(ids, { listId: l.id }, t('В список «{name}»', { name: l.name })))}
               >
                 {l.name}
-              </MenuItem>
-            ))}
+              </MenuItem>,
+              ...sectionsOf(l).map((s) => (
+                <MenuItem key={s.id} icon={null} onClick={() => run(() => bulkUpdate(ids, { listId: l.id, sectionId: s.id }, t('В раздел «{name}»', { name: s.name })))}>
+                  {s.name}
+                </MenuItem>
+              )),
+            ])}
         </Popover>
       )}
       {pop === 'prio' && (

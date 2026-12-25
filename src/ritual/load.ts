@@ -6,11 +6,10 @@
  * Переносить события «Разгрузить» не предлагает: их время назначено.
  * Сегодня — только то, что ещё впереди: прошедшая часть задачи со временем не в счёт, окно — от «сейчас» до конца дня.
  */
-import { minutesOf } from '../tasks/model';
+import { DEFAULT_MINUTES, minutesOf, taskMinutes } from '../tasks/model';
 import type { TaskItem } from '../tasks/model';
 
-/** Без длительности дело занимает столько же, сколько в календаре */
-export const DEFAULT_MINUTES = 30;
+export { DEFAULT_MINUTES };
 /** Начало дня для будущих дней */
 export const DAY_START = 8 * 60;
 /** Конец дня по умолчанию */
@@ -27,6 +26,9 @@ export interface LoadItem {
   done: boolean;
   task?: Pick<TaskItem, 'id' | 'duration' | 'priority' | 'time' | 'order' | 'repeat' | 'title'>;
 }
+
+/** Дела дня, которым можно поставить время («Разложить по времени») */
+export const placeable = <T extends LoadItem>(items: T[]): T[] => items.filter((it) => it.kind === 'task' && !!it.task && !it.done && it.start == null);
 
 export interface DayLoad {
   /** минут дел впереди */
@@ -53,7 +55,7 @@ export function dayEndMin(pref: string | undefined): number {
 const counts = (it: LoadItem) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone' || it.kind === 'event');
 
 /** Сколько минут занимает дело без времени (встреча или событие на весь день — нисколько) */
-export const untimedMinutes = (it: LoadItem) => (it.kind === 'phone' || it.kind === 'event' ? 0 : it.task?.duration || DEFAULT_MINUTES);
+export const untimedMinutes = (it: LoadItem) => (it.kind === 'phone' || it.kind === 'event' ? 0 : taskMinutes(it.task ?? {}));
 
 /**
  * Загрузка дня. nowMin — минуты текущего времени для сегодняшнего дня (null — день целиком впереди).

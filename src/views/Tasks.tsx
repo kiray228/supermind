@@ -1,6 +1,7 @@
-import { LOCALE, t } from '../i18n/index';
+import { LOCALE, nw, t } from '../i18n/index';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
+  Ban,
   CalendarDays,
   CalendarPlus,
   Check,
@@ -27,15 +28,16 @@ import {
   Layers,
   SquareCheck as CheckSquare,
   LayoutTemplate,
+  Rows3,
 } from 'lucide-react';
-import { useApp } from '../store/appStore';
-import { TASKS_SMART_EVENT } from './tasksNav';
+import { toast, useApp } from '../store/appStore';
+import { TASKS_SEL_EVENT, type TasksSel } from './tasksNav';
 import { loadAllDocs } from '../store/db';
 import { addDaysYmd, collectMapTasks, fromYmd, todayYmd, updateMapTask, PRIORITY_META, type MapTask } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import { openDoc } from '../actions';
 import { askText, confirmDialog } from '../ui/dialogs';
-import { Menu } from '../ui/menu/Menu';
+import { Menu, MenuItem } from '../ui/menu/Menu';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Segmented } from '../ui/kit/Segmented';
 import { Field } from '../ui/kit/Field';
@@ -45,20 +47,26 @@ import { primeKeyboard } from '../ui/keyboard';
 import {
   compareTasks,
   dayLabel,
+  durationLabel,
   isActive,
   isEvent,
   LIST_COLORS,
   longDate,
-  matchesWhen,
   QUADRANTS,
   quadrantOf,
+  type GroupBy,
   type Priority,
   type SmartId,
   type TaskFilter,
   type TaskItem,
+  type TaskList,
+  type TaskPrefs,
+  type TaskSection,
   type TasksData,
+  whenLabel,
   type WhenFilter,
 } from '../tasks/model';
+import { applyFilter, DAYS_MAX, filterPreset, nextPick, oldWhen, pickOf } from '../tasks/filter';
 import {
   addList,
   allTags,
@@ -72,7 +80,12 @@ import {
   renameTag,
   rescheduleTasks,
   reorderTask,
+  restoreFilter,
   saveFilter,
+  seedManual,
+  placeSection,
+  setFilterView,
+  setListView,
   setPrefs,
   setSortBy,
   updateList,
@@ -81,9 +94,11 @@ import {
 } from '../tasks/store';
 import { exportTasksIcs } from '../tasks/sync';
 import { TaskCheck, TaskRow, type Reorder } from '../tasks/ui/TaskRow';
-import { stepTarget } from '../tasks/order';
+import { stepTarget, type Place } from '../tasks/order';
+import { bySection, sectionsOf } from '../tasks/sections';
 import { playDoneSound } from '../tasks/doneSound';
 import { BulkBar } from '../tasks/ui/BulkBar';
+import { AddSection, askSection, SectionHead, useShut } from '../tasks/ui/Sections';
 import { TaskTemplatesSheet } from '../tasks/ui/TaskTemplatesSheet';
 import { endSelect, startSelect, useBulk } from '../tasks/bulk';
 import { registerDropZone } from '../tasks/ui/touchDrag';
@@ -94,9 +109,11 @@ import '../tasks/ui/tasks.css';
 import './tasksSheets.css';
 import { IconTile } from '../ui/icons';
 import { useToday } from '../ui/useToday';
+import { useLongPress } from '../ui/gestures';
+import { Stepper } from '../ui/kit/Stepper';
+import { Switch } from '../ui/kit/Switch';
 
-type Sel = { k: 'smart'; id: SmartId } | { k: 'list'; id: string } | { k: 'tag'; id: string } | { k: 'filter'; id: string } | { k: 'matrix' };
-type GroupBy = 'date' | 'priority' | 'list' | 'none';
+type Sel = TasksSel;
 
 const SMART: { id: SmartId; name: string; icon: typeof Sun; color: string }[] = [
   { id: 'today', name: t('Сегодня'), icon: Sun, color: '#f59e0b' },
@@ -122,15 +139,6 @@ function writeLS(key: string, v: unknown) {
   } catch {
     /* хранилище недоступно */
   }
-}
-
-function applyFilter(t: TaskItem, f: TaskFilter, today: string) {
-  if (f.lists?.length && !f.lists.includes(t.listId)) return false;
-  if (f.tags?.length && !f.tags.some((g) => t.tags.includes(g))) return false;
-  if (f.priorities?.length && !f.priorities.includes(t.priority)) return false;
-  if (f.when && !matchesWhen(t, f.when, today)) return false;
-  if (f.query && !(t.title + ' ' + (t.notes ?? '')).toLowerCase().includes(f.query.toLowerCase())) return false;
-  return true;
 }
 
 /** Задачи выбранного раздела: base — все подходящие (включая выполненные) */
@@ -187,9 +195,13 @@ interface Group {
   tasks: TaskItem[];
   /** что поменять у задачи, перетащенной в эту группу */
   drop?: Partial<TaskItem>;
+  /** раздел списка: своя шапка с меню, виден и пустым */
+  section?: TaskSection;
 }
 
-function groupTasks(tasks: TaskItem[], by: GroupBy, d: TasksData, today: string, perDay: boolean): Group[] {
+function groupTasks(tasks: TaskItem[], by: GroupBy, d: TasksData, today: string, perDay: boolean, list?: TaskList): Group[] {
+  if (by === 'section')
+    return bySection(tasks, list).map(({ section, tasks }) => ({ key: section?.id ?? 'nosection', title: section?.name ?? t('Без раздела'), tasks, drop: { sectionId: section?.id }, section }));
   if (by === 'none') return [{ key: 'all', title: t('Задачи'), tasks }];
   if (by === 'priority') {
     return ([1, 2, 3, 0] as Priority[]).map((p) => ({
@@ -229,13 +241,21 @@ export default function Tasks() {
   const data = useTasks((s) => s.data);
   const docsVersion = useApp((s) => s.docsVersion);
   const [sel, setSelState] = useState<Sel>(() => readLS<Sel>('sm-tasks-sel', { k: 'smart', id: 'today' }));
-  const [mode, setModeState] = useState<'list' | 'kanban'>(() => readLS('sm-tasks-mode', 'list'));
-  const [groupBy, setGroupByState] = useState<GroupBy>(() => readLS('sm-tasks-group', 'date'));
+  const [allMode, setModeState] = useState<'list' | 'kanban'>(() => readLS('sm-tasks-mode', 'list'));
+  const [allGroup, setGroupByState] = useState<GroupBy>(() => readLS('sm-tasks-group', 'date'));
+  // у своего фильтра — свой вид; чего в нём нет, берётся из общего
+  const curFilter = sel.k === 'filter' ? data?.filters.find((f) => f.id === sel.id) : undefined;
+  const mode = curFilter?.view?.mode ?? allMode;
+  // список с разделами показывается по разделам, пока в нём не выбрали другое
+  const secList = sel.k === 'list' ? data?.lists.find((l) => l.id === sel.id && l.sections?.length) : undefined;
+  const groupBy = secList ? (secList.view?.groupBy ?? 'section') : (curFilter?.view?.groupBy ?? allGroup);
+  const sortBy = curFilter?.view?.sortBy ?? data?.prefs.sortBy ?? 'date';
   const [query, setQuery] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
-  const [showDone, setShowDone] = useState(false);
+  /** «Выполненные» раскрыты; не трогали (null) — закрыты, а в поиске открыты, если нашлись только они */
+  const [showDone, setShowDone] = useState<boolean | null>(null);
   const [mapTasks, setMapTasks] = useState<MapTask[]>([]);
   const [listDlg, setListDlgState] = useState<{ id?: string } | null>(null);
   // новый список — сразу клавиатура (на iPhone — только из того же касания); правка — без неё: чаще меняют цвет
@@ -244,7 +264,10 @@ export default function Tasks() {
     setListDlgState(v);
   };
   const [filterDlg, setFilterDlg] = useState<TaskFilter | null>(null);
+  /** долгое нажатие на фильтр в разделах: его меню */
+  const [held, setHeld] = useState<string | null>(null);
   const [tplOpen, setTplOpen] = useState(false);
+  const [shut, toggleShut] = useShut();
   // в группе сначала столько задач (тысячи строк сразу — долго на телефоне)
   const [rowCap, setRowCap] = useState(300);
   const body = useRef<HTMLDivElement>(null);
@@ -273,17 +296,31 @@ export default function Tasks() {
     setSelState(s);
     writeLS('sm-tasks-sel', s);
     setDrawer(false);
-    setShowDone(false);
+    setShowDone(null);
   };
   // «Без даты» с экрана «Сегодня» или календаря, когда раздел уже открыт
   useEffect(() => {
-    const on = (e: Event) => setSel({ k: 'smart', id: (e as CustomEvent<SmartId>).detail });
-    window.addEventListener(TASKS_SMART_EVENT, on);
-    return () => window.removeEventListener(TASKS_SMART_EVENT, on);
+    const on = (e: Event) => setSel((e as CustomEvent<Sel>).detail);
+    window.addEventListener(TASKS_SEL_EVENT, on);
+    return () => window.removeEventListener(TASKS_SEL_EVENT, on);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const setMode = (m: 'list' | 'kanban') => (setModeState(m), writeLS('sm-tasks-mode', m));
-  const setGroupBy = (g: GroupBy) => (setGroupByState(g), writeLS('sm-tasks-group', g));
+  const setMode = (m: 'list' | 'kanban') => {
+    if (curFilter) return setFilterView(curFilter.id, { mode: m });
+    setModeState(m);
+    writeLS('sm-tasks-mode', m);
+  };
+  const setGroupBy = (g: GroupBy) => {
+    if (curFilter) return setFilterView(curFilter.id, { groupBy: g });
+    if (secList) return setListView(secList.id, { groupBy: g });
+    setGroupByState(g);
+    writeLS('sm-tasks-group', g);
+  };
+  const setSort = (by: TaskPrefs['sortBy']) => {
+    if (!curFilter) return setSortBy(by);
+    if (by === 'manual' && sortBy !== 'manual') seedManual(sortBy);
+    setFilterView(curFilter.id, { sortBy: by });
+  };
 
   // раздел мог исчезнуть (удалили список/тег/фильтр)
   useEffect(() => {
@@ -316,13 +353,15 @@ export default function Tasks() {
     if (!data) return null;
     const q = deferredQuery?.trim().toLowerCase();
     const all = data.tasks.filter((t) => (q ? !t.deleted && (t.title + ' ' + (t.notes ?? '') + ' ' + t.tags.join(' ')).toLowerCase().includes(q) : inSelection(data, sel, t, today, true)));
-    const active = all.filter((t) => !t.done && !t.wontDo).sort((a, b) => compareTasks(a, b, data.prefs.sortBy));
+    const active = all.filter((t) => !t.done && !t.wontDo).sort((a, b) => compareTasks(a, b, sortBy));
     const done = all.filter((t) => t.done || t.wontDo).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-    const effectiveGroup: GroupBy = sel.k === 'smart' && (sel.id === 'tomorrow' || sel.id === 'nodate') && groupBy === 'date' ? 'none' : groupBy;
-    const groups = groupTasks(active, effectiveGroup, data, today, sel.k === 'smart' && sel.id === 'week').filter((g) => g.tasks.length || (mode === 'kanban' && g.drop));
+    let effectiveGroup: GroupBy = sel.k === 'smart' && (sel.id === 'tomorrow' || sel.id === 'nodate') && groupBy === 'date' ? 'none' : groupBy;
+    if (q && effectiveGroup === 'section') effectiveGroup = 'none';
+    const list = sel.k === 'list' ? data.lists.find((l) => l.id === sel.id) : undefined;
+    const groups = groupTasks(active, effectiveGroup, data, today, sel.k === 'smart' && sel.id === 'week', list).filter((g) => g.tasks.length || g.section || (mode === 'kanban' && g.drop && g.key !== 'nosection'));
     const listById = new Map(data.lists.map((l) => [l.id, l]));
     return { q, all, active, done, effectiveGroup, groups, listById };
-  }, [data, sel, deferredQuery, today, groupBy, mode]);
+  }, [data, sel, deferredQuery, today, groupBy, mode, sortBy]);
 
   if (!data || !listView) {
     return (
@@ -340,7 +379,6 @@ export default function Tasks() {
 
   const tagNames = allTags(data);
   const curList = sel.k === 'list' ? data.lists.find((l) => l.id === sel.id) : undefined;
-  const curFilter = sel.k === 'filter' ? data.filters.find((f) => f.id === sel.id) : undefined;
   const smart = sel.k === 'smart' ? SMART.find((s) => s.id === sel.id) : undefined;
   const title =
     sel.k === 'matrix'
@@ -359,6 +397,7 @@ export default function Tasks() {
 
   const { q, all, active, done, effectiveGroup, groups, listById } = listView;
   const isTrash = sel.k === 'smart' && sel.id === 'trash';
+  const doneOpen = showDone ?? (!!q && !active.length);
   const isCompleted = sel.k === 'smart' && sel.id === 'completed';
 
   const preset: Partial<TaskItem> =
@@ -372,7 +411,9 @@ export default function Tasks() {
             ? { date: addDaysYmd(today, 1) }
             : sel.k === 'smart' && sel.id === 'week'
               ? { date: today }
-              : {};
+              : curFilter
+                ? filterPreset(curFilter, today)
+                : {};
 
   // темы карт, у которых уже есть задача с напоминанием, не дублируются в «Из карт»
   const linkedTopics = new Set(data.tasks.filter((t) => t.source && !t.deleted).map((t) => t.source!.topicId));
@@ -388,17 +429,13 @@ export default function Tasks() {
           return false;
         });
 
+  const heldFilter = held ? data.filters.find((f) => f.id === held) : undefined;
   const onDrop = (g: Group, id: string) => g.drop && updateTask(id, g.drop);
 
-  const navItem = (key: string, s: Sel, icon: ReactNode, name: string, color?: string, extra?: ReactNode) => {
+  const navItem = (key: string, s: Sel, icon: ReactNode, name: string, color?: string, onHold?: () => void) => {
     const on = JSON.stringify(s) === JSON.stringify(sel) && !q;
     return (
-      <button key={key} className={`tk-nav-item${on ? ' active' : ''}`} onClick={() => (setQuery(null), setSel(s))} style={color ? ({ '--nc': color } as CSSProperties) : undefined}>
-        <span className="tk-nav-ico">{icon}</span>
-        <span className="grow ellipsis">{name}</span>
-        {extra}
-        {!!counts[key] && <span className="tk-nav-count">{counts[key]}</span>}
-      </button>
+      <NavItem key={key} on={on} color={color} icon={icon} name={name} count={counts[key]} onClick={() => (setQuery(null), setSel(s))} onHold={onHold} />
     );
   };
 
@@ -422,7 +459,7 @@ export default function Tasks() {
         </button>
       </div>
       {data.filters.length === 0 && <div className="tk-nav-hint tiny faint">{t('Свои подборки: по спискам, тегам, приоритету и сроку')}</div>}
-      {data.filters.map((f) => navItem('filter:' + f.id, { k: 'filter', id: f.id }, <Filter size={17} />, f.name, f.color))}
+      {data.filters.map((f) => navItem('filter:' + f.id, { k: 'filter', id: f.id }, <Filter size={17} />, f.name, f.color, () => setHeld(f.id)))}
       {tagNames.length > 0 && (
         <div className="tk-nav-sec">
           <span>{t('Теги')}</span>
@@ -435,7 +472,7 @@ export default function Tasks() {
     </div>
   );
 
-  const manual = data.prefs.sortBy === 'manual';
+  const manual = sortBy === 'manual';
   /** «Вручную»: «Выше»/«Ниже» в пределах группы и приём перетаскивания на строку (в другую группу — как при падении на неё) */
   const reorderOf = (g: Group, t: TaskItem): Reorder | undefined => {
     if (!manual || t.done || t.wontDo) return undefined;
@@ -467,6 +504,22 @@ export default function Tasks() {
     </>
   );
 
+  // ---------- разделы списка ----------
+  const sections = sectionsOf(curList);
+  /** шапку другого раздела положили перед этим разделом или после него */
+  const sectionDrop = (g: Group) => (curList && g.section ? (id: string, place: Place) => placeSection(curList.id, id, g.key, place) : undefined);
+  const sectionHead = (g: Group, open?: boolean, onToggle?: () => void) =>
+    curList && g.section ? (
+      <SectionHead listId={curList.id} section={g.section} all={sections} count={g.tasks.length} open={open} onToggle={onToggle} onAdd={onToggle && (() => openQuickAdd({ ...preset, sectionId: g.key }))} />
+    ) : undefined;
+
+  /** Задача ушла в другой день или список, здесь её не видно: сказать, где она */
+  const sayWhere = (x: TaskItem) => {
+    if (isEvent(x) || (!q && inSelection(data, sel, x, today, true))) return;
+    const list = data.lists.find((l) => l.id === x.listId);
+    toast(t('Добавлено: {n}', { n: [whenLabel(x, today), list?.name].filter(Boolean).join(' · ') }), { label: t('Открыть'), run: () => openTask(x.id) });
+  };
+
   const content = () => {
     if (sel.k === 'matrix' && !q) return <Matrix data={data} />;
     if (isTrash && !q) {
@@ -489,17 +542,21 @@ export default function Tasks() {
       <>
         {!isTrash && (
           <div className="tk-inline-add">
-            <SmartInput key={JSON.stringify(sel)} preset={preset} compact />
+            <SmartInput key={JSON.stringify(sel)} preset={preset} compact onAdded={sayWhere} />
           </div>
         )}
         {mode === 'kanban' ? (
           <div className="tk-kanban">
             {groups.map((g) => (
-              <DropZone key={g.key} className="tk-kcol card" onDrop={(id) => onDrop(g, id)} enabled={!!g.drop}>
-                <header className="tk-group-head" style={g.color ? ({ '--gc': g.color } as CSSProperties) : undefined}>
-                  <span className="tk-group-title">{g.title}</span>
-                  <span className="tk-group-count">{g.tasks.length}</span>
-                </header>
+              <DropZone key={g.key} className="tk-kcol card" onDrop={(id) => onDrop(g, id)} enabled={!!g.drop} section={sectionDrop(g)} across>
+                {g.section ? (
+                  sectionHead(g)
+                ) : (
+                  <header className="tk-group-head" style={g.color ? ({ '--gc': g.color } as CSSProperties) : undefined}>
+                    <span className="tk-group-title">{g.title}</span>
+                    <span className="tk-group-count">{g.tasks.length}</span>
+                  </header>
+                )}
                 <div className="tk-kcol-body" data-lm="">{renderRows(g.tasks, g)}</div>
                 {g.drop && (
                   <button className="tk-kcol-add" onClick={() => openQuickAdd({ ...preset, date: undefined, hintDate: preset.date, ...g.drop })}>
@@ -508,6 +565,7 @@ export default function Tasks() {
                 )}
               </DropZone>
             ))}
+            {curList && effectiveGroup === 'section' && <AddSection listId={curList.id} column />}
           </div>
         ) : (
           <div className="tk-groups" data-lm="">
@@ -518,7 +576,10 @@ export default function Tasks() {
                 color={g.color}
                 count={g.tasks.length}
                 onDrop={g.drop ? (id) => onDrop(g, id) : undefined}
-                hideHead={groups.length === 1 && effectiveGroup === 'none'}
+                hideHead={(groups.length === 1 && effectiveGroup === 'none') || g.key === 'nosection'}
+                section={sectionDrop(g)}
+                head={g.section && sectionHead(g, !shut.includes(g.key), () => toggleShut(g.key))}
+                shut={!!g.section && shut.includes(g.key)}
                 action={
                   g.key === 'overdue' ? (
                     <button
@@ -543,17 +604,20 @@ export default function Tasks() {
                 ))}
               </Collapsible>
             )}
-            {active.length === 0 && mapList.length === 0 && <Empty icon={<Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />}
-            {done.length > 0 && !data.prefs.hideCompleted && (
+            {active.length === 0 && mapList.length === 0 && !groups.length && !(q && done.length) && (
+              <Empty icon={q ? <Search /> : <Check />} text={q ? t('Ничего не найдено') : t('Здесь пока нет задач. Добавьте первую!')} />
+            )}
+            {done.length > 0 && (q || !data.prefs.hideCompleted) && (
               <section className="tk-group tk-done-group" data-lm="box">
-                <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!showDone)}>
-                  <ChevronDown size={16} className={`tk-caret${showDone ? '' : ' shut'}`} />
+                <button className="tk-group-head tk-toggle" onClick={() => setShowDone(!doneOpen)} aria-expanded={doneOpen}>
+                  <ChevronDown size={16} className={`tk-caret${doneOpen ? '' : ' shut'}`} />
                   <span className="tk-group-title">{t('Выполненные')}</span>
                   <span className="tk-group-count">{done.length}</span>
                 </button>
-                {showDone && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
+                {doneOpen && renderRows(done.slice(0, 100), { key: 'done', title: '', tasks: done })}
               </section>
             )}
+            {curList && !q && <AddSection listId={curList.id} />}
           </div>
         )}
       </>
@@ -562,7 +626,7 @@ export default function Tasks() {
 
   // выбор нескольких: в обычных списках (не в матрице, корзине и выполненных)
   const canBulk = !(sel.k === 'matrix' && !q) && !isTrash && !isCompleted;
-  const shownIds = [...groups.flatMap((g) => g.tasks.map((t) => t.id)), ...(showDone && !data.prefs.hideCompleted ? done.slice(0, 100).map((t) => t.id) : [])];
+  const shownIds = [...groups.flatMap((g) => g.tasks.map((t) => t.id)), ...(doneOpen && (q || !data.prefs.hideCompleted) ? done.slice(0, 100).map((t) => t.id) : [])];
 
   const exportCurrent = () => void exportTasksIcs(sel.k === 'matrix' ? data.tasks.filter(isActive) : active);
 
@@ -620,16 +684,17 @@ export default function Tasks() {
                 ['manual', t('Вручную')],
               ] as const
             ).map(([k, l]) => (
-              <button key={k} className={data.prefs.sortBy === k ? 'active' : ''} onClick={() => setSortBy(k)}>
-                {data.prefs.sortBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
+              <button key={k} className={sortBy === k ? 'active' : ''} onClick={() => setSort(k)}>
+                {sortBy === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
               </button>
             ))}
             <div className="td-pop-label">{t('Группировка')}</div>
             {(
               [
+                ...(secList ? [['section', t('По разделам')] as const] : []),
                 ['date', t('По дате')],
                 ['priority', t('По приоритету')],
-                ['list', t('По спискам')],
+                ...(secList ? [] : [['list', t('По спискам')] as const]),
                 ['none', t('Без групп')],
               ] as const
             ).map(([k, l]) => (
@@ -658,6 +723,9 @@ export default function Tasks() {
             {curList && (
               <>
                 <div className="sep" />
+                <button onClick={() => void askSection(curList.id)}>
+                  <Rows3 size={16} /> {t('Добавить раздел')}
+                </button>
                 <button onClick={() => setListDlg({ id: curList.id })}>
                   <Pencil size={16} /> {t('Изменить список')}
                 </button>
@@ -706,10 +774,13 @@ export default function Tasks() {
             {curFilter && (
               <>
                 <div className="sep" />
+                <button onClick={() => saveFilter({ ...curFilter, onToday: !curFilter.onToday })}>
+                  {curFilter.onToday ? <Check size={16} /> : <Sun size={16} />} {t('Показывать на «Сегодня»')}
+                </button>
                 <button onClick={() => setFilterDlg(curFilter)}>
                   <Pencil size={16} /> {t('Изменить фильтр')}
                 </button>
-                <button className="danger" onClick={() => deleteFilter(curFilter.id)}>
+                <button className="danger" onClick={() => removeFilter(curFilter)}>
                   <Trash2 size={16} /> {t('Удалить фильтр')}
                 </button>
               </>
@@ -754,6 +825,19 @@ export default function Tasks() {
           {nav}
         </Sheet>
       )}
+      {heldFilter && (
+        <Menu title={heldFilter.name} label={t('Действия с фильтром')} onClose={() => setHeld(null)}>
+          <MenuItem icon={<Sun />} checked={!!heldFilter.onToday} onClick={() => saveFilter({ ...heldFilter, onToday: !heldFilter.onToday })}>
+            {t('Показывать на «Сегодня»')}
+          </MenuItem>
+          <MenuItem icon={<Pencil />} onClick={() => setFilterDlg(heldFilter)}>
+            {t('Изменить фильтр')}
+          </MenuItem>
+          <MenuItem icon={<Trash2 />} danger onClick={() => removeFilter(heldFilter)}>
+            {t('Удалить фильтр')}
+          </MenuItem>
+        </Menu>
+      )}
       {listDlg && <ListDialog id={listDlg.id} onClose={() => setListDlg(null)} onCreated={(id) => setSel({ k: 'list', id })} />}
       {filterDlg && (
         <FilterDialog
@@ -768,6 +852,24 @@ export default function Tasks() {
         />
       )}
     </div>
+  );
+}
+
+/** Удалить фильтр (сами задачи остаются); вернуть — из уведомления */
+function removeFilter(f: TaskFilter) {
+  deleteFilter(f.id);
+  toast(t('Фильтр «{name}» удалён', { name: f.name }), { label: t('Вернуть'), run: () => restoreFilter(f) });
+}
+
+/** Строка раздела; у фильтра долгое нажатие или правая кнопка — меню */
+function NavItem({ on, color, icon, name, count, onClick, onHold }: { on: boolean; color?: string; icon: ReactNode; name: string; count?: number; onClick: () => void; onHold?: () => void }) {
+  const press = useLongPress(() => onHold?.());
+  return (
+    <button className={`tk-nav-item${on ? ' active' : ''}`} onClick={onClick} style={color ? ({ '--nc': color } as CSSProperties) : undefined} {...(onHold ? press : {})}>
+      <span className="tk-nav-ico">{icon}</span>
+      <span className="grow ellipsis">{name}</span>
+      {!!count && <span className="tk-nav-count">{count}</span>}
+    </button>
   );
 }
 
@@ -813,8 +915,15 @@ function Collapsible({
   onDrop,
   hideHead,
   action,
+  head,
+  shut,
+  section,
 }: {
   action?: ReactNode;
+  /** своя шапка (раздел списка) вместо обычной; свёрнут — shut */
+  head?: ReactNode;
+  shut?: boolean;
+  section?: (id: string, place: Place) => void;
   title: string;
   color?: string;
   count: number;
@@ -824,8 +933,9 @@ function Collapsible({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <DropZone className="tk-group" onDrop={onDrop} enabled={!!onDrop}>
-      {!hideHead && (
+    <DropZone className="tk-group" onDrop={onDrop} enabled={!!onDrop} section={section}>
+      {head}
+      {!hideHead && !head && (
         <div className="tk-group-head" style={color ? ({ '--gc': color } as CSSProperties) : undefined}>
           <button className="tk-toggle tk-group-toggle" onClick={(e) => moveAround([e.currentTarget], () => setOpen(!open))} aria-expanded={open}>
             <ChevronDown size={16} className={`tk-caret${open ? '' : ' shut'}`} />
@@ -835,14 +945,24 @@ function Collapsible({
           {action}
         </div>
       )}
-      {open && children}
+      {(head ? !shut : open) && children}
     </DropZone>
   );
 }
 
 /** Приёмник перетаскивания задач: мышью (drag-and-drop) и пальцем (touchDrag) */
-function DropZone({ className, children, onDrop, enabled }: { className: string; children: ReactNode; onDrop?: (id: string) => void; enabled: boolean }) {
+function DropZone({ className, children, onDrop, enabled, section, across }: {
+  className: string;
+  children: ReactNode;
+  onDrop?: (id: string) => void;
+  enabled: boolean;
+  /** раздел списка: на него кладут шапку другого раздела — перед ним или после */
+  section?: (id: string, place: Place) => void;
+  /** разделы стоят в ряд (канбан), а не друг под другом */
+  across?: boolean;
+}) {
   const [over, setOver] = useState(false);
+  const [side, setSide] = useState<Place | null>(null);
   const ref = useRef<HTMLElement>(null);
   const dropRef = useRef(onDrop);
   useEffect(() => {
@@ -852,19 +972,49 @@ function DropZone({ className, children, onDrop, enabled }: { className: string;
     if (!enabled || !ref.current) return;
     return registerDropZone({ el: ref.current, onDrop: (id) => dropRef.current?.(id), setOver });
   }, [enabled]);
+  const secRef = useRef(section);
+  useEffect(() => {
+    secRef.current = section;
+  });
+  const halfOf = (x: number, y: number): Place => {
+    const r = ref.current!.getBoundingClientRect();
+    return (across ? x > r.left + r.width / 2 : y > r.top + r.height / 2) ? 'after' : 'before';
+  };
+  const isSection = !!section;
+  useEffect(() => {
+    if (!isSection || !ref.current) return;
+    return registerDropZone({
+      el: ref.current,
+      kind: 'section',
+      onDrop: (id, pt) => secRef.current?.(id, halfOf(pt?.x ?? 0, pt?.y ?? 0)),
+      setOver: (v) => !v && setSide(null),
+      hover: (x, y) => setSide(halfOf(x, y)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSection, across]);
   return (
     <section
       ref={ref}
       data-lm={className === 'tk-group' ? 'box' : undefined}
-      className={`${className}${over ? ' drop-over' : ''}`}
+      className={`${className}${over ? ' drop-over' : ''}${side ? ` sec-${side}${across ? ' across' : ''}` : ''}`}
       onDragOver={(e) => {
+        if (section && e.dataTransfer.types.includes('text/sm-section')) {
+          e.preventDefault();
+          return setSide(halfOf(e.clientX, e.clientY));
+        }
         if (!enabled || !e.dataTransfer.types.includes('text/sm-task')) return;
         e.preventDefault();
         setOver(true);
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={() => (setOver(false), setSide(null))}
       onDrop={(e) => {
         setOver(false);
+        setSide(null);
+        const sec = e.dataTransfer.getData('text/sm-section');
+        if (sec && section) {
+          e.preventDefault();
+          return section(sec, halfOf(e.clientX, e.clientY));
+        }
         // уже принято строкой («Вручную», TaskRow)
         if ((e.nativeEvent as DragEvent & { smRow?: boolean }).smRow) return;
         const id = e.dataTransfer.getData('text/sm-task');
@@ -1075,20 +1225,25 @@ function ListDialog({ id, onClose, onCreated }: { id?: string; onClose: () => vo
   );
 }
 
-const WHEN_OPTIONS: [WhenFilter, string][] = [
+const MAX_MINUTES = [15, 30, 60, 120];
+
+const WHEN_OPTIONS: [WhenFilter | 'next' | 'past', string][] = [
   ['any', t('Любой срок')],
   ['overdue', t('Просроченные')],
   ['today', t('Сегодня и просроченные')],
   ['tomorrow', t('Завтра')],
   ['week', t('Ближайшие 7 дней')],
+  ['next', t('Ближайшие дни…')],
+  ['past', t('За последние дни…')],
   ['hasdate', t('Есть срок')],
   ['nodate', t('Без срока')],
 ];
 
 function FilterDialog({ filter, data, onClose, onSave }: { filter: TaskFilter; data: TasksData; onClose: () => void; onSave: (f: TaskFilter) => void }) {
   const [f, setF] = useState<TaskFilter>(filter);
-  const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
   const tags = allTags(data);
+  const setDays = (days: NonNullable<TaskFilter['days']>) => setF({ ...f, days, when: oldWhen(days) });
+  const setWhen = (v: WhenFilter | 'next' | 'past') => (v === 'next' || v === 'past' ? setDays({ dir: v, n: f.days?.n ?? 14 }) : setF({ ...f, when: v, days: undefined }));
   const matched = data.tasks.filter((t) => isActive(t) && applyFilter(t, f, todayYmd())).length;
   const fieldId = useId();
   const field = useFieldRef(fieldId);
@@ -1124,12 +1279,14 @@ function FilterDialog({ filter, data, onClose, onSave }: { filter: TaskFilter; d
       }
     >
       <Field id={fieldId} label={t('Название')} value={f.name} placeholder={t('Напр. «Срочное по работе»')} onChange={(name) => setF({ ...f, name })} enterKeyHint="done" onKeyDown={enter} />
-      <div className="tk-sh-label">{t('Списки')}</div>
+      <div className="tk-sh-label">
+        {t('Списки')} <small>{t('второе касание — «кроме»')}</small>
+      </div>
       <div className="tk-sh-chips">
         {data.lists.map((l) => (
-          <Chip key={l.id} selected={!!f.lists?.includes(l.id)} onClick={() => setF({ ...f, lists: toggle(f.lists, l.id) })}>
+          <PickChip key={l.id} state={pickOf(f.lists, f.notLists, l.id)} onClick={() => setF({ ...f, ...named(nextPick(f.lists, f.notLists, l.id), 'lists', 'notLists') })}>
             {l.emoji ? `${l.emoji} ${l.name}` : l.name}
-          </Chip>
+          </PickChip>
         ))}
       </div>
       {tags.length > 0 && (
@@ -1137,9 +1294,9 @@ function FilterDialog({ filter, data, onClose, onSave }: { filter: TaskFilter; d
           <div className="tk-sh-label">{t('Теги')}</div>
           <div className="tk-sh-chips">
             {tags.map((g) => (
-              <Chip key={g} selected={!!f.tags?.includes(g)} onClick={() => setF({ ...f, tags: toggle(f.tags, g) })}>
+              <PickChip key={g} state={pickOf(f.tags, f.notTags, g)} onClick={() => setF({ ...f, ...named(nextPick(f.tags, f.notTags, g), 'tags', 'notTags') })}>
                 #{g}
-              </Chip>
+              </PickChip>
             ))}
           </div>
         </>
@@ -1147,15 +1304,55 @@ function FilterDialog({ filter, data, onClose, onSave }: { filter: TaskFilter; d
       <div className="tk-sh-label">{t('Приоритет')}</div>
       <div className="tk-sh-chips">
         {([1, 2, 3, 0] as const).map((p) => (
-          <Chip key={p} selected={!!f.priorities?.includes(p)} onClick={() => setF({ ...f, priorities: toggle(f.priorities, p) })}>
+          <PickChip key={p} state={pickOf<number>(f.priorities, f.notPriorities, p)} onClick={() => setF({ ...f, ...named(nextPick<number>(f.priorities, f.notPriorities, p), 'priorities', 'notPriorities') })}>
             {p ? PRIORITY_META[p].label : t('Без приоритета')}
+          </PickChip>
+        ))}
+      </div>
+      <div className="tk-sh-gap" />
+      <Choice label={t('Срок')} value={f.days ? f.days.dir : (f.when ?? 'any')} options={WHEN_OPTIONS.map(([value, label]) => ({ value, label }))} onChange={setWhen} inline />
+      {f.days && (
+        <div className="tk-sh-row">
+          <span>{f.days.dir === 'next' ? t('Сколько дней вперёд') : t('Сколько дней назад')}</span>
+          <Stepper value={f.days.n} min={1} max={DAYS_MAX} onChange={(n) => setDays({ dir: f.days!.dir, n })} format={(n) => nw(n, 'день', 'дня', 'дней')} label={t('Сколько дней')} />
+        </div>
+      )}
+      <div className="tk-sh-label">{t('Длительность')}</div>
+      <div className="tk-sh-chips">
+        {MAX_MINUTES.map((m) => (
+          <Chip key={m} selected={f.maxMinutes === m} onClick={() => setF({ ...f, maxMinutes: f.maxMinutes === m ? undefined : m })}>
+            {t('до {time}', { time: durationLabel(m) })}
           </Chip>
         ))}
       </div>
       <div className="tk-sh-gap" />
-      <Choice label={t('Срок')} value={f.when ?? 'any'} options={WHEN_OPTIONS.map(([value, label]) => ({ value, label }))} onChange={(when) => setF({ ...f, when })} inline />
-      <div className="tk-sh-gap" />
       <Field label={t('Содержит текст')} value={f.query ?? ''} placeholder={t('Необязательно')} onChange={(q) => setF({ ...f, query: q || undefined })} enterKeyHint="done" onKeyDown={enter} />
+      <div className="tk-sh-row">
+        <span>
+          {t('Показывать на «Сегодня»')}
+          <small>{t('Сколько задач в фильтре — рядом с планом дня')}</small>
+        </span>
+        <Switch checked={!!f.onToday} onChange={(v) => setF({ ...f, onToday: v || undefined })} label={t('Показывать на «Сегодня»')} />
+      </div>
     </Sheet>
+  );
+}
+
+/** Имена полей для пары «выбрано / кроме» */
+const named = <T, A extends string, B extends string>(p: { yes?: T[]; no?: T[] }, a: A, b: B) => ({ [a]: p.yes, [b]: p.no }) as Record<A | B, T[] | undefined>;
+
+/** Чип фильтра на три состояния: нет → выбран → «кроме» (зачёркнут) */
+function PickChip({ state, onClick, children }: { state: ReturnType<typeof pickOf>; onClick: () => void; children: ReactNode }) {
+  return (
+    <Chip selected={!!state} onClick={onClick} icon={state === 'no' ? <Ban size={15} aria-hidden="true" /> : undefined}>
+      {state === 'no' ? (
+        <>
+          <span className="sr-only">{t('кроме')} </span>
+          <s>{children}</s>
+        </>
+      ) : (
+        children
+      )}
+    </Chip>
   );
 }

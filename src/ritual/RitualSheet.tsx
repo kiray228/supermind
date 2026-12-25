@@ -4,7 +4,7 @@
  * Шаги собираются при открытии: пустые (нет просроченных, все привычки отмечены) пропускаются.
  */
 import { useMemo, useState } from 'react';
-import { CalendarBlank, Check, Clock, Plus, WarningCircle } from '@phosphor-icons/react';
+import { CalendarBlank, Check, Clock, ClockClockwise, Plus, WarningCircle } from '@phosphor-icons/react';
 import type { PlannerData, PlannerDay } from '../types';
 import { Sheet } from '../ui/sheet/Sheet';
 import { Field } from '../ui/kit/Field';
@@ -22,12 +22,13 @@ import { fmtMoney, summarize } from '../finance/model';
 import { openTxSheet } from '../finance/ui/state';
 import { focusPerDay, tasksPerDay } from '../review/weekly';
 import { useDayItems } from '../views/today/useDayItems';
+import { PlaceSheet } from '../views/today/PlaceSheet';
 import { DayUnloadSheet } from '../views/today/UnloadSheet';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { promptsFor } from '../journal/prompts';
 import { MOODS } from '../journal/moods';
 import { t, tn } from '../i18n/index';
-import { clockLabel, dayLoad, isOverloaded } from './load';
+import { clockLabel, dayLoad, isOverloaded, placeable } from './load';
 import { appendText, mondayOfYmd, planFromTexts, weekPlanOf, withRitual, WEEK_GOALS_MAX, type RitualPart } from './model';
 import { saveWeekPlan, updatePlannerDay } from './day';
 import './ritual.css';
@@ -246,6 +247,7 @@ function PlanStep({ today }: { today: string }) {
   const by = useDayItems(today, today, today, now);
   const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
   const [unload, setUnload] = useState(false);
+  const [placing, setPlacing] = useState(false);
   // события (№13) тоже занимают время дня — как встречи телефона
   const items = useMemo(() => (by[today] ?? []).filter((it) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone' || it.kind === 'event')), [by, today]);
   const nm = nowMin();
@@ -287,9 +289,15 @@ function PlanStep({ today }: { today: string }) {
           {sorted.length > 8 && <li className="rt-plan-more">{t('и ещё {n}', { n: sorted.length - 8 })}</li>}
         </ul>
       )}
+      {placeable(by[today] ?? []).length > 0 && (
+        <button type="button" className="rt-add" onClick={() => setPlacing(true)}>
+          <ClockClockwise size={16} weight="bold" aria-hidden="true" /> {t('Разложить по времени')}
+        </button>
+      )}
       <button type="button" className="rt-add" onClick={() => openQuickAdd({ hintDate: today })}>
         <Plus size={16} weight="bold" aria-hidden="true" /> {t('Добавить задачу на сегодня')}
       </button>
+      {placing && <PlaceSheet day={today} items={by[today] ?? []} nowMin={nm} onClose={() => setPlacing(false)} />}
       {unload && <DayUnloadSheet day={today} items={by[today] ?? []} load={load} nowMin={nm} onClose={() => setUnload(false)} />}
     </>
   );

@@ -8,7 +8,7 @@ import { hapticSelect, hapticTick } from '../../ui/haptics';
 import { Sheet } from '../../ui/sheet/Sheet';
 import { Chip, ChipRow } from '../../ui/kit/Chip';
 import { bulkWhen } from '../../tasks/bulk';
-import { whenLabel, type TaskItem } from '../../tasks/model';
+import { taskMinutes, whenLabel, type TaskItem } from '../../tasks/model';
 import type { When, WhenFields } from '../../tasks/when';
 import { WhenSheet } from '../../tasks/ui/when/WhenSheet';
 import { addDaysYmd } from '../../utils/mapTasks';
@@ -105,7 +105,7 @@ export function UnloadSheet({ day, rows, load, picks, onClose }: { day: string; 
               <span className="ovs-text">
                 <b>{r.task.title || t('Без названия')}</b>
                 <small className="uls-meta">
-                  {[r.task.time ? whenLabel(r.task) : '', r.task.duration ? durationLabel(r.minutes) : t('≈{time}', { time: durationLabel(DEFAULT_MINUTES) })].filter(Boolean).join(' · ')}
+                  {[r.task.time ? whenLabel(r.task) : '', r.task.duration ? durationLabel(r.minutes) : t('≈{time}', { time: durationLabel(taskMinutes(r.task)) })].filter(Boolean).join(' · ')}
                 </small>
               </span>
             </button>

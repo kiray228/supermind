@@ -148,3 +148,7 @@
 @media (hover: hover) {
   .kt-pg-map-row:not(.is-on):hover, .kt-pg-map-br:not(.is-on):hover, button.kt-pg-mapline:hover, .kt-pg-mapline-x:hover { background: var(--well-2); }
 }
+
+/* ---------- Куда: разделы выбранного списка ---------- */
+.kt-pg-sections { padding-top: 14px; }
+.kt-pg-label { margin-bottom: 8px; color: var(--ink-2); font: 500 13px/18px var(--kt-font); }

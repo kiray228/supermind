@@ -70,6 +70,10 @@ export interface TaskItem {
   time?: string;
   /** длительность в минутах (для задач со временем) */
   duration?: number;
+  /** крайний срок (YYYY-MM-DD): позже нельзя; date — день, когда делаем (правила — в deadline.ts) */
+  deadline?: string;
+  /** о крайнем сроке не напоминать */
+  deadlineQuiet?: boolean;
   /** напоминания: минуты относительно начала (со временем) или полуночи дня срока (весь день); отрицательные — раньше */
   reminders: number[];
   /** напоминания звонят как будильник: громко и по кругу, пока не выключат (на Android — системный будильник) */
@@ -91,8 +95,12 @@ export interface TaskItem {
   cal?: { id: string; sig: string };
   /** минуты фокуса (помодоро) по задаче */
   focusMinutes?: number;
+  /** план в помидорах (по 25 минут); сколько сделано — pomos.ts */
+  pomos?: number;
   /** задача сделана из пункта чек-листа этой задачи (подзадача со своей датой) */
   parentId?: ID;
+  /** раздел внутри списка (sections.ts); такого раздела в списке нет — «Без раздела» */
+  sectionId?: ID;
 }
 
 export interface TaskList {
@@ -100,6 +108,17 @@ export interface TaskList {
   name: string;
   color: string;
   emoji?: string;
+  order: number;
+  /** разделы внутри списка */
+  sections?: TaskSection[];
+  /** свой вид списка с разделами (пока — только группировка) */
+  view?: TaskView;
+}
+
+/** Раздел внутри списка (правила — в sections.ts) */
+export interface TaskSection {
+  id: ID;
+  name: string;
   order: number;
 }
 
@@ -115,6 +134,28 @@ export interface TaskFilter {
   priorities?: number[];
   when?: WhenFilter;
   query?: string;
+  /** «кроме» этих списков, тегов и приоритетов */
+  notLists?: ID[];
+  notTags?: string[];
+  notPriorities?: number[];
+  /** период вместо when: ближайшие или прошедшие n дней (when остаётся для старых версий) */
+  days?: { dir: 'next' | 'past'; n: number };
+  /** не дольше стольких минут (задачи с известной длительностью) */
+  maxMinutes?: number;
+  /** свой вид фильтра: группировка, порядок, список или канбан */
+  view?: TaskView;
+  /** счётчик на экране «Сегодня» */
+  onToday?: boolean;
+}
+
+/** section — по разделам, только внутри одного списка */
+export type GroupBy = 'date' | 'priority' | 'list' | 'section' | 'none';
+
+/** Как показывать задачи; нет поля — как во всём разделе */
+export interface TaskView {
+  mode?: 'list' | 'kanban';
+  groupBy?: GroupBy;
+  sortBy?: TaskPrefs['sortBy'];
 }
 
 /** Запись о выполнении (для статистики и повторяющихся задач) */
@@ -155,6 +196,8 @@ export interface FocusSession {
   planned?: number;
   /** метка сессии без задачи («Работа», «Чтение»…); у сессии с задачей срез даёт её список */
   label?: string;
+  /** «Что успели?» — одной строкой после сессии */
+  note?: string;
 }
 
 /** Запись расписания фокуса: в эти дни и время напоминает «Время фокуса» с кнопкой «Начать» */
@@ -646,7 +689,7 @@ export const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t(
 export const WEEKDAYS = [t('Воскресенье'), t('Понедельник'), t('Вторник'), t('Среда'), t('Четверг'), t('Пятница'), t('Суббота')];
 
 /** «5 марта» / «March 5» / «5 наурыз» (с годом, если задан; по-казахски год впереди: «2026 ж. 5 наурыз») */
-function dayMonth(d: Date, withYear = false, short = false): string {
+export function dayMonth(d: Date, withYear = false, short = false): string {
   if (!isRu) return fmtDate(d, { month: short ? 'short' : 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
   const m = MONTHS_GEN[d.getMonth()];
   return `${d.getDate()} ${short ? m.slice(0, 3) : m}${withYear ? ` ${d.getFullYear()}` : ''}`;
@@ -690,6 +733,17 @@ export function whenLabel(t: Pick<TaskItem, 'date' | 'time' | 'duration'>, today
   }
   return s;
 }
+
+/** Без длительности дело занимает полчаса — столько же, сколько в календаре */
+export const DEFAULT_MINUTES = 30;
+/** Помидор в плане задачи (TaskItem.pomos) */
+export const POMO_MINUTES = 25;
+
+/** Длительность, а без неё — план в помидорах; ничего не указано — undefined */
+export const knownMinutes = (t: Pick<TaskItem, 'duration' | 'pomos'>): number | undefined => t.duration || (t.pomos ? t.pomos * POMO_MINUTES : undefined);
+
+/** Сколько минут займёт дело */
+export const taskMinutes = (t: Pick<TaskItem, 'duration' | 'pomos'>): number => knownMinutes(t) ?? DEFAULT_MINUTES;
 
 export function durationLabel(min: number): string {
   if (min < 60) return t('{n} мин', { n: min });
@@ -800,6 +854,7 @@ export function compareTasks(a: TaskItem, b: TaskItem, by: TaskPrefs['sortBy']):
   if (a.done !== b.done) return a.done ? 1 : -1;
   const pr = (p: number) => (p === 0 ? 9 : p);
   const dateKey = (t: TaskItem) => (t.date ?? '9999-99-99') + (t.time ?? '99:99');
+  const dueKey = (t: TaskItem) => (t.repeat ? '' : t.deadline) || '9999-99-99';
   switch (by) {
     case 'priority':
       return pr(a.priority) - pr(b.priority) || dateKey(a).localeCompare(dateKey(b)) || a.order - b.order;
@@ -810,7 +865,8 @@ export function compareTasks(a: TaskItem, b: TaskItem, by: TaskPrefs['sortBy']):
     case 'manual':
       return a.order - b.order || b.createdAt - a.createdAt;
     default:
-      return dateKey(a).localeCompare(dateKey(b)) || pr(a.priority) - pr(b.priority) || a.order - b.order;
+      // один и тот же день и время: ближе крайний срок — выше
+      return dateKey(a).localeCompare(dateKey(b)) || dueKey(a).localeCompare(dueKey(b)) || pr(a.priority) - pr(b.priority) || a.order - b.order;
   }
 }
 

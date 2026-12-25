@@ -66,7 +66,7 @@
   color: var(--gc, var(--text)); font-weight: 600; font-size: 15px; letter-spacing: -0.02em; text-align: left;
 }
 .tk-group-head svg { color: var(--text-3); }
-.tk-caret { transition: transform var(--t-move) var(--sp); }
+.tk-caret { flex: none; transition: transform var(--t-move) var(--sp); }
 .tk-caret.shut { transform: rotate(-90deg); }
 .tk-group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tk-group-count { font-size: 15px; font-weight: 400; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -102,6 +102,10 @@
 .tk-when.today { color: var(--ios-blue); }
 .tk-when.overdue { color: var(--danger); }
 .tk-mi { color: var(--text-2); flex-shrink: 0; opacity: .8; }
+/* крайний срок: «до 15 янв» */
+.dl-tag { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dl-tag.is-soon { color: var(--warn-ink); }
+.dl-tag.is-due { color: var(--danger); font-weight: 500; }
 .tk-mi-text { display: inline-flex; align-items: center; gap: 3px; }
 /* подзадачи в строке: мини-полоса и проценты */
 .tk-prog { gap: 4px; font-variant-numeric: tabular-nums; }
@@ -269,3 +273,32 @@
 .rm-alarm .rm-title { font-size: 17px; }
 @keyframes rm-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) { .rm-alarm .rm-ico { animation: none; } }
+
+/* ---------- Разделы списка (Sections.tsx) ---------- */
+.tk-sec-head { padding-right: 6px; -webkit-user-select: none; user-select: none; }
+.tk-sec-head .tk-group-title { flex: 0 1 auto; }
+.tk-sec-head .tk-group-count { margin-left: 2px; }
+.tk-sec-btn {
+  display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: none; border-radius: 12px;
+  background: none; color: var(--text-2);
+}
+.tk-sec-btn svg { color: inherit; }
+.tk-sec-btn:active { background: var(--fill-4); }
+@media (hover: hover) { .tk-sec-btn:hover { background: var(--fill-4); color: var(--text); } }
+/* шапку раздела кладут перед этим разделом или после него */
+.tk-group.sec-before { box-shadow: 0 -3px 0 var(--accent); }
+.tk-group.sec-after { box-shadow: 0 3px 0 var(--accent); }
+.tk-kcol.sec-before { box-shadow: -3px 0 0 var(--accent); }
+.tk-kcol.sec-after { box-shadow: 3px 0 0 var(--accent); }
+.tk-drag-card > .tk-group-head { position: relative; border-radius: 12px; background: var(--surface); }
+.tk-sec-head.tk-drag-src { opacity: .35; }
+.tk-sec-add {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin: 0; padding: 0 16px;
+  border: none; border-radius: var(--radius-group); background: none; color: var(--text-2); font-size: 15px; font-weight: 500;
+}
+.tk-sec-add:active { background: var(--fill-4); }
+@media (hover: hover) { .tk-sec-add:hover { background: var(--fill-4); color: var(--text); } }
+.tk-sec-add-col { width: 200px; flex: none; scroll-snap-align: start; }
+
+/* ---------- План в помидорах (PomoTag.tsx) ---------- */
+.tk-pomos { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }

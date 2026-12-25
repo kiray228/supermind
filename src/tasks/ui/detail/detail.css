@@ -226,6 +226,20 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
 
 /* всё, что ниже раскрытия: одна прокрутка */
 .tdx-rest { position: relative; }
+/* крайний срок и помидоры: чипы под строкой «когда», касание раскрывает */
+.tdx-extras { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.dl-ico.is-far { color: var(--ink-2); }
+.dl-ico.is-soon { color: var(--warn-ink); }
+.dl-ico.is-due { color: var(--danger); }
+.tdx-dl { margin-top: 10px; }
+.tdx-dl-line { margin: 0 0 8px; font: 450 14px/19px var(--kt-font); color: var(--ink-2); }
+.tdx-dl-line.is-due { color: var(--danger); }
+.tdx-dl-rem { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 6px; }
+.tdx-dl-rem > span:first-child { flex: 1; min-width: 0; font: 500 15px/20px var(--kt-font); }
+.tdx-dl-rem small { display: block; font: 450 13px/17px var(--kt-font); color: var(--ink-2); }
+.tdx-pomo-go { width: 100%; margin-top: 8px; }
+.tdx-did { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: 450 15px/20px var(--kt-font); overflow-wrap: anywhere; }
+.tdx-did small { display: block; font: 450 13px/17px var(--kt-font); color: var(--ink-2); }
 .tdx-sec {
   display: flex;
   align-items: baseline;

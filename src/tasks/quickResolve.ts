@@ -45,6 +45,8 @@ export interface QuickManual {
   alarm?: boolean;
   priority?: Priority;
   listId?: ID;
+  /** раздел выбранного списка; null — без раздела */
+  sectionId?: ID | null;
   /** добавленные теги */
   tags?: string[];
   /** снятые теги раздела (preset.tags) */
@@ -67,7 +69,7 @@ export interface QuickOptions {
 }
 
 /** Виды, которые выключает «Узнавать даты» */
-const WHEN_PARTS: PartKind[] = ['date', 'time', 'repeat', 'reminder', 'duration'];
+const WHEN_PARTS: PartKind[] = ['date', 'time', 'repeat', 'reminder', 'duration', 'deadline'];
 
 export interface QuickResult {
   /** название, с которым сохранится задача (пусто — сохранять нечего) */
@@ -79,9 +81,12 @@ export interface QuickResult {
   hint?: string;
   priority: Priority;
   listId?: ID;
+  sectionId?: ID;
   tags: string[];
   /** сработавшие фрагменты текста: подсветка, касание — rejectPart */
   parts: ParsedPart[];
+  /** крайний срок из слов («срок 15 января») */
+  deadline?: string;
   /** узнали, но не применили (выбрано руками, нет такого списка, напоминание без даты): слова остались в названии */
   ignored: ParsedPart[];
   /** готово для addTask */
@@ -122,14 +127,14 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
   const skip: PartKind[] = o.plain ? [...WHEN_PARTS] : [];
   if (manual.date) skip.push('date');
   if (manual.time) skip.push('time');
-  if (manual.repeat) skip.push('repeat');
+  if (manual.repeat) skip.push('repeat', 'deadline');
   if (manual.reminders) skip.push('reminder');
   if (manual.priority !== undefined) skip.push('priority');
   if (manual.listId) skip.push('list');
   if (manual.duration != null) skip.push('duration');
   // время выбрано руками или местом «+» (слот календаря): «на час» в тексте — его длительность
   const timeKnown = !!manual.time || (manual.time !== null && !!place.time);
-  const parse = () => parseTask(text, o.now, { rejected: o.rejected, skip, timeKnown });
+  const parse = () => parseTask(text, o.now, { rejected: o.rejected, skip, timeKnown, deadline: !event });
   let p = parse();
   const list = p.list ? findList(o.lists ?? [], p.list) : undefined;
   if (p.list && !list) {
@@ -178,8 +183,13 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
     alarm: manual.alarm ?? preset.alarm,
   });
   const title = event ? p.title.replace(EVENT_WORD, '') : p.title;
+  // у повторов крайнего срока нет
+  const deadline = when.repeat ? undefined : p.deadline;
   const priority = manual.priority ?? p.priority ?? preset.priority ?? 0;
   const listId = manual.listId ?? list?.id ?? preset.listId;
+  // «+» раздела: пока список тот же, задача ложится в этот раздел
+  const { sectionId: here, ...place0 } = preset;
+  const sectionId = (manual.sectionId !== undefined ? manual.sectionId : listId === preset.listId ? here : undefined) ?? undefined;
   const tags = [...new Set([...(preset.tags ?? []).filter((g) => !manual.tagsOff?.includes(g)), ...p.tags, ...(manual.tags ?? [])])];
   return {
     title,
@@ -188,11 +198,13 @@ export function resolveQuick(text: string, o: QuickOptions = {}): QuickResult {
     hint: when.date ? undefined : hintDate,
     priority,
     listId,
+    sectionId,
     tags,
     parts: p.parts,
+    deadline,
     ignored: p.ignored,
     // всё «когда» — только из when: снятое не возвращается из preset
-    task: withKind({ ...normalizeWhen({ ...preset, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}) }, event),
+    task: withKind({ ...normalizeWhen({ ...place0, date: undefined }), title, ...when, priority, tags, ...(listId ? { listId } : {}), ...(sectionId ? { sectionId } : {}), ...(deadline ? { deadline } : {}) }, event),
     event,
   };
 }
@@ -254,6 +266,9 @@ function rejectAll(st: QuickState, r: QuickResult, kinds: PartKind[]): QuickStat
 /** «Когда» взято из слов: дата, время, повтор, напоминание или длительность (чип с полоской, «Оставить словами») */
 export const saidWhen = (r: QuickResult): boolean => r.parts.some((x) => x.sets.some((k) => WHEN_PARTS.includes(k)));
 
+/** «×» у крайнего срока: его слова остаются в названии */
+export const clearDeadline = (st: QuickState, r: QuickResult): QuickState => rejectAll(st, r, ['deadline']);
+
 /** «Оставить словами»: распознанное «когда» остаётся словами названия и при допечатке не вернётся */
 export const keepWhenWords = (st: QuickState, r: QuickResult): QuickState => rejectAll(st, r, WHEN_PARTS);
 
@@ -265,8 +280,8 @@ export function clearQuick(st: QuickState, r: QuickResult, what: 'date' | 'time'
   if (what === 'reminders') return { ...st, manual: { ...st.manual, reminders: [] } };
   if (what === 'repeat') return { ...rejectAll(st, r, ['repeat']), manual: { ...st.manual, repeat: null } };
   if (what === 'time') return { ...rejectAll(st, r, ['time']), manual: { ...st.manual, time: null, duration: null } };
-  const { priority, listId, tags, tagsOff, kind } = st.manual;
-  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, tags, tagsOff, kind, noDate: true }) };
+  const { priority, listId, sectionId, tags, tagsOff, kind } = st.manual;
+  return { ...rejectAll(st, r, ['date', 'time', 'repeat']), manual: defined({ priority, listId, sectionId, tags, tagsOff, kind, noDate: true }) };
 }
 
 const defined = (x: QuickManual): QuickManual => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined));
@@ -367,8 +382,8 @@ export function setQuickTags(st: QuickState, r: QuickResult, next: string[], own
  * а список и теги остаются на всю серию. Место, где нажали «+», дальше только подсказывает свой день (nextPreset).
  */
 export function afterAdd(st: QuickState): QuickState {
-  const { listId, tags, tagsOff, map, kind } = st.manual;
-  return { text: '', rejected: [], manual: defined({ listId, tags, tagsOff, map, kind }) };
+  const { listId, sectionId, tags, tagsOff, map, kind } = st.manual;
+  return { text: '', rejected: [], manual: defined({ listId, sectionId, tags, tagsOff, map, kind }) };
 }
 
 /** Место после первой задачи серии: его день, час и повтор становятся подсказкой, список и теги остаются */

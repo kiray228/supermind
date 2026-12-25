@@ -8,6 +8,7 @@ import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn, nw } from '../i18n/index';
+import { deadlineFires } from './deadline';
 import { dayLabelInline, isActive, isEvent, isLive, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
@@ -174,12 +175,13 @@ export async function openExactAlarmSettings() {
 }
 
 /** При первом напоминании — спросить разрешение (по нажатию пользователя) */
-export async function askNotifyIfNeeded() {
+/** quiet — без слов об отказе: на экране уведомление с «Вернуть», его нельзя перебивать */
+export async function askNotifyIfNeeded(quiet = false) {
   const d = tasksData();
   if (!d?.prefs.notify) return;
   if ((await notifyPermission()) === 'prompt') {
     const r = await requestNotifyPermission();
-    if (r === 'denied') toast(t('Уведомления запрещены — напоминания будут видны только в приложении'));
+    if (r === 'denied' && !quiet) toast(t('Уведомления запрещены — напоминания будут видны только в приложении'));
   }
 }
 
@@ -251,6 +253,15 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
         if (at >= fromMs && at <= toMs) out.push({ id: hash(`${f.task.id}|${f.date}|nag${k}`), at, title: '⏰ ' + (f.task.title || t('Задача')), body: t('Ещё не выполнено · {info}', { info: reminderBody(f.task, f.date, at) }), extra: base });
       }
   }
+  // крайний срок задачи: накануне и в сам день, в 09:00
+  for (const f of deadlineFires(d.tasks, fromMs, toMs))
+    out.push({
+      id: hash(`deadline|${f.task.id}|${f.deadline}|${f.before}`),
+      at: f.at,
+      title: `🚩 ${f.before ? t('Завтра крайний срок') : t('Сегодня крайний срок')}: ${f.task.title || t('Задача')}`,
+      body: f.task.date === f.deadline || !f.task.date ? t('Нажмите, чтобы открыть задачу') : t('В плане: {when}', { when: whenLabel({ date: f.task.date, time: f.task.time }, toYmd(new Date(f.at))) }),
+      extra: { taskId: f.task.id, date: f.task.date ?? f.deadline, sm: 1 },
+    });
   // платежи по подпискам (раздел «Финансы»): напоминание в 09:00 за указанное число дней
   // финансы в памяти (если раздел уже загружен) — без чтения всего блока из базы на каждое изменение задач
   const finMem = (await import('../finance/store').catch(() => null))?.useFinance.getState().data;

@@ -4,9 +4,12 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
 import { SkipForward } from '../ui/dirIcons';
-import type { Countdown, TasksData } from '../tasks/model';
+import type { Countdown, FocusSession, TasksData } from '../tasks/model';
 import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
-import { deleteCountdown, ensureTasks, saveCountdown, setPrefs, toggleDone, useTasks } from '../tasks/store';
+import { deleteCountdown, ensureTasks, saveCountdown, setFocusNote, setPrefs, toggleDone, useTasks } from '../tasks/store';
+import { pomosDone } from '../tasks/pomos';
+import { PomoTag } from '../tasks/ui/PomoTag';
+import { askText } from '../ui/dialogs';
 import {
   elapsedMs,
   focusProgress,
@@ -102,6 +105,12 @@ export default function Focus() {
 
 // ================= Помодоро =================
 
+/** «Что успели?» — дописать или поправить у сессии */
+async function askNote(s: FocusSession) {
+  const v = await askText(t('Что успели?'), { value: s.note ?? '', placeholder: t('Одной строкой'), okText: t('Сохранить') });
+  if (v !== null) setFocusNote(s.id, v);
+}
+
 function PomodoroTab({ data }: { data: TasksData }) {
   const f = useFocus();
   const [picker, setPicker] = useState(false);
@@ -154,6 +163,7 @@ function PomodoroTab({ data }: { data: TasksData }) {
       <button className="fx-task-pick" onClick={() => setPicker(true)}>
         <Target size={17} weight="bold" />
         <span className={'ellipsis' + (task && !isActive(task) ? ' fx-done-text' : '')}>{task ? task.title || t('Без названия') : t('Выбрать задачу')}</span>
+        {task?.pomos && <PomoTag done={pomosDone(task, data.focus, data.log)} of={task.pomos} />}
       </button>
 
       <div className={'fx-ring' + (isBreak ? ' is-break' : '') + (f.running ? ' is-running' : '')}>
@@ -272,14 +282,16 @@ function PomodoroTab({ data }: { data: TasksData }) {
         ) : (
           <div className="fx-sessions">
             {todaySessions.map((s) => (
-              <div key={s.id} className="fx-session">
+              <button key={s.id} type="button" className="fx-session" onClick={() => void askNote(s)} title={t('Что успели?')}>
                 {s.broken ? <Meteor size={17} weight="fill" className="fx-session-ic is-broken" /> : s.kind === 'pomo' ? <Timer size={17} weight="fill" className="fx-session-ic" /> : <Watch size={17} weight="fill" className="fx-session-ic" />}
                 <span className="fx-session-time">
                   {hhmm(s.start)}–{hhmm(s.start + s.minutes * 60000)}
                 </span>
                 <span className="grow ellipsis muted small">{[s.broken ? t('Планета рассыпалась') : '', titleOf(s.taskId)].filter(Boolean).join(' · ') || (s.kind === 'pomo' ? t('Помодоро') : t('Секундомер'))}</span>
                 <span className="small bold">{durationLabel(s.minutes)}</span>
-              </div>
+                {/* без записи подсказываем только у последней сессии */}
+                {(s.note || s === todaySessions[0]) && <span className={s.note ? 'fx-session-note' : 'fx-session-note is-ask'}>{s.note || t('Что успели?')}</span>}
+              </button>
             ))}
           </div>
         )}
@@ -326,7 +338,7 @@ function TaskPicker({ data, selected, onClose }: { data: TasksData; selected?: s
               <span className="grow fx-pick-main">
                 <span className="ellipsis">{tk.title || t('Без названия')}</span>
                 <span className="fx-pick-sub ellipsis">
-                  {[l?.name, whenLabel(tk), tk.focusMinutes ? t('фокус {time}', { time: durationLabel(tk.focusMinutes) }) : ''].filter(Boolean).join(' · ')}
+                  {[l?.name, whenLabel(tk), tk.pomos ? `🍅 ${pomosDone(tk, data.focus, data.log)}/${tk.pomos}` : '', tk.focusMinutes ? t('фокус {time}', { time: durationLabel(tk.focusMinutes) }) : ''].filter(Boolean).join(' · ')}
                 </span>
               </span>
               {selected === tk.id && <Check size={18} weight="bold" />}

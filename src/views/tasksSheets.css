@@ -2,7 +2,11 @@
 
 /* подпись группы в окне — как подпись поля набора (13/600 --ink-2) */
 .tk-sh-label { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.tk-sh-label small { margin-left: 6px; font-size: 13px; font-weight: 450; }
 .tk-sh-gap { height: 16px; }
+.tk-sh-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 12px; }
+.tk-sh-row > span:first-child { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.35; }
+.tk-sh-row small { display: block; font-size: 13px; font-weight: 450; color: var(--ink-2); }
 
 /* разделы задач листом снизу (телефон) */
 .tk-nav-sheet .tk-nav-inner { margin: 0 calc(8px - var(--sh-pad)); }
@@ -62,4 +66,9 @@
   .app:has(> .phone-back) .page.tk-page:has(> .page-header > .kt-seg) { --nb-zone: 100px; }
   .page.is-scrolled .page-header:not(.cv-header):has(> .kt-seg) > .tk-title-btn { display: none; }
   .page.is-scrolled .page-header:not(.cv-header) > .kt-seg.tk-mode { order: 0; flex: 1 1 auto; margin: 4px 0; }
+  /* поиск: слева в верхней строке — кнопка «назад», поэтому поле встаёт на место заголовка; прокрутили — в полосу вместо сегментов */
+  .app:has(> .phone-back) .tk-header:has(> .tk-search) > .tk-title-btn { display: none; }
+  .app:has(> .phone-back) .tk-header > .tk-search { order: 10; flex: 1 0 100%; height: 44px; margin-top: 2px; box-sizing: border-box; }
+  .page.is-scrolled .tk-header:has(> .tk-search) > .kt-seg.tk-mode { display: none; }
+  .app:has(> .phone-back) .page.is-scrolled .tk-header > .tk-search { order: 0; flex: 1 1 0; margin: 0; }
 }

@@ -86,7 +86,11 @@
 .fx-today-head b { color: var(--text); font-weight: 600; }
 .fx-today-empty { padding: 14px 4px; text-align: center; }
 .fx-sessions { display: flex; flex-direction: column; border-radius: var(--radius-group); background: var(--surface); overflow: hidden; }
-.fx-session { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; min-width: 0; }
+.fx-session { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; width: 100%; min-height: 48px; margin: 0; padding: 8px 16px; min-width: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; }
+.fx-session:active { background: var(--fill-4); }
+.fx-session > .grow { flex-basis: 0; }
+.fx-session-note { flex: 0 0 100%; box-sizing: border-box; padding-inline-start: 29px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.fx-session-note.is-ask { color: var(--accent); }
 .fx-session + .fx-session::before { content: ''; position: absolute; top: 0; left: 45px; right: 0; height: var(--hairline); background: var(--separator); }
 .fx-session-ic { flex-shrink: 0; color: var(--accent); }
 .fx-session-ic.is-broken { color: var(--text-2); }
