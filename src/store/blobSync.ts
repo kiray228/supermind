@@ -101,7 +101,7 @@ export function stampChanged<T>(next: T, prev: T | null): { value: T; stamped: b
 export interface BlobSync {
   /** данные загружены из базы — запомнить, какую версию видели */
   loaded(): void;
-  /** отложить запись (через delay мс) */
+  /** отложить запись: первую правку после паузы — до конца текущего действия, частые — на delay мс */
   schedule(delay?: number): void;
   pending(): boolean;
   /** записать отложенные изменения сейчас (со слиянием, если ключ менялся синхронизацией) */
@@ -122,6 +122,8 @@ export function blobSync<T>(o: {
   let last: T | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let writing: Promise<void> = Promise.resolve();
+  /** когда была последняя правка */
+  let edited = -Infinity;
 
   /** Копия в памяти + всё, что синхронизация записала после её загрузки */
   async function fresh(mem: T): Promise<{ value: T; merged: boolean }> {
@@ -161,8 +163,12 @@ export function blobSync<T>(o: {
       last = o.read();
     },
     schedule(delay = 250) {
+      // первая правка после паузы записывается сразу: страницу могут закрыть в ту же секунду; частые — вместе
+      const now = performance.now();
+      const calm = !timer && now - edited > delay;
+      edited = now;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void api.flush(), delay);
+      timer = setTimeout(() => void api.flush(), calm ? 0 : delay);
     },
     pending: () => !!timer,
     flush() {

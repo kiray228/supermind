@@ -203,7 +203,9 @@ function Pill({ note, live, onGone }: { note: Note; live: boolean; onGone: () =>
   }, [note.text, note.action?.label]);
 
   // место: над окном, над его низом или над «+»; места нет — прячется до закрытия окна; изменилось — доезжает
+  // Уходит — не двигаем: переезд вернул бы его на экран, и оно осталось бы висеть (кнопка сменила раздел)
   useLayoutEffect(() => {
+    if (!live) return;
     const r = root.current!;
     const place = () => {
       const t = move.current;
@@ -214,7 +216,7 @@ function Pill({ note, live, onGone }: { note: Note; live: boolean; onGone: () =>
       r.classList.toggle('is-tucked', spot.hide);
       if (spot.hide) return;
       r.style.bottom = spot.bottom === null ? '' : `${spot.bottom}px`;
-      if (live && !topWindow()) takeToastRoom(r.getBoundingClientRect().bottom - el.offsetHeight);
+      if (!topWindow()) takeToastRoom(r.getBoundingClientRect().bottom - el.offsetHeight);
       const d = before - r.getBoundingClientRect().bottom;
       if (Math.abs(d) < 1 || t.read().x.o < 0.05) return;
       const v = t.shift({ y: d } as Partial<V>);
