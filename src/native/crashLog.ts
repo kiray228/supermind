@@ -5,6 +5,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { recordError } from '../ui/errorReport';
+import { launch } from '../store/session';
 import { parseCrash } from './crashLogCore';
 
 const FILE = 'last-crash.txt';
@@ -20,7 +21,8 @@ export async function reportLastCrash(): Promise<void> {
     if (!c) return;
     const e = new Error(c.message);
     e.stack = `${c.message}\n${c.stack}`;
-    recordError(e, 'crash');
+    // раздел — тот, где приложение закрылось, а не тот, с которого открылось заново
+    recordError(e, 'crash', launch.lastView);
   } catch {
     /* нет плагина файлов — без отчёта */
   }

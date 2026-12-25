@@ -1,8 +1,9 @@
 /**
  * Режим движения: «Авто / Полный / Лёгкий». Свой у каждого устройства (в общие настройки не входит).
- * Лёгкий — атрибут data-motion="lite" на <html>: по нему CSS выключает бесконечный фон, размытие и слои сферы.
+ * Лёгкий — атрибут data-motion="lite" на <html>: по нему CSS выключает размытие, лишние анимации и слои сферы.
  */
 import { useSyncExternalStore } from 'react';
+import { lowMemory } from '../store/session';
 
 export type MotionPref = 'auto' | 'full' | 'lite';
 export type MotionMode = 'full' | 'lite';
@@ -10,6 +11,8 @@ export type MotionMode = 'full' | 'lite';
 export interface MotionEnv {
   /** в системе включено «Уменьшение движения» */
   reduced: boolean;
+  /** телефон недавно сам закрывал открытое приложение — памяти не хватает (store/session.ts) */
+  lowMemory?: boolean;
   /** navigator.deviceMemory, ГБ (есть только в Chromium) */
   memory?: number;
   /** navigator.hardwareConcurrency */
@@ -24,7 +27,7 @@ const LOW_BATTERY = 0.2;
 /** Какой режим включить. Чего устройство не сообщает — не повод упрощать */
 export function pickMotion(pref: MotionPref, env: MotionEnv): MotionMode {
   if (pref !== 'auto') return pref;
-  if (env.reduced) return 'lite';
+  if (env.reduced || env.lowMemory) return 'lite';
   const { memory, cores, battery } = env;
   // главный признак — память; ядрам верим только рядом с ней: Safari намеренно занижает их число.
   // браузер округляет память: «4» сообщают и обычные телефоны с 6 ГБ — им красоту не выключаем
@@ -59,9 +62,11 @@ export interface MotionState {
   /** «Авто» умеет узнавать слабое устройство / заряд здесь — чтобы подпись не обещала лишнего */
   knowsDevice: boolean;
   knowsBattery: boolean;
+  /** «Авто» включил лёгкий режим, потому что телефону не хватило памяти */
+  lowMemory: boolean;
 }
 
-let state: MotionState = { pref: 'auto', mode: 'full', knowsDevice: false, knowsBattery: false };
+let state: MotionState = { pref: 'auto', mode: 'full', knowsDevice: false, knowsBattery: false, lowMemory: false };
 let battery: BatteryManager | null = null;
 /** номер подписки на заряд: ответ, пришедший после отписки, не нужен */
 let batteryRun = 0;
@@ -73,16 +78,19 @@ const reducedMq = () => window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 function apply() {
   const nav = navigator as Nav;
+  const low = lowMemory();
   const mode = pickMotion(state.pref, {
     reduced: reducedMq()?.matches ?? false,
+    lowMemory: low,
     memory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,
     battery,
   });
   const root = document.documentElement;
-  if (mode === 'lite') root.dataset.motion = 'lite';
+  // 'full' — только по выбору человека: с ним фон и сфера движутся без остановки (appearance.css, button.css)
+  if (mode === 'lite' || state.pref === 'full') root.dataset.motion = mode;
   else delete root.dataset.motion;
-  state = { ...state, mode, knowsDevice: !!nav.deviceMemory, knowsBattery: !!battery };
+  state = { ...state, mode, knowsDevice: !!nav.deviceMemory, knowsBattery: !!battery, lowMemory: low && state.pref === 'auto' };
   subs.forEach((f) => f());
 }
 

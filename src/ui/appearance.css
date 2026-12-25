@@ -161,11 +161,13 @@ body { background: var(--bg); }
     radial-gradient(32% 28% at 80% 16%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 70%),
     radial-gradient(40% 34% at 66% 84%, rgba(94, 92, 230, 0.16), transparent 70%),
     radial-gradient(30% 26% at 16% 88%, rgba(50, 173, 230, 0.13), transparent 70%);
-  filter: blur(48px);
   opacity: 0.8;
-  will-change: transform;
-  animation: sm-aurora 32s ease-in-out infinite alternate;
 }
+/* Размытия слоя (blur 48px) нет намеренно: пятна и так мягкие, на глаз не отличить (разница 0,02 из 255). А движение
+   такого слоя держало процесс графики занятым всё время, пока приложение просто открыто (98 % ядра против 2 % без него),
+   — возможная причина того, что телефоны закрывали экран приложения (отчёты 24–64).
+   Движется фон, только если выбрано «Движение: Полный»: в «Авто» неподвижный экран не должен тратить заряд */
+:root[data-motion='full'][data-backdrop='aurora'] body::before { will-change: transform; animation: sm-aurora 32s ease-in-out infinite alternate; }
 :root[data-backdrop='aurora'][data-theme='dark'] body::before { opacity: 0.55; }
 @keyframes sm-aurora {
   0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -173,11 +175,11 @@ body { background: var(--bg); }
   100% { transform: translate3d(-3%, 2%, 0) scale(1.03) rotate(-2deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-backdrop='aurora'] body::before { animation: none; }
+  :root[data-motion='full'][data-backdrop='aurora'] body::before { will-change: auto; animation: none; }
 }
 
 /* ---------- Лёгкий режим движения (ui/motionMode.ts) ----------
-   Фон неподвижен и без размытия слоя, стекло — плотное. Повтор :root — чтобы пересилить темы и «Спокойное» стекло */
+   Стекло — плотное, без размытия. Повтор :root — чтобы пересилить темы и «Спокойное» стекло */
 :root:root:root[data-motion='lite'] {
   --lg-blur: none;
   --lg-fill: var(--surface);
@@ -186,7 +188,6 @@ body { background: var(--bg); }
   --glass: var(--surface);
 }
 :root[data-motion='lite'] *, :root[data-motion='lite'] *::before, :root[data-motion='lite'] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-:root[data-motion='lite'][data-backdrop='aurora'] body::before { animation: none; filter: none; will-change: auto; }
 /* полноэкранный фокус идёт по полчаса: небо, пыль и планета не плывут; рождение планеты и вспышка (один раз) остаются */
 :root[data-motion='lite'] :is(.foz-sky, .foz-dust canvas, .foz-stage:not(.is-born) .pl-canvas) { animation: none; will-change: auto; }
 

@@ -10,19 +10,20 @@ import { installFocusManager } from './ui/focusManager';
 import { AuthGate } from './ui/AuthGate';
 import Home from './views/Home';
 import { flushSave } from './store/docStore';
-import { ensureTasks, flushTasks, useTasks } from './tasks/store';
+import { ensureTasks, flushTasks, openTask, useTasks } from './tasks/store';
 import { UpdatePrompt } from './ui/UpdateDialog';
 import { initAppUpdates } from './ui/appUpdate';
 import { isActive } from './tasks/model';
 import { todayYmd } from './utils/mapTasks';
 import { SearchHost, SearchNavButton } from './search/SearchHost';
+import { closeSearch } from './search/state';
 import { applyAppearance } from './ui/appearance';
-import { initMotion } from './ui/motionMode';
+import { initMotion, motionLite } from './ui/motionMode';
 import { Skeleton } from './ui/Skeleton';
 import { initLargeTitles } from './ui/navbar';
 import { VoiceFab, VoiceNavButton } from './voice/VoiceButton';
 import { SyncDot, SyncNavButton } from './ui/SyncBadge';
-import { useVoice } from './voice/state';
+import { closeVoice, useVoice } from './voice/state';
 import { SectionIcon, type SectionId } from './ui/icons';
 import { SidebarSimple, type Icon } from '@phosphor-icons/react';
 import { CaretLeft } from './ui/dirIcons';
@@ -38,6 +39,9 @@ import { initLock } from './ui/lock';
 import { LockScreen } from './ui/LockScreen';
 import { ViewBoundary } from './ui/ViewBoundary';
 import { t } from './i18n/index';
+import { initPlace } from './store/place';
+import { preload } from './ui/chunkGuard';
+import { HostBoundary } from './ui/HostBoundary';
 
 // код-пароль — до первой отрисовки: содержимое не мелькнёт перед экраном блокировки
 initLock();
@@ -151,6 +155,8 @@ export default function App() {
 
   useEffect(() => {
     mark('app-mounted');
+    // приложение закрыла система или страницу перезагрузили — вернуться на то же место
+    initPlace();
     installFocusManager();
     initLargeTitles();
     installTapFeedback();
@@ -203,16 +209,17 @@ export default function App() {
       })();
     }
     // заранее подгружаем редактор и разделы, чтобы карта открывалась мгновенно (после запуска)
-    const preload = setTimeout(() => {
-      import('./editor/Editor');
-      import('./views/Board');
-      import('./views/Planner');
-      import('./views/Tasks');
-      import('./views/Calendar');
-      import('./views/Habits');
+    const early = setTimeout(() => {
       // быстрый ввод и окно задачи с месяцем и лентой времени: первое раскрытие не ждёт загрузки модулей
-      import('./tasks/ui/QuickAdd');
-      import('./tasks/ui/TaskDetail');
+      preload(() => import('./tasks/ui/QuickAdd'));
+      preload(() => import('./tasks/ui/TaskDetail'));
+      // слабому телефону память дороже: разделы загрузятся, когда их откроют
+      if (motionLite()) return;
+      preload(() => import('./editor/Editor'));
+      preload(() => import('./views/Board'));
+      preload(() => import('./views/Tasks'));
+      preload(() => import('./views/Calendar'));
+      preload(() => import('./views/Habits'));
     }, 2500);
     // новая версия: окно «Доступно обновление» (сайт, APK, Google Play, App Store)
     initAppUpdates();
@@ -236,7 +243,7 @@ export default function App() {
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', save);
     return () => {
-      clearTimeout(preload);
+      clearTimeout(early);
       document.removeEventListener('keydown', onEsc);
       window.removeEventListener('pagehide', save);
       document.removeEventListener('visibilitychange', save);
@@ -360,49 +367,51 @@ export default function App() {
         </ViewBoundary>
       </main>
       {taskOpen && (
-        <Suspense fallback={null}>
+        <HostBoundary onFail={() => openTask(null)}>
           <TaskDetailHost />
-        </Suspense>
+        </HostBoundary>
       )}
       {/* окно быстрого добавления всегда в DOM (фокус на iPhone) — но после первой отрисовки */}
       {(deferred || quickAdd) && (
-        <Suspense fallback={null}>
+        <HostBoundary onFail={() => useTasks.setState({ quickAdd: null })}>
           <QuickAddHost />
-        </Suspense>
+        </HostBoundary>
       )}
       {deferred && (
-        <Suspense fallback={null}>
+        <HostBoundary>
           <ReminderStack />
-        </Suspense>
+        </HostBoundary>
       )}
       {deferred && (
-        <Suspense fallback={null}>
+        <HostBoundary>
           <SupportHost />
-        </Suspense>
+        </HostBoundary>
       )}
-      <SearchHost />
+      <HostBoundary onFail={closeSearch}>
+        <SearchHost />
+      </HostBoundary>
       {voiceOpen && (
-        <Suspense fallback={null}>
+        <HostBoundary onFail={closeVoice}>
           <VoiceHost />
-        </Suspense>
+        </HostBoundary>
       )}
       <AuthGate />
       <DialogHost />
       {(deferred || strictOnStart) && (
-        <Suspense fallback={null}>
+        <HostBoundary>
           <FocusHost />
-        </Suspense>
+        </HostBoundary>
       )}
       <LockScreen />
       {deferred && (
-        <Suspense fallback={null}>
+        <HostBoundary>
           <OnboardingHost />
-        </Suspense>
+        </HostBoundary>
       )}
       {deferred && (
-        <Suspense fallback={null}>
+        <HostBoundary>
           <ProgressWatcher />
-        </Suspense>
+        </HostBoundary>
       )}
       {/* «Доступно обновление»: всплывает при заходе; в редакторе, фокусе, при входе и т. п. ждёт */}
       <UpdatePrompt />

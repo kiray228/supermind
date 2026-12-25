@@ -122,7 +122,8 @@ export async function notifyPermission(): Promise<NotifyPermission> {
   if (isNative()) {
     const { LocalNotifications: LN } = await notifications();
     const p = await LN.checkPermissions();
-    return p.display === 'granted' ? 'granted' : p.display === 'denied' ? 'denied' : 'prompt';
+    // плагин может ответить пустотой (так было на Android до 1.62: сборка выбросила часть Capacitor) — это «ещё не спрашивали»
+    return p?.display === 'granted' ? 'granted' : p?.display === 'denied' ? 'denied' : 'prompt';
   }
   if (typeof Notification === 'undefined') return 'unsupported';
   return Notification.permission === 'default' ? 'prompt' : (Notification.permission as NotifyPermission);
@@ -135,7 +136,7 @@ export async function requestNotifyPermission(): Promise<NotifyPermission> {
       const { LocalNotifications: LN } = await notifications();
       const p = await LN.requestPermissions();
       void syncSoon(0);
-      return p.display === 'granted' ? 'granted' : 'denied';
+      return p?.display === 'granted' ? 'granted' : 'denied';
     }
     if (typeof Notification === 'undefined') return 'unsupported';
     const r = await Notification.requestPermission();

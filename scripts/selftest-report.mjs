@@ -23,14 +23,15 @@ const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 let failed = 0;
 let lines = [`## Самопроверка: ${title}`, ''];
 
-for (const n of [1, 2]) {
+// третий запуск — только Android: система закрывает экран (нехватка памяти)
+for (const n of platform === 'android' ? [1, 2, 3] : [1, 2]) {
   const ev = events(n);
   const done = ev.find((e) => e.kind === 'done');
   const checks = ev.filter((e) => e.kind === 'pass' || e.kind === 'fail');
   const errs = ev.filter((e) => e.kind === 'error');
   const bad = checks.filter((e) => e.kind === 'fail').length;
   failed += bad + (done ? 0 : 1);
-  lines.push(`### Запуск ${n}${n === 2 ? ' — после перезапуска приложения' : ''}`);
+  lines.push(`### Запуск ${n}${n === 2 ? ' — после перезапуска приложения' : n === 3 ? ' — система закрывает экран' : ''}`);
   lines.push(done ? `Проверок: ${checks.length}, ✅ ${checks.length - bad}, ❌ ${bad}` : '❌ **Запуск не закончился** (приложение зависло, упало или не открылось)');
   lines.push('', '| | Проверка | Подробности |', '|---|---|---|');
   for (const c of checks) lines.push(`| ${c.kind === 'pass' ? '✅' : '❌'} | ${esc(c.name)} | ${esc(c.kind === 'pass' ? (c.detail ?? `${c.ms} мс`) : c.message)} |`);

@@ -79,10 +79,10 @@ function describe(err: unknown): { message: string; stack: string } {
 }
 
 /** Записать ошибку в журнал; необработанные и падения разделов — ещё и в отчёт */
-export function recordError(err: unknown, kind: Kind) {
+export function recordError(err: unknown, kind: Kind, where = '') {
   const { message, stack } = describe(err);
   if (!message || IGNORE.some((re) => re.test(message) || re.test(stack))) return;
-  const view = currentView();
+  const view = where || currentView();
   log.push({ at: Date.now(), kind, view, message: message.slice(0, 500), stack: stack.slice(0, 3000) });
   if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
   if (kind !== 'console') enqueue(message, stack, view);

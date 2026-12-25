@@ -7,13 +7,18 @@
  *
  * Два запуска: первый создаёт данные во всех разделах и проверяет функции и плагины,
  * второй (после полного перезапуска приложения) — что всё сохранилось на устройстве.
+ * Третий, только Android: CI убивает процесс экрана, как система при нехватке памяти («kill» — на глазах,
+ * «kill-hidden» — у свёрнутого приложения), и приложение само возвращается на то же место.
  */
 import { Capacitor } from '@capacitor/core';
+import { t } from '../i18n/index';
 import { useApp, type View } from '../store/appStore';
 
 const SEED_KEY = 'sm-selftest-seed';
+const KILL_KEY = 'sm-selftest-kill';
 const MARK = 'Самопроверка';
 
+type Kill = { step: number; docId: string; noteId: string };
 type Seed = { docId: string; taskId: string; noteId: string; txId: string; habitId: string };
 
 const out = (kind: string, data: Record<string, unknown> = {}) => console.log('SMTEST ' + JSON.stringify({ kind, ...data }));
@@ -479,6 +484,18 @@ async function secondRun(seed: Seed) {
   out('phase', { phase: 2 });
   await shot('restart');
 
+  // Машина GitHub с симулятором бывает так занята, что база просыпается полминуты (запуск 51659933119): это не пропажа данных.
+  // Ждём её отдельно и пишем сколько — остальные проверки говорят только о том, на месте ли данные
+  await check(
+    'после перезапуска: база отвечает',
+    async () => {
+      const t0 = Date.now();
+      const { listDocs } = await import('../store/db');
+      await listDocs();
+      return `за ${((Date.now() - t0) / 1000).toFixed(1)} с`;
+    },
+    60000,
+  );
   await check('после перезапуска: карта', async () => {
     const { loadDoc } = await import('../store/db');
     const d = await loadDoc(seed.docId);
@@ -517,9 +534,67 @@ async function secondRun(seed: Seed) {
   await shot('today-after-restart');
   try {
     localStorage.removeItem(SEED_KEY);
+    if (Capacitor.getPlatform() === 'android') localStorage.setItem(KILL_KEY, JSON.stringify({ step: 0, docId: seed.docId, noteId: seed.noteId } satisfies Kill));
   } catch {
     /* следующий запуск снова будет вторым — не страшно */
   }
+}
+
+/** Дождаться условия или сдаться */
+async function until(cond: () => boolean, msg: string, ms = 12000) {
+  for (const t0 = Date.now(); !cond(); await sleep(200)) if (Date.now() - t0 > ms) throw new Error(msg);
+}
+
+/** Третий запуск: система закрывает экран посреди работы и у свёрнутого приложения */
+async function killRun(k: Kill) {
+  const { launch, lowMemory } = await import('../store/session');
+  const { useDoc } = await import('../store/docStore');
+  const { useNotes, openNote } = await import('../notes/store');
+  const next = (step: number, kind: string) => {
+    localStorage.setItem(KILL_KEY, JSON.stringify({ ...k, step }));
+    out(kind);
+  };
+  out('phase', { phase: 3, step: k.step, launch });
+
+  if (k.step === 0) {
+    // CI остановил открытое приложение, как «Остановить» в настройках телефона
+    await check('приложение остановил человек — это не вылет', () => assert(!launch.killed && !launch.quick && !lowMemory(), JSON.stringify(launch)));
+    await check('карта открыта перед закрытием экрана', async () => {
+      const { openDoc } = await import('../actions');
+      await openDoc(k.docId);
+      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId && !!document.querySelector('.ed-stage'), 'карта не открылась');
+    });
+    await shot('before-kill');
+    return next(1, 'kill');
+  }
+  if (k.step === 1) {
+    await check('экран закрыла система: приложение вернулось к той же карте', async () => {
+      await until(() => useApp.getState().view === 'editor' && useDoc.getState().doc?.id === k.docId && !!document.querySelector('.ed-stage'), `раздел ${useApp.getState().view}, карта ${useDoc.getState().doc?.id ?? 'не открыта'}, запуск ${JSON.stringify(launch)}`);
+    });
+    await check('экран закрыла система: запуск это заметил', () => assert(launch.killed && launch.lastView === 'editor', JSON.stringify(launch)));
+    await check('после нехватки памяти включился лёгкий режим', () => {
+      const m = document.documentElement.dataset.motion;
+      assert(lowMemory() && m === 'lite', `режим ${m}`);
+    });
+    await shot('after-kill');
+    useApp.getState().go('settings');
+    await sleep(2500);
+    [...document.querySelectorAll<HTMLElement>('.page *')].find((e) => !e.children.length && e.textContent?.trim() === t('Движение'))?.scrollIntoView({ block: 'center' });
+    await shot('after-kill-settings');
+    await check('заметка открыта перед тем, как свернуть приложение', async () => {
+      useApp.getState().go('notes');
+      await openNote(k.noteId);
+      await until(() => useNotes.getState().openId === k.noteId, 'заметка не открылась');
+    });
+    await sleep(1500);
+    return next(2, 'kill-hidden');
+  }
+  await check('экран закрыли у свёрнутого приложения: открыта та же заметка', async () => {
+    await until(() => useApp.getState().view === 'notes' && useNotes.getState().openId === k.noteId, `раздел ${useApp.getState().view}, заметка ${useNotes.getState().openId ?? 'не открыта'}, запуск ${JSON.stringify(launch)}`);
+  });
+  await check('свёрнутое приложение закрыли — это не вылет', () => assert(!launch.killed, JSON.stringify(launch)));
+  await shot('after-kill-hidden');
+  localStorage.removeItem(KILL_KEY);
 }
 
 export async function runSelfTest() {
@@ -535,9 +610,19 @@ export async function runSelfTest() {
   } catch {
     seed = null;
   }
-  const phase = seed ? 2 : 1;
+  let kill: Kill | null = null;
   try {
-    if (seed) await secondRun(seed);
+    kill = JSON.parse(localStorage.getItem(KILL_KEY) ?? 'null');
+  } catch {
+    kill = null;
+  }
+  const phase = kill ? 3 : seed ? 2 : 1;
+  try {
+    if (kill) {
+      await killRun(kill);
+      // дальше экран закроет CI — продолжим в новом
+      if (localStorage.getItem(KILL_KEY)) return;
+    } else if (seed) await secondRun(seed);
     else await firstRun();
   } catch (e) {
     fail++;

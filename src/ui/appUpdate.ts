@@ -149,7 +149,7 @@ export function showUpdatePreview(kind: AppUpdate['kind'] = 'reload', version = 
 }
 
 /** Записать всё несохранённое во всех разделах */
-async function flushAll() {
+export async function flushAll() {
   // разделы, которые сохраняются по pagehide (заметки, привычки и др.)
   window.dispatchEvent(new Event('pagehide'));
   const tasks: Promise<unknown>[] = [
