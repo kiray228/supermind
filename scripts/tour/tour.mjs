@@ -43,7 +43,7 @@ const inApp = (js) => evaluate(`(async()=>{
   const { useApp } = await import('/src/store/appStore.ts');
   const click = (text, root = document) => {
     const all = [...root.querySelectorAll('button,a,[role=button],[role=menuitem],[role=tab],[role=switch],label')].filter((e) => e.offsetParent);
-    const el = all.find((e) => (e.textContent ?? '').trim() === text || e.getAttribute('aria-label') === text) ?? all.find((e) => (e.textContent ?? '').includes(text));
+    const el = all.find((e) => (e.textContent ?? '').trim() === text || e.getAttribute('aria-label') === text) ?? all.find((e) => (e.textContent ?? '').includes(text)) ?? all.find((e) => (e.getAttribute('aria-label') ?? '').startsWith(text));
     if (!el) throw new Error('нет кнопки: ' + text);
     el.click();
   };
@@ -57,7 +57,7 @@ try {
   cdp.on('Runtime.exceptionThrown', (p) => errs.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text));
   await send('Emulation.setDeviceMetricsOverride', size());
   if (mode === 'phone') await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('sm-lang','${LANG}');localStorage.setItem('sm-local-only','1');if(!localStorage.getItem('sm-onboarded')){localStorage.setItem('sm-onboarded',String(Date.now()-40*864e5));localStorage.setItem('sm-whatsnew','99.0.0');localStorage.setItem('sm-firststeps-hidden','1');localStorage.setItem('sm-theme','${theme}');localStorage.setItem('sm-swipe-hint','1')}}catch{}` });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('sm-lang','${LANG}');localStorage.setItem('sm-local-only','1');if(!localStorage.getItem('sm-onboarded')){localStorage.setItem('sm-onboarded',String(Date.now()-40*864e5));localStorage.setItem('sm-whatsnew','99.0.0');localStorage.setItem('sm-firststeps-hidden','1');localStorage.setItem('sm-theme','${theme}');localStorage.setItem('sm-swipe-hint','1');localStorage.setItem('sm-nav-hints','voice,home')}}catch{}` });
   await go();
   await sleep(1500);
   await inApp(`const m = await import('/scripts/store-shots/seed.ts'); await m.seed('${LANG}', 'iphone'); useApp.getState().setSettings({ theme: '${theme}' });`);
@@ -85,6 +85,7 @@ try {
       if (s.width || s.height) await send('Emulation.setDeviceMetricsOverride', size());
     } catch (e) {
       failed++;
+      errs.push(`шаг ${s.name}: ${e.message}`);
       console.log(`ОШИБКА в шаге ${s.name}:`, e.message);
       await shot(s.name + '-ОШИБКА').catch(() => {});
     }
