@@ -127,7 +127,7 @@
   "name": "36-manager",
   "view": "habits",
   "reload": true,
-  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>x.id==='demo-h4'?{...x,archived:true,updatedAt:Date.now()}:x);await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);document.querySelectorAll('.hp-round')[1].click();await wait(900);document.querySelector('.hb-arch button').click();await wait(300);document.querySelector('.hb-arch').scrollIntoView({block:'end'});"
+  "js": "const s=await import('/src/habits/store.ts');const M=await import('/src/habits/model.ts');const D=await import('/src/store/db.ts');const U=await import('/src/utils/mapTasks.ts');const T=U.todayYmd();const p=await D.loadPlanner();const h=(i)=>p.habits.find((x)=>x.id==='demo-h'+i);p.habits=p.habits.map((x)=>x.id==='demo-h4'?{...x,archived:true,updatedAt:Date.now()}:x);await D.savePlanner(p);window.dispatchEvent(new Event('sm-planner-changed'));await wait(500);click('Мои');await wait(900);document.querySelector('.hb-arch button').click();await wait(300);document.querySelector('.hb-arch').scrollIntoView({block:'end'});"
  },
  {
   "name": "37-restored",

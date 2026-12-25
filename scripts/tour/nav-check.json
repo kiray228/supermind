@@ -35,7 +35,7 @@
   {"name": "bulk-end", "js": "const b = await import('/src/tasks/bulk.ts'); b.endSelect(); if (window.__o) throw new Error(window.__o);"},
   {"name": "morph-80", "view": "today", "js": "useApp.getState().go('finance'); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 80; });", "wait": 300},
   {"name": "morph-160", "js": "document.getAnimations().forEach((a) => { a.currentTime = 160; });", "wait": 200},
-  {"name": "map-editor", "view": "home", "reload": true, "js": "document.querySelector('.home-continue').click(); await wait(1500); if (document.querySelector('.secbar, .tabbar')) throw new Error('панель видна в редакторе карты');", "wait": 2000},
+  {"name": "map-editor", "view": "home", "reload": true, "js": "document.querySelector('.home-continue').click(); await wait(1500); if (document.querySelector('.secbar, .tabbar')) throw new Error('панель видна в редакторе карты'); useApp.getState().go('home'); await wait(300);", "wait": 2000},
   {"name": "font-130", "view": "tasks", "reload": true, "js": "document.documentElement.style.webkitTextSizeAdjust = '130%';"},
   {"name": "font-130-finance", "view": "finance"},
   {"name": "font-130-more", "view": "more"},
