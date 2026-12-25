@@ -1,0 +1,97 @@
+name: Mac · самопроверка iPhone и iPad
+
+# Mac-часть «Self-test on iPhone, iPad and Android». Сама не запускается: её запускает и при нехватке машин
+# перезапускает selftest.yml (scripts/ci/mac-run.sh).   gh workflow run selftest.yml --ref <ветка>
+run-name: Mac · самопроверка iPhone и iPad ${{ github.ref_name }} · ${{ inputs.parent }}
+on:
+  workflow_dispatch:
+    inputs:
+      ios_image:
+        description: 'Образ: macos-15 или xcode-27'
+        default: macos-15
+      sha:
+        description: 'Коммит'
+        default: ''
+      parent:
+        description: 'Кто запустил'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iPhone и iPad (симуляторы)
+    # Сборка для App Store (.github/workflows/ios.yml) — на образе xcode-27 (Xcode 27.2, iOS 27 SDK).
+    # Самопроверка там пока не идёт: запущенный симулятор душит машину образа 20261216 (нагрузка 400+),
+    # и GitHub теряет связь с ней вместе с журналом — https://github.com/actions/runner-images/issues/15553
+    # До исправления — macos-15 (Xcode 26, симуляторы iOS 26); xcode-27 можно выбрать при ручном запуске.
+    # Когда исправят: поставить xcode-27 по умолчанию здесь и в inputs.ios_image в selftest.yml.
+    runs-on: ${{ inputs.ios_image || 'macos-15' }}
+    # с запасом над пределами шагов: если задачу снимут по общему пределу, GitHub теряет её журнал целиком
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ inputs.ios_image == 'xcode-27' && '27.2' || 'latest-stable' }}
+      - run: xcodebuild -version && xcrun --sdk iphonesimulator --show-sdk-version
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SELFTEST: '1'
+      - run: npx cap sync ios
+      - name: Цели проекта (виджеты, права)
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/setup-targets.rb
+      - name: Сборка для симулятора
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 30
+      - name: Выдача разрешений симулятору (applesimutils)
+        # applesimutils (Wix, инструмент Detox) — в стороннем «tap»: свежий Homebrew ставит его только после brew trust
+        run: |
+          brew tap wix/brew && { brew trust wix/brew 2>/dev/null || true; } && brew install applesimutils             || echo "::warning::applesimutils не установился — системные окна разрешений закроют экраны"
+      # предел на шаг: зависший симулятор не съедает время задачи — отчёт, снимки и журнал остаются
+      - name: Самопроверка
+        timeout-minutes: 45
+        run: bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out
+      - name: Отчёт
+        if: always()
+        run: node scripts/selftest-report.mjs ios selftest-out
+      - name: Самопроверка на iPad
+        if: success() || failure()
+        timeout-minutes: 45
+        env:
+          SIM_KIND: iPad
+          # iPhone — на самой новой iOS, iPad — на самой старой: проверяются оба пути (будильник AlarmKit есть только с iOS 26)
+          SIM_OS: oldest
+        # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
+        run: |
+          xcrun simctl shutdown all || true
+          bash scripts/selftest-ios.sh build/Build/Products/Debug-iphonesimulator/App.app selftest-out-ipad
+      - name: Отчёт (iPad)
+        if: success() || failure()
+        run: node scripts/selftest-report.mjs ios selftest-out-ipad iPad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-ios
+          path: selftest-out
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-ipad
+          path: selftest-out-ipad
+          retention-days: 30
