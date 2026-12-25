@@ -1,5 +1,9 @@
 // 1.64: nav
 const d: Record<string, string> = {
+  'Каждый раздел — как своё приложение': 'Cada sección, como una app propia',
+  'У Финансов, Целей, Задач и других разделов своя нижняя панель с вкладками. «Главная» слева вернёт обратно, подержите её — откроются все разделы.': 'Finanzas, Metas, Tareas y las demás tienen su propia barra inferior con pestañas. Inicio, a la izquierda, te lleva de vuelta; mantenlo pulsado para ver todas las secciones.',
+  'Короткие «Ещё» и настройки': '«Más» y ajustes, más cortos',
+  'Разделы плитками на одном экране, а настройки — семь страниц с поиском: напишите «пароль» или «тема».': 'Las secciones en mosaico en una pantalla y los ajustes en siete páginas con búsqueda: escribe «contraseña» o «tema».',
   'Главная: {name}. Удерживайте, чтобы выбрать раздел': 'Inicio: {name}. Mantén pulsado para elegir una sección',
   '{action}. Удерживайте, чтобы сказать голосом': '{action}. Mantén pulsado para usar la voz',
   '{name}: назад, {to}': '{name}: volver a {to}',

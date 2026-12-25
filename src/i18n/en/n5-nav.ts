@@ -1,5 +1,9 @@
 // 1.64: nav
 const d: Record<string, string> = {
+  'Каждый раздел — как своё приложение': 'Every section feels like its own app',
+  'У Финансов, Целей, Задач и других разделов своя нижняя панель с вкладками. «Главная» слева вернёт обратно, подержите её — откроются все разделы.': 'Finance, Goals, Tasks and the rest have their own bottom bar with tabs. Home on the left takes you back; hold it to see all sections.',
+  'Короткие «Ещё» и настройки': 'Shorter More and Settings',
+  'Разделы плитками на одном экране, а настройки — семь страниц с поиском: напишите «пароль» или «тема».': 'Sections as tiles on one screen, and settings on seven pages with search: type “passcode” or “theme”.',
   'Главная: {name}. Удерживайте, чтобы выбрать раздел': 'Home: {name}. Hold to choose a section',
   '{action}. Удерживайте, чтобы сказать голосом': '{action}. Hold to use your voice',
   '{name}: назад, {to}': '{name}: back to {to}',
