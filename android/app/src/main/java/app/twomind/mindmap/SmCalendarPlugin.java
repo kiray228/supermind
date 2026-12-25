@@ -5,8 +5,11 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.CalendarContract;
 
 import com.getcapacitor.JSArray;
@@ -34,6 +37,30 @@ import java.util.TimeZone;
 )
 public class SmCalendarPlugin extends Plugin {
 
+    /** Календарь изменился (синхронизация Google, правка в другом приложении) — 'changed', как на iPhone */
+    private ContentObserver observer;
+
+    private void watch() {
+        if (observer != null || !granted()) return;
+        observer = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean self) {
+                notifyListeners("changed", new JSObject());
+            }
+        };
+        try {
+            getContext().getContentResolver().registerContentObserver(CalendarContract.Events.CONTENT_URI, true, observer);
+        } catch (RuntimeException e) {
+            observer = null;
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (observer != null) getContext().getContentResolver().unregisterContentObserver(observer);
+        observer = null;
+    }
+
     private boolean granted() {
         return getPermissionState("calendar") == PermissionState.GRANTED;
     }
@@ -42,6 +69,7 @@ public class SmCalendarPlugin extends Plugin {
     public void checkAccess(PluginCall call) {
         JSObject r = new JSObject();
         r.put("granted", granted());
+        watch();
         call.resolve(r);
     }
 
@@ -244,6 +272,7 @@ public class SmCalendarPlugin extends Plugin {
                 if (n > 0) {
                     JSObject r = new JSObject();
                     r.put("id", id);
+                    r.put("calendarId", String.valueOf(cal));
                     call.resolve(r);
                     return;
                 }
@@ -255,6 +284,7 @@ public class SmCalendarPlugin extends Plugin {
             }
             JSObject r = new JSObject();
             r.put("id", created.getLastPathSegment());
+            r.put("calendarId", String.valueOf(cal));
             call.resolve(r);
         } catch (Exception e) {
             call.reject(e.getMessage());
@@ -284,6 +314,122 @@ public class SmCalendarPlugin extends Plugin {
         }
         JSObject r = new JSObject();
         r.put("deleted", n);
+        call.resolve(r);
+    }
+
+    private static final String[] OWN = {
+        CalendarContract.Events._ID,
+        CalendarContract.Events.TITLE,
+        CalendarContract.Events.DTSTART,
+        CalendarContract.Events.DTEND,
+        CalendarContract.Events.DURATION,
+        CalendarContract.Events.ALL_DAY,
+        CalendarContract.Events.RRULE,
+        CalendarContract.Events.CUSTOM_APP_PACKAGE,
+        CalendarContract.Events.CUSTOM_APP_URI,
+        CalendarContract.Events.DESCRIPTION,
+        CalendarContract.Events._SYNC_ID,
+        CalendarContract.Events.CALENDAR_ID,
+    };
+    private static final String LINK = "supermind://task/";
+
+    /** «PT30M», «P1D», «P3600S» → миллисекунды */
+    private static long durationMs(String d) {
+        if (d == null) return 0;
+        long total = 0;
+        long n = 0;
+        for (char ch : d.toCharArray()) {
+            if (Character.isDigit(ch)) {
+                n = n * 10 + (ch - '0');
+                continue;
+            }
+            if (ch == 'W') total += n * 604800000L;
+            else if (ch == 'D') total += n * 86400000L;
+            else if (ch == 'H') total += n * 3600000L;
+            else if (ch == 'M') total += n * 60000L;
+            else if (ch == 'S') total += n * 1000L;
+            n = 0;
+        }
+        return total;
+    }
+
+    private JSObject ownRow(Cursor c) {
+        JSObject o = new JSObject();
+        long start = c.getLong(2);
+        o.put("id", String.valueOf(c.getLong(0)));
+        o.put("title", c.isNull(1) ? "" : c.getString(1));
+        o.put("begin", start);
+        o.put("end", c.isNull(3) ? start + durationMs(c.getString(4)) : c.getLong(3));
+        o.put("allDay", c.getInt(5) == 1);
+        o.put("repeats", !c.isNull(6) && !c.getString(6).isEmpty());
+        String link = c.isNull(8) ? "" : c.getString(8);
+        if (link.startsWith(LINK)) o.put("taskId", link.substring(LINK.length()));
+        if (!c.isNull(10)) o.put("uid", c.getString(10));
+        o.put("calendarId", String.valueOf(c.getLong(11)));
+        return o;
+    }
+
+    /** Наши события с датой в [from, to] (повторяющееся — один раз), в том числе созданные другим устройством */
+    @PluginMethod
+    public void ownEvents(PluginCall call) {
+        if (!granted()) {
+            call.reject("no-permission");
+            return;
+        }
+        String where = CalendarContract.Events.DELETED + "=0 AND " + CalendarContract.Events.ORIGINAL_ID + " IS NULL AND "
+            + CalendarContract.Events.ORIGINAL_SYNC_ID + " IS NULL AND "
+            + CalendarContract.Events.CALENDAR_ACCESS_LEVEL + ">=" + CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+            + " AND ((" + CalendarContract.Events.DTSTART + ">=? AND " + CalendarContract.Events.DTSTART + "<=?) OR " + CalendarContract.Events.RRULE + " IS NOT NULL)"
+            + " AND (" + CalendarContract.Events.CUSTOM_APP_PACKAGE + "=? OR " + CalendarContract.Events.DESCRIPTION + " LIKE ?)";
+        String[] args = { String.valueOf(call.getLong("from", 0L)), String.valueOf(call.getLong("to", 0L)), getContext().getPackageName(), "%" + LEGACY_MARK + "%" };
+        JSArray out = new JSArray();
+        try (Cursor c = getContext().getContentResolver().query(CalendarContract.Events.CONTENT_URI, OWN, where, args, null)) {
+            if (c == null) {
+                call.reject("no-answer");
+                return;
+            }
+            while (c.moveToNext()) {
+                boolean ours = getContext().getPackageName().equals(c.getString(7));
+                String desc = c.isNull(9) ? "" : c.getString(9);
+                if (ours || desc.trim().endsWith(LEGACY_MARK)) out.put(ownRow(c));
+            }
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("events", out);
+        call.resolve(r);
+    }
+
+    /** Записанные нами события как они есть сейчас — узнать, что поменяли в календаре. Удалённых в ответе нет */
+    @PluginMethod
+    public void readEvents(PluginCall call) {
+        if (!granted()) {
+            call.reject("no-permission");
+            return;
+        }
+        JSArray ids = call.getArray("ids", new JSArray());
+        ContentResolver cr = getContext().getContentResolver();
+        JSArray out = new JSArray();
+        try {
+            for (int from = 0; from < ids.length(); from += 200) {
+                StringBuilder in = new StringBuilder();
+                for (int i = from; i < Math.min(ids.length(), from + 200); i++) in.append(in.length() == 0 ? "" : ",").append(Long.parseLong(ids.getString(i)));
+                try (Cursor c = cr.query(CalendarContract.Events.CONTENT_URI, OWN, CalendarContract.Events._ID + " IN (" + in + ") AND " + CalendarContract.Events.DELETED + "=0", null, null)) {
+                    if (c == null) {
+                        call.reject("no-answer");
+                        return;
+                    }
+                    while (c.moveToNext()) out.put(ownRow(c));
+                }
+            }
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+            return;
+        }
+        JSObject r = new JSObject();
+        r.put("events", out);
         call.resolve(r);
     }
 

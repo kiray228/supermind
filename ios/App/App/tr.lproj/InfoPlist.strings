@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID, parola yerine SuperMind'ın kilidini açar.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind tarihli görevlerinizi Takvim'e ekler ve Takvim etkinliklerini görevlerinizin yanında gösterir. Etkinlikler yalnızca bu cihazda işlenir.";
 "NSCalendarsUsageDescription" = "SuperMind tarihli görevlerinizi Takvim'e ekler ve Takvim etkinliklerini görevlerinizin yanında gösterir. Etkinlikler yalnızca bu cihazda işlenir.";
+"NSAlarmKitUsageDescription" = "SuperMind, “Alarm gibi çal” seçeneğini açtığınız görevler için alarm kurar.";

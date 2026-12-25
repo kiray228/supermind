@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "Mostrar meu dia no ${applicationName}",
  "Add a note in ${applicationName}": "Adicionar uma nota no ${applicationName}",
  "New note in ${applicationName}": "Nova nota no ${applicationName}",
- "Take a note in ${applicationName}": "Fazer uma anotação no ${applicationName}"
+ "Take a note in ${applicationName}": "Fazer uma anotação no ${applicationName}",
+ "Alarms (ringing)": "Alarmes (tocando)",
+ "Snoozed": "Adiado",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "O SuperMind cria alarmes para as tarefas em que você ativou “Tocar como alarme”."
 }

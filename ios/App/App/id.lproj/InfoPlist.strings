@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID membuka kunci SuperMind sebagai pengganti kode sandi.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind menambahkan tugas bertanggal ke Kalender dan menampilkan acara Kalender di samping tugas. Acara hanya diproses di perangkat ini.";
 "NSCalendarsUsageDescription" = "SuperMind menambahkan tugas bertanggal ke Kalender dan menampilkan acara Kalender di samping tugas. Acara hanya diproses di perangkat ini.";
+"NSAlarmKitUsageDescription" = "SuperMind menyetel alarm untuk tugas yang Anda aktifkan “Berbunyi seperti alarm”.";

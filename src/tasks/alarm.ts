@@ -2,7 +2,7 @@
  * Будильник в веб-версии (браузер, PWA, приложение для Windows): громкий повторяющийся сигнал и вибрация,
  * пока его не выключат (или 5 минут). Звучит, только пока приложение открыто — хотя бы свёрнутым:
  * закрытая веб-страница звонить не может (на iPhone тогда приходит обычное уведомление).
- * На Android-приложении будильник настоящий — нативный (SmAlarm).
+ * В приложениях для Android и iPhone (iOS 26+) будильник настоящий — нативный (SmAlarm).
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
@@ -93,7 +93,10 @@ export function stopWeb() {
   }
 }
 
-// ---------- Android: настоящий будильник (нативный плагин SmAlarm) ----------
+// ---------- Настоящий будильник: плагин SmAlarm (Android — SmAlarmPlugin.java, iOS 26+ — SmAlarmPlugin.swift) ----------
+
+/** Звук уведомления-будильника на iPhone без AlarmKit (public/, 29 с — предел iOS 30 с; делает scripts/alarm-sound.mjs) */
+export const RING_SOUND = 'sm-alarm.wav';
 
 export interface NativeAlarm {
   id: number;
@@ -105,14 +108,19 @@ export interface NativeAlarm {
   /** время «как на часах» (yyyy-MM-dd HH:mm): при смене часового пояса будильник звонит в то же время */
   local?: string;
   snooze?: number;
+  /** событие, а не задача: на экране звонка нет «Готово» */
+  ev?: boolean;
 }
 
 interface SmAlarmPlugin {
-  sync(o: { alarms: NativeAlarm[] }): Promise<{ count: number; set: number }>;
+  sync(o: { alarms: NativeAlarm[] }): Promise<{ count: number; set: number; failed?: number[] }>;
   list(): Promise<{ alarms: NativeAlarm[] }>;
   cancel(o: { ids: number[] }): Promise<void>;
   takeActions(): Promise<{ actions: { action: string; taskId: string; date: string }[] }>;
   test(): Promise<void>;
+  /** iPhone: supported — есть AlarmKit (iOS 26+) */
+  access(): Promise<{ supported: boolean; state: 'granted' | 'denied' | 'prompt' | 'unsupported' }>;
+  requestAccess(): Promise<{ state: string }>;
   fullScreenAllowed(): Promise<{ allowed: boolean }>;
   openFullScreenSettings(): Promise<void>;
   addListener(event: 'actions', fn: () => void): Promise<PluginListenerHandle>;

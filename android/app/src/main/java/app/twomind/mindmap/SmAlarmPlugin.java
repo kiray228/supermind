@@ -64,6 +64,7 @@ public class SmAlarmPlugin extends Plugin {
                     .put("body", a.optString("body", ""))
                     .put("taskId", a.optString("taskId", ""))
                     .put("date", a.optString("date", ""))
+                    .put("ev", a.optBoolean("ev"))
                     // местное время «как на часах»: при смене часового пояса будильник звонит в те же 09:00
                     .put("local", a.optString("local", "")));
             }
@@ -85,8 +86,10 @@ public class SmAlarmPlugin extends Plugin {
             if (a == null) continue;
             // все будущие — заново (дёшево, заменяет прежний): после «Остановить» приложения или
             // «убийцы батареи» системные будильники стёрты, а в нашем списке время то же
-            if (a.optLong("at") > now) {
-                AlarmScheduler.set(c, Integer.parseInt(k), a.optLong("at"));
+            // без разрешения система опаздывает: время прошло, а звонка ещё не было (сработавшие из списка
+            // убраны, выполненные приложение не присылает) — звоним сейчас
+            if (a.optLong("at") > now || old.has(k)) {
+                AlarmScheduler.set(c, Integer.parseInt(k), Math.max(a.optLong("at"), now + 1000));
                 set++;
             }
         }

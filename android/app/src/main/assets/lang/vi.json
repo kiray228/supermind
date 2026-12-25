@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "Xem ngày của tôi trong ${applicationName}",
  "Add a note in ${applicationName}": "Thêm ghi chú trong ${applicationName}",
  "New note in ${applicationName}": "Ghi chú mới trong ${applicationName}",
- "Take a note in ${applicationName}": "Ghi lại trong ${applicationName}"
+ "Take a note in ${applicationName}": "Ghi lại trong ${applicationName}",
+ "Alarms (ringing)": "Báo thức (đổ chuông)",
+ "Snoozed": "Đã báo lại",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind đặt báo thức cho những công việc bạn đã bật “Đổ chuông như báo thức”."
 }

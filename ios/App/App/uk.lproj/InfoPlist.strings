@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID відкриває SuperMind замість код-пароля.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind додає ваші завдання з датою в Календар і показує події Календаря поруч із завданнями. Події обробляються лише на цьому пристрої.";
 "NSCalendarsUsageDescription" = "SuperMind додає ваші завдання з датою в Календар і показує події Календаря поруч із завданнями. Події обробляються лише на цьому пристрої.";
+"NSAlarmKitUsageDescription" = "SuperMind ставить будильники для завдань, у яких ви ввімкнули «Дзвонити як будильник».";

@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "使用面容 ID 代替应用密码解锁 SuperMind。";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind 将带日期的任务添加到“日历”，并在任务旁显示日历日程。日程仅在本设备上处理。";
 "NSCalendarsUsageDescription" = "SuperMind 将带日期的任务添加到“日历”，并在任务旁显示日历日程。日程仅在本设备上处理。";
+"NSAlarmKitUsageDescription" = "SuperMind 会为您开启“像闹钟一样响铃”的任务设置闹钟。";

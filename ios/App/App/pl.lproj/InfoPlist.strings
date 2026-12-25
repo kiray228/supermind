@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID odblokowuje SuperMind zamiast kodu.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind dodaje zadania z datą do Kalendarza i pokazuje wydarzenia z Kalendarza obok zadań. Wydarzenia są przetwarzane tylko na tym urządzeniu.";
 "NSCalendarsUsageDescription" = "SuperMind dodaje zadania z datą do Kalendarza i pokazuje wydarzenia z Kalendarza obok zadań. Wydarzenia są przetwarzane tylko na tym urządzeniu.";
+"NSAlarmKitUsageDescription" = "SuperMind ustawia budziki dla zadań, w których włączysz „Dzwoń jak budzik”.";

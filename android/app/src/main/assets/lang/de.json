@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "Zeig meinen Tag in ${applicationName}",
  "Add a note in ${applicationName}": "Füge eine Notiz in ${applicationName} hinzu",
  "New note in ${applicationName}": "Neue Notiz in ${applicationName}",
- "Take a note in ${applicationName}": "Notiere etwas in ${applicationName}"
+ "Take a note in ${applicationName}": "Notiere etwas in ${applicationName}",
+ "Alarms (ringing)": "Wecker (Klingeln)",
+ "Snoozed": "Verschoben",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind stellt Wecker für Aufgaben, bei denen du „Wie ein Wecker klingeln“ aktiviert hast."
 }

@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "اعرض يومي في ${applicationName}",
  "Add a note in ${applicationName}": "أضف ملاحظة في ${applicationName}",
  "New note in ${applicationName}": "ملاحظة جديدة في ${applicationName}",
- "Take a note in ${applicationName}": "دوّن ملاحظة في ${applicationName}"
+ "Take a note in ${applicationName}": "دوّن ملاحظة في ${applicationName}",
+ "Alarms (ringing)": "المنبّهات (الرنين)",
+ "Snoozed": "مؤجَّل",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "يضبط SuperMind منبّهات للمهام التي فعّلت فيها «الرنين كالمنبّه»."
 }

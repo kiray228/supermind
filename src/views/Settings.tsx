@@ -27,6 +27,7 @@ import {
   SPEND_REMINDER_DEFAULT,
   financeActive,
   syncCalendar,
+  systemAlarms,
   phoneCalendarId,
   setPhoneCalendarId,
   type NotifyPermission,
@@ -415,6 +416,7 @@ function TaskSettings() {
   const native = isNative();
   // будильники — свой плагин только в приложении для Android
   const android = isAndroidApp();
+  const [systemAlarm, setSystemAlarm] = useState(android);
   // настройки общие для всех устройств, а доступ к календарю у каждого свой — показываем то, что работает здесь
   const [cal, setCal] = useState<CalendarAccess>({ granted: false, writing: false, showing: false });
 
@@ -423,6 +425,7 @@ function TaskSettings() {
     void notifyPermission().then(setPerm);
     void exactAlarmState().then(setExact);
     void alarmFullScreen().then(setFullScreen);
+    void systemAlarms().then(setSystemAlarm);
   }, []);
   const refreshCal = () => void calendarAccess().then(setCal).catch(() => undefined);
   useEffect(refreshCal, [data?.prefs.calendarSync, data?.prefs.showPhoneEvents]);
@@ -485,7 +488,7 @@ function TaskSettings() {
           <ListRow
             icon={<IconTile icon={Alarm} tone="orange" size="list" />}
             title={t('Точные будильники выключены')}
-            subtitle={t('Напоминания могут опаздывать')}
+            subtitle={t('Напоминания и будильники могут опаздывать почти на час')}
             trailing={
               <button className="btn btn-sm btn-tinted" onClick={() => void openExactAlarmSettings().then(() => exactAlarmState().then(setExact))}>
                 {t('Включить')}
@@ -508,7 +511,7 @@ function TaskSettings() {
         <ListRow
           icon={<IconTile icon={Alarm} tone="orange" size="list" />}
           title={t('Проверить будильник')}
-          subtitle={android ? t('Напоминание-будильник: включается в окне даты задачи → «Как будильник»') : t('Звонит, пока SuperMind открыт. Включается в окне даты задачи → «Как будильник»')}
+          subtitle={systemAlarm ? t('Напоминание-будильник: включается в окне даты задачи → «Как будильник»') : t('Звонит, пока SuperMind открыт. Включается в окне даты задачи → «Как будильник»')}
           chevron
           onClick={() => void testAlarm()}
         />
@@ -600,8 +603,8 @@ function TaskSettings() {
           <>
             <SwitchRow
               icon={<IconTile icon={CalendarBlank} tone="red" size="list" />}
-              title={t('Записывать задачи в календарь')}
-              subtitle={isIOSApp() ? t('Задачи с датой появятся в приложении «Календарь»') : t('Задачи с датой появятся в календаре телефона')}
+              title={t('Синхронизировать задачи с календарём')}
+              subtitle={isIOSApp() ? t('Задачи появятся в «Календаре», а правки оттуда вернутся в задачи') : t('Задачи появятся в Google Календаре, а правки оттуда вернутся в задачи')}
               checked={cal.writing}
               onChange={(v) => void (v ? enableCalendarSync() : disableCalendarSync()).finally(refreshCal)}
             />

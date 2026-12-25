@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "${applicationName} में मेरा दिन दिखाओ",
  "Add a note in ${applicationName}": "${applicationName} में नोट जोड़ो",
  "New note in ${applicationName}": "${applicationName} में नया नोट",
- "Take a note in ${applicationName}": "${applicationName} में नोट लिखो"
+ "Take a note in ${applicationName}": "${applicationName} में नोट लिखो",
+ "Alarms (ringing)": "अलार्म (बजना)",
+ "Snoozed": "टाला गया",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind उन टास्क के लिए अलार्म सेट करता है जिनमें आपने “अलार्म की तरह बजाएँ” चालू किया है।"
 }

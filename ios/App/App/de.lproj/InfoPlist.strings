@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID entsperrt SuperMind anstelle des Codes.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind trägt deine Aufgaben mit Datum in den Kalender ein und zeigt Kalendertermine neben deinen Aufgaben. Die Termine werden nur auf diesem Gerät verarbeitet.";
 "NSCalendarsUsageDescription" = "SuperMind trägt deine Aufgaben mit Datum in den Kalender ein und zeigt Kalendertermine neben deinen Aufgaben. Die Termine werden nur auf diesem Gerät verarbeitet.";
+"NSAlarmKitUsageDescription" = "SuperMind stellt Wecker für Aufgaben, bei denen du „Wie ein Wecker klingeln“ aktiviert hast.";

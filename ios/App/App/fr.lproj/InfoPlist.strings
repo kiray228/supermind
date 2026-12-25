@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID déverrouille SuperMind à la place du code.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind ajoute vos tâches datées à Calendrier et affiche vos événements à côté des tâches. Les événements sont traités uniquement sur cet appareil.";
 "NSCalendarsUsageDescription" = "SuperMind ajoute vos tâches datées à Calendrier et affiche vos événements à côté des tâches. Les événements sont traités uniquement sur cet appareil.";
+"NSAlarmKitUsageDescription" = "SuperMind règle des alarmes pour les tâches où vous avez activé « Sonner comme une alarme ».";

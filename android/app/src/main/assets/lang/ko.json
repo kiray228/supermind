@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "${applicationName}에서 내 하루 보여 줘",
  "Add a note in ${applicationName}": "${applicationName}에 노트 추가",
  "New note in ${applicationName}": "${applicationName}에서 새 노트",
- "Take a note in ${applicationName}": "${applicationName}에 메모해 줘"
+ "Take a note in ${applicationName}": "${applicationName}에 메모해 줘",
+ "Alarms (ringing)": "알람 (울림)",
+ "Snoozed": "다시 알림 대기 중",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind는 “알람처럼 울리기”를 켠 할 일에 알람을 설정해요."
 }

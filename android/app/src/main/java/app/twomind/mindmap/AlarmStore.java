@@ -45,7 +45,7 @@ final class AlarmStore {
         return dc.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** id → { at, title, body, taskId, date, snooze? } */
+    /** id → { at, title, body, taskId, date, ev, snooze? } */
     static synchronized JSONObject all(Context c) {
         try {
             return new JSONObject(prefs(c).getString(ALARMS, "{}"));

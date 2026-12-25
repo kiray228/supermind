@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "${applicationName} uygulamasında günümü göster",
  "Add a note in ${applicationName}": "${applicationName} uygulamasında not ekle",
  "New note in ${applicationName}": "${applicationName} uygulamasında yeni not",
- "Take a note in ${applicationName}": "${applicationName} uygulamasında not al"
+ "Take a note in ${applicationName}": "${applicationName} uygulamasında not al",
+ "Alarms (ringing)": "Alarmlar (çalma)",
+ "Snoozed": "Ertelendi",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind, “Alarm gibi çal” seçeneğini açtığınız görevler için alarm kurar."
 }

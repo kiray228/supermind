@@ -77,6 +77,8 @@ jobs:
         timeout-minutes: 45
         env:
           SIM_KIND: iPad
+          # iPhone — на самой новой iOS, iPad — на самой старой: проверяются оба пути (будильник AlarmKit есть только с iOS 26)
+          SIM_OS: oldest
         # симулятор iPhone выключить: два сразу делят процессор, и шаги на iPad не укладываются во время
         run: |
           xcrun simctl shutdown all || true

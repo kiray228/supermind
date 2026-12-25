@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID ใช้ปลดล็อก SuperMind แทนรหัสผ่าน";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind เพิ่มงานที่มีวันที่ลงในปฏิทิน และแสดงกิจกรรมจากปฏิทินข้างงานของคุณ กิจกรรมจะประมวลผลในอุปกรณ์นี้เท่านั้น";
 "NSCalendarsUsageDescription" = "SuperMind เพิ่มงานที่มีวันที่ลงในปฏิทิน และแสดงกิจกรรมจากปฏิทินข้างงานของคุณ กิจกรรมจะประมวลผลในอุปกรณ์นี้เท่านั้น";
+"NSAlarmKitUsageDescription" = "SuperMind ตั้งนาฬิกาปลุกให้งานที่คุณเปิด “ดังแบบนาฬิกาปลุก” ไว้";

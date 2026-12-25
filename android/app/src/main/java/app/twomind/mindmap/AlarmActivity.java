@@ -62,7 +62,7 @@ public class AlarmActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // будильник уже выключили, а экран открыли из списка недавних — закрыть
-        if (AlarmService.ringing == null) finish();
+        if (!AlarmService.isRinging(this)) finish();
     }
 
     @Override
@@ -136,9 +136,9 @@ public class AlarmActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setPadding(0, (int) dp(40), 0, 0);
-        boolean task = AlarmService.ringing != null && !AlarmService.ringing.getString("taskId", "").isEmpty();
+        boolean task = AlarmService.canDone(AlarmService.ringing);
         Bundle in = getIntent() != null ? getIntent().getExtras() : null;
-        if (in != null && !in.getString("taskId", "").isEmpty()) task = true;
+        if (AlarmService.canDone(in)) task = true;
         if (task) buttons.addView(button(Lang.t(this, "✓ Готово", "✓ Done", "✓ Дайын", "✓ Listo"), 0xFF007AFF, Color.WHITE, AlarmReceiver.ACTION_DONE));
         buttons.addView(button(Lang.t(this, "Отложить 10 минут", "Snooze 10 minutes", "10 минутқа кейінге қалдыру", "Posponer 10 minutos"), 0xFF2C2C2E, Color.WHITE, AlarmReceiver.ACTION_SNOOZE));
         buttons.addView(button(Lang.t(this, "Выключить", "Stop", "Өшіру", "Detener"), 0xFF2C2C2E, 0xFFFF453A, AlarmReceiver.ACTION_STOP));

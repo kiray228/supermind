@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID sblocca SuperMind al posto del codice.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind aggiunge al Calendario le attività con data e mostra gli eventi del Calendario accanto alle attività. Gli eventi sono elaborati solo su questo dispositivo.";
 "NSCalendarsUsageDescription" = "SuperMind aggiunge al Calendario le attività con data e mostra gli eventi del Calendario accanto alle attività. Gli eventi sono elaborati solo su questo dispositivo.";
+"NSAlarmKitUsageDescription" = "SuperMind imposta sveglie per le attività in cui hai attivato “Suona come una sveglia”.";

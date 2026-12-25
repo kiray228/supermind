@@ -240,12 +240,20 @@ const d: Record<string, string> = {
 
   // ---------- выбор даты ----------
   'Разрешить точные будильники?': 'Allow exact alarms?',
-  'Иначе Android может прозвенеть на несколько минут позже. Включите «Будильники и напоминания» для SuperMind.':
-    'Otherwise Android may ring a few minutes late. Turn on “Alarms & reminders” for SuperMind.',
+  'Событие обновлено из календаря': 'Event updated from the calendar',
+  'Событие удалено в календаре — оно в корзине': 'Event deleted in the calendar — it’s in the trash',
+  'Задача обновлена из календаря': 'Task updated from the calendar',
+  'Обновлено из календаря: {n}': 'Updated from the calendar: {n}',
+  'Событие удалено в календаре — задача в корзине': 'Event deleted in the calendar — the task is in the trash',
+  'Удалено в календаре, задачи в корзине: {n}': 'Deleted in the calendar, tasks in the trash: {n}',
+  'Будильник зазвонит через несколько секунд': 'The alarm will ring in a few seconds',
+  'Будильники запрещены — разрешите их для SuperMind в «Настройках» iPhone': 'Alarms are off — allow them for SuperMind in iPhone Settings',
+  'Показывать будильник на заблокированном экране?': 'Show the alarm on the lock screen?',
+  'Разрешите SuperMind «Полноэкранные уведомления» — иначе будильник звонит, но экран с кнопками сам не откроется.': 'Allow “Full screen notifications” for SuperMind — otherwise the alarm rings, but the screen with buttons will not open by itself.',
+  'Без разрешения Android может прозвенеть намного позже — иногда почти на час. Включите «Будильники и напоминания» для SuperMind.': 'Without permission, Android may ring much later — sometimes by almost an hour. Turn on “Alarms & reminders” for SuperMind.',
   'Открыть настройки': 'Open settings',
   'Звонит громко и по кругу, пока не выключите, — даже на заблокированном экране': 'Rings loudly on repeat until you turn it off, even on the lock screen',
-  'На iPhone придёт уведомление со звуком — звонить по кругу, как будильник, умеет только приложение для Android':
-    'On iPhone you’ll get a notification with sound. Only the Android app can ring on repeat like an alarm',
+  'Пять громких уведомлений подряд, раз в минуту. Настоящий будильник — на iPhone и iPad с iOS 26': 'Five loud notifications in a row, one a minute. A real alarm needs an iPhone or iPad with iOS 26',
   'Звонит, пока SuperMind открыт. Закрытое приложение на iPhone звонить не может — придёт обычное уведомление':
     'Rings while SuperMind is open. A closed app can’t ring on iPhone, so you’ll get a regular notification',
   'Звонит громко и по кругу, пока SuperMind открыт (можно свёрнутым)': 'Rings loudly on repeat while SuperMind is open (minimized is fine)',

@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "Tampilkan hari saya di ${applicationName}",
  "Add a note in ${applicationName}": "Tambah catatan di ${applicationName}",
  "New note in ${applicationName}": "Catatan baru di ${applicationName}",
- "Take a note in ${applicationName}": "Buat catatan di ${applicationName}"
+ "Take a note in ${applicationName}": "Buat catatan di ${applicationName}",
+ "Alarms (ringing)": "Alarm (berbunyi)",
+ "Snoozed": "Ditunda",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind menyetel alarm untuk tugas yang Anda aktifkan “Berbunyi seperti alarm”."
 }

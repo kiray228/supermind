@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID ontgrendelt SuperMind in plaats van de toegangscode.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind zet je taken met datum in Agenda en toont je agenda-activiteiten naast je taken. Activiteiten worden alleen op dit apparaat verwerkt.";
 "NSCalendarsUsageDescription" = "SuperMind zet je taken met datum in Agenda en toont je agenda-activiteiten naast je taken. Activiteiten worden alleen op dit apparaat verwerkt.";
+"NSAlarmKitUsageDescription" = "SuperMind zet wekkers voor taken waarbij je ‘Ga af als een wekker’ hebt aangezet.";

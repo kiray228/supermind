@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "Покажи мій день у ${applicationName}",
  "Add a note in ${applicationName}": "Додай нотатку в ${applicationName}",
  "New note in ${applicationName}": "Нова нотатка в ${applicationName}",
- "Take a note in ${applicationName}": "Занотуй у ${applicationName}"
+ "Take a note in ${applicationName}": "Занотуй у ${applicationName}",
+ "Alarms (ringing)": "Будильники (дзвінок)",
+ "Snoozed": "Відкладено",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind ставить будильники для завдань, у яких ви ввімкнули «Дзвонити як будильник»."
 }

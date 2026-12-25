@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "ดูวันของฉันใน ${applicationName}",
  "Add a note in ${applicationName}": "เพิ่มโน้ตใน ${applicationName}",
  "New note in ${applicationName}": "โน้ตใหม่ใน ${applicationName}",
- "Take a note in ${applicationName}": "จดโน้ตใน ${applicationName}"
+ "Take a note in ${applicationName}": "จดโน้ตใน ${applicationName}",
+ "Alarms (ringing)": "นาฬิกาปลุก (เสียงดัง)",
+ "Snoozed": "เลื่อนแล้ว",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind ตั้งนาฬิกาปลุกให้งานที่คุณเปิด “ดังแบบนาฬิกาปลุก” ไว้"
 }

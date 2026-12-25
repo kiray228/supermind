@@ -18,6 +18,7 @@ interface Ev {
   rrule?: string;
 }
 let events: Ev[] = [];
+let calendars = ['home'];
 let access: 'prompt' | 'granted' | 'denied' = 'prompt';
 let answer: 'granted' | 'denied' = 'granted';
 let asked = 0;
@@ -37,18 +38,18 @@ const native: Record<string, (o: never) => unknown> = {
     return { granted: access === 'granted', state: access };
   },
   openSettings: () => undefined,
-  listCalendars: () => ({ calendars: [] }),
+  listCalendars: () => ({ calendars: calendars.map((id) => ({ id, name: id, account: '', color: '#000000', writable: true, visible: true, primary: false })) }),
   upsertEvent: (o: { id?: string; taskId?: string; calendarId?: string; title: string; description: string; start: number; end: number; allDay: boolean; rrule?: string }) => {
     writes++;
     const old = events.find((e) => e.id === o.id && owned(e));
     const face = { title: o.title, start: o.start, end: o.end, allDay: o.allDay, rrule: o.rrule, mark: o.description.trim().endsWith('— SuperMind'), ...(keepsLink ? { taskId: o.taskId } : {}) };
     if (old) {
       Object.assign(old, face);
-      return { id: old.id };
+      return { id: old.id, calendarId: old.calendarId };
     }
     const id = `e${++seq}`;
     events.push({ id, uid: `u${seq}`, calendarId: o.calendarId || 'home', ...face });
-    return { id };
+    return { id, calendarId: o.calendarId || 'home' };
   },
   deleteEvents: (o: { ids: string[] }) => {
     const before = events.length;
@@ -60,6 +61,7 @@ const native: Record<string, (o: never) => unknown> = {
       .filter((e) => e.start < o.to && e.end > o.from)
       .map((e) => ({ eventId: e.id, title: e.title, begin: e.start, end: e.end, allDay: e.allDay, color: '#000000', calendar: 'Дом', calendarId: e.calendarId, taskId: e.taskId, ...(e.mark ? { mark: true } : {}) })),
   }),
+  readEvents: (o: { ids: string[] }) => ({ events: events.filter((e) => o.ids.includes(e.id)).map((e) => ({ id: e.id, title: e.title, begin: e.start, end: e.end, allDay: e.allDay, repeats: !!e.rrule, calendarId: e.calendarId })) }),
   ownEvents: () => ({ events: events.filter(owned).map((e): OwnEvent => ({ id: e.id, uid: e.uid, taskId: e.taskId, title: e.title, begin: e.start, allDay: e.allDay })) }),
 };
 
@@ -97,6 +99,7 @@ beforeEach(async () => {
   await tasks.ensureTasks();
   for (const t of tasks.tasksData()!.tasks) tasks.updateTask(t.id, { date: undefined });
   events = [];
+  calendars = ['home'];
   access = 'prompt';
   answer = 'granted';
   asked = 0;
@@ -296,5 +299,99 @@ describe('повторы в календаре — те же дни, что в S
     const t = tasks.addTask({ title: 'Отчёт', date: '2026-12-31', repeat: { freq: 'monthly', interval: 1, day: 31 } })!;
     tasks.updateTask(t.id, { date: '2026-12-14' });
     assert.match(buildIcs([tasks.getTask(t.id)!]), /EXDATE;VALUE=DATE:20261231/);
+  });
+});
+
+describe('обратно: правки из календаря — в задачи', () => {
+  const at = (d: string, h: number, m = 0) => ms(d) + (h * 60 + m) * 60000;
+  /** Вернулись в приложение: сверить с календарём */
+  const check = async () => {
+    sync.recheckCalendar(0);
+    await new Promise((r) => setTimeout(r, 20));
+    await sync.syncCalendar();
+  };
+  /** Прошла минута с первой пропажи события */
+  const minuteLater = async () => {
+    const idx = (await kv.get('calsync')) as Record<string, { gone?: number }>;
+    for (const e of Object.values(idx)) if (e.gone) e.gone -= 61_000;
+    await kv.set('calsync', idx);
+  };
+  const start = async (...list: Parameters<typeof tasks.addTask>[0][]) => {
+    const made = list.map((x) => tasks.addTask(x)!);
+    await sync.enableCalendarSync();
+    await sync.syncCalendar();
+    return made;
+  };
+
+  test('перенесли и переименовали событие — задача поменялась, лишних событий нет', async () => {
+    const [t] = await start({ title: 'Врач', date: day(1), time: '10:00' });
+    Object.assign(events[0], { title: 'Стоматолог', start: at(day(2), 15, 30), end: at(day(2), 16, 30) });
+    await check();
+    const now = tasks.getTask(t.id)!;
+    assert.deepEqual([now.title, now.date, now.time, now.duration], ['Стоматолог', day(2), '15:30', 60]);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].start, at(day(2), 15, 30));
+  });
+
+  test('удалили событие — задача в корзине, но только после повторной проверки', async () => {
+    const [t, other] = await start({ title: 'Лишнее', date: day(1), time: '10:00' }, { title: 'Нужное', date: day(1), time: '12:00' });
+    events = events.filter((e) => e.title !== 'Лишнее');
+    await check();
+    assert.equal(tasks.getTask(t.id)!.deleted, undefined, 'сразу не удаляем');
+    await minuteLater();
+    await check();
+    assert.ok(tasks.getTask(t.id)!.deleted);
+    assert.equal(tasks.getTask(other.id)!.deleted, undefined);
+  });
+
+  test('отключили аккаунт или пропал весь календарь — задачи целы', async () => {
+    const list = await start(...[1, 2, 3, 4, 5].map((n) => ({ title: `Дело ${n}`, date: day(1), time: `1${n}:00` })));
+    const saved = events;
+    events = [];
+    await check();
+    await minuteLater();
+    await check();
+    assert.ok(list.every((t) => !tasks.getTask(t.id)!.deleted), 'пропали все события сразу');
+    events = saved.slice(1);
+    calendars = [];
+    await check();
+    await minuteLater();
+    await check();
+    assert.ok(list.every((t) => !tasks.getTask(t.id)!.deleted), 'календаря больше нет');
+  });
+
+  test('поменяли и в SuperMind — остаётся правка SuperMind', async () => {
+    const [t] = await start({ title: 'Встреча', date: day(1), time: '10:00' });
+    events[0].start = at(day(1), 12);
+    events[0].end = at(day(1), 12, 30);
+    tasks.updateTask(t.id, { time: '18:00' });
+    await check();
+    assert.equal(tasks.getTask(t.id)!.time, '18:00');
+    assert.equal(events[0].start, at(day(1), 18));
+  });
+
+  test('«Событие» (не задача): пишется, правка возвращается, удаление — в корзину; остаётся событием', async () => {
+    const [ev] = await start({ kind: 'event', title: 'Концерт', date: day(1), time: '19:00' }, { title: 'Дело', date: day(1), time: '12:00' });
+    const own = events.find((e) => e.title === 'Концерт')!;
+    assert.equal(own.start, at(day(1), 19));
+    Object.assign(own, { start: at(day(4), 20), end: at(day(4), 22) });
+    await check();
+    const now = tasks.getTask(ev.id)!;
+    assert.deepEqual([now.kind, now.done, now.date, now.time, now.duration], ['event', false, day(4), '20:00', 120]);
+    events = events.filter((e) => e.title !== 'Концерт');
+    await check();
+    await minuteLater();
+    await check();
+    assert.ok(tasks.getTask(ev.id)!.deleted);
+    assert.equal(tasks.getTask(ev.id)!.kind, 'event');
+  });
+
+  test('событие в календаре не менялось — задачу не трогаем', async () => {
+    const [t] = await start({ title: 'На весь день', date: day(3) });
+    const before = tasks.getTask(t.id)!.updatedAt;
+    const n = writes;
+    await check();
+    assert.equal(tasks.getTask(t.id)!.updatedAt, before);
+    assert.equal(writes, n);
   });
 });

@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "पासकोड की जगह Face ID से SuperMind अनलॉक होता है।";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind तारीख वाले टास्क कैलेंडर में जोड़ता है और कैलेंडर के इवेंट टास्क के साथ दिखाता है। इवेंट सिर्फ़ इसी डिवाइस पर प्रोसेस होते हैं।";
 "NSCalendarsUsageDescription" = "SuperMind तारीख वाले टास्क कैलेंडर में जोड़ता है और कैलेंडर के इवेंट टास्क के साथ दिखाता है। इवेंट सिर्फ़ इसी डिवाइस पर प्रोसेस होते हैं।";
+"NSAlarmKitUsageDescription" = "SuperMind उन टास्क के लिए अलार्म सेट करता है जिनमें आपने “अलार्म की तरह बजाएँ” चालू किया है।";

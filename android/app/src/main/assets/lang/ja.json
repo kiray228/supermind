@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "${applicationName}で今日の予定を表示",
  "Add a note in ${applicationName}": "${applicationName}でメモを追加",
  "New note in ${applicationName}": "${applicationName}で新しいメモ",
- "Take a note in ${applicationName}": "${applicationName}にメモする"
+ "Take a note in ${applicationName}": "${applicationName}にメモする",
+ "Alarms (ringing)": "アラーム（鳴動）",
+ "Snoozed": "スヌーズ中",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMindは「アラームのように鳴らす」をオンにしたタスクのアラームを設定します。"
 }

@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "يفتح Face ID تطبيق SuperMind بدلًا من رمز الدخول.";
 "NSCalendarsFullAccessUsageDescription" = "يضيف SuperMind مهامك المؤرخة إلى التقويم ويعرض أحداث تقويمك بجانب مهامك. تُعالج الأحداث على هذا الجهاز فقط.";
 "NSCalendarsUsageDescription" = "يضيف SuperMind مهامك المؤرخة إلى التقويم ويعرض أحداث تقويمك بجانب مهامك. تُعالج الأحداث على هذا الجهاز فقط.";
+"NSAlarmKitUsageDescription" = "يضبط SuperMind منبّهات للمهام التي فعّلت فيها «الرنين كالمنبّه».";

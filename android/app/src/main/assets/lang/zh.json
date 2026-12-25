@@ -234,5 +234,8 @@
  "Show my day in ${applicationName}": "在${applicationName}里看看我的一天",
  "Add a note in ${applicationName}": "在${applicationName}添加笔记",
  "New note in ${applicationName}": "在${applicationName}新建笔记",
- "Take a note in ${applicationName}": "用${applicationName}记笔记"
+ "Take a note in ${applicationName}": "用${applicationName}记笔记",
+ "Alarms (ringing)": "闹钟（响铃）",
+ "Snoozed": "已推迟",
+ "SuperMind sets alarms for tasks where you turned on “Ring like an alarm”.": "SuperMind 会为您开启“像闹钟一样响铃”的任务设置闹钟。"
 }

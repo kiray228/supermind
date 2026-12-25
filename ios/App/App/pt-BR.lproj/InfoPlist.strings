@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "O Face ID desbloqueia o SuperMind no lugar do código.";
 "NSCalendarsFullAccessUsageDescription" = "O SuperMind adiciona suas tarefas com data ao Calendário e mostra os eventos do Calendário ao lado delas. Os eventos são processados somente neste aparelho.";
 "NSCalendarsUsageDescription" = "O SuperMind adiciona suas tarefas com data ao Calendário e mostra os eventos do Calendário ao lado delas. Os eventos são processados somente neste aparelho.";
+"NSAlarmKitUsageDescription" = "O SuperMind cria alarmes para as tarefas em que você ativou “Tocar como alarme”.";

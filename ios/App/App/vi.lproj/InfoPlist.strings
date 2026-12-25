@@ -12,3 +12,4 @@
 "NSFaceIDUsageDescription" = "Face ID mở khóa SuperMind thay cho mật mã.";
 "NSCalendarsFullAccessUsageDescription" = "SuperMind thêm công việc có ngày vào Lịch và hiện sự kiện Lịch cạnh công việc. Sự kiện chỉ được xử lý trên thiết bị này.";
 "NSCalendarsUsageDescription" = "SuperMind thêm công việc có ngày vào Lịch và hiện sự kiện Lịch cạnh công việc. Sự kiện chỉ được xử lý trên thiết bị này.";
+"NSAlarmKitUsageDescription" = "SuperMind đặt báo thức cho những công việc bạn đã bật “Đổ chuông như báo thức”.";

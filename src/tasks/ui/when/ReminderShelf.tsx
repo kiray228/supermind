@@ -4,12 +4,11 @@
  * Черновик меняется только через when.ts (toggleReminder, setReminders, setAlarm).
  * «Своё…» открывается поверх ближайшего родителя с position (на странице «Время» — всей страницы).
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CaretLeft } from '../../../ui/dirIcons';
 import { t } from '../../../i18n/index';
 import { isAndroidApp, isNative } from '../../../platform';
 import { isIOS } from '../../../io/download';
-import { confirmDialog } from '../../../ui/dialogs';
 import { hapticWarn } from '../../../ui/haptics';
 import { useBack } from '../../../ui/overlay/back';
 import { Button } from '../../../ui/kit/Button';
@@ -21,28 +20,25 @@ import { numberKey, timeKey, timeStart, timeText, type TimeState } from '../../.
 import { hm } from '../../../ui/kit/time/tape';
 import { useShake, useSlideIn } from '../../../ui/kit/time/useMotion';
 import { allDayOffset } from '../../model';
-import { exactAlarmState, openExactAlarmSettings } from '../../sync';
+import { askAlarmPermissions, systemAlarms } from '../../sync';
 import { setAlarm, setReminders, toggleReminder, type WhenCtx, type WhenDraft } from '../../when';
 import { remPresets, remShort } from './timeWords';
 import '../../../ui/kit/time/time.css';
 
-/** Android 14+: точные будильники выключены по умолчанию — без них будильник может опоздать на несколько минут */
-async function askExactAlarms() {
-  if (!isAndroidApp() || (await exactAlarmState()) !== 'denied') return;
-  if (await confirmDialog(t('Разрешить точные будильники?'), t('Иначе Android может прозвенеть на несколько минут позже. Включите «Будильники и напоминания» для SuperMind.'), { okText: t('Открыть настройки') })) await openExactAlarmSettings();
-}
-
-const alarmHint = () =>
-  isAndroidApp()
+/** system — телефон умеет звонить настоящим будильником (Android, iOS 26+) */
+const alarmHint = (system: boolean) =>
+  system
     ? t('Звонит громко и по кругу, пока не выключите, — даже на заблокированном экране')
     : isNative()
-      ? t('На iPhone придёт уведомление со звуком — звонить по кругу, как будильник, умеет только приложение для Android')
+      ? t('Пять громких уведомлений подряд, раз в минуту. Настоящий будильник — на iPhone и iPad с iOS 26')
       : isIOS()
         ? t('Звонит, пока SuperMind открыт. Закрытое приложение на iPhone звонить не может — придёт обычное уведомление')
         : t('Звонит громко и по кругу, пока SuperMind открыт (можно свёрнутым)');
 
 export function ReminderShelf({ draft, ctx, onChange }: { draft: WhenDraft; ctx: WhenCtx; onChange(d: WhenDraft): void }) {
   const [own, setOwn] = useState(false);
+  const [system, setSystem] = useState(isAndroidApp());
+  useEffect(() => void systemAlarms().then(setSystem), []);
   const timed = !!draft.time;
   const presets = remPresets(timed);
   const list = draft.reminders;
@@ -86,14 +82,14 @@ export function ReminderShelf({ draft, ctx, onChange }: { draft: WhenDraft; ctx:
       <label className="kt-rem-alarm">
         <span>
           {t('Как будильник')}
-          <small>{alarmHint()}</small>
+          <small>{alarmHint(system)}</small>
         </span>
         <Switch
           checked={!!draft.alarm}
           label={t('Как будильник')}
           onChange={(on) => {
             onChange(setAlarm(draft, on, ctx));
-            if (on) void askExactAlarms();
+            if (on) void askAlarmPermissions();
           }}
         />
       </label>

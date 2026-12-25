@@ -87,7 +87,7 @@ async function shot(name: string) {
 function expectedPlugins(): string[] {
   const common = ['App', 'Filesystem', 'LocalNotifications', 'Share', 'SplashScreen', 'SystemBars', 'SpeechRecognition', 'TextToSpeech', 'Health'];
   if (Capacitor.getPlatform() === 'android') return [...common, 'SmAlarm', 'SmCalendar', 'WidgetBridge', 'FocusGuard', 'StoreUpdate', 'StoreReview'];
-  return [...common, 'FocusGuard', 'StoreReview', 'SmCalendar'];
+  return [...common, 'FocusGuard', 'StoreReview', 'SmCalendar', 'SmAlarm'];
 }
 
 const CAL_TITLE = `${MARK}: в календарь`;
@@ -250,7 +250,7 @@ async function calendarChecks() {
     let show: HTMLElement | undefined;
     for (let i = 0; i < 20 && !(on(write) && on(show)); i++) {
       await sleep(500);
-      write = find('Записывать задачи в календарь', 'Add tasks to the calendar');
+      write = find('Синхронизировать задачи с календарём', 'Sync tasks with the calendar');
       show = find('События телефона', 'Phone events');
     }
     assert(write && show, 'переключателей нет');
@@ -465,6 +465,21 @@ async function firstRun() {
     assert(value, 'меню «Поделиться» недоступно');
   });
 
+  if (Capacitor.getPlatform() === 'ios') {
+    await check('будильник: плагин отвечает', async () => {
+      const { SmAlarm } = await import('../tasks/alarm');
+      const { supported, state } = await SmAlarm.access();
+      if (state !== 'granted') return `AlarmKit: ${supported}, разрешение: ${state}`;
+      // разрешение есть — поставить настоящий будильник на завтра, увидеть его в системе и снять
+      const id = 990001;
+      await SmAlarm.sync({ alarms: [{ id, at: Date.now() + 86_400_000, title: MARK, body: '', taskId: '', date: '' }] });
+      const there = (await SmAlarm.list()).alarms.some((a) => a.id === id);
+      await SmAlarm.cancel({ ids: [id] });
+      const left = (await SmAlarm.list()).alarms.some((a) => a.id === id);
+      assert(there && !left, `поставлен: ${there}, остался после снятия: ${left}`);
+      return `AlarmKit: ${supported}, будильник поставлен и снят`;
+    });
+  }
   if (Capacitor.getPlatform() === 'android') {
     await check('будильник: плагин отвечает', async () => {
       const { SmAlarm } = await import('../tasks/alarm');
