@@ -968,34 +968,19 @@ export function HabitEditor({
 
 // ---------- Мои привычки и библиотека ----------
 
-export function HabitsManager({
-  habits,
-  initialTab = 'mine',
-  onEdit,
-  onCreate,
-  onAddPreset,
-  onRestore,
-  onReorder,
-  onClose,
-}: {
+interface ManagerProps {
   habits: Habit[];
-  initialTab?: 'mine' | 'library';
   onEdit: (h: Habit) => void;
-  onCreate: () => void;
   onAddPreset: (h: Habit) => void;
   onRestore: (h: Habit) => void;
   /** порядок изменён: сохранить эти привычки */
   onReorder?: (changed: Habit[]) => void;
-  onClose: () => void;
-}) {
-  const [tab, setTab] = useState<'mine' | 'library'>(initialTab);
-  const [cat, setCat] = useState<HabitCategory | 'all'>('all');
-  const [archOpen, setArchOpen] = useState(false);
-  const active = byOrder(allActiveHabits(habits));
-  const archived = habits.filter((h) => h.archived && !h.deleted);
-  const names = useMemo(() => new Set(active.map((h) => h.name.trim().toLowerCase())), [active]);
-  const presets = HABIT_LIBRARY.filter((p) => cat === 'all' || p.cat === cat);
+}
 
+/** «Мои» и «Библиотека» окном — откуда угодно; в самом разделе «Привычки» это страницы (HabitsList) */
+export function HabitsManager({ initialTab = 'mine', onCreate, onClose, ...rest }: ManagerProps & { initialTab?: 'mine' | 'library'; onCreate: () => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'mine' | 'library'>(initialTab);
+  const count = allActiveHabits(rest.habits).length;
   return (
     <Sheet
       title={t('Привычки')}
@@ -1011,109 +996,120 @@ export function HabitsManager({
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'mine', label: `${t('Мои')}${active.length ? ` · ${active.length}` : ''}` },
+            { value: 'mine', label: `${t('Мои')}${count ? ` · ${count}` : ''}` },
             { value: 'library', label: t('Библиотека'), title: t('Библиотека привычек') },
           ]}
         />
       </div>
+      <HabitsList {...rest} tab={tab} onLibrary={() => setTab('library')} />
+    </Sheet>
+  );
+}
 
-      {tab === 'mine' ? (
-        <>
-          {active.length === 0 ? (
-            <div className="hb-empty">
-              <div className="hb-empty-ic">🌱</div>
-              <div>{t('Пока нет привычек')}</div>
-              <div className="hb-empty-sub">{t('Создайте свою или выберите готовую в библиотеке')}</div>
-              <Button kind="secondary" onClick={() => setTab('library')}>
-                {t('Открыть библиотеку')}
-              </Button>
-            </div>
-          ) : (
-            <div className="hb-list">
-              {active.map((h, i) => (
-                <div key={h.id} className="hb-item-row">
-                  <button type="button" className="hb-item grow" style={{ '--hc': h.color } as CSSProperties} onClick={() => onEdit(h)}>
-                    <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
-                    <span className="grow hb-item-body">
-                      <span className="hb-item-name ellipsis">{h.name}</span>
-                      <span className="hb-item-meta ellipsis">
-                        {isQuit(h)
-                          ? t('Бросаю с {date}', { date: dayLong(quitFromOf(h, todayYmd())) })
-                          : [freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                    {reminderTimeOf(h) && <Bell size={14} className="faint" />}
-                    <ChevronRight size={18} className="faint" />
-                  </button>
-                  {onReorder && active.length > 1 && (
-                    <span className="hb-order">
-                      <button type="button" className="icon-btn" disabled={i === 0} onClick={() => onReorder(moveHabitOrder(habits, h.id, -1))} aria-label={t('«{name}» выше', { name: h.name })}>
-                        <ChevronUp size={18} />
-                      </button>
-                      <button type="button" className="icon-btn" disabled={i === active.length - 1} onClick={() => onReorder(moveHabitOrder(habits, h.id, 1))} aria-label={t('«{name}» ниже', { name: h.name })}>
-                        <ChevronDown size={18} />
-                      </button>
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {archived.length > 0 && (
-            <div className="hb-arch">
-              <button type="button" className="pl-habit-offbtn" onClick={() => setArchOpen((v) => !v)} aria-expanded={archOpen}>
-                {archOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                <Archive size={15} />
-                <span className="grow">{t('Архив')}</span>
-                <span className="pl-habit-gcount">{archived.length}</span>
-              </button>
-              {archOpen &&
-                archived.map((h) => (
-                  <div key={h.id} className="hb-item hb-item-arch">
-                    <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
-                    <button type="button" className="grow hb-item-body hb-plain" onClick={() => onEdit(h)}>
-                      <span className="hb-item-name ellipsis">{h.name}</span>
-                      <span className="hb-item-meta">{t('история сохранена')}</span>
-                    </button>
-                    <Button kind="secondary" size="m" icon={<ArchiveRestore size={16} />} onClick={() => onRestore(h)}>
-                      {t('Вернуть')}
-                    </Button>
-                  </div>
-                ))}
-            </div>
-          )}
-        </>
+/** Все привычки с порядком и архивом — или библиотека готовых */
+export function HabitsList({ habits, tab, onLibrary, onEdit, onAddPreset, onRestore, onReorder }: ManagerProps & { tab: 'mine' | 'library'; onLibrary: () => void }) {
+  const [cat, setCat] = useState<HabitCategory | 'all'>('all');
+  const [archOpen, setArchOpen] = useState(false);
+  const active = byOrder(allActiveHabits(habits));
+  const archived = habits.filter((h) => h.archived && !h.deleted);
+  const names = useMemo(() => new Set(active.map((h) => h.name.trim().toLowerCase())), [active]);
+  const presets = HABIT_LIBRARY.filter((p) => cat === 'all' || p.cat === cat);
+
+  return tab === 'mine' ? (
+    <>
+      {active.length === 0 ? (
+        <div className="hb-empty">
+          <div className="hb-empty-ic">🌱</div>
+          <div>{t('Пока нет привычек')}</div>
+          <div className="hb-empty-sub">{t('Создайте свою или выберите готовую в библиотеке')}</div>
+          <Button kind="secondary" onClick={onLibrary}>
+            {t('Открыть библиотеку')}
+          </Button>
+        </div>
       ) : (
-        <>
-          <ChipRow label={t('Категории')}>
-            <Chip selected={cat === 'all'} onClick={() => setCat('all')}>
-              {t('Все')}
-            </Chip>
-            {HABIT_CATEGORIES.map((c) => (
-              <Chip key={c.id} selected={cat === c.id} icon={<span aria-hidden>{c.icon}</span>} onClick={() => setCat(c.id)}>
-                {c.label}
-              </Chip>
-            ))}
-          </ChipRow>
-          <div className="hb-lib">
-            {(cat === 'all' ? HABIT_CATEGORIES : HABIT_CATEGORIES.filter((c) => c.id === cat)).map((c) => (
-              <div key={c.id} className="hb-lib-group">
-                {cat === 'all' && (
-                  <div className="hb-lib-cat">
-                    {c.icon} {c.label}
-                  </div>
-                )}
-                {presets
-                  .filter((p) => p.cat === c.id)
-                  .map((p) => (
-                    <PresetRow key={p.name} p={p} added={names.has(p.name.toLowerCase())} onAdd={() => onAddPreset(habitFromPreset(p))} />
-                  ))}
+        <div className="hb-list">
+          {active.map((h, i) => (
+            <div key={h.id} className="hb-item-row">
+              <button type="button" className="hb-item grow" style={{ '--hc': h.color } as CSSProperties} onClick={() => onEdit(h)}>
+                <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
+                <span className="grow hb-item-body">
+                  <span className="hb-item-name ellipsis">{h.name}</span>
+                  <span className="hb-item-meta ellipsis">
+                    {isQuit(h)
+                      ? t('Бросаю с {date}', { date: dayLong(quitFromOf(h, todayYmd())) })
+                      : [freqLabel(h), timeRangeLabel(h), targetOf(h) > 1 ? `×${targetOf(h)}${h.unit ? ` (${h.unit})` : ''}` : ''].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                {reminderTimeOf(h) && <Bell size={14} className="faint" />}
+                <ChevronRight size={18} className="faint" />
+              </button>
+              {onReorder && active.length > 1 && (
+                <span className="hb-order">
+                  <button type="button" className="icon-btn" disabled={i === 0} onClick={() => onReorder(moveHabitOrder(habits, h.id, -1))} aria-label={t('«{name}» выше', { name: h.name })}>
+                    <ChevronUp size={18} />
+                  </button>
+                  <button type="button" className="icon-btn" disabled={i === active.length - 1} onClick={() => onReorder(moveHabitOrder(habits, h.id, 1))} aria-label={t('«{name}» ниже', { name: h.name })}>
+                    <ChevronDown size={18} />
+                  </button>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {archived.length > 0 && (
+        <div className="hb-arch">
+          <button type="button" className="pl-habit-offbtn" onClick={() => setArchOpen((v) => !v)} aria-expanded={archOpen}>
+            {archOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            <Archive size={15} />
+            <span className="grow">{t('Архив')}</span>
+            <span className="pl-habit-gcount">{archived.length}</span>
+          </button>
+          {archOpen &&
+            archived.map((h) => (
+              <div key={h.id} className="hb-item hb-item-arch">
+                <span className="hb-item-ic">{h.icon ?? '🔥'}</span>
+                <button type="button" className="grow hb-item-body hb-plain" onClick={() => onEdit(h)}>
+                  <span className="hb-item-name ellipsis">{h.name}</span>
+                  <span className="hb-item-meta">{t('история сохранена')}</span>
+                </button>
+                <Button kind="secondary" size="m" icon={<ArchiveRestore size={16} />} onClick={() => onRestore(h)}>
+                  {t('Вернуть')}
+                </Button>
               </div>
             ))}
-          </div>
-        </>
+        </div>
       )}
-    </Sheet>
+    </>
+  ) : (
+    <>
+      <ChipRow label={t('Категории')}>
+        <Chip selected={cat === 'all'} onClick={() => setCat('all')}>
+          {t('Все')}
+        </Chip>
+        {HABIT_CATEGORIES.map((c) => (
+          <Chip key={c.id} selected={cat === c.id} icon={<span aria-hidden>{c.icon}</span>} onClick={() => setCat(c.id)}>
+            {c.label}
+          </Chip>
+        ))}
+      </ChipRow>
+      <div className="hb-lib">
+        {(cat === 'all' ? HABIT_CATEGORIES : HABIT_CATEGORIES.filter((c) => c.id === cat)).map((c) => (
+          <div key={c.id} className="hb-lib-group">
+            {cat === 'all' && (
+              <div className="hb-lib-cat">
+                {c.icon} {c.label}
+              </div>
+            )}
+            {presets
+              .filter((p) => p.cat === c.id)
+              .map((p) => (
+                <PresetRow key={p.name} p={p} added={names.has(p.name.toLowerCase())} onAdd={() => onAddPreset(habitFromPreset(p))} />
+              ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

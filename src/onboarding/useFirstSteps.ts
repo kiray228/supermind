@@ -9,6 +9,7 @@ import { ensureProgressSources, useProgressExtra } from '../progress/hooks';
 import { checklistHidden, firstSteps, hasHistory, hideChecklist, newcomerWindow, type Step } from './checklist';
 import { ONBOARDED_EVENT } from './state';
 import { t } from '../i18n/index';
+import { openSettings } from '../settings/nav';
 
 /** Уведомления действительно дойдут: в вебе с push — только при активной подписке */
 async function notificationsReady(): Promise<boolean> {
@@ -71,7 +72,7 @@ export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData |
       toast(r.message);
     } else {
       // iPhone в Safari (не с экрана «Домой») — там подсказка, как включить
-      return go('settings');
+      return openSettings('day');
     }
     setNotify(await notificationsReady());
   };

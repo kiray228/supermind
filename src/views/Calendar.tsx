@@ -26,7 +26,9 @@ import './calendar.css';
 import { IconTile } from '../ui/icons';
 import { ensureNotes, useNotes } from '../notes/store';
 import { hapticSelect } from '../ui/haptics';
-import { Menu, MenuItem } from '../ui/menu/Menu';
+import { Menu, MenuItem, MenuSep } from '../ui/menu/Menu';
+import { CALENDAR_NAV } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
 import { SX } from '../ui/dir';
@@ -35,13 +37,6 @@ import { SX } from '../ui/dir';
 
 export type CalView = 'month' | 'week' | '3day' | 'day' | 'agenda';
 
-const VIEWS: { id: CalView; label: string }[] = [
-  { id: 'month', label: t('Месяц') },
-  { id: 'week', label: t('Неделя') },
-  { id: '3day', label: t('3 дня') },
-  { id: 'day', label: t('День') },
-  { id: 'agenda', label: t('Список') },
-];
 /** шаг навигации ‹ › в днях (месяц листается отдельно) */
 const STEP: Record<CalView, number> = { month: 0, week: 7, '3day': 3, day: 1, agenda: 30 };
 const VIEW_KEY = 'sm-cal-view';
@@ -55,7 +50,7 @@ const NARROW = '(max-width: 760px)';
 function loadView(): CalView {
   try {
     const v = localStorage.getItem(VIEW_KEY);
-    if (v && VIEWS.some((x) => x.id === v)) return v as CalView;
+    if (v && CALENDAR_NAV.some((x) => x.id === v)) return v as CalView;
   } catch {
     /* хранилище недоступно */
   }
@@ -514,6 +509,13 @@ export default function Calendar() {
     }
   };
 
+  useSectionNav('calendar', {
+    tabs: CALENDAR_NAV,
+    active: view,
+    onSelect: setView,
+    action: { label: t('Новая задача или событие'), run: () => addHere({ hintDate: cursor }) },
+  });
+
   const shift = (dir: number) => {
     if (view !== 'month') return setCursor((c) => addDaysYmd(c, dir * STEP[view]));
     setCursor((c) => {
@@ -566,10 +568,7 @@ export default function Calendar() {
           {t('Сегодня')}
         </button>
         <div className="grow cv-spacer" />
-        <Segmented className="cv-views" label={t('Вид')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} />
-        <button className="icon-btn phone-only cv-list-btn" onClick={() => useApp.getState().go('tasks')} aria-label={t('Список задач')} title={t('Список задач')}>
-          <ListTodo />
-        </button>
+        <Segmented className="cv-views nav-dup" label={t('Вид')} value={view} onChange={setView} options={CALENDAR_NAV.map((v) => ({ value: v.id, label: v.label }))} />
         <button ref={moreBtn} className="icon-btn cv-more-btn" onClick={() => setMenu(true)} aria-label={t('Ещё')} aria-haspopup="menu" aria-expanded={menu}>
           <MoreHorizontal />
         </button>
@@ -594,6 +593,14 @@ export default function Calendar() {
 
       {menu && (
         <Menu anchor={moreBtn} align="end" label={t('Ещё')} onClose={() => setMenu(false)}>
+          {narrow && (
+            <>
+              <MenuItem icon={<ListTodo />} onClick={() => useApp.getState().go('tasks')}>
+                {t('Список задач')}
+              </MenuItem>
+              <MenuSep />
+            </>
+          )}
           <MenuItem icon={<Download />} onClick={() => data && void exportTasksIcs(data.tasks)}>
             {t('Экспорт .ics')}
           </MenuItem>

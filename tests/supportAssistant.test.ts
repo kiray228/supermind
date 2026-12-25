@@ -51,7 +51,9 @@ describe('форма «Задать вопрос»', () => {
   });
 
   test('в списке помощи «Задать вопрос» — о приложении, а не «ИИ ответит сразу»', () => {
-    for (const f of ['src/views/More.tsx', 'src/views/Settings.tsx']) {
+    // «Ещё» → «Помощь и идеи» открывает то же окно сразу на вопросе
+    assert.match(src('src/views/More.tsx'), /title=\{t\('Помощь и идеи'\)\} chevron onClick=\{\(\) => openSupport\('question'\)\}/);
+    for (const f of ['src/settings/AboutPage.tsx']) {
       const v = src(f);
       assert.match(v, /title=\{t\('Задать вопрос'\)\} subtitle=\{t\('Как пользоваться приложением'\)\}/, f);
       assert.doesNotMatch(v, /На частые вопросы ИИ ответит сразу/, f);

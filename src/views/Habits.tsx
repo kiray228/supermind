@@ -9,7 +9,7 @@ import { fmtDate } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
-import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, PencilSimpleLine, Plant, Play, Plus, Prohibit, SlidersHorizontal, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
+import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, PencilSimpleLine, Plant, Play, Plus, Prohibit, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
 import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import type { Icon } from '@phosphor-icons/react';
 import { NEW_HABIT_EVENT } from '../ui/createActions';
@@ -54,7 +54,7 @@ import {
 import type { Streak } from '../habits/model';
 import { dropNewHabit, noteHabitDone, OPEN_HABIT_EVENT } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
-import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsManager } from '../habits/ui';
+import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsList } from '../habits/ui';
 import { NoteLine } from '../habits/sheetParts';
 import { HabitNoteSheet } from '../habits/dayNoteUi';
 import { dayNoteOf, withDayNote } from '../habits/dayNotes';
@@ -80,6 +80,9 @@ import { YearAgoLink } from '../journal/OnThisDay';
 import { openYearPixels } from '../journal/openers';
 import './habits-page.css';
 import { SX } from '../ui/dir';
+import { HABITS_NAV, type HabitsNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
+import { useWide } from '../nav/useWide';
 
 type Days = PlannerData['days'];
 
@@ -282,7 +285,10 @@ export default function Habits() {
   const [weekDir, setWeekDir] = useState<'l' | 'r' | ''>('');
   /** «Не по плану»: null — само (раскрыто, когда по плану пусто: например, вчера для привычек, заведённых сегодня) */
   const [showOff, setShowOff] = useState<boolean | null>(null);
-  const [manager, setManager] = useState<false | 'mine' | 'library'>(false);
+  const [tab, setTab] = useState<HabitsNav>('day');
+  // на компьютере дневник и настроение — рядом с привычками, отдельная страница не нужна
+  const page = useWide() && tab === 'journal' ? 'day' : tab;
+  useSectionNav('habits', { tabs: HABITS_NAV, active: page, onSelect: setTab, action: { label: t('Новая привычка'), run: () => setEditing('new') } });
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Habit | 'new' | null>(null);
   // «Создать → Привычка» из меню микрофона
@@ -534,30 +540,50 @@ export default function Habits() {
         <div className="hp-wrap">
           {/* ----- шапка: заголовок и кнопки ----- */}
           <header className="hp-top">
-            <h1 className="hp-title">{t('Привычки')}</h1>
+            <h1 className="hp-title">{page === 'day' ? t('Привычки') : HABITS_NAV.find((x) => x.id === page)?.label}</h1>
             <div className="hp-hero-actions">
-              <button className="hp-round" onClick={() => setManager('library')} aria-label={t('Библиотека привычек')} title={t('Библиотека привычек')}>
-                <Sparkle size={20} weight="duotone" />
-              </button>
-              <button className="hp-round" onClick={() => setManager('mine')} aria-label={t('Мои привычки и архив')} title={t('Мои привычки и архив')}>
-                <SlidersHorizontal size={20} weight="duotone" />
-              </button>
-              <button className="hp-round hp-round-accent" onClick={() => setEditing('new')} aria-label={t('Новая привычка')} title={t('Новая привычка')}>
+              <div className="segmented nav-dup">
+                {HABITS_NAV.filter((x) => x.only !== 'phone').map((x) => (
+                  <button key={x.id} className={page === x.id ? 'active' : ''} onClick={() => setTab(x.id)}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+              <button className="hp-round hp-round-accent nav-act" onClick={() => setEditing('new')} aria-label={t('Новая привычка')} title={t('Новая привычка')}>
                 <Plus size={20} weight="bold" />
               </button>
             </div>
           </header>
 
-          {habits.length === 0 && quitList.length === 0 ? (
+          {page === 'mine' || page === 'library' ? (
+            <section className="hp-manage hb-sheet">
+              <HabitsList
+                key={page}
+                habits={data.habits}
+                tab={page}
+                onLibrary={() => setTab('library')}
+                onEdit={(h) => setDetailId(h.id)}
+                onAddPreset={addPreset}
+                onRestore={(h) => archiveHabit(h, false)}
+                onReorder={(changed) => {
+                  const p = ref.current;
+                  if (!p || !changed.length) return;
+                  const byId = new Map(changed.map((h) => [h.id, h]));
+                  commit({ ...p, habits: p.habits.map((h) => byId.get(h.id) ?? h) });
+                }}
+              />
+            </section>
+          ) : page === 'day' && habits.length === 0 && quitList.length === 0 ? (
             <>
-              <EmptyState names={names} onLibrary={() => setManager('library')} onCreate={() => setEditing('new')} onQuick={addPreset} />
+              <EmptyState names={names} onLibrary={() => setTab('library')} onCreate={() => setEditing('new')} onQuick={addPreset} />
               <div className="hp-empty-day">{dayCard}</div>
             </>
           ) : (
             <>
               {/* ----- сводка дня и неделя — одна компактная карточка ----- */}
-              {habits.length > 0 && (
-              <section className={`hp-sum${due.length > 0 && doneCount === due.length ? ' full' : ''}`}>
+              {(habits.length > 0 || page === 'journal') && (
+              <section className={`hp-sum${page === 'journal' ? ' is-week' : ''}${due.length > 0 && doneCount === due.length ? ' full' : ''}`}>
+                {page === 'day' && (
                 <div className="hp-sum-row">
                   <BigRing done={doneCount} total={due.length} size={58} />
                   <div className="hp-sum-text">
@@ -618,6 +644,7 @@ export default function Habits() {
                     </button>
                   )}
                 </div>
+                )}
                 <WeekStrip
                   weekStart={weekStart}
                   dir={weekDir}
@@ -631,6 +658,7 @@ export default function Habits() {
               )}
 
               <div className="hp-layout">
+                {page === 'day' && (
                 <main className="hp-main" ref={list}>
                   <ListMotion root={list} scope={date} />
                   {future && <div className="hp-note">{t('Это будущий день — здесь видно, что запланировано. Отмечать можно в сам день.')}</div>}
@@ -716,32 +744,15 @@ export default function Habits() {
                   )}
                   {starting && <QuickStart title={t('Добавить ещё')} names={names} hideAdded onQuick={addPreset} />}
                 </main>
+                )}
 
-                <aside className="hp-aside">{dayCard}</aside>
+                <aside className={`hp-aside${page === 'day' ? ' is-side' : ''}`}>{dayCard}</aside>
               </div>
             </>
           )}
         </div>
       </div>
 
-      {manager && (
-        <HabitsManager
-          key={manager}
-          habits={data.habits}
-          initialTab={manager}
-          onEdit={(h) => setDetailId(h.id)}
-          onCreate={() => setEditing('new')}
-          onAddPreset={addPreset}
-          onRestore={(h) => archiveHabit(h, false)}
-          onReorder={(changed) => {
-            const p = ref.current;
-            if (!p || !changed.length) return;
-            const byId = new Map(changed.map((h) => [h.id, h]));
-            commit({ ...p, habits: p.habits.map((h) => byId.get(h.id) ?? h) });
-          }}
-          onClose={() => setManager(false)}
-        />
-      )}
       {detail && (
         <HabitDetail
           h={detail}

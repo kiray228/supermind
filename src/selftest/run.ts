@@ -242,7 +242,7 @@ async function calendarChecks() {
   }
 
   await check('экран: настройки календаря', async () => {
-    useApp.getState().go('settings');
+    (await import('../settings/nav')).openSettings('calendar');
     const find = (...names: string[]) => [...document.querySelectorAll<HTMLElement>('.ls-switch-row')].find((r) => names.some((n) => r.innerText.includes(n)));
     const on = (r?: HTMLElement) => r?.querySelector<HTMLInputElement>('input')?.checked ?? r?.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true';
     // переключатели узнают о доступе у телефона: на медленном эмуляторе ответ приходит позже экрана

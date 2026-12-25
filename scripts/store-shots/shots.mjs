@@ -60,6 +60,7 @@ const PRELUDE = (lang) => `
       localStorage.setItem('sm-theme', 'light');
       localStorage.setItem('sm-view', 'today');
       localStorage.setItem('sm-swipe-hint', '1');
+      localStorage.setItem('sm-nav-hints', 'voice,home');
     }
   } catch {}
 })();

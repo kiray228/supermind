@@ -13,6 +13,7 @@ import { fingerVelocity, project, rubber, type Pt } from './motion/springCore';
 import { topWindow, watchLayers } from './overlay/stack';
 import './kit/tokens.css';
 import './toast.css';
+import { dropToastRoom, takeToastRoom } from './toastRoom';
 import { SX } from './dir';
 
 /** Что нельзя закрывать, если нет окна */
@@ -213,6 +214,7 @@ function Pill({ note, live, onGone }: { note: Note; live: boolean; onGone: () =>
       r.classList.toggle('is-tucked', spot.hide);
       if (spot.hide) return;
       r.style.bottom = spot.bottom === null ? '' : `${spot.bottom}px`;
+      if (live && !topWindow()) takeToastRoom(r.getBoundingClientRect().bottom - el.offsetHeight);
       const d = before - r.getBoundingClientRect().bottom;
       if (Math.abs(d) < 1 || t.read().x.o < 0.05) return;
       const v = t.shift({ y: d } as Partial<V>);
@@ -226,6 +228,7 @@ function Pill({ note, live, onGone }: { note: Note; live: boolean; onGone: () =>
     return () => {
       off();
       clearInterval(id);
+      dropToastRoom();
     };
   }, [note.text, note.action?.label, live]);
 

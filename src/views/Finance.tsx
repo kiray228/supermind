@@ -15,6 +15,9 @@ import { toast } from '../store/appStore';
 import './finance.css';
 import { IconTile } from '../ui/icons';
 import { Skeleton } from '../ui/Skeleton';
+import { onBack } from '../ui/dialogs';
+import { FINANCE_NAV, type FinanceNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 
 /** Сегменты в шапке; «Аналитика» и «Ещё» — круглые кнопки справа, как в приложениях Apple */
 const TABS: [FinTab, string][] = [
@@ -23,6 +26,9 @@ const TABS: [FinTab, string][] = [
   ['budget', t('Бюджет')],
   ['debts', t('Долги')],
 ];
+
+/** Вкладка панели, внутри которой открыта страница */
+const navOf = (tab: FinTab): FinanceNav => (tab === 'analytics' ? 'overview' : tab === 'debts' ? 'more' : tab);
 
 /** Раздел «Финансы»: счета, операции, бюджеты, долги, подписки, аналитика */
 export default function Finance() {
@@ -58,6 +64,16 @@ export default function Finance() {
   }, [tab]);
 
   const add = () => (tab === 'debts' ? openDebt({ kind: 'lent' }) : openTxSheet());
+  const addLabel = tab === 'debts' ? t('Новый долг') : t('Новая операция');
+  useSectionNav<FinanceNav>('finance', { tabs: FINANCE_NAV, active: navOf(tab), deep: navOf(tab) !== tab || !!moreSection, onSelect: setFinTab, action: data ? { label: addLabel, run: add } : undefined });
+  // «Назад» со вложенной страницы — к её вкладке, а не из раздела
+  useEffect(() => {
+    if (navOf(tab) === tab) return;
+    return onBack(() => {
+      setFinTab(navOf(tab));
+      return true;
+    });
+  }, [tab]);
 
   return (
     <div className="page fn-page">
@@ -65,17 +81,17 @@ export default function Finance() {
         <IconTile section="finance" size="sm" className="ph-tile" />
         <h1>{t('Финансы')}</h1>
         <div className="grow" />
-        <div className="segmented fn-tabs" role="tablist" ref={tabs}>
+        <div className="segmented fn-tabs nav-dup" role="tablist" ref={tabs}>
           {TABS.map(([t, l]) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setFinTab(t)}>
               {l}
             </button>
           ))}
         </div>
-        <button className={'icon-btn' + (tab === 'analytics' ? ' active' : '')} onClick={() => setFinTab('analytics')} aria-label={t('Аналитика')} title={t('Аналитика')}>
+        <button className={'icon-btn' + (tab === 'analytics' ? ' active' : '')} onClick={() => setFinTab(tab === 'analytics' ? 'overview' : 'analytics')} aria-pressed={tab === 'analytics'} aria-label={t('Аналитика')} title={t('Аналитика')}>
           <ChartLineUp weight="bold" />
         </button>
-        <button className={'icon-btn' + (tab === 'more' ? ' active' : '')} onClick={() => setFinTab('more')} aria-label={t('Ещё: счета, категории, подписки')} title={t('Счета, категории, подписки')}>
+        <button className={'icon-btn nav-dup' + (tab === 'more' ? ' active' : '')} onClick={() => setFinTab('more')} aria-label={t('Ещё: счета, категории, подписки')} title={t('Счета, категории, подписки')}>
           <DotsThree weight="bold" />
         </button>
       </div>
@@ -84,7 +100,7 @@ export default function Finance() {
           <Skeleton kind="cards" />
         ) : (
           <div className="fn-wrap-page" key={tab}>
-            {(tab === 'analytics' || (tab === 'more' && !moreSection)) && <h2 className="fn-page-title">{tab === 'analytics' ? t('Аналитика') : t('Счета и настройки')}</h2>}
+            {(tab === 'analytics' || (tab === 'more' && !moreSection)) && <h2 className="fn-page-title">{tab === 'analytics' ? t('Аналитика') : t('Счета')}</h2>}
             {tab === 'overview' && <Overview data={data} />}
             {tab === 'ops' && <Operations data={data} />}
             {tab === 'budget' && <BudgetTab data={data} />}
@@ -95,7 +111,7 @@ export default function Finance() {
         )}
       </div>
       {data && (
-        <button className="fn-fab" onClick={add} aria-label={tab === 'debts' ? t('Новый долг') : t('Новая операция')} title={tab === 'debts' ? t('Новый долг') : t('Новая операция')}>
+        <button className="fn-fab" onClick={add} aria-label={addLabel} title={addLabel}>
           <Plus size={26} weight="bold" />
         </button>
       )}

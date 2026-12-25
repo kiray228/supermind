@@ -60,15 +60,17 @@
 /* вид «список / канбан» в шапке — сегменты набора */
 .tk-header .kt-seg.tk-mode { flex: none; width: 112px; }
 @media (max-width: 760px) {
-  /* телефон: отдельной строкой под заголовком (как прежние сегменты шапки) */
-  .page-header:not(.cv-header) > .kt-seg.tk-mode { order: 20; flex: 1 0 100%; display: grid; width: auto; margin: 6px 0 4px; }
-  .page.tk-page:has(> .page-header > .kt-seg) { --nb-zone: 52px; }
-  .app:has(> .phone-back) .page.tk-page:has(> .page-header > .kt-seg) { --nb-zone: 100px; }
-  .page.is-scrolled .page-header:not(.cv-header):has(> .kt-seg) > .tk-title-btn { display: none; }
-  .page.is-scrolled .page-header:not(.cv-header) > .kt-seg.tk-mode { order: 0; flex: 1 1 auto; margin: 4px 0; }
-  /* поиск: слева в верхней строке — кнопка «назад», поэтому поле встаёт на место заголовка; прокрутили — в полосу вместо сегментов */
-  .app:has(> .phone-back) .tk-header:has(> .tk-search) > .tk-title-btn { display: none; }
-  .app:has(> .phone-back) .tk-header > .tk-search { order: 10; flex: 1 0 100%; height: 44px; margin-top: 2px; box-sizing: border-box; }
-  .page.is-scrolled .tk-header:has(> .tk-search) > .kt-seg.tk-mode { display: none; }
-  .app:has(> .phone-back) .page.is-scrolled .tk-header > .tk-search { order: 0; flex: 1 1 0; margin: 0; }
+  /* телефон: шапка в одну строку, «Список / Канбан» — в меню «⋯» */
+  .page-header > .kt-seg.tk-mode { display: none; }
 }
+
+/* вкладка «Списки» (телефон): все списки, фильтры и теги — страницей, а не листом поверх */
+.tk-browse { max-width: 680px; margin: 0 auto; padding: 0 6px; --sh-pad: 8px; }
+.tk-browse .tk-nav-inner { padding: 0 0 12px; margin: 0; }
+.tk-browse .tk-nav-item { background: var(--surface); border-radius: 0; padding: 0 14px; }
+.tk-browse .tk-nav-item + .tk-nav-item { box-shadow: inset 0 var(--hairline) 0 var(--separator); }
+.tk-browse .tk-nav-item:first-child, .tk-browse :not(.tk-nav-item) + .tk-nav-item { border-top-left-radius: 18px; border-top-right-radius: 18px; }
+.tk-browse .tk-nav-item:last-child, .tk-browse .tk-nav-item:has(+ :not(.tk-nav-item)) { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+.tk-browse .tk-nav-sep { background: none; margin: 8px 0; }
+.tk-title-back { color: var(--accent); flex: none; }
+@media (min-width: 761px) { .tk-title-back, .nav-phone { display: none !important; } }

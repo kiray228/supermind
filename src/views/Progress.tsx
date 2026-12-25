@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { CaretDown, Flame, ListChecks, LockSimple, NotePencil, Sparkle, Timer, Trophy } from '@phosphor-icons/react';
+import { Flame, ListChecks, LockSimple, NotePencil, Sparkle, Timer, Trophy } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { LOCALE, t, tn } from '../i18n/index';
@@ -12,6 +12,8 @@ import { clearFresh, peekFresh } from '../progress/seen';
 import { WeeklyReviewEntry } from '../review/WeeklyEntry';
 import './progress.css';
 import { IconTile } from '../ui/icons';
+import { PROGRESS_NAV, type ProgressNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 
 const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
 const WD = [t('вс'), t('пн'), t('вт'), t('ср'), t('чт'), t('пт'), t('сб')];
@@ -26,6 +28,8 @@ export default function Progress() {
   const states = useMemo(() => (p ? achievementStates(p.counters) : []), [p]);
   // поздравляет ProgressWatcher (в любом разделе); здесь новые награды с прошлого визита помечаются «Новое»
   const [fresh] = useState(peekFresh);
+  const [tab, setTab] = useState<ProgressNav>('overview');
+  useSectionNav('progress', { tabs: PROGRESS_NAV, active: tab, onSelect: setTab });
 
   useEffect(() => {
     void refreshProgressSources();
@@ -51,14 +55,29 @@ export default function Progress() {
           </div>
         ) : (
           <div className="pg-wrap">
-            <WeeklyReviewEntry />
-            <Hero p={p} states={states} />
-            {p.total === 0 && <StartCard />}
-            <AreasCard p={p} />
-            <XpChart p={p} />
-            <Heatmap p={p} />
-            <AchievementsCard states={states} fresh={fresh} />
-            <HowTo level={p.level.level} />
+            <div className="segmented nav-dup">
+              {PROGRESS_NAV.map((x) => (
+                <button key={x.id} className={x.id === tab ? 'active' : ''} onClick={() => setTab(x.id)} aria-pressed={x.id === tab}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            {tab === 'overview' && (
+              <>
+                <WeeklyReviewEntry />
+                <Hero p={p} states={states} />
+                {p.total === 0 && <StartCard />}
+                <AreasCard p={p} />
+              </>
+            )}
+            {tab === 'activity' && (
+              <>
+                <XpChart p={p} />
+                <Heatmap p={p} />
+              </>
+            )}
+            {tab === 'awards' && <AchievementsCard states={states} fresh={fresh} />}
+            {tab === 'rules' && <HowTo level={p.level.level} />}
           </div>
         )}
       </div>
@@ -527,55 +546,49 @@ const RULES: { area: AreaId; items: [string, string][] }[] = [
 ];
 
 function HowTo({ level }: { level: number }) {
-  const [open, setOpen] = useState(false);
   return (
-    <section className={`card pg-card pg-howto${open ? ' open' : ''}`}>
-      <button className="pg-howto-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <h3 className="grow">{t('Как получать опыт')}</h3>
-        <CaretDown size={16} weight="bold" className="pg-howto-chev" />
-      </button>
-      {open && (
-        <div className="pg-howto-body">
-          <p className="small muted">
-            {t('Опыт считается сам — из ваших задач, привычек, дневника, фокуса, целей, финансов и заметок. Он одинаков на всех устройствах: если отменить выполнение, опыт тоже вернётся назад.')}
-          </p>
-          <div className="pg-rules">
-            {RULES.map((g) => {
-              const m = AREAS[g.area];
-              return (
-                <div key={g.area} className="pg-rule-group" style={{ '--c': m.color } as CSSProperties}>
-                  <div className="pg-rule-title">
-                    <span className="pg-area-ic sm">
-                      <m.icon size={14} weight="fill" />
-                    </span>
-                    {m.label}
+    <section className="card pg-card pg-howto">
+      <h3>{t('Как получать опыт')}</h3>
+      <div className="pg-howto-body">
+        <p className="small muted">
+          {t('Опыт считается сам — из ваших задач, привычек, дневника, фокуса, целей, финансов и заметок. Он одинаков на всех устройствах: если отменить выполнение, опыт тоже вернётся назад.')}
+        </p>
+        <div className="pg-rules">
+          {RULES.map((g) => {
+            const m = AREAS[g.area];
+            return (
+              <div key={g.area} className="pg-rule-group" style={{ '--c': m.color } as CSSProperties}>
+                <div className="pg-rule-title">
+                  <span className="pg-area-ic sm">
+                    <m.icon size={14} weight="fill" />
+                  </span>
+                  {m.label}
+                </div>
+                {g.items.map(([what, xp]) => (
+                  <div key={what} className="pg-rule">
+                    <span className="grow">{what}</span>
+                    <b>{xp}</b>
                   </div>
-                  {g.items.map(([what, xp]) => (
-                    <div key={what} className="pg-rule">
-                      <span className="grow">{what}</span>
-                      <b>{xp}</b>
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-          <h4 className="pg-ladder-title">{t('Звания')}</h4>
-          <div className="pg-ladder">
-            {LEVEL_TITLES.map(([from, name], i) => {
-              const to = LEVEL_TITLES[i + 1]?.[0];
-              const cur = level >= from && (to === undefined || level < to);
-              return (
-                <div key={name} className={`pg-rung${cur ? ' cur' : ''}${level >= from ? ' reached' : ''}`}>
-                  <span className="pg-rung-lvl">{from}</span>
-                  <span className="grow">{name}</span>
-                  <span className="tiny faint">{fmt(xpForLevel(from))} XP</span>
-                </div>
-              );
-            })}
-          </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
-      )}
+        <h4 className="pg-ladder-title">{t('Звания')}</h4>
+        <div className="pg-ladder">
+          {LEVEL_TITLES.map(([from, name], i) => {
+            const to = LEVEL_TITLES[i + 1]?.[0];
+            const cur = level >= from && (to === undefined || level < to);
+            return (
+              <div key={name} className={`pg-rung${cur ? ' cur' : ''}${level >= from ? ' reached' : ''}`}>
+                <span className="pg-rung-lvl">{from}</span>
+                <span className="grow">{name}</span>
+                <span className="tiny faint">{fmt(xpForLevel(from))} XP</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

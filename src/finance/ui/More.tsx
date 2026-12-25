@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onBack } from '../../ui/dialogs';
-import { DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, Wallet, type Icon } from '@phosphor-icons/react';
+import { DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, type Icon } from '@phosphor-icons/react';
 import { CaretLeft } from '../../ui/dirIcons';
 import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { curSymbol, debtTotals, fmtMoney, parseRate, sortedAccounts, type FinanceData } from '../model';
+import { curSymbol, debtTotals, fmtMoney, parseRate, type FinanceData } from '../model';
 import { exportCsv } from '../csv';
 import { refreshRates, setFinancePrefs, useFinance } from '../store';
 import { autoRatesOn, RATES_SOURCE, usedCurrencies } from '../rates';
@@ -58,7 +58,6 @@ export function More({ data }: { data: FinanceData }) {
 
   const activeSubs = data.subscriptions.filter((s) => s.active).length;
   const dt = debtTotals(data);
-  const names = sortedAccounts(data).map((a) => a.name);
 
   const exportAll = () => {
     if (!data.transactions.length) return toast(t('Операций пока нет'));
@@ -67,8 +66,8 @@ export function More({ data }: { data: FinanceData }) {
 
   return (
     <div className="fn-stack">
+      <AccountsSection data={data} />
       <div className="ls-group">
-        <MenuRow icon={Wallet} tone="teal" title={t('Счета')} sub={names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '') || t('Счетов пока нет.')} onClick={() => open('accounts')} />
         <MenuRow icon={Tag} tone="orange" title={t('Категории')} sub={`${nw(data.categories.length, 'категория', 'категории', 'категорий')}`} onClick={() => open('categories')} />
         <MenuRow icon={Repeat} tone="indigo" title={t('Подписки и регулярные платежи')} sub={activeSubs ? nw(activeSubs, 'платёж', 'платежа', 'платежей') : t('Netflix, аренда, кредит…')} onClick={() => open('subs')} />
         <MenuRow

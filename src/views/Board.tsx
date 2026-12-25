@@ -41,6 +41,9 @@ import { IconTile } from '../ui/icons';
 import { hapticSelect } from '../ui/haptics';
 import { playDoneSound } from '../tasks/doneSound';
 import { SX } from '../ui/dir';
+import { ColumnsPlusRight } from '@phosphor-icons/react';
+import { useSectionNav } from '../nav/store';
+import { useWide } from '../nav/useWide';
 
 // ---------- Типы и константы ----------
 
@@ -514,6 +517,10 @@ export default function Board() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colCount]);
 
+  // «+» в панели: карточка в ту колонку, которая сейчас на экране
+  const wide = useWide();
+  useSectionNav('board', { action: { label: t('Добавить карточку'), run: () => setAddingIn((board?.columns[activeCol] ?? board?.columns[0])?.id ?? null) } });
+
   // активная «таблетка» переключателя — всегда видна
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -763,7 +770,7 @@ export default function Board() {
       <div className="page kb-page">
         <div className="page-header">
           <IconTile section="board" size="sm" className="ph-tile" />
-          <h1>{t('Доска задач')}</h1>
+          <h1>{wide ? t('Доска задач') : t('Доска')}</h1>
         </div>
         <div className="page-body">
           <div className="empty">{t('Загрузка…')}</div>
@@ -793,14 +800,14 @@ export default function Board() {
     <div className="page kb-page">
       <div className="page-header">
         <IconTile section="board" size="sm" className="ph-tile" />
-        <h1>{t('Доска задач')}</h1>
+        <h1>{wide ? t('Доска задач') : t('Доска')}</h1>
         <div className="grow" />
         <div className="row">
           <button className="icon-btn" title={t('Обновить задачи из карт')} onClick={reloadMaps} disabled={loadingMaps}>
             <RefreshCw className={loadingMaps ? 'spin' : undefined} />
           </button>
           <button className="btn btn-primary btn-sm" onClick={addColumn} title={t('Новая колонка')} aria-label={t('Новая колонка')}>
-            <Plus size={16} /> <span className="kb-hide-xs">{t('Колонка')}</span>
+            <ColumnsPlusRight size={18} weight="bold" /> <span className="kb-hide-xs">{t('Колонка')}</span>
           </button>
         </div>
       </div>

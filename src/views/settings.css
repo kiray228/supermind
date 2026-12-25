@@ -1,3 +1,30 @@
 /* Настройки: тема — сегменты набора во всю ширину */
 .ls-cell > .kt-seg { display: grid; width: 100%; }
 .set-theme-opt { display: inline-flex; align-items: center; gap: 6px; }
+
+.set-search {
+  display: flex; align-items: center; gap: 8px; height: 44px; margin-bottom: 14px; padding: 0 4px 0 14px; border-radius: 14px;
+  background: var(--fill-3); color: var(--text-2);
+}
+.set-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.set-search input { flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: none; color: var(--text); font: inherit; font-size: 16px; letter-spacing: -0.02em; padding: 0; }
+.set-search input::-webkit-search-cancel-button { display: none; }
+.set-search .icon-btn { width: 40px; height: 40px; color: var(--text-2); }
+.set-dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--ios-red); }
+
+/* найденная строка: короткая подсветка */
+:is(.ls-row, .ls-header, .ls-cell).is-found { animation: set-found 1.8s var(--ease-out); }
+@keyframes set-found { 0%, 55% { background: color-mix(in srgb, var(--accent) 16%, transparent); } }
+
+/* компьютер: список слева, страница справа */
+.settings.is-wide { max-width: 1010px; display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); align-items: start; gap: 28px; }
+.is-wide .set-list { position: sticky; top: 0; }
+.is-wide .set-list .ls-row { min-height: 48px; padding: 6px 12px; gap: 11px; font-size: 15px; }
+.is-wide .set-list .ls-group > .has-icon:not(:first-child)::before { left: 52px; }
+.is-wide .set-list .ls-chev { display: none; }
+.is-wide .set-list .ls-row.is-on { background: var(--fill-3); }
+.is-wide .set-list .ls-row.is-on .ls-title { font-weight: 600; }
+.is-wide .set-page { max-width: 680px; }
+.set-title { margin: 4px 0 16px; padding: 0 16px; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+@media (min-width: 761px) and (max-width: 980px) { .settings.is-wide { gap: 18px; grid-template-columns: 220px minmax(0, 1fr); } .is-wide .set-list .ls-sub { display: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.ls-row, .ls-header, .ls-cell).is-found { animation: none; background: var(--fill-3); } }

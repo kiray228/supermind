@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowsClockwise, CloudArrowUp, CloudSlash, CloudWarning } from '@phosphor-icons/react';
 import { t } from '../i18n/index';
-import { useApp } from '../store/appStore';
+import { openSettings } from '../settings/nav';
 import { usePendingSync } from '../store/pending';
 import './sync-badge.css';
 
@@ -33,17 +33,8 @@ function useSyncAlert(): { kind: Kind | null; count: number; syncing: boolean } 
   return { kind, count, syncing };
 }
 
-/** Открыть «Настройки» и показать карточку синхронизации */
-function openSyncSettings() {
-  useApp.getState().go('settings');
-  let tries = 0;
-  const find = () => {
-    const el = document.querySelector('.acc-sync');
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    else if (++tries < 40) setTimeout(find, 50); // раздел подгружается
-  };
-  setTimeout(find, 0);
-}
+/** Открыть «Настройки» на странице аккаунта и показать карточку синхронизации */
+const openSyncSettings = () => openSettings('account', t('Синхронизация'));
 
 const ICON = { offline: CloudSlash, error: CloudWarning, pending: CloudArrowUp };
 

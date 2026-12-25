@@ -32,6 +32,8 @@ import { IconTile } from '../ui/icons';
 import { Chip, ChipRow } from '../ui/kit/Chip';
 import { SystemsSheet, SystemTiles } from '../systems/SystemsSheet';
 import type { LifeSystem } from '../systems/systems';
+import { GOALS_NAV, type GoalsNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 
 type Tab = 'goals' | 'wheel';
 const TAB_KEY = 'sm-goals-tab';
@@ -76,6 +78,16 @@ export default function Goals() {
 
   const opened = data && openId ? data.goals.find((g) => g.id === openId) : undefined;
   const newGoal = (preset?: Partial<Goal>, template?: string) => setEditor({ preset, template });
+  const view = data?.prefs.view ?? 'active';
+  useSectionNav<GoalsNav>('goals', {
+    tabs: GOALS_NAV,
+    active: tab === 'wheel' ? 'wheel' : view,
+    onSelect: (id) => {
+      setTab(id === 'wheel' ? 'wheel' : 'goals');
+      if (id !== 'wheel' && id !== view) setGoalsPrefs({ view: id });
+    },
+    action: { label: t('Новая цель'), run: () => newGoal() },
+  });
 
   return (
     <div className="page gl-page">
@@ -287,7 +299,7 @@ function ViewTabs({ view, saved, onTab }: { view: GoalsView | null; saved: Goals
     ['wheel', t('Колесо баланса'), t('Колесо')],
   ];
   return (
-    <div className="segmented gl-view-seg" role="tablist">
+    <div className="segmented gl-view-seg nav-dup" role="tablist">
       {items.map(([v, long, short]) => {
         const on = v === 'wheel' ? view === null : view === v;
         return (

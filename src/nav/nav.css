@@ -1,0 +1,161 @@
+/* ================= Панель раздела (телефон): «Главная» · вкладки раздела · главное действие =================
+   Три отдельные капли того же стекла, что и главная панель (--lg-*). Высота и место — как у неё: содержимое не прыгает. */
+.secbar { display: none; }
+@media (max-width: 760px) {
+  .secbar {
+    --sb: 58px;
+    position: fixed; left: 10px; right: 10px; bottom: calc(9px + var(--safe-bottom)); z-index: 50;
+    display: flex; align-items: center; gap: 8px; height: var(--sb); pointer-events: none;
+  }
+  .secbar > * { pointer-events: auto; }
+  .sb-round, .sb-caps {
+    background: var(--lg-bg); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+    box-shadow: var(--lg-highlight), 0 0 0 0.5px var(--lg-edge), 0 8px 26px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.06);
+  }
+  :root[data-theme='dark'] :is(.sb-round, .sb-caps) { box-shadow: var(--lg-highlight), 0 0 0 0.5px var(--lg-edge), 0 8px 26px rgba(0, 0, 0, 0.55); }
+  .sb-round {
+    flex: 0 0 auto; width: var(--sb); height: var(--sb); display: grid; place-items: center; padding: 0; border: none; border-radius: 50%; color: var(--text);
+    -webkit-touch-callout: none; user-select: none; touch-action: none; transition: transform .25s var(--ease-spring);
+  }
+  .sb-round:active { transform: scale(.9); }
+  .sb-add { margin-left: auto; color: #fff; background: var(--lg-sheen), var(--accent); }
+  :root .sb-add { box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.5), 0 0 0 0.5px var(--lg-edge), 0 8px 22px color-mix(in srgb, var(--accent) 38%, transparent); }
+
+  .sb-caps {
+    position: relative; flex: 1 1 0; min-width: 0; height: var(--sb); padding: 4px; border-radius: 999px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); justify-content: stretch;
+  }
+  .sb-tab {
+    position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 4px;
+    border: none; background: none; border-radius: 999px; color: var(--text); font-size: calc(10px * var(--sb-fit, 1)); font-weight: 600; letter-spacing: -0.02em; transition: color .2s;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  }
+  .sb-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb-tab svg { flex: none; transition: transform .25s var(--ease-spring); }
+  .sb-tab:active svg { transform: scale(.88); }
+  .sb-tab.active { color: var(--accent); }
+  .sb-pill {
+    position: absolute; top: 4px; bottom: 4px; width: 0; border-radius: 999px; background: var(--fill-3); pointer-events: none;
+    transition: transform var(--t-pop) var(--sp-snappy), width var(--t-pop) var(--sp), opacity .15s;
+  }
+  :is(.sb-round, .sb-tab):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* разовая подсказка об удержании (HoldHint.tsx): хвостик показывает на кнопку */
+  .sb-tip {
+    position: absolute; bottom: calc(100% + 12px); display: flex; align-items: center; gap: 10px; max-width: min(270px, calc(100vw - 40px)); padding: 11px 16px 11px 13px;
+    border: none; border-radius: 18px; background: var(--toast); color: var(--dock-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-align: left;
+    box-shadow: 0 12px 22px rgba(11, 13, 18, .26); animation: sb-tip .22s var(--ease-out);
+  }
+  .sb-tip svg { flex: none; }
+  .sb-tip::after { content: ''; position: absolute; bottom: -5px; width: 14px; height: 14px; border-radius: 3px; background: inherit; transform: rotate(45deg); }
+  .sb-tip.is-voice { right: 0; }
+  .sb-tip.is-voice::after { right: calc(var(--sb) / 2 - 7px); }
+  .sb-tip.is-home { left: 0; }
+  .sb-tip.is-home::after { left: calc(var(--sb) / 2 - 7px); }
+
+  /* микрофон вместо «+», если у раздела нет главного действия: стоит в ряду, не приподнят */
+  .secbar .vc-fab { width: var(--sb); height: var(--sb); margin: 0 0 0 auto; transform: none; }
+  .secbar .vc-fab.has-orb { box-shadow: 0 0 0 3px var(--bg), 0 8px 22px color-mix(in srgb, var(--orb-a) 40%, transparent); }
+  .secbar .vc-fab:active { transform: scale(.9); }
+
+  /* превращение: главная панель сжимается в капсулу, от неё отделяются «домик» и «+» (на месте микрофона) */
+  .secbar.is-morph .sb-home { animation: sb-home .24s var(--ease-out); }
+  .secbar.is-morph .sb-caps { animation: sb-caps .24s var(--ease-out); }
+  .secbar.is-morph .sb-caps > * { animation: sb-in .24s var(--ease-out); }
+  .secbar.is-morph :is(.sb-add, .vc-fab) { animation: sb-add .24s var(--ease-out); }
+  .tabbar.is-morph { animation: tb-back .24s var(--ease-out); }
+  .tabbar.is-morph .tab-item { animation: sb-in .24s var(--ease-out); }
+}
+@media (max-width: 380px) {
+  .secbar { --sb: 54px; gap: 6px; }
+  .sb-tab { padding: 0 2px; letter-spacing: -0.03em; }
+}
+@keyframes sb-home { from { transform: translateX(34px) scale(.6); opacity: 0; } }
+@keyframes sb-add { from { transform: translateX(calc(31px - 50vw)) translateY(-10px) scale(1.06); } }
+@keyframes sb-caps { from { transform: scaleX(1.45); opacity: .35; } }
+@keyframes sb-in { from { opacity: 0; } }
+@keyframes sb-tip { from { opacity: 0; transform: translateY(6px); } }
+@keyframes tb-back { from { transform: scaleX(.62); opacity: .35; } }
+[dir='rtl'] .secbar.is-morph .sb-home { animation-name: sb-home-r; }
+[dir='rtl'] .secbar.is-morph :is(.sb-add, .vc-fab) { animation-name: sb-add-r; }
+@keyframes sb-home-r { from { transform: translateX(-34px) scale(.6); opacity: 0; } }
+@keyframes sb-add-r { from { transform: translateX(calc(50vw - 31px)) translateY(-10px) scale(1.06); } }
+:root[data-motion='lite'] :is(.secbar, .tabbar).is-morph, :root[data-motion='lite'] :is(.secbar, .tabbar).is-morph * { animation: none !important; }
+:root[data-motion='lite'] .sb-pill { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.secbar, .tabbar).is-morph, :is(.secbar, .tabbar).is-morph * { animation: none !important; }
+  .sb-pill { transition: none; }
+  .sb-tip { animation: none; }
+}
+:root[data-motion='lite'] .sb-tip { animation: none; }
+
+/* ---------- Что уже есть в панели раздела, из шапки уходит ----------
+   Раздел помечает такие кнопки классом nav-dup (вкладки) — на телефоне их заменяет нижняя панель, на компьютере — боковая. */
+.app[data-sec-tabs]:is([data-bar='section'], [data-bar='side']) .nav-dup { display: none !important; }
+/* отдельная «+» внизу справа: на телефоне она в панели */
+.app[data-sec-act][data-bar='section'] :is(.tk-fab, .cv-fab, .nt-fab, .fn-fab, .gl-fab, .nav-act) { display: none !important; }
+
+/* заголовок страницы внутри раздела: «‹ Списки», «‹ Оформление и язык» (src/nav/PageTitle.tsx) */
+.tk-title-btn { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: none; background: none; color: var(--text); font: inherit; text-align: left; }
+.tk-title-back { flex: none; color: var(--accent); }
+/* название страницы внутри раздела длиннее названия раздела — на телефоне мельче, чтобы читалось целиком */
+@media (max-width: 760px) { :root .page-header .tk-title-btn:has(.tk-title-back) h1, :root .page-header .nt-title-btn:has(.tk-title-back) h1 { font-size: 21px; letter-spacing: -0.02em; } }
+@media (max-width: 380px) { :root .page-header :is(.tk-title-btn, .nt-title-btn):has(.tk-title-back) h1 { font-size: 19px; } }
+
+/* Ассистент: вкладок нет — поле вопроса стоит в ряду с «Главной» и микрофоном; с клавиатурой — во всю ширину, как раньше */
+@media (max-width: 760px) {
+  .app[data-bar='section'] .as-page:not(.kb-open) .as-composer { padding-bottom: calc(9px + var(--safe-bottom)); }
+  .app[data-bar='section'] .as-page:not(.kb-open) .as-input-row { min-height: 58px; margin: 0 64px; border-radius: 29px; padding-block: 10px; }
+}
+@media (max-width: 380px) { .app[data-bar='section'] .as-page:not(.kb-open) .as-input-row { min-height: 54px; margin: 0 58px; padding-block: 8px; } }
+
+/* ================= Разделы плитками ================= */
+.nv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nv-tile {
+  position: relative; min-width: 0; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 11px 6px 9px;
+  border: none; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: center;
+  transition: transform .25s var(--ease-spring), background .15s;
+}
+.nv-tile:active { transform: scale(.95); }
+.nv-tile-ic { position: relative; display: inline-flex; }
+.nv-tile-ic .nav-badge { top: -6px; right: -8px; }
+.nv-tile-tx { max-width: 100%; font-size: 13px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.nv-tile.is-on { box-shadow: inset 0 0 0 2px var(--accent); }
+.nv-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .nv-tile:hover { background: var(--fill-4); } }
+
+@media (max-width: 380px) { .nv-tile-tx { font-size: 12px; letter-spacing: -0.02em; } .nv-tile { padding-inline: 4px; } }
+/* невысокий экран: плитки ниже, чтобы «Настройки» и «Помощь» были видны сразу */
+@media (max-height: 720px) { .nv-tiles { gap: 8px; } .nv-tile { min-height: 70px; gap: 5px; padding-block: 8px 7px; } :root .nv-sheet .nv-tile { min-height: 62px; } }
+
+/* лист «Все разделы» */
+.nv-group + .nv-group { margin-top: 12px; }
+.nv-group-h { margin: 0 4px 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.nv-sheet .nv-tile { background: var(--kit-field, var(--fill-4)); box-shadow: none; min-height: 70px; gap: 5px; padding: 8px 6px 7px; }
+.nv-sheet .nv-tiles { gap: 8px; }
+.nv-sheet .nv-tile.is-on { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* ================= Боковая панель (компьютер): группы и вкладки раздела ================= */
+.sidebar .nav-item { min-height: 33px; }
+.side-group-h { display: flex; align-items: center; height: 26px; padding: 5px 10px 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.side-group { display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
+.side-scroll { flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; }
+.side-scroll::-webkit-scrollbar { display: none; }
+.sidebar.mini .side-scroll { margin: 0 -8px; padding: 0 8px; }
+.side-end { display: flex; flex-direction: column; flex-shrink: 0; padding-top: 6px; }
+.side-tabs { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px 21px; padding-left: 12px; border-left: 1.5px solid var(--border); }
+.side-tab {
+  min-height: 27px; padding: 0 10px; border: none; border-radius: 9px; background: none; color: var(--text-2); font-size: 14px; font-weight: 500; letter-spacing: -0.01em; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; transition: background .15s, color .15s;
+}
+@media (hover: hover) { .side-tab:hover { background: var(--fill-4); color: var(--text); } }
+.side-tab.active { color: var(--accent); font-weight: 600; }
+.side-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sidebar.mini .side-group-h { height: 13px; padding: 6px 14px; }
+.sidebar.mini .side-group-h span { width: 100%; height: 1px; overflow: hidden; background: var(--border); color: transparent; }
+.sidebar.mini .side-group:first-of-type .side-group-h { height: 4px; padding: 0; visibility: hidden; }
+@media (max-height: 800px) {
+  .sidebar .nav-item { min-height: 30px; }
+  .side-group-h { height: 21px; padding-top: 2px; }
+  .side-tab { min-height: 24px; font-size: 13.5px; }
+}

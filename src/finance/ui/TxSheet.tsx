@@ -264,7 +264,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     }
     if (!acc) return toast(t('Выберите счёт'));
     if (foreign && conv === null)
-      return toast(auto ? t('Нет курса {cur} — нужен интернет, чтобы его получить', { cur: curSymbol(inCur) }) : t('Нет курса {cur} — укажите курс в Финансы → Ещё → Курсы валют', { cur: curSymbol(inCur) }));
+      return toast(auto ? t('Нет курса {cur} — нужен интернет, чтобы его получить', { cur: curSymbol(inCur) }) : t('Нет курса {cur} — укажите его: Финансы → Счета → Валюты и курсы', { cur: curSymbol(inCur) }));
     // сумма в валюте счёта (введено в другой — по курсу); части покупки — тем же курсом
     const k = foreign ? conv! / value : 1;
     const v = r2(value * k);
@@ -655,7 +655,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
             {conv === null
               ? auto
                 ? t('Нет курса {from} → {to} — получаю…', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
-                : t('Нет курса {from} → {to} — укажите его в Финансы → Ещё → Курсы валют', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
+                : t('Нет курса {from} → {to} — укажите его: Финансы → Счета → Валюты и курсы', { from: curSymbol(inCur), to: curSymbol(acc!.currency) })
               : `${type === 'income' ? '+' : '−'}${fmtMoney(r2(conv), acc!.currency)} ${type === 'income' ? t('на счёт «{name}»', { name: acc!.name }) : t('со счёта «{name}»', { name: acc!.name })} · ${rateText(inCur, acc!.currency, data.prefs)}`}
           </p>
         )}

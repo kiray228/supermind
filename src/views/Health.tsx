@@ -14,7 +14,9 @@ import { activeHabits, compareByTime, doneOn, dueOn, isCounter } from '../habits
 import { bumpHabitOn, dropNewHabit, openHabit, toggleHabitOn } from '../habits/store';
 import { habitFromPreset, type HabitPreset } from '../habits/library';
 import { HEALTH_PRESETS, isHealthHabit } from '../habits/health';
-import { HabitRow } from '../habits/ui';
+import { HabitEditor, HabitRow } from '../habits/ui';
+import { HEALTH_NAV, type HealthNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
 import { IconTile } from '../ui/icons';
 import { ListRow, ListSection } from '../ui/list';
 import { ensureFinance, useFinance } from '../finance/store';
@@ -56,6 +58,15 @@ async function addPreset(p: HabitPreset) {
   window.dispatchEvent(new Event('sm-planner-changed'));
   syncSoon(300);
   toast(t('Добавлено: {name}', { name: p.name }), { label: t('Отменить'), run: () => void dropNewHabit(h.id) });
+}
+
+/** Своя привычка из «+»: не про здоровье — подскажем, где она теперь */
+async function addOwn(h: Habit, open: () => void) {
+  const pl = await loadPlanner();
+  await savePlanner({ ...pl, days: pl.days ?? {}, habits: [...(pl.habits ?? []), h] });
+  window.dispatchEvent(new Event('sm-planner-changed'));
+  syncSoon(300);
+  toast(t('Привычка «{name}» добавлена', { name: h.name }), isHealthHabit(h) ? undefined : { label: t('Привычки'), run: open });
 }
 
 const SOURCE_NAME: Record<HealthSource, string> = { apple: t('Apple «Здоровье»'), connect: 'Health Connect' };
@@ -127,6 +138,9 @@ function HealthLink() {
 export default function Health() {
   const go = useApp((s) => s.go);
   const data = usePlanner();
+  const [tab, setTab] = useState<HealthNav>('today');
+  const [adding, setAdding] = useState(false);
+  useSectionNav('health', { tabs: HEALTH_NAV, active: tab, onSelect: setTab, action: { label: t('Новая привычка'), run: () => setAdding(true) } });
   const fin = useFinance((s) => s.data);
   useEffect(() => {
     void ensureFinance().catch(() => undefined);
@@ -165,44 +179,59 @@ export default function Health() {
     <div className="page hl-page">
       <div className="page-header">
         <h1 className="grow">{t('Здоровье и спорт')}</h1>
+        <button className="icon-btn nav-act" onClick={() => setAdding(true)} disabled={!data} aria-label={t('Новая привычка')} title={t('Новая привычка')}>
+          <Plus size={20} />
+        </button>
       </div>
       <div className="page-body">
         <div className="hl-wrap">
-          <div className="hl-hero">
-            <div className="hl-hero-num">
-              <b>{done}</b>
-              <span>{t('из {total}', { total: due.length })}</span>
-            </div>
-            <div className="grow">
-              <div className="hl-hero-title">{due.length === 0 ? t('На сегодня ничего не запланировано') : done === due.length ? t('Всё на сегодня сделано 💪') : t('Сегодня по здоровью и спорту')}</div>
-              <div className="hl-week" aria-label={t('За неделю: {done} из {total}', { done: weekDone, total: weekDue })}>
-                {week.map((w) => (
-                  <span key={w.d} className={`hl-week-bar${w.d === today ? ' cur' : ''}`} title={t('{date}: {done} из {total}', { date: w.d, done: w.n, total: w.of })}>
-                    <i style={{ height: `${w.of ? Math.max(8, Math.round((w.n / w.of) * 100)) : 8}%` }} className={w.of && w.n === w.of ? 'full' : ''} />
-                  </span>
-                ))}
-              </div>
-              <div className="hl-hero-sub">{t('За 7 дней: {done} из {total}', { done: weekDone, total: weekDue })}</div>
-            </div>
+          <div className="segmented nav-dup">
+            {HEALTH_NAV.map((x) => (
+              <button key={x.id} className={x.id === tab ? 'active' : ''} onClick={() => setTab(x.id)} aria-pressed={x.id === tab}>
+                {x.label}
+              </button>
+            ))}
           </div>
-
-          <HealthLink />
-
-          {data && due.length > 0 && (
-            <ListSection header={t('Сегодня')}>
-              <div className="hl-habits">
-                {due.map((h) => (
-                  <HabitRow key={h.id} h={h} days={days} date={today} onTap={() => tap(h)} onMinus={() => tap(h, -1)} onOpen={() => void openHabit(h.id)} />
-                ))}
+          {tab === 'today' && (
+            <>
+              <div className="hl-hero">
+                <div className="hl-hero-num">
+                  <b>{done}</b>
+                  <span>{t('из {total}', { total: due.length })}</span>
+                </div>
+                <div className="grow">
+                  <div className="hl-hero-title">{due.length === 0 ? t('На сегодня ничего не запланировано') : done === due.length ? t('Всё на сегодня сделано 💪') : t('Сегодня по здоровью и спорту')}</div>
+                  <div className="hl-week" aria-label={t('За неделю: {done} из {total}', { done: weekDone, total: weekDue })}>
+                    {week.map((w) => (
+                      <span key={w.d} className={`hl-week-bar${w.d === today ? ' cur' : ''}`} title={t('{date}: {done} из {total}', { date: w.d, done: w.n, total: w.of })}>
+                        <i style={{ height: `${w.of ? Math.max(8, Math.round((w.n / w.of) * 100)) : 8}%` }} className={w.of && w.n === w.of ? 'full' : ''} />
+                      </span>
+                    ))}
+                  </div>
+                  <div className="hl-hero-sub">{t('За 7 дней: {done} из {total}', { done: weekDone, total: weekDue })}</div>
+                </div>
               </div>
-            </ListSection>
+
+              <HealthLink />
+
+              {data && due.length > 0 && (
+                <ListSection header={t('Сегодня')}>
+                  <div className="hl-habits">
+                    {due.map((h) => (
+                      <HabitRow key={h.id} h={h} days={days} date={today} onTap={() => tap(h)} onMinus={() => tap(h, -1)} onOpen={() => void openHabit(h.id)} />
+                    ))}
+                  </div>
+                </ListSection>
+              )}
+
+              {data && habits.length === 0 && (
+                <p className="hl-empty">{t('Добавьте то, за чем хотите следить: воду, сон, шаги, тренировки. Отметки, серии и напоминания — как у привычек.')}</p>
+              )}
+            </>
           )}
 
-          {data && habits.length === 0 && (
-            <p className="hl-empty">{t('Добавьте то, за чем хотите следить: воду, сон, шаги, тренировки. Отметки, серии и напоминания — как у привычек.')}</p>
-          )}
-
-          {presets.length > 0 && (
+          {data && tab === 'library' && presets.length === 0 && <p className="hl-empty">{t('Все готовые привычки уже добавлены. Свою можно создать кнопкой «+».')}</p>}
+          {(tab === 'library' || (data && habits.length === 0)) && presets.length > 0 && (
             <ListSection header={t('Добавить')} footer={t('Свои привычки про сон, воду, спорт и здоровье тоже попадают сюда.')}>
               {presets.map((p) => (
                 <ListRow
@@ -221,22 +250,34 @@ export default function Health() {
             </ListSection>
           )}
 
-          <ListSection>
-            <ListRow icon={<IconTile section="habits" size="list" />} title={t('Все привычки')} subtitle={t('Настроить, статистика, дневник и настроение')} chevron onClick={() => go('habits')} />
-            {fin && (
-              <ListRow
-                icon={<IconTile section="finance" size="list" />}
-                title={t('Траты на здоровье')}
-                subtitle={t('Категория «Здоровье» за этот месяц')}
-                value={fmtMoney(healthSpent, fin.prefs.mainCurrency)}
-                chevron
-                onClick={() => go('finance')}
-              />
-            )}
-            <ListRow icon={<IconTile section="goals" size="list" />} title={t('Цели')} subtitle={t('Например: пробежать 10 км, сбросить вес')} chevron onClick={() => go('goals')} />
-          </ListSection>
+          {tab === 'today' && (
+            <ListSection>
+              <ListRow icon={<IconTile section="habits" size="list" />} title={t('Все привычки')} subtitle={t('Настроить, статистика, дневник и настроение')} chevron onClick={() => go('habits')} />
+              {fin && (
+                <ListRow
+                  icon={<IconTile section="finance" size="list" />}
+                  title={t('Траты на здоровье')}
+                  subtitle={t('Категория «Здоровье» за этот месяц')}
+                  value={fmtMoney(healthSpent, fin.prefs.mainCurrency)}
+                  chevron
+                  onClick={() => go('finance')}
+                />
+              )}
+              <ListRow icon={<IconTile section="goals" size="list" />} title={t('Цели')} subtitle={t('Например: пробежать 10 км, сбросить вес')} chevron onClick={() => go('goals')} />
+            </ListSection>
+          )}
         </div>
       </div>
+      {adding && data && (
+        <HabitEditor
+          colorIndex={data.habits?.length ?? 0}
+          onSave={(h) => {
+            setAdding(false);
+            void addOwn(h, () => go('habits'));
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </div>
   );
 }

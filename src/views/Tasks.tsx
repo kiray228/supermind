@@ -112,8 +112,16 @@ import { useToday } from '../ui/useToday';
 import { useLongPress } from '../ui/gestures';
 import { Stepper } from '../ui/kit/Stepper';
 import { Switch } from '../ui/kit/Switch';
+import { onBack } from '../ui/dialogs';
+import { CaretLeft } from '../ui/dirIcons';
+import { TASKS_NAV, type TasksNav } from '../nav/catalog';
+import { useSectionNav } from '../nav/store';
+import { useWide } from '../nav/useWide';
 
 type Sel = TasksSel;
+
+/** Вкладка панели раздела, внутри которой открыт список */
+const navOf = (sel: Sel): TasksNav => (sel.k === 'matrix' ? 'matrix' : sel.k === 'smart' && (sel.id === 'today' || sel.id === 'week') ? sel.id : 'lists');
 
 const SMART: { id: SmartId; name: string; icon: typeof Sun; color: string }[] = [
   { id: 'today', name: t('Сегодня'), icon: Sun, color: '#f59e0b' },
@@ -251,7 +259,10 @@ export default function Tasks() {
   const groupBy = secList ? (secList.view?.groupBy ?? 'section') : (curFilter?.view?.groupBy ?? allGroup);
   const sortBy = curFilter?.view?.sortBy ?? data?.prefs.sortBy ?? 'date';
   const [query, setQuery] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState(false);
+  // телефон, вкладка «Списки»: сам перечень списков; back — список открыли из него, «назад» вернёт к перечню
+  const wide = useWide();
+  const [browse, setBrowse] = useState(false);
+  const [back, setBack] = useState(false);
   const [menu, setMenu] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
   /** «Выполненные» раскрыты; не трогали (null) — закрыты, а в поиске открыты, если нашлись только они */
@@ -295,7 +306,8 @@ export default function Tasks() {
     setRowCap(300);
     setSelState(s);
     writeLS('sm-tasks-sel', s);
-    setDrawer(false);
+    setBack(browse);
+    setBrowse(false);
     setShowDone(null);
   };
   // «Без даты» с экрана «Сегодня» или календаря, когда раздел уже открыт
@@ -321,6 +333,24 @@ export default function Tasks() {
     if (by === 'manual' && sortBy !== 'manual') seedManual(sortBy);
     setFilterView(curFilter.id, { sortBy: by });
   };
+
+  const browsing = browse && !wide;
+  const nid: TasksNav = browsing ? 'lists' : navOf(sel);
+  const inList = !browsing && nid === 'lists';
+  const toLists = () => {
+    endSelect();
+    setQuery(null);
+    setBack(false);
+    setBrowse(true);
+  };
+  useEffect(() => {
+    if (!back || wide) return;
+    return onBack(() => {
+      setBack(false);
+      setBrowse(true);
+      return true;
+    });
+  }, [back, wide]);
 
   // раздел мог исчезнуть (удалили список/тег/фильтр)
   useEffect(() => {
@@ -363,6 +393,30 @@ export default function Tasks() {
     return { q, all, active, done, effectiveGroup, groups, listById };
   }, [data, sel, deferredQuery, today, groupBy, mode, sortBy]);
 
+  const preset: Partial<TaskItem> =
+    sel.k === 'list'
+      ? { listId: sel.id }
+      : sel.k === 'tag'
+        ? { tags: [sel.id] }
+        : sel.k === 'smart' && sel.id === 'today'
+          ? { date: today }
+          : sel.k === 'smart' && sel.id === 'tomorrow'
+            ? { date: addDaysYmd(today, 1) }
+            : sel.k === 'smart' && sel.id === 'week'
+              ? { date: today }
+              : curFilter
+                ? filterPreset(curFilter, today)
+                : {};
+  // срок новой задачи — подсказкой (hintDate), а не молча: его видно и можно убрать
+  const add = () => openQuickAdd(sel.k === 'matrix' || browsing ? {} : { ...preset, date: undefined, hintDate: preset.date });
+  useSectionNav<TasksNav>('tasks', {
+    tabs: TASKS_NAV,
+    active: nid,
+    deep: inList || !!query,
+    onSelect: (id) => (setQuery(null), id === 'lists' ? toLists() : setSel(id === 'matrix' ? { k: 'matrix' } : { k: 'smart', id })),
+    action: { label: t('Новая задача'), run: add },
+  });
+
   if (!data || !listView) {
     return (
       <div className="page">
@@ -382,13 +436,17 @@ export default function Tasks() {
   const smart = sel.k === 'smart' ? SMART.find((s) => s.id === sel.id) : undefined;
   const title =
     sel.k === 'matrix'
-      ? t('Матрица Эйзенхауэра')
+      ? wide
+        ? t('Матрица Эйзенхауэра')
+        : t('Матрица')
       : sel.k === 'smart'
         ? sel.id === 'completed'
           ? t('Выполненные')
           : sel.id === 'trash'
             ? t('Корзина')
-            : smart?.name ?? t('Задачи')
+            : !wide && sel.id === 'week' // на телефоне — как на вкладке: «Следующие 7 дней» в шапку не помещается
+              ? t('Ближайшие')
+              : smart?.name ?? t('Задачи')
         : sel.k === 'list'
           ? (curList?.emoji ? curList.emoji + ' ' : '') + (curList?.name ?? '')
           : sel.k === 'tag'
@@ -399,21 +457,6 @@ export default function Tasks() {
   const isTrash = sel.k === 'smart' && sel.id === 'trash';
   const doneOpen = showDone ?? (!!q && !active.length);
   const isCompleted = sel.k === 'smart' && sel.id === 'completed';
-
-  const preset: Partial<TaskItem> =
-    sel.k === 'list'
-      ? { listId: sel.id }
-      : sel.k === 'tag'
-        ? { tags: [sel.id] }
-        : sel.k === 'smart' && sel.id === 'today'
-          ? { date: today }
-          : sel.k === 'smart' && sel.id === 'tomorrow'
-            ? { date: addDaysYmd(today, 1) }
-            : sel.k === 'smart' && sel.id === 'week'
-              ? { date: today }
-              : curFilter
-                ? filterPreset(curFilter, today)
-                : {};
 
   // темы карт, у которых уже есть задача с напоминанием, не дублируются в «Из карт»
   const linkedTopics = new Set(data.tasks.filter((t) => t.source && !t.deleted).map((t) => t.source!.topicId));
@@ -441,8 +484,8 @@ export default function Tasks() {
 
   const nav = (
     <div className="tk-nav-inner">
-      {SMART.map((s) => navItem('smart:' + s.id, { k: 'smart', id: s.id }, <s.icon size={18} />, s.name, s.color))}
-      {navItem('matrix', { k: 'matrix' }, <Grid2x2 size={18} />, t('Матрица Эйзенхауэра'), '#ef4444')}
+      {SMART.filter((s) => !browsing || (s.id !== 'today' && s.id !== 'week')).map((s) => navItem('smart:' + s.id, { k: 'smart', id: s.id }, <s.icon size={18} />, s.name, s.color))}
+      {!browsing && navItem('matrix', { k: 'matrix' }, <Grid2x2 size={18} />, t('Матрица Эйзенхауэра'), '#ef4444')}
       <div className="tk-nav-sec">
         <span>{t('Списки')}</span>
         <button className="icon-btn" onClick={() => setListDlg({})} aria-label={t('Новый список')}>
@@ -634,15 +677,11 @@ export default function Tasks() {
     <div className="page tk-page">
       <div className="page-header tk-header">
         <IconTile section="tasks" size="sm" className="ph-tile" />
-        <button className="tk-title-btn" onClick={() => setDrawer(true)}>
-          <h1 className="ellipsis">{q ? t('Поиск') : title}</h1>
-          <ChevronDown size={18} className="tk-mobile-only" />
+        <button className="tk-title-btn" onClick={() => inList && !wide && toLists()} aria-label={inList && !wide ? t('{name}: назад, {to}', { name: title, to: t('Списки') }) : undefined}>
+          {inList && <CaretLeft size={22} weight="bold" className="tk-title-back" aria-hidden="true" />}
+          <h1 className="ellipsis">{q ? t('Поиск') : browsing ? t('Списки') : title}</h1>
         </button>
         <div className="grow" />
-        {/* телефон: календарь — соседний вид задач (вкладка «Сегодня») */}
-        <button className="icon-btn phone-only" onClick={() => useApp.getState().go('calendar')} aria-label={t('Календарь')} title={t('Календарь')}>
-          <CalendarDays />
-        </button>
         {query !== null ? (
           <div className="tk-search">
             <Search size={16} />
@@ -674,6 +713,22 @@ export default function Tasks() {
           </button>
           {menu && (
             <Menu anchor={moreBtn} align="end" label={t('Ещё')} className="tk-menu" onClose={() => setMenu(false)}>
+            {/* телефон: вид — здесь, а не второй строкой шапки */}
+            {sel.k !== 'matrix' && !isTrash && !isCompleted && !browsing && (
+              <div className="nav-phone">
+                <div className="td-pop-label">{t('Вид')}</div>
+                {(
+                  [
+                    ['list', t('Список')],
+                    ['kanban', t('Канбан')],
+                  ] as const
+                ).map(([k, l]) => (
+                  <button key={k} className={mode === k ? 'active' : ''} onClick={() => setMode(k)}>
+                    {mode === k ? <Check size={16} /> : <span className="tk-sp" />} {l}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="td-pop-label">{t('Сортировка')}</div>
             {(
               [
@@ -806,25 +861,20 @@ export default function Tasks() {
       <div className="tk-layout">
         <aside className="tk-nav">{nav}</aside>
         <div className="page-body tk-main" ref={body}>
-          {content()}
+          {browsing && !q ? <div className="tk-browse tk-nav-sheet">{nav}</div> : content()}
         </div>
-        <ListMotion root={body} scope={JSON.stringify([sel, mode, q, groupBy])} />
+        <ListMotion root={body} scope={JSON.stringify([sel, mode, q, groupBy, browsing])} />
       </div>
 
       {tplOpen && <TaskTemplatesSheet preset={sel.k === 'matrix' || isTrash || isCompleted ? {} : preset} onClose={() => setTplOpen(false)} />}
       {bulkOn && canBulk ? (
         <BulkBar visible={shownIds} />
       ) : (
-        <button className="tk-fab" onClick={() => openQuickAdd(sel.k === 'matrix' ? {} : { ...preset, date: undefined, hintDate: preset.date })} aria-label={t('Новая задача')}>
+        <button className="tk-fab" onClick={add} aria-label={t('Новая задача')}>
           <Plus size={26} />
         </button>
       )}
 
-      {drawer && (
-        <Sheet title={t('Задачи')} size="tall" className="tk-nav-sheet" onClose={() => setDrawer(false)}>
-          {nav}
-        </Sheet>
-      )}
       {heldFilter && (
         <Menu title={heldFilter.name} label={t('Действия с фильтром')} onClose={() => setHeld(null)}>
           <MenuItem icon={<Sun />} checked={!!heldFilter.onToday} onClick={() => saveFilter({ ...heldFilter, onToday: !heldFilter.onToday })}>
