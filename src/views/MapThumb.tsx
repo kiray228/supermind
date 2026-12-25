@@ -1,9 +1,6 @@
 /** Миниатюра карты в списке: настоящая центральная тема и основные ветви (из DocMeta.preview). */
 import type { DocPreview } from '../types';
-
-
-/** Обрезать подпись под ширину плашки (примерно, без измерения шрифта) */
-const fit = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+import { fitText, rootLines } from './thumbText';
 
 export function MapThumb({ preview, accent, big }: { preview?: DocPreview; accent: string; big?: boolean }) {
   if (!preview) return <Placeholder accent={accent} />;
@@ -12,9 +9,9 @@ export function MapThumb({ preview, accent, big }: { preview?: DocPreview; accen
   const H = big ? 170 : 140;
   const kids = preview.k;
   const horizontal = preview.s === 'org' || preview.s === 'timeline';
-  const root = fit(preview.r, big ? 22 : 16);
-  const rw = Math.min(W * 0.36, 22 + root.length * 6.6);
-  const rh = 26;
+  const root = rootLines(preview.r, W * 0.36 - 18);
+  const rw = root.w + 18;
+  const rh = root.lines.length > 1 ? 38 : 26;
 
   if (horizontal) {
     // орг-структура и шкала: корень сверху, ветви рядом внизу
@@ -26,11 +23,11 @@ export function MapThumb({ preview, accent, big }: { preview?: DocPreview; accen
       <svg viewBox={`0 0 ${W} ${H}`} className="map-thumb" aria-hidden>
         {row.map((k, i) => {
           const cx = x0 + i * (cw + 6) + cw / 2;
-          return <path key={`l${i}`} d={`M${W / 2} ${44} V${66} H${cx} V${86}`} stroke={k.c} strokeOpacity=".55" strokeWidth="2" fill="none" />;
+          return <path key={`l${i}`} d={`M${W / 2} ${31 + rh / 2} V${66} H${cx} V${86}`} stroke={k.c} strokeOpacity=".55" strokeWidth="2" fill="none" />;
         })}
-        <Pill x={(W - rw) / 2} y={18} w={rw} h={rh} fill={accent} text={root} strong />
+        <Pill x={(W - rw) / 2} y={31 - rh / 2} w={rw} h={rh} fill={accent} text={root.lines} strong />
         {row.map((k, i) => (
-          <Pill key={i} x={x0 + i * (cw + 6)} y={86} w={cw} h={22} fill={k.c} text={fit(k.t, Math.max(4, Math.floor(cw / 6)))} />
+          <Pill key={i} x={x0 + i * (cw + 6)} y={86} w={cw} h={22} fill={k.c} text={[fitText(k.t, cw - 8, 9.5)]} />
         ))}
       </svg>
     );
@@ -57,15 +54,14 @@ export function MapThumb({ preview, accent, big }: { preview?: DocPreview; accen
     });
   };
   const items = [...side(leftRoot ? kids : right, leftRoot), ...side(left, true)];
-  const chars = Math.max(5, Math.floor((kw - 10) / 5.6));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="map-thumb" aria-hidden>
       {items.map((it, i) => (
         <path key={`l${i}`} d={it.d} stroke={it.k.c} strokeOpacity=".6" strokeWidth="2" fill="none" />
       ))}
-      <Pill x={rx} y={ry} w={rw} h={rh} fill={accent} text={root} strong />
+      <Pill x={rx} y={ry} w={rw} h={rh} fill={accent} text={root.lines} strong />
       {items.map((it, i) => (
-        <Pill key={i} x={it.kx} y={it.cy - 10} w={kw} h={20} fill={it.k.c} text={fit(it.k.t, chars)} />
+        <Pill key={i} x={it.kx} y={it.cy - 10} w={kw} h={20} fill={it.k.c} text={[fitText(it.k.t, kw - 12, 9.5)]} />
       ))}
       {preview.more ? (
         <text x={W - 8} y={H - 4} textAnchor="end" className="map-thumb-more">
@@ -76,13 +72,15 @@ export function MapThumb({ preview, accent, big }: { preview?: DocPreview; accen
   );
 }
 
-function Pill({ x, y, w, h, fill, text, strong }: { x: number; y: number; w: number; h: number; fill: string; text: string; strong?: boolean }) {
+function Pill({ x, y, w, h, fill, text, strong }: { x: number; y: number; w: number; h: number; fill: string; text: string[]; strong?: boolean }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={fill} fillOpacity={strong ? 1 : 0.16} stroke={strong ? 'none' : fill} strokeOpacity=".55" strokeWidth="1" />
-      <text x={x + w / 2} y={y + h / 2} dy=".35em" textAnchor="middle" className={strong ? 'map-thumb-root' : 'map-thumb-kid'}>
-        {text}
-      </text>
+      <rect x={x} y={y} width={w} height={h} rx={Math.min(13, h / 2)} fill={fill} fillOpacity={strong ? 1 : 0.16} stroke={strong ? 'none' : fill} strokeOpacity=".55" strokeWidth="1" />
+      {text.map((line, i) => (
+        <text key={i} x={x + w / 2} y={y + h / 2 + (i - (text.length - 1) / 2) * 13} dy=".35em" textAnchor="middle" className={strong ? 'map-thumb-root' : 'map-thumb-kid'}>
+          {line}
+        </text>
+      ))}
     </g>
   );
 }

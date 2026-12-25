@@ -1,0 +1,149 @@
+[
+ {
+  "name": "01-list",
+  "view": "home",
+  "js": "const db = await import('/src/store/db.ts'); const l = await db.listDocs(); await db.updateMeta(l[1].id, { folder: 'Работа' }); await db.updateMeta(l[2].id, { folder: 'Работа' }); await db.updateMeta(l[3 % l.length].id, { folder: 'Учёба и курсы' }); useApp.setState({ docsVersion: Date.now() });",
+  "wait": 1500
+ },
+ {
+  "name": "02-list-360",
+  "view": "home",
+  "width": 360,
+  "height": 740
+ },
+ {
+  "name": "03-search-deep",
+  "view": "home",
+  "js": "const i = document.querySelector('.home-search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'админ'); i.dispatchEvent(new Event('input', { bubbles: true }));",
+  "wait": 1500
+ },
+ {
+  "name": "04-card-menu",
+  "view": "home",
+  "reload": true,
+  "js": "await wait(500); document.querySelector('.doc-grid [aria-label=\"Действия с картой\"]').click();"
+ },
+ {
+  "name": "04b-to-folder",
+  "js": "click('В папку…');"
+ },
+ {
+  "name": "04c-folder",
+  "view": "home",
+  "reload": true,
+  "js": "await wait(600); document.querySelector('.home-folder').click();"
+ },
+ {
+  "name": "05-new-map",
+  "view": "home",
+  "reload": true,
+  "js": "await wait(500); click('Новая карта');",
+  "wait": 1500
+ },
+ {
+  "name": "06-typing",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await type('Отпуск в Турции'); await key('Enter'); await type('Билеты и визы'); await key('Enter'); await type('Жильё'); await key('Tab'); await type('Отель у моря'); await key('Enter'); await type('Квартира на неделю в центре города');",
+  "wait": 900
+ },
+ {
+  "name": "07-typed-last",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Enter'); await wait(300);",
+  "wait": 900
+ },
+ {
+  "name": "08-after-esc",
+  "js": "const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; await key('Escape'); await wait(300);",
+  "wait": 900
+ },
+ {
+  "name": "09-ten-topics",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; S().select(S().sheet().root.id); await wait(100); S().addChild(S().sheet().root.id); for (const x of ['Еда', 'Экскурсии', 'Бюджет', 'Аптечка', 'Документы']) { await type(x); await key('Enter'); } await type('Связь и интернет'); await key('Escape'); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "wait": 1200
+ },
+ {
+  "name": "10-topic-selected",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; S().focusTopic(findT('Жильё').id);",
+  "wait": 1200
+ },
+ {
+  "name": "11-topic-menu",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; };const phone = matchMedia('(max-width: 760px)').matches; if (phone) document.querySelector('.ed-toolbar [title=\"Ещё действия\"]').click(); else { const g = document.querySelector('[data-topic=\"' + findT('Жильё').id + '\"]'); const r = g.getBoundingClientRect(); g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); }",
+  "wait": 900
+ },
+ {
+  "name": "11b-made-task",
+  "js": "[...document.querySelectorAll('[role^=menuitem]')].find((x) => x.textContent.trim() === 'Сделать задачей').click();",
+  "wait": 700
+ },
+ {
+  "name": "12-style",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; S().select(findT('Жильё').id); await wait(400); document.querySelector('.ed-toolbar [title^=\"Стиль темы\"]').click();",
+  "wait": 1000
+ },
+ {
+  "name": "13-topic-props",
+  "js": "document.querySelector('.inspector-head [title=\"Тема\"], .inspector-head button').click();",
+  "wait": 900
+ },
+ {
+  "name": "14-image",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; const c = document.createElement('canvas'); c.width = 1600; c.height = 960; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1600, 960); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#fbbf24'); x.fillStyle = g; x.fillRect(0, 0, 1600, 960); x.fillStyle = '#fff'; x.beginPath(); x.arc(1200, 280, 130, 0, 7); x.fill(); const id = findT('Отель у моря').id; const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); const { putImage } = await import('/src/editor/image.ts'); await putImage(id, new File([blob], 'more.jpg', { type: 'image/jpeg' })); S().focusTopic(id);",
+  "wait": 1200
+ },
+ {
+  "name": "15-boundary-summary",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState();const edit = () => document.querySelector('.inline-editor');\nconst type = async (v) => { for (let i = 0; i < 20 && !edit(); i++) await wait(50); const el = edit(); if (!el) throw new Error('нет поля ввода темы'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(60); };\nconst key = async (k, o = {}) => { (edit() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o })); await wait(120); };\nconst findT = (text) => { let r = null; const rec = (x) => { if (x.text === text) r ??= x; x.children.forEach(rec); }; rec(S().sheet().root); return r; }; document.querySelector('.inspector-head [aria-label=\"Закрыть\"]')?.click(); await wait(300); const a = findT('Жильё').id; S().addBoundary(a); S().addSummary(a); S().updateBoundary(S().sheet().boundaries[0].id, { label: 'Забронировать до мая' }); S().updateSummary(S().sheet().summaries[0].id, { text: 'Берём отель' }); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "wait": 1200
+ },
+ {
+  "name": "15b-group-tap",
+  "js": "const tap = (el) => { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 })); }; tap(document.querySelector('[data-group] rect, [data-group]'));",
+  "wait": 1200
+ },
+ {
+  "name": "16-more-menu",
+  "js": "document.querySelector('.inspector-head [aria-label=\"Закрыть\"]')?.click(); await wait(300); document.querySelector('.ed-top [title=\"Ещё\"]').click();",
+  "wait": 900
+ },
+ {
+  "name": "17-export-menu",
+  "js": "click('Экспорт…');",
+  "wait": 900
+ },
+ {
+  "name": "18-share",
+  "js": "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500); document.querySelector('.ed-top [title=\"Ещё\"]').click(); await wait(500); click('Поделиться ссылкой');",
+  "wait": 1200
+ },
+ {
+  "name": "19-outline",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); document.querySelector('.share-dlg [aria-label=\"Закрыть\"], [role=dialog] [aria-label=\"Закрыть\"]')?.click(); await wait(600); document.querySelector('.ed-mode-btn').click(); await wait(500); click('Структура');",
+  "wait": 1000
+ },
+ {
+  "name": "20-big-600",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); const m = document.querySelector('.ed-mode-btn'); m.click(); await wait(400); [...document.querySelectorAll('[role^=menuitem]')].find((x) => x.textContent.trim() === 'Карта').click(); await wait(400); const { newDoc, newSheet } = await import('/src/store/docStore.ts'); const { createAndOpen } = await import('/src/actions.ts'); const { layoutSheet } = await import('/src/layout/layout.ts'); const { clone } = await import('/src/utils/tree.ts');\nlet n = 0; const mk = (text, children = []) => ({ id: 'b' + n++, text, children }); const W = ['смета','договор','проверка качества','встреча с командой','закупка материалов','отчёт за неделю','список вопросов','идея для статьи'];\nconst root = mk('Большая карта'); for (let a = 0; a < 6; a++) { const A = mk('Раздел ' + (a + 1)); for (let b = 0; b < 9; b++) { const B = mk(W[(a + b) % 8] + ' ' + (b + 1)); for (let c = 0; c < 10; c++) B.children.push(mk(W[(a * 3 + b + c) % 8] + ', пункт ' + (c + 1))); A.children.push(B); } root.children.push(A); }\nconst sh = newSheet('Лист', 'Большая карта'); sh.root = root; const doc = newDoc('Большая карта на ' + n + ' тем', sh);\nconst frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));\nconst med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];\nconst out = []; let t = performance.now(); await createAndOpen(doc); await frame(); await frame(); out.push('открыть: ' + Math.round(performance.now() - t) + ' мс');\nawait wait(1200); const time = async (name, fn, k = 7) => { const a = [], b = []; for (let i = 0; i < k; i++) { const t0 = performance.now(); fn(i); await new Promise((r) => setTimeout(r)); a.push(performance.now() - t0); await frame(); b.push(performance.now() - t0); await wait(60); } out.push(name + ': код ' + med(a).toFixed(1) + ' мс, до кадра ' + med(b).toFixed(1) + ' мс'); };\nconst st = S(); const kid = root.children[1].children[2].id;\nawait time('переименовать тему', (i) => st.setText(kid, 'новый текст ' + i));\nawait time('добавить подтему', () => { st.addChild(kid, 'новая'); st.setEditing(null); });\nawait time('выбрать другую тему', (i) => st.select(root.children[i % 6].children[0].id));\nawait time('выделить всё', (i) => { const ids = []; const rec = (x) => { ids.push(x.id); x.children.forEach(rec); }; rec(S().sheet().root); st.select(i % 2 ? ids : ids.slice(1)); });\nawait time('покрасить всё', (i) => st.updateStyle(S().selection, { bold: i % 2 ? true : undefined }));\nst.select(kid); await wait(100);\n{ const x = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); layoutSheet(S().sheet()); x.push(performance.now() - t0); } out.push('раскладка: ' + med(x).toFixed(1) + ' мс'); const y = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); clone(S().doc); y.push(performance.now() - t0); } out.push('копия карты: ' + med(y).toFixed(1) + ' мс'); }\nconst el = document.querySelector('.map-canvas'); const pan = async (name) => { const f = []; let last = 0; await new Promise((done) => { let i = 0; const step = (now) => { if (last) f.push(now - last); last = now; if (i++ > 45) return done(); el.dispatchEvent(new WheelEvent('wheel', { deltaX: 3.5, deltaY: i % 2 ? 6.5 : -5.5, bubbles: true, cancelable: true, clientX: 190, clientY: 400 })); requestAnimationFrame(step); }; requestAnimationFrame(step); }); f.sort((a, b) => a - b); out.push(name + ': кадр ' + med(f).toFixed(0) + ' мс, худший ' + f[f.length - 1].toFixed(0) + ' мс'); };\nawait pan('двигать карту');\nout.push('элементов в карте: ' + document.querySelectorAll('.map-canvas svg *').length + ', тем: ' + n);\ndocument.querySelector('#m-perf')?.remove(); document.body.insertAdjacentHTML('beforeend', '<pre id=\"m-perf\" style=\"position:fixed;left:8px;top:90px;z-index:99999;background:#111;color:#fff;padding:10px;border-radius:10px;font:12px/1.5 monospace;margin:0;white-space:pre-wrap;max-width:94vw\">' + out.join('\\n') + '</pre>');",
+  "wait": 900
+ },
+ {
+  "name": "21-big-1500",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); const { newDoc, newSheet } = await import('/src/store/docStore.ts'); const { createAndOpen } = await import('/src/actions.ts'); const { layoutSheet } = await import('/src/layout/layout.ts'); const { clone } = await import('/src/utils/tree.ts');\nlet n = 0; const mk = (text, children = []) => ({ id: 'b' + n++, text, children }); const W = ['смета','договор','проверка качества','встреча с командой','закупка материалов','отчёт за неделю','список вопросов','идея для статьи'];\nconst root = mk('Большая карта'); for (let a = 0; a < 8; a++) { const A = mk('Раздел ' + (a + 1)); for (let b = 0; b < 12; b++) { const B = mk(W[(a + b) % 8] + ' ' + (b + 1)); for (let c = 0; c < 15; c++) B.children.push(mk(W[(a * 3 + b + c) % 8] + ', пункт ' + (c + 1))); A.children.push(B); } root.children.push(A); }\nconst sh = newSheet('Лист', 'Большая карта'); sh.root = root; const doc = newDoc('Большая карта на ' + n + ' тем', sh);\nconst frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));\nconst med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];\nconst out = []; let t = performance.now(); await createAndOpen(doc); await frame(); await frame(); out.push('открыть: ' + Math.round(performance.now() - t) + ' мс');\nawait wait(1200); const time = async (name, fn, k = 7) => { const a = [], b = []; for (let i = 0; i < k; i++) { const t0 = performance.now(); fn(i); await new Promise((r) => setTimeout(r)); a.push(performance.now() - t0); await frame(); b.push(performance.now() - t0); await wait(60); } out.push(name + ': код ' + med(a).toFixed(1) + ' мс, до кадра ' + med(b).toFixed(1) + ' мс'); };\nconst st = S(); const kid = root.children[1].children[2].id;\nawait time('переименовать тему', (i) => st.setText(kid, 'новый текст ' + i));\nawait time('добавить подтему', () => { st.addChild(kid, 'новая'); st.setEditing(null); });\nawait time('выбрать другую тему', (i) => st.select(root.children[i % 8].children[0].id));\nawait time('выделить всё', (i) => { const ids = []; const rec = (x) => { ids.push(x.id); x.children.forEach(rec); }; rec(S().sheet().root); st.select(i % 2 ? ids : ids.slice(1)); });\nawait time('покрасить всё', (i) => st.updateStyle(S().selection, { bold: i % 2 ? true : undefined }));\nst.select(kid); await wait(100);\n{ const x = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); layoutSheet(S().sheet()); x.push(performance.now() - t0); } out.push('раскладка: ' + med(x).toFixed(1) + ' мс'); const y = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); clone(S().doc); y.push(performance.now() - t0); } out.push('копия карты: ' + med(y).toFixed(1) + ' мс'); }\nconst el = document.querySelector('.map-canvas'); const pan = async (name) => { const f = []; let last = 0; await new Promise((done) => { let i = 0; const step = (now) => { if (last) f.push(now - last); last = now; if (i++ > 45) return done(); el.dispatchEvent(new WheelEvent('wheel', { deltaX: 3.5, deltaY: i % 2 ? 6.5 : -5.5, bubbles: true, cancelable: true, clientX: 190, clientY: 400 })); requestAnimationFrame(step); }; requestAnimationFrame(step); }); f.sort((a, b) => a - b); out.push(name + ': кадр ' + med(f).toFixed(0) + ' мс, худший ' + f[f.length - 1].toFixed(0) + ' мс'); };\nawait pan('двигать карту');\nout.push('элементов в карте: ' + document.querySelectorAll('.map-canvas svg *').length + ', тем: ' + n);\ndocument.querySelector('#m-perf')?.remove(); document.body.insertAdjacentHTML('beforeend', '<pre id=\"m-perf\" style=\"position:fixed;left:8px;top:90px;z-index:99999;background:#111;color:#fff;padding:10px;border-radius:10px;font:12px/1.5 monospace;margin:0;white-space:pre-wrap;max-width:94vw\">' + out.join('\\n') + '</pre>');",
+  "wait": 900
+ },
+ {
+  "name": "21b-big-export",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); let n = 0; const rec = (x) => { n++; x.children.forEach(rec); }; rec(S().sheet().root); const shown = document.querySelectorAll('.map-canvas [data-topic]').length; let blob = null; const real = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return real.call(URL, b); }; document.querySelector('.ed-top [title=\"Ещё\"]').click(); await wait(500); click('Экспорт…'); await wait(500); click('SVG'); for (let i = 0; i < 100 && !blob; i++) await wait(100); URL.createObjectURL = real; const txt = await blob.text(); const inFile = (txt.match(/data-topic=/g) ?? []).length; const after = document.querySelectorAll('.map-canvas [data-topic]').length; document.querySelector('#m-perf').textContent = 'тем в карте: ' + n + '\\nнарисовано на экране: ' + shown + '\\nтекстов в файле SVG: ' + (txt.match(/<text/g) ?? []).length + ', тем с меткой: ' + inFile + '\\nразмер: ' + (txt.match(/viewBox=\"[^\"]+\"/) ?? [''])[0] + '\\nпосле выгрузки на экране: ' + after;",
+  "wait": 900
+ },
+ {
+  "name": "21c-big-fit",
+  "js": "const { useDoc } = await import('/src/store/docStore.ts'); const S = () => useDoc.getState(); document.querySelector('#m-perf')?.remove(); S().select(null); await wait(200); document.querySelector('.ed-toolbar [title^=\"Вписать\"]')?.click();",
+  "wait": 1500
+ },
+ {
+  "name": "22-empty",
+  "view": "home",
+  "js": "const db = await import('/src/store/db.ts'); for (const d of await db.listDocs()) await db.updateMeta(d.id, { trashed: true }); useApp.setState({ docsVersion: Date.now() });",
+  "wait": 1500
+ }
+]

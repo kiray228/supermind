@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, Trash, BezierCurve, Selection, BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Palette, ArrowsLeftRight, Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, LinkBreak, AlignCenterHorizontal, type Icon } from '@phosphor-icons/react';
-import { CaretLeft, ArrowElbowDownRight, CaretRight, ArrowUUpLeft } from '../ui/dirIcons';
+import { ArrowCounterClockwise, ArrowClockwise, Sparkle, SlidersHorizontal, MagnifyingGlass, DotsThree, Plus, Trash, BezierCurve, Selection, BracketsCurly, Minus, CornersOut, PresentationChart, ArrowsOutSimple, DownloadSimple, Lock, LockOpen, Graph, TreeView, ChartBarHorizontal, X, Keyboard, Copy, Scissors, ClipboardText, FilePlus, PencilSimple, ArrowsInLineVertical, ArrowLineUp, CopySimple, NotePencil, CloudArrowUp, Palette, ArrowsLeftRight, Export, CaretDown, Stack, ClockCounterClockwise, Crosshair, FloppyDisk, WarningCircle, ShareNetwork, Eye, LinkBreak, AlignCenterHorizontal, CheckSquare, Image as ImageIcon, type Icon } from '@phosphor-icons/react';
+import { CaretLeft, ArrowElbowDownRight, ArrowElbowLeftUp, CaretRight, ArrowUUpLeft } from '../ui/dirIcons';
+import { pickImage, putImage } from './image';
 import { focusPath, focusSheet } from './focus';
 import { useDoc, topicSide, saveNow } from '../store/docStore';
 import { toast } from '../store/appStore';
@@ -13,7 +14,7 @@ import { Gantt } from './Gantt';
 import { StructureIcon } from './StructureIcon';
 import { askText, confirmDialog, hasOverlay, onBack } from '../ui/dialogs';
 import { primeKeyboard } from '../ui/keyboard';
-import { Menu as PopMenu, MenuItem as PopItem, MenuSep } from '../ui/menu/Menu';
+import { Menu as PopMenu, MenuItem as PopItem, MenuRow, MenuSep } from '../ui/menu/Menu';
 import { closeIf, menuKey } from '../ui/menu/followUp';
 import { Sheet } from '../ui/sheet/Sheet';
 import { findInSheet, sheetRoots, shownLevel, treeDepth, walkSheet } from '../utils/tree';
@@ -21,7 +22,7 @@ import { safeUrl } from '../utils/url';
 import { subtreeBounds } from '../layout/layout';
 import { isFreeStructure, topicPos } from '../layout/free';
 import { detachSpot, hasManual } from '../layout/drop';
-import { downloadBlob, downloadText, safeFilename } from '../io/download';
+import { downloadBlob, downloadText, isIOS, safeFilename } from '../io/download';
 import { sheetToMarkdown } from '../io/markdown';
 import { sheetToOpml } from '../io/opml';
 import { sheetToFreemind } from '../io/freemind';
@@ -46,7 +47,8 @@ type Panel = null | 'inspector' | 'ai';
 interface Menu {
   x: number;
   y: number;
-  items: (MenuItem | 'sep')[];
+  /** row — ряд коротких пунктов: значок над подписью */
+  items: (MenuItem | { row: MenuItem[] } | 'sep')[];
   /** заголовок (на телефоне — над списком) */
   title?: string;
   /** на телефоне — в одну колонку (короткие списки выбора) */
@@ -226,6 +228,59 @@ export default function Editor() {
   const openNote = () => {
     setPanel('inspector');
     setInspTab('topic');
+  };
+
+  /** свойства темы уже открыты: срок и подпись видны сразу, предлагать их не нужно */
+  const topicPanel = panel === 'inspector' && inspTab === 'topic';
+  /** Обвести ветку границей или добавить итог; повторное нажатие убирает */
+  const toggleGroup = (kind: 'boundary' | 'summary', id: string | undefined = selId) => {
+    const sh = useDoc.getState().sheet();
+    if (!sh || !id) return;
+    const has = (kind === 'boundary' ? sh.boundaries : sh.summaries).find((x) => x.topicId === id);
+    if (has) {
+      if (kind === 'boundary') st.removeBoundary(has.id);
+      else st.removeSummary(has.id);
+    } else {
+      if (kind === 'boundary') st.addBoundary(id);
+      else st.addSummary(id);
+      if (!topicPanel) toast(kind === 'boundary' ? t('Граница добавлена') : t('Итог добавлен'), { label: t('Подписать'), run: openNote });
+    }
+    haptic();
+  };
+  const makeTask = (ids: string[]) => {
+    st.updateTopics(ids, (x) => void (x.task ??= { status: 'todo' }));
+    haptic();
+    if (!topicPanel) toast(ids.length > 1 ? t('Темы стали задачами') : t('Тема стала задачей'), { label: t('Указать срок'), run: openNote });
+  };
+
+  /** после «Копировать» из приложения уходили: в буфере уже может быть чужой текст */
+  const away = useRef(true);
+  useEffect(() => {
+    const onHide = () => void (document.visibilityState === 'hidden' && (away.current = true));
+    document.addEventListener('visibilitychange', onHide);
+    const off = useDoc.subscribe((s, p) => void (s.clipboard !== p.clipboard && (away.current = false)));
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      off();
+    };
+  }, []);
+  /** «Вставить» из меню: то, что скопировано последним, — свои темы целиком или текст из другого приложения */
+  const pasteHere = async (id: string) => {
+    // iPhone на каждое чтение буфера показывает своё «Вставить» — для только что скопированных тем оно лишнее
+    if (isIOS() && !away.current && useDoc.getState().clipboard) return useDoc.getState().paste(id);
+    let text: string | null = null;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      /* доступа к буферу нет — вставим скопированное в карте или попросим текст */
+    }
+    const s = useDoc.getState();
+    if (s.clipboard && (!text?.trim() || text.trim() === (s.clipboardText ?? '').trim())) return s.paste(id);
+    text ??= await askText(t('Вставить текст'), { multiline: true, placeholder: t('Каждая строка станет темой'), okText: t('Вставить') });
+    if (text === null) return;
+    if (!text.trim()) return toast(t('В буфере обмена нет текста'));
+    const { textToTopics } = await import('../io/markdown');
+    useDoc.getState().insertChildren(id, textToTopics(text));
   };
 
   const openSearch = () => {
@@ -422,7 +477,7 @@ export default function Editor() {
         x, y,
         items: [
           { icon: <Plus size={16} />, label: t('Плавающая тема'), onClick: () => { primeKeyboard(); st.addFloating(wx, wy); haptic(); } },
-          { icon: <ClipboardText size={16} />, label: t('Вставить в центральную'), kbd: 'Ctrl+V', onClick: () => st.paste(sheet.root.id) },
+          { icon: <ClipboardText size={16} />, label: t('Вставить в центральную'), kbd: 'Ctrl+V', onClick: () => void pasteHere(sheet.root.id) },
           'sep',
           { icon: <CornersOut size={16} />, label: t('Вписать в экран'), kbd: 'Ctrl+0', onClick: () => canvas.current?.fit() },
           ...tidyItem(),
@@ -433,50 +488,70 @@ export default function Editor() {
       return;
     }
     const f = findInSheet(sheet, topicId);
+    if (!f) return;
     // ветка в фокусе — здесь как центральная тема
     const isRoot = topicId === sheet.root.id || topicId === focusId;
+    const inBranch = !isRoot && !!f.parent;
+    const many = selection.length > 1 && selection.includes(topicId) ? selection : [topicId];
+    const name = f.topic.text.replace(/\s+/g, ' ').trim();
     setMenu({
       x, y,
+      title: many.length > 1 ? t('Выбрано тем: {n}', { n: many.length }) : name.length > 40 ? name.slice(0, 39) + '…' : name || t('Без названия'),
       items: [
         { icon: <PencilSimple size={16} />, label: t('Редактировать'), kbd: 'F2', onClick: () => { primeKeyboard(); st.setEditing(topicId); } },
         { icon: <ArrowElbowDownRight size={16} />, label: t('Подтема'), kbd: 'Tab', onClick: () => { primeKeyboard(); st.addChild(topicId); haptic(); } },
-        ...(!isRoot && f?.parent ? [
+        ...(inBranch ? [
           { icon: <Plus size={16} />, label: t('Тема рядом'), kbd: 'Enter', onClick: () => { primeKeyboard(); st.addSibling(topicId); haptic(); } },
           { icon: <ArrowLineUp size={16} />, label: t('Родительская тема'), kbd: 'Ctrl+Enter', onClick: () => st.addParent(topicId) },
         ] : []),
         'sep',
-        ...(f?.parent?.id === sheet.root.id && sheet.structure === 'map'
+        ...(f.topic.task ? [] : [{ icon: <CheckSquare size={16} />, label: t('Сделать задачей'), onClick: () => makeTask(many) }]),
+        { icon: <ImageIcon size={16} />, label: f.topic.image ? t('Заменить картинку…') : t('Картинка…'), onClick: () => void pickImage(topicId) },
+        { icon: <NotePencil size={16} />, label: t('Заметка, ссылка, метки…'), onClick: openNote },
+        { icon: <Sparkle size={16} />, label: t('ИИ: идеи для темы'), onClick: () => setPanel('ai') },
+        'sep',
+        {
+          row: [
+            { icon: <BezierCurve size={16} />, label: t('Связь'), onClick: startRel },
+            { icon: <Selection size={16} />, label: t('Граница'), checked: sheet.boundaries.some((b) => b.topicId === topicId), onClick: () => toggleGroup('boundary', topicId) },
+            { icon: <BracketsCurly size={16} />, label: t('Итог'), checked: sheet.summaries.some((b) => b.topicId === topicId), onClick: () => toggleGroup('summary', topicId) },
+          ],
+        },
+        ...(inBranch && f.depth > 1 && f.parent!.id !== focusId ? [{ icon: <ArrowElbowLeftUp size={16} />, label: t('На уровень выше'), kbd: 'Shift+Tab', onClick: () => { st.outdent(topicId); haptic(); } }] : []),
+        ...(f.parent?.id === sheet.root.id && sheet.structure === 'map'
           ? [{ icon: <ArrowsLeftRight size={16} />, label: topicSide(sheet, topicId) === 'left' ? t('Перенести направо') : t('Перенести налево'), onClick: () => st.setSide(topicId, topicSide(sheet, topicId) === 'left' ? 'right' : 'left') }]
           : []),
-        ...(!isRoot && f?.parent && isFreeStructure(sheet.structure) && topicPos(f.topic, f.parent === sheet.root && sheet.structure === 'map')
+        ...(inBranch && isFreeStructure(sheet.structure) && topicPos(f.topic, f.parent === sheet.root && sheet.structure === 'map')
           ? [{ icon: <ArrowUUpLeft size={16} />, label: t('Вернуть на место'), onClick: () => { st.resetPos([topicId]); haptic(); } }]
           : []),
         // в фокусе на ветке плавающих тем не видно
-        ...(!isRoot && f?.parent && !focusId ? [{ icon: <LinkBreak size={16} />, label: t('Отсоединить от ветки'), onClick: () => detachTopic(topicId) }] : []),
-        ...(topicId !== sheet.root.id && f?.topic.children.length
+        ...(inBranch && !focusId ? [{ icon: <LinkBreak size={16} />, label: t('Отсоединить от ветки'), onClick: () => detachTopic(topicId) }] : []),
+        ...(f.topic.children.length ? [{ icon: <ArrowsInLineVertical size={16} />, label: f.topic.collapsed ? t('Развернуть') : t('Свернуть'), kbd: 'Ctrl+/', onClick: () => st.toggleCollapse(topicId) }] : []),
+        ...(treeDepth(f.topic) >= 2 ? [{ icon: <Stack size={16} />, label: t('Уровни ветви…'), onClick: () => openLevelsMenu(x, y, topicId) }] : []),
+        ...(topicId !== sheet.root.id && f.topic.children.length
           ? [{ icon: <Crosshair size={16} />, label: topicId === focusId ? t('Показать всю карту') : t('Фокус на ветке'), kbd: 'Alt+F', onClick: () => st.setFocus(topicId === focusId ? null : topicId) }]
           : focusId === topicId
             ? [{ icon: <Crosshair size={16} />, label: t('Показать всю карту'), kbd: 'Alt+F', onClick: () => st.setFocus(null) }]
             : []),
-        { icon: <BezierCurve size={16} />, label: t('Связь'), onClick: startRel },
-        { icon: <Selection size={16} />, label: t('Граница'), onClick: () => st.addBoundary(topicId) },
-        { icon: <BracketsCurly size={16} />, label: t('Итог'), onClick: () => st.addSummary(topicId) },
-        { icon: <NotePencil size={16} />, label: t('Заметка, задача…'), onClick: openNote },
-        { icon: <Sparkle size={16} />, label: t('ИИ: идеи для темы'), onClick: () => setPanel('ai') },
         'sep',
-        { icon: <Copy size={16} />, label: t('Копировать'), kbd: 'Ctrl+C', onClick: () => st.copy() },
-        ...(!isRoot ? [{ icon: <Scissors size={16} />, label: t('Вырезать'), kbd: 'Ctrl+X', onClick: () => st.copy(true) }] : []),
-        { icon: <ClipboardText size={16} />, label: t('Вставить'), kbd: 'Ctrl+V', onClick: () => st.paste(topicId) },
-        ...(!isRoot && f?.parent ? [{ icon: <CopySimple size={16} />, label: t('Дублировать'), kbd: 'Ctrl+D', onClick: () => st.duplicate(topicId) }] : []),
-        ...(f?.topic.children.length ? [{ icon: <ArrowsInLineVertical size={16} />, label: f.topic.collapsed ? t('Развернуть') : t('Свернуть'), kbd: 'Ctrl+/', onClick: () => st.toggleCollapse(topicId) }] : []),
-        ...(f && treeDepth(f.topic) >= 2 ? [{ icon: <Stack size={16} />, label: t('Уровни ветви…'), onClick: () => openLevelsMenu(x, y, topicId) }] : []),
-        ...(!isRoot ? ['sep' as const, { icon: <Trash size={16} />, label: t('Удалить'), kbd: 'Del', danger: true, onClick: () => removeTopics([topicId]) }] : []),
+        {
+          row: [
+            { icon: <Copy size={16} />, label: t('Копировать'), kbd: 'Ctrl+C', onClick: () => st.copy() },
+            ...(!isRoot ? [{ icon: <Scissors size={16} />, label: t('Вырезать'), kbd: 'Ctrl+X', onClick: () => st.copy(true) }] : []),
+            { icon: <ClipboardText size={16} />, label: t('Вставить'), kbd: 'Ctrl+V', onClick: () => void pasteHere(topicId) },
+          ],
+        },
+        ...(inBranch ? [{ icon: <CopySimple size={16} />, label: t('Дублировать'), kbd: 'Ctrl+D', onClick: () => st.duplicate(topicId) }] : []),
+        ...(!isRoot ? [{ icon: <Trash size={16} />, label: t('Удалить'), kbd: 'Del', danger: true, onClick: () => removeTopics(many) }] : []),
       ],
     });
   };
 
-  // при смене режима не оставлять «висящее» редактирование из «Структуры»
+  // при смене режима не оставлять «висящее» редактирование из «Структуры» (новая карта открывается уже с вводом)
+  const shownMode = useRef(mode);
   useEffect(() => {
+    if (shownMode.current === mode) return;
+    shownMode.current = mode;
     useDoc.setState({ editingId: null, pendingText: null });
   }, [mode]);
 
@@ -589,7 +664,12 @@ export default function Editor() {
       if (!sel && s.selectedRel && (k === 'Delete' || k === 'Backspace')) { s.removeRelationship(s.selectedRel); return; }
       if (!sel) return;
       switch (k) {
-        case 'Tab': e.preventDefault(); s.addChild(sel); return;
+        case 'Tab':
+          e.preventDefault();
+          if (!e.shiftKey) s.addChild(sel);
+          // в фокусе на ветке выше неё не поднимаем: тема пропала бы из вида
+          else if (findInSheet(s.sheet()!, sel)?.parent?.id !== s.focusId) s.outdent(sel);
+          return;
         case 'Insert': e.preventDefault(); s.addChild(sel); return;
         case 'Enter':
           e.preventDefault();
@@ -631,12 +711,7 @@ export default function Editor() {
         const f = img.getAsFile();
         if (f) {
           e.preventDefault();
-          import('./Inspector').then(async ({ resizeImage }) => {
-            const src = await resizeImage(f, 640);
-            const im = new Image();
-            im.onload = () => s.updateTopic(sel, { image: { src, w: im.naturalWidth, h: im.naturalHeight } });
-            im.src = src;
-          });
+          void putImage(sel, f);
         }
         return;
       }
@@ -757,7 +832,19 @@ export default function Editor() {
       )}
 
       <div className={`ed-main ${showChrome && panel ? 'sheet-open' : ''}`}>
-        <div className="ed-stage">
+        <div
+          className="ed-stage"
+          // картинку с компьютера можно бросить прямо на тему (мимо — в выбранную)
+          onDragOver={(e) => mode === 'map' && !viewOnly && e.dataTransfer.types.includes('Files') && e.preventDefault()}
+          onDrop={(e) => {
+            const file = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
+            if (mode !== 'map' || viewOnly || !e.dataTransfer.files.length) return;
+            e.preventDefault();
+            const id = (e.target as Element).closest('[data-topic]')?.getAttribute('data-topic') ?? selId;
+            if (file && id) void putImage(id, file);
+            else toast(file ? t('Сначала выберите тему') : t('На тему можно бросить картинку. Файл карты откройте через «Импорт» в списке карт'));
+          }}
+        >
           {mode === 'map' && (
             <MapCanvas
               ref={canvas}
@@ -844,8 +931,8 @@ export default function Editor() {
                   <button className="tb-btn" onClick={() => { if (!selId) return; primeKeyboard(); st.setEditing(selId); }} disabled={!hasSel} title={t('Изменить текст (F2)')}><PencilSimple /><span>{t('Текст')}</span></button>
                   <button className="tb-btn" onClick={() => { setInspTab('style'); setPanel('inspector'); }} disabled={!hasSel} title={t('Стиль темы: форма, цвет, шрифт')}><Palette /><span>{t('Стиль')}</span></button>
                   <button className={`tb-btn ${relMode ? 'active' : ''}`} onClick={() => (relMode ? setRelMode(false) : startRel())} title={t('Связь')}><BezierCurve weight={relMode ? 'fill' : 'regular'} /><span>{t('Связь')}</span></button>
-                  <button className="tb-btn hide-xs" onClick={() => st.addBoundary()} disabled={!hasSel} title={t('Граница')}><Selection /><span>{t('Граница')}</span></button>
-                  <button className="tb-btn hide-xs" onClick={() => st.addSummary()} disabled={!hasSel} title={t('Итог')}><BracketsCurly /><span>{t('Итог')}</span></button>
+                  <button className={`tb-btn hide-xs ${sheet.boundaries.some((b) => b.topicId === selId) ? 'active' : ''}`} onClick={() => toggleGroup('boundary')} disabled={!hasSel} title={t('Граница')}><Selection /><span>{t('Граница')}</span></button>
+                  <button className={`tb-btn hide-xs ${sheet.summaries.some((b) => b.topicId === selId) ? 'active' : ''}`} onClick={() => toggleGroup('summary')} disabled={!hasSel} title={t('Итог')}><BracketsCurly /><span>{t('Итог')}</span></button>
                   <button className="tb-btn" onClick={del} disabled={!selection.some((id) => id !== sheet.root.id) && !selectedRel} title={t('Удалить (Del)')}><Trash /><span>{t('Удалить')}</span></button>
                 </>
               ) : (
@@ -939,7 +1026,7 @@ export default function Editor() {
       )}
       {shareOpen && (
         <Suspense fallback={null}>
-          <ShareDialog docId={doc.id} title={doc.title} locked={!!password} onClose={() => setShareOpen(false)} />
+          <ShareDialog docId={doc.id} title={doc.title} locked={!!password} onClose={() => setShareOpen(false)} onFile={(kind) => void exportAs(kind)} />
         </Suspense>
       )}
     </div>
@@ -953,6 +1040,14 @@ function ContextMenu({ menu, onClose }: { menu: Menu; onClose(): void }) {
       {menu.items.map((it, i) =>
         it === 'sep' ? (
           <MenuSep key={i} />
+        ) : 'row' in it ? (
+          <MenuRow key={i}>
+            {it.row.map((r) => (
+              <PopItem key={r.label} icon={r.icon} checked={r.checked || undefined} onClick={r.onClick}>
+                {r.label}
+              </PopItem>
+            ))}
+          </MenuRow>
         ) : (
           <PopItem key={i} icon={it.icon} checked={it.checked || undefined} danger={it.danger} hint={it.kbd && <span className="kbd">{it.kbd}</span>} onClick={it.onClick}>
             {it.label}
@@ -1033,6 +1128,7 @@ function PanelSheet({ mobile, onClose, children }: { mobile: boolean; onClose():
 
 const KEYS: [string, string][] = [
   ['Tab', t('Подтема')],
+  ['Shift+Tab', t('На уровень выше')],
   ['Enter', t('Тема рядом')],
   ['Shift+Enter', t('Тема рядом (выше)')],
   ['Ctrl+Enter', t('Родительская тема')],
@@ -1053,7 +1149,7 @@ const KEYS: [string, string][] = [
   [t('Двойной клик по фону'), t('Плавающая тема')],
   [t('Перетаскивание темы'), t('На тему — вложить, рядом с темой — переставить, на пустое место — поставить там (выровняется само), далеко — отсоединить')],
   [t('Shift + перетаскивание по фону'), t('Выделить рамкой')],
-  [t('Колесо / Ctrl+колесо'), t('Прокрутка / масштаб')],
+  [t('Колесо / Shift+колесо'), t('Масштаб / сдвиг вбок')],
 ];
 
 function KeysHelp({ onClose }: { onClose(): void }) {

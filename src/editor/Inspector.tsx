@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  TextB, TextItalic, TextStrikethrough, Image as ImageIcon, Trash, Link, X, Plus, CheckSquare, Note, Tag, Palette, MapTrifold as MapIcon, Shapes, Bell,
+  TextB, TextItalic, TextStrikethrough, Image as ImageIcon, Trash, Link, X, CheckSquare, Note, Tag, Palette, MapTrifold as MapIcon, Shapes, Bell, Selection, BracketsCurly,
 } from '@phosphor-icons/react';
 import type { LineStyle, ShapeType, StructureType, TaskStatus, Topic } from '../types';
 import { useDoc, beginBatch, endBatch, flushSave } from '../store/docStore';
-import { findInSheet } from '../utils/tree';
+import { findInSheet, findMany } from '../utils/tree';
 import { safeUrl } from '../utils/url';
 import { toast } from '../store/appStore';
 import { MARKER_GROUPS, MARKERS, toggleMarker } from '../markers';
-import { COLOR_SWATCHES, THEMES } from '../themes';
+import { COLOR_SWATCHES, getTheme, THEMES } from '../themes';
 import { StructureIcon } from './StructureIcon';
 import { ColorSheet } from './ColorSheet';
+import { pickImage } from './image';
 import { Slider } from '../ui/kit/Slider';
 import { Segmented } from '../ui/kit/Segmented';
 import { Choice } from '../ui/kit/Choice';
@@ -111,9 +112,9 @@ function Assignee({ value, onCommit }: { value: string; onCommit(v: string): voi
 
 const fmtNum = (v: number) => String(+v.toFixed(2)).replace('.', ',');
 
-function Swatches({ value, onChange, allowNone = true }: { value?: string; onChange(v: string | undefined): void; allowNone?: boolean }) {
+function Swatches({ value, onChange, allowNone = true, colors = COLOR_SWATCHES }: { value?: string; onChange(v: string | undefined): void; allowNone?: boolean; colors?: readonly string[] }) {
   const [own, setOwn] = useState(false);
-  const custom = !!value && value.startsWith('#') && !COLOR_SWATCHES.includes(value);
+  const custom = !!value && value.startsWith('#') && !colors.includes(value);
   return (
     <div className="swatches">
       {allowNone && (
@@ -121,7 +122,7 @@ function Swatches({ value, onChange, allowNone = true }: { value?: string; onCha
           A
         </button>
       )}
-      {COLOR_SWATCHES.map((c) => (
+      {colors.map((c) => (
         <button
           key={c}
           className={`swatch ${value === c ? 'active' : ''} ${c === 'transparent' ? 'none' : ''}`}
@@ -148,7 +149,7 @@ export function Inspector({ tab, setTab, onClose }: { tab: InspectorTab; setTab(
   const selection = useDoc((s) => s.selection);
   const selectedRel = useDoc((s) => s.selectedRel);
   if (!sheet) return null;
-  const topics = selection.map((id) => findInSheet(sheet, id)?.topic).filter(Boolean) as Topic[];
+  const topics = findMany(sheet, selection).map((f) => f.topic);
   const tp = topics[topics.length - 1];
   const rel = selectedRel ? sheet.relationships.find((r) => r.id === selectedRel) : null;
 
@@ -257,13 +258,6 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, []);
 
-  const onImage = async (file: File) => {
-    const src = await resizeImage(file, 640);
-    const img = new Image();
-    img.onload = () => st.updateTopic(tp.id, { image: { src, w: img.naturalWidth, h: img.naturalHeight } });
-    img.src = src;
-  };
-
   const task = tp.task;
   const setTask = (patch: Partial<NonNullable<Topic['task']>> | null) => {
     if (patch === null) st.updateTopics(ids, (x) => void delete x.task);
@@ -272,12 +266,24 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
 
   return (
     <div className="col" style={{ gap: 2 }}>
-      <label className="label"><CheckSquare size={12} /> {t('Задача')}</label>
-      {!task ? (
-        <button className="btn btn-sm" onClick={() => setTask({ status: 'todo' })}>
-          <Plus size={14} /> {t('Сделать задачей')}
-        </button>
-      ) : (
+      {(!task || !tp.image) && (
+        <div className="ins-quick">
+          {!task && (
+            <button className="btn btn-sm" onClick={() => setTask({ status: 'todo' })}>
+              <CheckSquare size={16} /> {t('Сделать задачей')}
+            </button>
+          )}
+          {!tp.image && (
+            <button className="btn btn-sm" onClick={() => void pickImage(tp.id)}>
+              <ImageIcon size={16} /> {t('Картинка')}
+            </button>
+          )}
+        </div>
+      )}
+      <GroupFields topicId={tp.id} />
+      {task && (
+        <>
+        <label className="label"><CheckSquare size={12} /> {t('Задача')}</label>
         <div className="card-lite col">
           <Choice<TaskStatus>
             label={t('Статус')}
@@ -307,52 +313,24 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
             {t('Убрать задачу')}
           </button>
         </div>
+        </>
       )}
-
-      <label className="label">{t('Маркеры')}</label>
-      {MARKER_GROUPS.map((g) => (
-        <div key={g.id} className="marker-row">
-          {MARKERS.filter((m) => m.group === g.id).map((m) => (
-            <button
-              key={m.id}
-              className={`marker-btn ${tp.markers?.includes(m.id) ? 'active' : ''}`}
-              title={m.title}
-              onClick={() => st.updateTopics(ids, (x) => void (x.markers = toggleMarker(x.markers, m.id)))}
-            >
-              {m.kind === 'priority' ? (
-                <span className="mk-prio" style={{ background: m.color }}>{m.value}</span>
-              ) : m.kind === 'progress' ? (
-                <span className="mk-prog" style={{ background: `conic-gradient(#16a34a ${Number(m.value) * 25}%, transparent 0)` }} />
-              ) : (
-                m.value
-              )}
-            </button>
-          ))}
-        </div>
-      ))}
-
-      <label className="label"><Tag size={12} /> {t('Метки')}</label>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-        {(tp.labels ?? []).map((l) => (
-          <span key={l} className="chip active">
-            {l}
-            <X size={12} style={{ cursor: 'pointer' }} onClick={() => st.updateTopic(tp.id, { labels: tp.labels!.filter((x) => x !== l) })} />
-          </span>
-        ))}
-      </div>
-      <input
-        className="input"
-        placeholder={t('Новая метка + Enter')}
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && label.trim()) {
-            const v = label.trim();
-            st.updateTopics(ids, (x) => void (x.labels = [...new Set([...(x.labels ?? []), v])]));
-            setLabel('');
-          }
-        }}
-      />
+      {tp.image && (
+        <>
+          <label className="label"><ImageIcon size={12} /> {t('Картинка')}</label>
+          <div className="col">
+            <img src={tp.image.src} alt="" className="ins-image" />
+            <div className="ins-quick">
+              <button className="btn btn-sm" onClick={() => void pickImage(tp.id)}>
+                <ImageIcon size={14} /> {t('Заменить')}
+              </button>
+              <button className="btn btn-sm btn-ghost btn-danger" onClick={() => st.updateTopic(tp.id, { image: undefined })}>
+                <Trash size={14} /> {t('Убрать')}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       <label className="label"><Note size={12} /> {t('Заметка')}</label>
       <textarea className="textarea" rows={5} placeholder={t('Подробности, мысли, ссылки…')} value={note} onChange={(e) => saveNote(e.target.value)} onBlur={flushNote} />
@@ -387,43 +365,118 @@ function TopicPanel({ tp, ids }: { tp: Topic; ids: string[] }) {
         )}
       </div>
 
-      <label className="label"><ImageIcon size={12} /> {t('Изображение')}</label>
-      {tp.image ? (
-        <div className="col">
-          <img src={tp.image.src} alt="" style={{ maxWidth: '100%', borderRadius: 10, border: '1px solid var(--border)' }} />
-          <button className="btn btn-sm btn-ghost btn-danger" onClick={() => st.updateTopic(tp.id, { image: undefined })}>
-            <Trash size={14} /> {t('Удалить изображение')}
-          </button>
+      <label className="label"><Tag size={12} /> {t('Метки')}</label>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {(tp.labels ?? []).map((l) => (
+          <span key={l} className="chip active">
+            {l}
+            <X size={12} style={{ cursor: 'pointer' }} onClick={() => st.updateTopic(tp.id, { labels: tp.labels!.filter((x) => x !== l) })} />
+          </span>
+        ))}
+      </div>
+      <input
+        className="input"
+        placeholder={t('Новая метка + Enter')}
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && label.trim()) {
+            const v = label.trim();
+            st.updateTopics(ids, (x) => void (x.labels = [...new Set([...(x.labels ?? []), v])]));
+            setLabel('');
+          }
+        }}
+      />
+
+      <label className="label">{t('Маркеры')}</label>
+      {MARKER_GROUPS.map((g) => (
+        <div key={g.id} className="marker-row">
+          {MARKERS.filter((m) => m.group === g.id).map((m) => (
+            <button
+              key={m.id}
+              className={`marker-btn ${tp.markers?.includes(m.id) ? 'active' : ''}`}
+              title={m.title}
+              onClick={() => st.updateTopics(ids, (x) => void (x.markers = toggleMarker(x.markers, m.id)))}
+            >
+              {m.kind === 'priority' ? (
+                <span className="mk-prio" style={{ background: m.color }}>{m.value}</span>
+              ) : m.kind === 'progress' ? (
+                <span className="mk-prog" style={{ background: `conic-gradient(#16a34a ${Number(m.value) * 25}%, transparent 0)` }} />
+              ) : (
+                m.value
+              )}
+            </button>
+          ))}
         </div>
-      ) : (
-        <label className="btn btn-sm">
-          <ImageIcon size={14} /> {t('Добавить изображение')}
-          <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onImage(e.target.files[0])} />
-        </label>
-      )}
+      ))}
     </div>
   );
 }
 
+/** Подписи границы и итога этой темы — и кнопка убрать */
+function GroupFields({ topicId }: { topicId: string }) {
+  const sheet = useDoc((s) => s.sheet())!;
+  const st = useDoc.getState();
+  const b = sheet.boundaries.find((x) => x.topicId === topicId);
+  const s = sheet.summaries.find((x) => x.topicId === topicId);
+  return (
+    <>
+      {b && (
+        <GroupField
+          key={b.id + (b.label ?? '')}
+          icon={<Selection size={12} />}
+          title={t('Граница')}
+          value={b.label ?? ''}
+          placeholder={t('Подпись границы')}
+          onSave={(label) => st.updateBoundary(b.id, { label })}
+          onRemove={() => st.removeBoundary(b.id)}
+        />
+      )}
+      {s && (
+        <GroupField
+          key={s.id + s.text}
+          icon={<BracketsCurly size={12} />}
+          title={t('Итог')}
+          value={s.text}
+          placeholder={t('Что в итоге')}
+          onSave={(text) => st.updateSummary(s.id, { text })}
+          onRemove={() => st.removeSummary(s.id)}
+        />
+      )}
+    </>
+  );
+}
 
-export async function resizeImage(file: File, max: number): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = rej;
-      i.src = url;
-    });
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k);
-    c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.86);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+function GroupField({ icon, title, value, placeholder, onSave, onRemove }: { icon: ReactNode; title: string; value: string; placeholder: string; onSave(v: string): void; onRemove(): void }) {
+  const [v, setV] = useState(value);
+  // панель закрыли, не уходя из поля (телефон), — дописать набранное
+  const last = useRef(value);
+  const save = useRef(() => {});
+  save.current = () => {
+    if (v.trim() === last.current) return;
+    last.current = v.trim();
+    onSave(last.current);
+  };
+  useEffect(() => () => save.current(), []);
+  return (
+    <>
+      <label className="label">{icon} {title}</label>
+      <div className="row">
+        <input className="input" value={v} placeholder={placeholder} aria-label={placeholder} onChange={(e) => setV(e.target.value)} onBlur={() => save.current()} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        <button
+          className="icon-btn"
+          onClick={() => {
+            last.current = v.trim();
+            onRemove();
+          }}
+          title={t('Убрать')}
+          aria-label={t('Убрать')}
+        >
+          <Trash size={18} />
+        </button>
+      </div>
+    </>
+  );
 }
 
 // ---------- Стиль ----------
@@ -432,8 +485,13 @@ function StylePanel({ tp, ids }: { tp: Topic; ids: string[] }) {
   const st = useDoc.getState();
   const s = tp.style ?? {};
   const set = (p: Parameters<typeof st.updateStyle>[1]) => st.updateStyle(ids, p);
+  const themeId = useDoc((x) => x.sheet()?.themeId);
+  const palette = [...new Set(getTheme(themeId ?? '').palette)];
   return (
     <div className="col" style={{ gap: 2 }}>
+      {/* раскрасить ветку — самое частое: линии, рамки и подтемы сразу; цвета — из темы оформления */}
+      <label className="label">{t('Цвет ветки')}</label>
+      <Swatches value={s.lineColor} onChange={(v) => set({ lineColor: v })} colors={palette} />
       <label className="label">{t('Форма')}</label>
       <div className="grid-4">
         {SHAPES.map((sh) => (
@@ -462,7 +520,6 @@ function StylePanel({ tp, ids }: { tp: Topic; ids: string[] }) {
       <Swatches value={s.borderColor} onChange={(v) => set({ borderColor: v, borderWidth: v && v !== 'transparent' ? s.borderWidth ?? 2 : s.borderWidth })} />
       <Range label={t('Толщина')} min={0} max={6} step={0.5} value={s.borderWidth ?? 0} onChange={(v) => set({ borderWidth: v })} format={fmtNum} />
       <label className="label">{t('Линия ветви')}</label>
-      <Swatches value={s.lineColor} onChange={(v) => set({ lineColor: v })} />
       <Choice<LineStyle | ''>
         label={t('Вид линии')}
         value={s.lineStyle ?? ''}

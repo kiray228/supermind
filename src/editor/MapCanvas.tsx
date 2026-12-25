@@ -1,11 +1,12 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from 'react';
-import { createPortal } from 'react-dom';
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, forwardRef } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { Check, Plus } from '@phosphor-icons/react';
-import { ArrowElbowDownRight } from '../ui/dirIcons';
+import { ArrowElbowDownRight, ArrowElbowLeftUp } from '../ui/dirIcons';
 import type { ID, Sheet, Topic } from '../types';
 import { layoutSheet, mapSides, subtreeBounds, type LayoutResult, type LNode } from '../layout/layout';
 import { dragBase, findGuides, planDrop, previewDrop, type DropPlan, type Guide } from '../layout/drop';
 import { useDoc, flushSave, takeDroppedEdit } from '../store/docStore';
+import { writeText } from '../store/mapTitle';
 import { AddHandle, BoundaryView, DropGhost, NodeView, RelationshipView, SummaryView, Toggle } from './render';
 import { FONT_FAMILY } from '../layout/measure';
 import { findInSheet } from '../utils/tree';
@@ -14,6 +15,8 @@ import { haptic, isTouchUI, keyboardInset, useKeyboardInset, visibleViewport } f
 import { t } from '../i18n/index';
 import { hapticSelect } from '../ui/haptics';
 import { motionLevel } from '../ui/motion/motion';
+import { drawnBounds } from './groups';
+import { CULL_FROM, edgeIn, nextCull, nodeIn, viewBox, type Box } from './cull';
 import { clampZoom, looksLikeMouse, PAD_HOLD_MS, wheelPixels, wheelZoomFactor } from './wheel';
 
 const viewTransform = (v: View) => `translate(${v.x},${v.y}) scale(${v.k})`;
@@ -59,7 +62,7 @@ interface Props {
 }
 
 type Drag =
-  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number; moved: boolean; onTopic?: boolean; topicId?: ID; wasSelected?: boolean; touch?: boolean }
+  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number; moved: boolean; onTopic?: boolean; topicId?: ID; wasSelected?: boolean; touch?: boolean; /** нажали на подпись границы или итог этой темы */ pick?: ID }
   | { kind: 'topic'; id: ID; sx: number; sy: number; wx: number; wy: number; offX: number; offY: number; active: boolean; floating: boolean; armed?: boolean; cx?: number; cy?: number }
   | { kind: 'pinch'; d0: number; k0: number; cx: number; cy: number; vx: number; vy: number }
   | { kind: 'select'; sx: number; sy: number; x: number; y: number };
@@ -69,13 +72,15 @@ type Ghost = { detach: true; lay?: undefined } | { detach?: undefined; lay: Layo
 
 export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(props, ref) {
   const { sheet, relMode, onRelTarget, onContextMenu, onOpenNote, onOpenLink, pitchFocus, readOnly, searchHits, onViewChange } = props;
-  const lay = useMemo(() => layoutSheet(sheet), [sheet]);
-  const layRef = useRef(lay);
+  const layRef = useRef<LayoutResult>(null!);
+  // размеры неизменившихся тем — из прошлой раскладки: на большой карте правка одной темы не измеряет остальные
+  const lay = useMemo(() => layoutSheet(sheet, layRef.current ?? undefined), [sheet]);
   layRef.current = lay;
   const selection = useDoc((s) => s.selection);
   const editingId = useDoc((s) => s.editingId);
   const selectedRel = useDoc((s) => s.selectedRel);
   const focusReq = useDoc((s) => s.focusReq);
+  const editingParent = editingId ? lay.nodes.get(editingId)?.parentId : null;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -105,6 +110,12 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     [],
   );
   const [animating, setAnimating] = useState(false);
+  /** размер холста: читать его из страницы на каждом кадре дорого */
+  const sizeRef = useRef({ w: 0, h: 0 });
+  /** большая карта: какая её часть сейчас нарисована */
+  const cullRef = useRef<Box | null>(null);
+  /** нарисовать всю карту — на время экспорта */
+  const [drawAll, setDrawAll] = useState(false);
   const [hover, setHover] = useState<ID | null>(null);
   const [drag, setDragState] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -251,7 +262,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     animateTo({ k, x: W / 2 - (b.x + b.w / 2) * k, y: H / 2 - (b.y + b.h / 2) * k }, animate);
   }, []);
 
-  const fit = useCallback((animate = true) => fitBounds(lay.bounds, animate), [lay, fitBounds]);
+  const fit = useCallback((animate = true) => fitBounds(drawnBounds(lay, sheet), animate), [lay, sheet, fitBounds]);
 
   const centerOn = useCallback(
     (id: ID, zoom?: number) => {
@@ -326,7 +337,14 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     setZoom: (k) => zoomAt(k / viewRef.current.k, undefined, undefined, true),
     centerOn,
     fitBounds,
-    svg: () => svgRef.current,
+    // картинка снимается с экрана — большую карту на этот миг рисуем целиком
+    svg: () => {
+      if (lay.order.length > CULL_FROM) {
+        flushSync(() => setDrawAll(true));
+        setTimeout(() => setDrawAll(false), 0);
+      }
+      return svgRef.current;
+    },
     layout: () => lay,
     view: () => viewRef.current,
     screenToWorld: toWorld,
@@ -339,30 +357,30 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
   const initialFit = useCallback(() => {
     const el = wrapRef.current;
     if (!el || !el.clientWidth) return;
-    const b = lay.bounds;
+    const b = drawnBounds(lay, sheet);
     const small = el.clientWidth < 600;
     const pad = small ? 24 : 60;
     const fitsK = Math.min((el.clientWidth - pad) / b.w, (el.clientHeight - pad) / b.h);
     const r = lay.nodes.get(sheet.root.id)!;
     // слишком большая карта — не мельчим, а центрируем на главной теме
     const minK = small ? 0.48 : 0.5;
-    const v = fitsK >= 1 || fitsK < minK
-      ? (() => {
-          const k = fitsK >= 1 ? 1 : minK;
-          return { k, x: el.clientWidth / 2 - (r.x + r.w / 2) * k, y: el.clientHeight / 2 - (r.y + r.h / 2) * k };
-        })()
-      : (() => {
-          const k = Math.max(0.1, Math.min(1, fitsK));
-          return { k, x: el.clientWidth / 2 - (b.x + b.w / 2) * k, y: el.clientHeight / 2 - (b.y + b.h / 2) * k };
-        })();
+    const at = (k: number, cx: number, cy: number): View => ({ k, x: el.clientWidth / 2 - cx * k, y: el.clientHeight / 2 - cy * k });
+    const atRoot = (k: number) => at(k, r.x + r.w / 2, r.y + r.h / 2);
+    const whole = (v: View) => v.x + b.x * v.k >= 8 && v.x + (b.x + b.w) * v.k <= el.clientWidth - 8 && v.y + b.y * v.k >= 8 && v.y + (b.y + b.h) * v.k <= el.clientHeight - 8;
+    // небольшая карта — главная тема в середине, если при этом видно всё: у карты «вправо» ветки уходили за край
+    const v = fitsK < minK ? atRoot(minK) : fitsK >= 1 && whole(atRoot(1)) ? atRoot(1) : at(Math.min(1, fitsK), b.x + b.w / 2, b.y + b.h / 2);
     applyView(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lay, sheet.root.id]);
-  useEffect(() => {
+  // до первого показа: иначе большая карта сначала рисовалась бы не в том месте
+  useLayoutEffect(() => {
     if (didFit.current === sheet.id) return;
     didFit.current = sheet.id;
     interacted.current = false;
+    sizeRef.current = { w: wrapRef.current!.clientWidth, h: wrapRef.current!.clientHeight };
+    cullRef.current = null;
     initialFit();
+    setView({ ...viewRef.current });
     ready.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheet.id]);
@@ -372,6 +390,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth, h = el.clientHeight;
       if (w === last.w && h === last.h) return;
+      sizeRef.current = { w, h };
       if (!interacted.current) initialFit();
       else {
         const v = viewRef.current;
@@ -419,8 +438,10 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       const cx = n.x + n.w / 2;
       const sxOld = cx * v.k + v.x;
       const halfW = (n.w * k) / 2;
-      const keepX = sxOld - halfW > 8 && sxOld + halfW < el.clientWidth - 8;
-      const nx = keepX ? sxOld - cx * k : el.clientWidth / 2 - cx * k;
+      // поле растёт вправо вместе с текстом — место под него нужно сразу
+      const grown = Math.max(n.w * k, Math.min(240, el.clientWidth * 0.62));
+      const keepX = sxOld - halfW > 8 && sxOld - halfW + grown < el.clientWidth - 8;
+      const nx = keepX ? sxOld - cx * k : Math.min(el.clientWidth / 2 - cx * k, el.clientWidth - 16 - grown - n.x * k);
       const ny = targetY - (n.y + n.h / 2) * k;
       if (Math.abs(ny - lastY) < 2 && k === v.k) return;
       lastY = ny;
@@ -440,8 +461,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       clearTimeout(t2);
       vv?.removeEventListener('resize', onVV);
     };
+    // тему подняли на уровень выше прямо во время ввода — она переехала
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingId]);
+  }, [editingId, editingParent]);
 
   // запрос фокуса на теме
   useEffect(() => {
@@ -682,6 +704,13 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       st.selectRel(relEl.getAttribute('data-rel'));
       return;
     }
+    // подпись границы и итог — часть своей темы: касание выбирает её и открывает свойства
+    const groupOf = target.closest('[data-group]')?.getAttribute('data-group');
+    if (groupOf && !relMode && !readOnly) {
+      if (editingId) st.setEditing(null);
+      setDrag({ kind: 'pan', sx: e.clientX, sy: e.clientY, vx: viewRef.current.x, vy: viewRef.current.y, moved: false, onTopic: true, pick: groupOf });
+      return;
+    }
     // фон
     if (relMode) return;
     const now = Date.now();
@@ -862,6 +891,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       if (!d.moved && !d.onTopic) {
         st.select(null);
         st.selectRel(null);
+      } else if (!d.moved && d.pick) {
+        st.select(d.pick);
+        onOpenNote(d.pick);
       } else if (!d.moved && d.touch && d.topicId) {
         if (d.wasSelected && !readOnly) {
           // тап по уже выбранной теме — редактирование (как в Xmind на телефоне)
@@ -952,6 +984,12 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
   const dragNode = draggingId ? lay.nodes.get(draggingId) : null;
   const vertical = sheet.structure === 'org' || sheet.structure === 'tree';
   const v = viewRef.current;
+  // большая карта: рисуем только видимое с запасом (до первого измерения холста — ничего)
+  let cull: Box | null = null;
+  if (lay.order.length > CULL_FROM && !drawAll) {
+    const { w, h } = sizeRef.current;
+    cull = w ? (cullRef.current = nextCull(cullRef.current, viewBox(v, w, h), animating)) : NOWHERE;
+  }
   const touchUI = isTouchUI();
   const selNode = selection.length === 1 ? lay.nodes.get(selection[0]) : undefined;
   const moving = !!drag && (drag.kind === 'pinch' || (drag.kind === 'pan' && drag.moved) || (drag.kind === 'topic' && drag.active));
@@ -975,18 +1013,11 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
     >
       <svg ref={svgRef} width="100%" height="100%" style={{ display: 'block', touchAction: 'none', userSelect: 'none' }}>
         <g ref={gRef} data-export-root transform={viewTransform(v)} fontFamily={FONT_FAMILY}>
-          <Scene
-            lay={lay}
-            sheet={sheet}
-            selSet={selSet}
-            editingId={editingId}
-            dimSet={dimSet}
-            draggingId={draggingId}
-            dropTarget={dropTarget}
-            searchHits={searchHits}
-            vertical={vertical}
-          />
-          <Toggles order={lay.order} k={Math.round(v.k * 40) / 40} hover={hover} selSet={selSet} readOnly={!!readOnly} />
+          <Backdrop lay={lay} boundaries={sheet.boundaries} dim={!!dimSet} />
+          <Edges lay={lay} cull={cull} dimSet={dimSet} draggingId={draggingId} />
+          <Summaries lay={lay} list={sheet.summaries} vertical={vertical} />
+          <Nodes lay={lay} cull={cull} selSet={selSet} editingId={editingId} dimSet={dimSet} draggingId={draggingId} dropTarget={dropTarget} searchHits={searchHits} />
+          <Toggles order={lay.order} cull={cull} k={Math.round(v.k * 40) / 40} hover={hover} selSet={selSet} readOnly={!!readOnly} />
           {showAdd && !touchUI && (
             <AddHandle k={v.k} n={selNode} structure={selNode.level === 'floating' || lay.nodes.get(selNode.rootId)?.level === 'floating' ? 'logic-right' : sheet.structure} />
           )}
@@ -1016,6 +1047,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
       {showAdd && touchUI && !moving && !animating && !searchHits?.size && wrapRef.current && (
         <QuickAdd
           n={selNode}
+          order={lay.order}
           view={v}
           isRoot={!lay.nodes.get(selNode.id)?.parentId}
           wrap={wrapRef.current}
@@ -1033,65 +1065,96 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(p
   );
 });
 
-// ---------- Слои карты (не перерисовываются при сдвиге и масштабе) ----------
+// ---------- Слои карты (не перерисовываются при сдвиге и масштабе; выделение темы трогает только слой тем) ----------
 
-interface SceneProps {
+const NOWHERE: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+
+const Backdrop = memo(function Backdrop({ lay, boundaries, dim }: { lay: LayoutResult; boundaries: Sheet['boundaries']; dim: boolean }) {
+  return (
+    <>
+      {boundaries.map((b) => (
+        <BoundaryView key={b.id} lay={lay} b={b} />
+      ))}
+      {lay.extras.map((x, i) => (
+        <path key={'x' + i} d={x.d} fill={x.filled ? x.color : 'none'} stroke={x.filled ? 'none' : x.color} strokeWidth={x.width} strokeLinecap="round" markerEnd={x.arrow ? 'url(#arrow-spine)' : undefined} opacity={dim ? 0.25 : 1} />
+      ))}
+    </>
+  );
+});
+
+const Edge = memo(function Edge({ d, color, width, filled, opacity }: { d: string; color: string; width: number; filled: boolean; opacity: number }) {
+  return (
+    <path
+      d={d}
+      fill={filled ? color : 'none'}
+      stroke={filled ? 'none' : color}
+      strokeWidth={filled ? 0 : width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      opacity={opacity}
+      className="ed-edge"
+    />
+  );
+});
+
+const Edges = memo(function Edges({ lay, cull, dimSet, draggingId }: { lay: LayoutResult; cull: Box | null; dimSet: Set<ID> | null; draggingId: ID | null }) {
+  return (
+    <>
+      {lay.edges.map((ed) =>
+        cull && !edgeIn(ed, lay, cull) ? null : (
+          <Edge key={ed.to} d={ed.d} color={ed.color} width={ed.width} filled={!!ed.filled} opacity={dimSet && !dimSet.has(ed.to) ? 0.12 : draggingId === ed.to ? 0.3 : 1} />
+        ),
+      )}
+    </>
+  );
+});
+
+const Summaries = memo(function Summaries({ lay, list, vertical }: { lay: LayoutResult; list: Sheet['summaries']; vertical: boolean }) {
+  return (
+    <>
+      {list.map((s) => (
+        <SummaryView key={s.id} lay={lay} s={s} vertical={vertical} />
+      ))}
+    </>
+  );
+});
+
+interface NodesProps {
   lay: LayoutResult;
-  sheet: Sheet;
+  cull: Box | null;
   selSet: Set<ID>;
   editingId: ID | null;
   dimSet: Set<ID> | null;
   draggingId: ID | null;
   dropTarget: { id: ID; zone: 'child' | 'before' | 'after' } | null;
   searchHits?: Set<ID>;
-  vertical: boolean;
 }
 
-const Scene = memo(function Scene({ lay, sheet, selSet, editingId, dimSet, draggingId, dropTarget, searchHits, vertical }: SceneProps) {
+const Nodes = memo(function Nodes({ lay, cull, selSet, editingId, dimSet, draggingId, dropTarget, searchHits }: NodesProps) {
   return (
     <>
-      {sheet.boundaries.map((b) => (
-        <BoundaryView key={b.id} lay={lay} b={b} />
-      ))}
-      {lay.extras.map((x, i) => (
-        <path key={'x' + i} d={x.d} fill={x.filled ? x.color : 'none'} stroke={x.filled ? 'none' : x.color} strokeWidth={x.width} strokeLinecap="round" markerEnd={x.arrow ? 'url(#arrow-spine)' : undefined} opacity={dimSet ? 0.25 : 1} />
-      ))}
-      {lay.edges.map((ed) => (
-        <path
-          key={ed.from + '-' + ed.to}
-          d={ed.d}
-          fill={ed.filled ? ed.color : 'none'}
-          stroke={ed.filled ? 'none' : ed.color}
-          strokeWidth={ed.filled ? 0 : ed.width}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity={dimSet && !dimSet.has(ed.to) ? 0.12 : draggingId === ed.to ? 0.3 : 1}
-          className="ed-edge"
-        />
-      ))}
-      {sheet.summaries.map((s) => (
-        <SummaryView key={s.id} lay={lay} s={s} vertical={vertical} />
-      ))}
-      {lay.order.map((n) => (
-        <NodeView
-          key={n.id}
-          n={n}
-          selected={selSet.has(n.id)}
-          editing={editingId === n.id}
-          dim={dimSet ? !dimSet.has(n.id) : draggingId === n.id}
-          dropHint={dropTarget?.id === n.id ? dropTarget.zone : null}
-          highlight={searchHits?.has(n.id)}
-        />
-      ))}
+      {lay.order.map((n) =>
+        cull && !nodeIn(n, cull) ? null : (
+          <NodeView
+            key={n.id}
+            n={n}
+            selected={selSet.has(n.id)}
+            editing={editingId === n.id}
+            dim={dimSet ? !dimSet.has(n.id) : draggingId === n.id}
+            dropHint={dropTarget?.id === n.id ? dropTarget.zone : null}
+            highlight={!!searchHits?.has(n.id)}
+          />
+        ),
+      )}
     </>
   );
 });
 
-const Toggles = memo(function Toggles({ order, k, hover, selSet, readOnly }: { order: LNode[]; k: number; hover: ID | null; selSet: Set<ID>; readOnly: boolean }) {
+const Toggles = memo(function Toggles({ order, cull, k, hover, selSet, readOnly }: { order: LNode[]; cull: Box | null; k: number; hover: ID | null; selSet: Set<ID>; readOnly: boolean }) {
   return (
     <>
       {order.map((n) =>
-        n.toggle ? <Toggle key={'t' + n.id} k={k} n={n} visible={!readOnly && (hover === n.id || selSet.has(n.id))} /> : null,
+        n.toggle && (!cull || nodeIn(n, cull)) ? <Toggle key={'t' + n.id} k={k} n={n} visible={!readOnly && (hover === n.id || selSet.has(n.id))} /> : null,
       )}
     </>
   );
@@ -1110,7 +1173,7 @@ const Relations = memo(function Relations({ lay, rels, selectedRel, color }: { l
 // ---------- «+» у выбранной темы на телефоне ----------
 
 /** Плавающая стеклянная панель над выбранной темой (как контекстная панель во Freeform): подтема / тема рядом */
-function QuickAdd({ n, view, isRoot, wrap, onAdd }: { n: LNode; view: View; isRoot: boolean; wrap: HTMLElement; onAdd(kind: 'child' | 'sibling'): void }) {
+function QuickAdd({ n, order, view, isRoot, wrap, onAdd }: { n: LNode; order: LNode[]; view: View; isRoot: boolean; wrap: HTMLElement; onAdd(kind: 'child' | 'sibling'): void }) {
   const W = wrap.clientWidth;
   const H = wrap.clientHeight;
   const sx = n.x * view.k + view.x;
@@ -1127,11 +1190,23 @@ function QuickAdd({ n, view, isRoot, wrap, onAdd }: { n: LNode; view: View; isRo
   // ветка растёт вверх — сверху кнопка свёртки, её не закрываем
   const up = !!n.grow && !!n.toggle && n.toggle.y < n.y;
   const below = sy + sh + gap;
+  const x = Math.max(8, Math.min(W - capW - 8, sx + sw / 2 - capW / 2));
+  /** сколько площади чужих тем закроет панель на высоте y */
+  const hides = (y: number) => {
+    let sum = 0;
+    for (const o of order) {
+      if (o === n) continue;
+      const ow = Math.min(x + capW, (o.x + o.w) * view.k + view.x) - Math.max(x, o.x * view.k + view.x);
+      const oh = Math.min(y + capH, (o.y + o.h) * view.k + view.y) - Math.max(y, o.y * view.k + view.y);
+      if (ow > 0 && oh > 0) sum += ow * oh;
+    }
+    return sum;
+  };
   let y = sy - gap - capH;
   if (up) y = below + capH <= H - bottomBar ? below : y - 24;
-  else if (y < top) y = below;
+  // сверху соседняя тема, а снизу свободно — встаём снизу
+  else if (y < top || (below + capH <= H - bottomBar && hides(below) < hides(y))) y = below;
   if (y + capH > H - bottomBar || (up && y < top)) return null;
-  const x = Math.max(8, Math.min(W - capW - 8, sx + sw / 2 - capW / 2));
   return (
     <div
       className="quick-add glass"
@@ -1166,6 +1241,8 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
   const startText = useRef(n.topic.text);
   const [text, setText] = useState(initial.current);
   const done = useRef(false);
+  /** в этом поле хоть что-то набрали */
+  const touched = useRef(initial.current !== n.topic.text);
   const textRef = useRef(text);
   textRef.current = text;
 
@@ -1175,7 +1252,12 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
       // ввод отменили «Отменить» — набранное не возвращать (отметку снимаем в любом случае, чтобы она не «залипла»)
       const dropped = takeDroppedEdit(n.id);
       // текст не меняли — не трогаем (иначе «Отменить» во время ввода тут же возвращал бы отменённое)
-      if (dropped || done.current || textRef.current === startText.current) return;
+      if (dropped || done.current) return;
+      if (textRef.current === startText.current) {
+        // касание мимо закрыло нетронутую тему, созданную цепочкой, — она лишняя
+        if (!touched.current && useDoc.getState().editingId !== n.id) useDoc.getState().dropChained(n.id);
+        return;
+      }
       const st = useDoc.getState();
       // тема могла остаться на другом листе (переключили лист, не закрыв поле)
       const has = st.doc?.sheets.some((sh) => {
@@ -1185,8 +1267,7 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
       if (has)
         st.mutateDoc((d) => {
           for (const sh of d.sheets) {
-            const f = findInSheet(sh, n.id);
-            if (f) return void (f.topic.text = textRef.current);
+            if (findInSheet(sh, n.id)) return writeText(d, sh, n.id, textRef.current);
           }
         });
     },
@@ -1224,10 +1305,21 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
     done.current = true;
     if (after) primeKeyboard(); // клавиатура не закрывается между темами
     const st = useDoc.getState();
+    // последний Enter создал ещё одну тему, а писать в ней нечего
+    if (!after && !touched.current && st.dropChained(n.id)) return;
     if (text !== n.topic.text) st.setText(n.id, text);
     st.setEditing(null);
-    if (after === 'child') st.addChild(n.id);
-    if (after === 'sibling') st.addSibling(n.id);
+    if (after) st.chain(n.id, after);
+  };
+  /** На уровень выше, не прерывая ввод */
+  const canRaise = n.depth > 1 && n.parentId !== useDoc.getState().focusId;
+  const raise = () => {
+    if (!canRaise) return;
+    const st = useDoc.getState();
+    if (text !== n.topic.text) st.setText(n.id, text);
+    startText.current = text;
+    touched.current = true;
+    st.outdent(n.id);
   };
 
   const s = n.style;
@@ -1236,12 +1328,15 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
   const minW = Math.max(n.w * k, 80);
   return (
     <>
-    {isTouchUI() && <EditAccessory isRoot={!n.parentId} onAction={commit} />}
+    {isTouchUI() && <EditAccessory isRoot={!n.parentId} onAction={commit} onRaise={canRaise ? raise : undefined} />}
     <textarea
       ref={ref}
       className="inline-editor"
       value={text}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        touched.current = true;
+        setText(e.target.value);
+      }}
       onBlur={() => commit()}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
@@ -1251,7 +1346,8 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
           commit('sibling');
         } else if (e.key === 'Tab') {
           e.preventDefault();
-          commit('child');
+          if (e.shiftKey) raise();
+          else commit('child');
         } else if (e.key === 'Escape') {
           e.preventDefault();
           commit();
@@ -1285,7 +1381,7 @@ function InlineEditor({ n, view, animating }: { n: LNode; view: View; animating?
  * Панель над клавиатурой (как accessory view в iOS): на экранной клавиатуре нет Tab,
  * поэтому подтему/тему рядом/«Готово» — отсюда. Касание не забирает фокус у поля.
  */
-function EditAccessory({ isRoot, onAction }: { isRoot: boolean; onAction(after?: 'child' | 'sibling'): void }) {
+function EditAccessory({ isRoot, onAction, onRaise }: { isRoot: boolean; onAction(after?: 'child' | 'sibling'): void; onRaise?(): void }) {
   const { inset } = useKeyboardInset();
   const keep = (e: React.PointerEvent | React.MouseEvent) => {
     e.preventDefault();
@@ -1310,6 +1406,19 @@ function EditAccessory({ isRoot, onAction }: { isRoot: boolean; onAction(after?:
         <button onClick={() => act('sibling')}>
           <Plus weight="bold" />
           {t('Рядом')}
+        </button>
+      )}
+      {onRaise && (
+        <button
+          className="only-icon"
+          onClick={() => {
+            haptic();
+            onRaise();
+          }}
+          title={t('На уровень выше')}
+          aria-label={t('На уровень выше')}
+        >
+          <ArrowElbowLeftUp weight="bold" />
         </button>
       )}
       <span className="grow" />

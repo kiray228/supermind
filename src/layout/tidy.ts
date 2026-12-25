@@ -61,37 +61,48 @@ export function mirrorPos(p: TopicPos, sx: 1 | -1, sy: 1 | -1): TopicPos {
  * Наименьший подходящий сдвиг ≥ 0; 0 — уже свободно.
  */
 export function clearShift(mover: readonly Rect[], obs: readonly Rect[], ax: 'x' | 'y', sg: 1 | -1, m: number): number {
-  if (!mover.length || !obs.length) return 0;
-  const cr = ax === 'x' ? 'y' : 'x';
-  const al = ax === 'x' ? 'w' : 'h';
-  const cl = ax === 'x' ? 'h' : 'w';
-  let c0 = Infinity, c1 = -Infinity, a0 = Infinity, a1 = -Infinity;
-  for (const a of mover) {
-    c0 = Math.min(c0, a[cr]);
-    c1 = Math.max(c1, a[cr] + a[cl]);
-    a0 = Math.min(a0, a[ax]);
-    a1 = Math.max(a1, a[ax] + a[al]);
+  const n = mover.length;
+  if (!n || !obs.length) return 0;
+  const onX = ax === 'x';
+  // всё — вдоль движения: [p, q] — отрезок по оси сдвига (вперёд — больше), [c, d] — поперёк
+  const A = new Float64Array(n * 4);
+  let c0 = Infinity, c1 = -Infinity, a0 = Infinity;
+  mover.forEach((r, i) => {
+    const p = sg > 0 ? (onX ? r.x : r.y) : -(onX ? r.x + r.w : r.y + r.h);
+    const c = onX ? r.y : r.x;
+    const d = c + (onX ? r.h : r.w);
+    A.set([p, p + (onX ? r.w : r.h), c, d], i * 4);
+    if (c < c0) c0 = c;
+    if (d > c1) c1 = d;
+    if (p < a0) a0 = p;
+  });
+  // только то, что лежит на пути: прочие препятствия не мешают ни при каком сдвиге
+  const near: { p: number; q: number; c: number; d: number }[] = [];
+  for (const r of obs) {
+    const c = (onX ? r.y : r.x) - m;
+    const d = c + (onX ? r.h : r.w) + 2 * m;
+    if (d <= c0 + EPS || c >= c1 - EPS) continue;
+    const p = (sg > 0 ? (onX ? r.x : r.y) : -(onX ? r.x + r.w : r.y + r.h)) - m;
+    const q = p + (onX ? r.w : r.h) + 2 * m;
+    // целиком позади
+    if (q <= a0 + EPS) continue;
+    near.push({ p, q, c, d });
   }
-  // запрещённые сдвиги (lo, hi): пересечение хотя бы одной пары
-  const bad: [number, number][] = [];
-  for (const b of obs) {
-    const b0 = b[cr] - m;
-    const b1 = b[cr] + b[cl] + m;
-    if (b1 <= c0 + EPS || b0 >= c1 - EPS) continue;
-    // препятствие целиком позади
-    if (sg > 0 ? b[ax] + b[al] + m <= a0 + EPS : b[ax] - m >= a1 - EPS) continue;
-    for (const a of mover) {
-      if (b1 <= a[cr] + EPS || b0 >= a[cr] + a[cl] - EPS) continue;
-      const lo = sg > 0 ? b[ax] - m - a[ax] - a[al] : a[ax] - b[ax] - b[al] - m;
-      const hi = sg > 0 ? b[ax] + b[al] + m - a[ax] : a[ax] + a[al] - b[ax] + m;
-      if (hi > EPS) bad.push([lo, hi]);
-    }
-  }
-  bad.sort((p, q) => p[0] - q[0]);
+  near.sort((x, y) => x.p - y.p);
+  // пара запрещает сдвиги (lo, hi): попали внутрь — отходим до hi, пока хоть одна пара мешает.
+  // Без списка всех пар: на карте в 1500 тем их миллионы, и на список с сортировкой уходило почти всё время раскладки
   let s = 0;
-  for (const [lo, hi] of bad) {
-    if (lo >= s - EPS) break;
-    if (hi > s) s = hi;
+  for (let from = -1; from !== s; ) {
+    from = s;
+    for (const b of near) {
+      // дальше этого препятствие уже не достаёт
+      if (b.q - a0 <= s || b.q - a0 <= EPS) continue;
+      for (let i = 0; i < A.length; i += 4) {
+        const hi = b.q - A[i];
+        if (hi <= s || hi <= EPS || b.p - A[i + 1] >= s - EPS || b.d <= A[i + 2] + EPS || b.c >= A[i + 3] - EPS) continue;
+        s = hi;
+      }
+    }
   }
   return s;
 }

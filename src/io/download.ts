@@ -94,15 +94,20 @@ export function downloadText(text: string, filename: string, mime = 'text/plain'
   return downloadBlob(new Blob([text], { type }), filename);
 }
 
-/** Расширения, которые iOS сопоставляет с известными UTI. Иначе accept блокирует выбор файла. */
-const IOS_SAFE_EXT = new Set(['.json', '.txt', '.md', '.csv', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.pdf', '.svg', '.zip']);
+/**
+ * Расширения, которые знают телефоны: iOS сопоставляет их со своими типами, Android — с MIME.
+ * Остальные accept делает недоступными для выбора.
+ */
+const PHONE_SAFE_EXT = new Set(['.json', '.txt', '.md', '.csv', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.pdf', '.svg', '.zip']);
 
-function acceptForPlatform(accept: string): string {
-  if (!accept || !isIOS()) return accept;
+export function acceptForPlatform(accept: string): string {
+  // окно выбора Android пропускает только типы, которые знает система: приложение молча выбрасывает
+  // .xmind, .supermind и .mm, и такие файлы в списке серые — чужую карту было не открыть
+  const phone = isIOS() || (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || ''));
+  if (!accept || !phone) return accept;
   const tokens = accept.split(',').map((t) => t.trim()).filter(Boolean);
-  const ok = tokens.every((t) => t.includes('/') || IOS_SAFE_EXT.has(t.toLowerCase()));
-  // с «экзотическими» расширениями (.xmind, .supermind, .opml) iOS делает файлы недоступными —
-  // в этом случае разрешаем любые файлы, а формат проверяется при импорте
+  const ok = tokens.every((t) => t.includes('/') || PHONE_SAFE_EXT.has(t.toLowerCase()));
+  // разрешаем любые файлы, а формат проверяется при импорте
   return ok ? accept : '';
 }
 

@@ -22,7 +22,7 @@ export function mergeValues(key: string, local: unknown, remote: unknown): unkno
     const ru = isObj(remote) ? Number(remote.updatedAt) || 0 : 0;
     return ru > lu ? remote : local;
   }
-  if (key === 'docs:index' && Array.isArray(local) && Array.isArray(remote)) return mergeArray(local, remote, {}, 'doc');
+  if (key === 'docs:index' && Array.isArray(local) && Array.isArray(remote)) return mergeIndex(local, remote);
   if (key === 'planner' && isObj(local) && isObj(remote)) {
     const days: Obj = { ...(remote.days as Obj) };
     for (const [d, v] of Object.entries((local.days as Obj) ?? {})) {
@@ -51,6 +51,29 @@ function keepDayNotes(newer: Obj, older: Obj): Obj {
   const factors = !Array.isArray(newer.factors) && Array.isArray(older.factors);
   if (!lost && !factors) return newer;
   return { ...newer, ...(lost ? { habitNotes: { ...b, ...a } } : {}), ...(factors ? { factors: older.factors } : {}) };
+}
+
+/** Звёздочка и папка карты: их ставят в списке, саму карту не меняя */
+const LIST_FIELDS = ['starred', 'folder'] as const;
+
+/**
+ * Список карт: запись — от более свежей версии, но звёздочка и папка — оттуда, где их меняли позже.
+ * Иначе правка карты на телефоне возвращала бы её в старую папку, хотя на компьютере её уже переложили.
+ */
+function mergeIndex(local: Obj[], remote: Obj[]): Obj[] {
+  const theirs = new Map(remote.map((x) => [x.id, x]));
+  const mine = new Map(local.map((x) => [x.id, x]));
+  return mergeArray(local, remote, {}, 'doc').map((x) => {
+    const a = mine.get(x.id);
+    const b = theirs.get(x.id);
+    const at = (v: Obj | undefined) => Number(v?.metaAt) || 0;
+    if (!a || !b || at(a) === at(b)) return x;
+    const src = at(a) > at(b) ? a : b;
+    if (LIST_FIELDS.every((f) => x[f] === src[f]) && x.metaAt === src.metaAt) return x;
+    const out = { ...x, metaAt: src.metaAt };
+    for (const f of LIST_FIELDS) pick(out, f, src);
+    return out;
+  });
 }
 
 /** Отметки об удалении живут год: устройство, не выходившее в сеть дольше, может вернуть удалённое */

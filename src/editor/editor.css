@@ -50,7 +50,7 @@
   position: absolute; z-index: 10; resize: none; overflow: hidden; outline: none; border: 2px solid var(--accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent), var(--shadow-lg);
   text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Arial, sans-serif; white-space: pre-wrap;
-  max-width: 480px; field-sizing: content;
+  max-width: 480px; margin-right: 12px; field-sizing: content;
 }
 
 /* ---------- Нижняя панель инструментов ---------- */
@@ -115,6 +115,8 @@
 .inspector-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 12px; border-bottom: var(--hairline) solid var(--separator); }
 .inspector-head > .kt-seg { flex: 1; min-width: 0; display: grid; }
 .ins-tab { display: inline-flex; align-items: center; gap: 5px; }
+/* панель справа узкая: иначе «Стиль» обрезался */
+@media (min-width: 761px) { .ins-tab { gap: 4px; font-size: 14px; letter-spacing: -.01em; } }
 .inspector-body { flex: 1; min-height: 0; padding: 4px 14px 24px; overflow: auto; }
 .label { display: flex; align-items: center; gap: 5px; }
 .card-lite { background: var(--surface-2); border-radius: 12px; padding: 10px; gap: 8px; }
@@ -125,6 +127,10 @@
 .swatch.auto { font-size: 13px; font-weight: 700; color: var(--text-2); background: var(--surface-2); }
 .swatch.custom { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; cursor: pointer; }
 /* поля инспектора на деталях набора */
+.ins-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.inspector-body > .col > .ins-quick:first-child { margin-top: 10px; }
+.ins-quick > .btn { flex: 1 1 auto; }
+.ins-image { max-width: 100%; border-radius: 10px; border: var(--hairline) solid var(--separator); }
 .ins-range { margin-top: 8px; }
 .ins-range-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .ins-range-top b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -489,12 +495,16 @@ html label.ins-switch:has(> .kt-sw) { flex-direction: row; justify-content: flex
   box-shadow: var(--lg-highlight), var(--lg-shadow); animation: qa-in .2s ease;
   -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
+/* сплошной фон: тёмное стекло над светлой картой становилось серым, и подписи с синими значками терялись */
+.edit-accessory.glass { background: var(--lg-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .edit-accessory button {
   height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: none; border-radius: 999px;
   background: transparent; color: var(--text); font-size: 15px; font-weight: 500;
 }
 .edit-accessory button svg { width: 18px; height: 18px; color: var(--accent); }
 .edit-accessory button:active { background: var(--fill-3); }
+.edit-accessory button.only-icon { width: 44px; padding: 0; justify-content: center; }
+@media (max-width: 380px) { .edit-accessory button { padding: 0 10px; } }
 .edit-accessory button.done { background: var(--accent); color: #fff; font-weight: 600; }
 .edit-accessory button.done svg { color: #fff; }
 

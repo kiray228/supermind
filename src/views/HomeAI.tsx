@@ -15,7 +15,7 @@ import { Choice } from '../ui/kit/Choice';
 
 type Depth = 'brief' | 'normal' | 'deep';
 
-export default function AICreate({ onClose }: { onClose(): void }) {
+export default function AICreate({ onClose, folder }: { onClose(): void; /** папка, открытая в списке карт */ folder?: string }) {
   const [idea, setIdea] = useState('');
   const [depth, setDepth] = useState<Depth>('normal');
   const [structure, setStructure] = useState<StructureType>('map');
@@ -36,7 +36,7 @@ export default function AICreate({ onClose }: { onClose(): void }) {
       const doc = docFromMarkdown(text.replace(/^```[a-z]*\n?/im, '').replace(/```\s*$/m, ''), undefined, structure);
       doc.sheets[0].themeId = ['classic', 'fire', 'ocean', 'candy', 'forest'][Math.floor(Math.random() * 5)];
       onClose();
-      await createAndOpen(doc);
+      await createAndOpen(doc, folder);
     } catch (e) {
       setErr(e instanceof AIError ? e.message : String(e));
     } finally {

@@ -8,6 +8,7 @@ import { uid } from '../utils/tree';
 import { DEFAULT_ROOT_TEXT, compact, loadZip, makeDoc, makeSheet, newZip, stripDirs, stripExt } from './common';
 import type { Zip } from './common';
 import { safeUrl } from '../utils/url';
+import { lighter } from './shrink';
 
 const summaryText = () => t('Итог');
 import { t } from '../i18n/index';
@@ -207,7 +208,7 @@ async function loadImage(zip: Zip, src: string | undefined, width?: number, heig
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
   const mime = IMG_MIME[ext] ?? 'image/png';
   const size = width && height ? { w: width, h: height } : await imageSize(bytes, mime);
-  return { src: `data:${mime};base64,${bytesToBase64(bytes)}`, ...fitSize(size.w, size.h) };
+  return { src: (await lighter(bytes, mime)) ?? `data:${mime};base64,${bytesToBase64(bytes)}`, ...fitSize(size.w, size.h) };
 }
 
 // ---------------------------------------------------------------------
