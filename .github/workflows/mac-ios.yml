@@ -1,0 +1,156 @@
+name: Mac · сборка iOS
+
+# Mac-часть «Build iOS app». Сама не запускается: её запускает и при нехватке машин перезапускает ios.yml (scripts/ci/mac-run.sh).
+#   gh workflow run ios.yml --ref <ветка> [-f upload=true]
+run-name: Mac · сборка iOS ${{ github.ref_name }}${{ inputs.upload && ' → TestFlight' || '' }} · ${{ inputs.parent }}
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Выгрузить в TestFlight'
+        type: boolean
+        default: false
+      build:
+        description: 'Номер сборки (1000 + номер запуска ios.yml)'
+        default: ''
+      sha:
+        description: 'Коммит'
+        default: ''
+      parent:
+        description: 'Кто запустил'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    # Xcode 27 есть только в отдельном образе xcode-27 (macOS 27); в macos-15 и macos-26 — Xcode 26.
+    # С апреля 2027 App Store принимает только сборки с iOS 27 SDK (ITMS-90725).
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Версия Xcode — явно: в образе есть и кандидат 27.3 (RC), а latest-stable может взять его.
+      # Новую версию (27.3 и дальше) ставить сюда же, когда она выйдет и появится в образе.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - name: Xcode и iOS SDK (нужен 27 или новее)
+        run: |
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK"
+          [ "${SDK%%.*}" -ge 27 ] || { echo "::error::iOS SDK $SDK — App Store требует iOS 27 SDK или новее (ITMS-90725)"; exit 1; }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      # свои Swift-файлы, права (App Group, HealthKit) и расширение виджетов — в проект Xcode
+      - name: Цели проекта (виджеты, права)
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby ios/scripts/setup-targets.rb
+
+      - name: Проверочная сборка (симулятор, без подписи)
+        if: ${{ !inputs.upload }}
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Архив и выгрузка в App Store Connect
+        if: ${{ inputs.upload }}
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -o pipefail
+          for v in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do
+            if [ -z "${!v}" ]; then echo "::error::Не задан секрет для $v (Settings → Secrets → Actions)"; exit 1; fi
+          done
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s' "$KEY_P8" > "$KEY_PATH"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          VERSION=$(node -p "require('./package.json').version")
+          # номер сборки даёт ios.yml: он растёт с каждым запуском — App Store Connect не принимает повторный
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::Нет номера сборки — запускайте через ios.yml"; exit 1; }
+
+          # Архив без подписи: автоподпись при архивации требует профиль разработчика,
+          # а его нельзя создать без зарегистрированного iPhone. Подписывает экспорт ниже —
+          # облачным сертификатом Apple Distribution и профилем App Store.
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" | tail -n 80
+
+          # Права (App Group, HealthKit) попадают в подпись только при подписи. Архив без подписи —
+          # поэтому подписываем его «на месте» (ad-hoc) с файлами прав: экспорт ниже переподпишет
+          # облачным сертификатом и возьмёт права из этой подписи.
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          # чем собран архив: App Store смотрит DTSDKName (нужен iphoneos27.x или новее)
+          for k in DTXcode DTXcodeBuild DTSDKName MinimumOSVersion; do
+            echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" 2>/dev/null)"
+          done
+          SDK_NAME=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist")
+          SDK_MAJOR=${SDK_NAME#iphoneos}; SDK_MAJOR=${SDK_MAJOR%%.*}
+          [ "$SDK_MAJOR" -ge 27 ] 2>/dev/null || { echo "::error::Архив собран с $SDK_NAME — App Store требует iOS 27 SDK или новее"; exit 1; }
+          for f in "$APP"/Frameworks/* "$APP"/PlugIns/*/Frameworks/*; do
+            [ -e "$f" ] && codesign --force --sign - "$f"
+          done
+          for x in "$APP"/PlugIns/*.appex; do
+            [ -e "$x" ] && codesign --force --sign - --entitlements ios/App/SuperMindWidget/SuperMindWidget.entitlements "$x"  # у «Поделиться» те же права (App Group)
+          done
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
+
+          # сначала экспорт в файл — проверить права в подписанной сборке, затем такой же экспорт с выгрузкой
+          for DEST in export upload; do
+          cat > "$RUNNER_TEMP/ExportOptions-$DEST.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DEST</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          done
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-export.plist" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            "${AUTH[@]}" | tail -n 40
+          ( cd "$RUNNER_TEMP/ipa" && unzip -q -o ./*.ipa )
+          echo "--- права приложения"
+          codesign -d --entitlements - "$RUNNER_TEMP/ipa/Payload/App.app" 2>/dev/null | tee "$RUNNER_TEMP/ent-app.txt"
+          echo "--- права виджета"
+          codesign -d --entitlements - "$RUNNER_TEMP/ipa/Payload/App.app/PlugIns/SuperMindWidget.appex" 2>/dev/null | tee "$RUNNER_TEMP/ent-widget.txt"
+          grep -q group.app.twomind.mindmap "$RUNNER_TEMP/ent-app.txt" || { echo "::error::В подписи приложения нет App Group"; exit 1; }
+          grep -q com.apple.developer.healthkit "$RUNNER_TEMP/ent-app.txt" || { echo "::error::В подписи приложения нет HealthKit"; exit 1; }
+          grep -q group.app.twomind.mindmap "$RUNNER_TEMP/ent-widget.txt" || { echo "::error::В подписи виджета нет App Group"; exit 1; }
+          codesign -d --entitlements - "$RUNNER_TEMP/ipa/Payload/App.app/PlugIns/ShareExtension.appex" 2>/dev/null | tee "$RUNNER_TEMP/ent-share.txt"
+          grep -q group.app.twomind.mindmap "$RUNNER_TEMP/ent-share.txt" || { echo "::error::В подписи «Поделиться» нет App Group"; exit 1; }
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-upload.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}" | tail -n 40
+          rm -f "$KEY_PATH"
+          echo "Сборка $VERSION ($BUILD) выгружена в App Store Connect → TestFlight"
