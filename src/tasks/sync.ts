@@ -15,6 +15,8 @@ import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent }
 import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
 import { primeAlarmAudio, RING_SOUND, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
 import { completeOccurrence, getTask, openTask, restoreTask, tasksData, trashTask, updateTask, useTasks } from './store';
+import { momentOf, shiftAlerts, shiftBooks, shiftOn, shownBooks, type ShiftBook, type ShiftData } from '../shifts/model';
+import { alertBody, alertTitle, dayStateText } from '../shifts/text';
 import * as hm from '../habits/model';
 import { quitStats, slipOn } from '../habits/quit';
 
@@ -104,6 +106,8 @@ export interface InAppReminder {
   focus?: string;
   /** срок цели — «Открыть» ведёт в цель */
   goalId?: string;
+  /** напоминание о смене (id графика) — «Открыть» показывает этот день графика */
+  shift?: string;
   /** уведомление «второго мозга» прошлых версий (вопрос дня, карточка) — только «Открыть» */
   brain?: string;
   extra?: Record<string, string>;
@@ -324,7 +328,7 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
       const day = addDaysYmd(toYmd(new Date(fromMs)), i);
       const at = fromYmd(day).getTime() + minutesOf(brief) * 60000;
       if (at < fromMs || at > toMs) continue;
-      out.push({ id: hash(`brief|${day}`), at, ...briefingFor(d.tasks, p, day), extra: { briefing: 1, date: day, sm: 1 } });
+      out.push({ id: hash(`brief|${day}`), at, ...briefingFor(d.tasks, p, day, briefingShift(d, day)), extra: { briefing: 1, date: day, sm: 1 } });
     }
   }
   // привычки с напоминанием: только в запланированные дни и пока не выполнены
@@ -389,7 +393,30 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
   await planStreakSaver(d.prefs.streakSaver, p, fromMs, toMs, out);
   await planSpendReminder(d.prefs.spendReminder, fin?.transactions, fromMs, toMs, out);
   await planFocusSchedule(d.prefs.focusSchedule, fromMs, toMs, out);
+  planShifts(d, fromMs, toMs, out);
   return out.sort((a, b) => a.at - b.at);
+}
+
+/** Напоминания перед сменами: за час, за два — по желанию будильником; накануне вечером — обычным уведомлением */
+export function planShifts(d: ShiftData, fromMs: number, toMs: number, out: Planned[]) {
+  for (const b of shownBooks(d))
+    for (const a of shiftAlerts(b, fromMs, toMs)) {
+      const alarm = !!b.alarm && a.before !== 'eve';
+      out.push({
+        id: hash(`shift|${b.id}|${a.date}|${a.before}`),
+        at: a.at,
+        title: `${alarm ? '⏰' : '💼'} ${alertTitle(a)}`,
+        body: alertBody(b, a),
+        extra: { shift: b.id, date: a.date, sm: 1, ...(alarm ? { alarm: 1 } : {}) },
+      });
+    }
+}
+
+/** Смена дня — первой строкой утреннего брифинга; свои графики (которые занимают время), не больше одного */
+function briefingShift(d: ShiftData, day: string): string {
+  const b = shownBooks(d).find((x) => x.busy !== false);
+  const s = b && shiftOn(b, day);
+  return s?.state === 'work' ? dayStateText(s) : '';
 }
 
 export const STREAK_SAVER_DEFAULT = '20:30';
@@ -502,7 +529,7 @@ export async function planFocusSchedule(slots: FocusSlot[] | undefined, fromMs: 
 }
 
 /** Текст утреннего уведомления на день */
-export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string): { title: string; body: string } {
+export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string, shift = ''): { title: string; body: string } {
   const active = tasks.filter((t) => isActive(t) && t.date);
   const today = active.filter((t) => t.date === day).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.time ?? '99').localeCompare(b.time ?? '99'));
   // «завтра» — один раз, а не для каждой задачи
@@ -512,6 +539,7 @@ export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: 
   // события дня (№13): не задачи — отдельным счётом; повтор ищем по правилу (дата события — начало серии)
   const events = tasks.filter((x) => isEvent(x) && isLive(x) && occurrences(x, day, day, 1).length > 0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
   const parts: string[] = [];
+  if (shift) parts.push(shift);
   parts.push(today.length ? t('Задач на сегодня: {n}', { n: today.length }) : t('Задач на сегодня нет'));
   if (overdue) parts.push(t('просрочено: {n}', { n: overdue }));
   if (events.length) parts.push(t('событий: {n}', { n: events.length }));
@@ -613,6 +641,12 @@ async function handleAction(action: string, ex: Record<string, string>) {
   }
   const { ensureTasks } = await import('./store');
   await ensureTasks();
+  // напоминание о смене — этот день графика поверх календаря
+  if (ex.shift) {
+    await stopRingRepeats(ex.shift).catch(() => undefined);
+    if (action !== 'dismiss') await openShiftNotice(ex.shift, ex.date);
+    return;
+  }
   if (ex.habitId) {
     if (action === 'habit-done') {
       const p = await get<PlannerData>('planner');
@@ -672,6 +706,13 @@ async function handleAction(action: string, ex: Record<string, string>) {
   } else if (action === 'snooze10' || action === 'snooze60' || action === 'snooze') {
     await snoozeOne(t, action === 'snooze60' ? 60 : 10, ex.date || undefined);
   } else openFromNotice(t);
+}
+
+/** График удалили или скрыли, пока напоминание висело, — просто календарь */
+async function openShiftNotice(id: string, date: string) {
+  const [{ openCalendarAt }, { openShiftDay }] = await Promise.all([import('../views/Calendar'), import('../shifts/ui/state')]);
+  openCalendarAt(date || todayYmd(), 'day');
+  if (date && shiftBooks(tasksData()).some((b) => b.id === id)) openShiftDay(id, date);
 }
 
 /** Уведомление открыли: событие живёт в календаре, задача — в списке задач, напоминание о заметке открывает её саму */
@@ -808,7 +849,7 @@ async function syncNative() {
         isExactNotification: exact,
         channelId: 'sm-reminders',
         ...(w.extra.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
-        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId ? undefined : w.extra.ev ? 'sm-event' : 'sm-task',
+        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId || w.extra.shift ? undefined : w.extra.ev ? 'sm-event' : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),
@@ -835,14 +876,14 @@ function ringRepeats(alarms: Planned[]): Planned[] {
 }
 
 /** Ответили на будильник-уведомление — остальные повторы не нужны */
-async function stopRingRepeats(taskId: string) {
+async function stopRingRepeats(of: string) {
   if (!isIOSApp()) return;
   const { LocalNotifications: LN } = await notifications();
   const soon = Date.now() + RING_TIMES * 60000;
   const { notifications: pending } = await LN.getPending();
   const ids = pending.filter((n) => {
     const ex = (n.extra ?? {}) as Record<string, unknown>;
-    return ex.alarm && ex.taskId === taskId && !ex.snooze && Number(String(ex.sig).split('|')[0]) < soon;
+    return ex.alarm && (ex.taskId === of || ex.shift === of) && !ex.snooze && Number(String(ex.sig).split('|')[0]) < soon;
   });
   if (ids.length) await LN.cancel({ notifications: ids.map((n) => ({ id: n.id })) });
 }
@@ -954,7 +995,7 @@ export async function askAlarmPermissions(): Promise<void> {
 const ALARM_ASKED = 'sm-alarm-asked';
 /** Будильник включили на другом устройстве, а здесь разрешений нет — предупредить один раз */
 async function warnSilentAlarms() {
-  const has = tasksData()?.tasks.some((x) => x.alarm && x.date && isLive(x));
+  const has = tasksData()?.tasks.some((x) => x.alarm && x.date && isLive(x)) || shownBooks(tasksData()).some((b) => b.alarm && b.remind?.length);
   if (!has || !tasksData()?.prefs.notify || localStorage.getItem(ALARM_ASKED)) return;
   // экран входа: спросим в следующий раз, уже внутри приложения
   const [{ useCloud }, { localOnly }] = await Promise.all([import('../store/cloud'), import('../ui/AuthGate')]);
@@ -990,11 +1031,11 @@ function saveWebSnoozes() {
 }
 
 async function showWeb(title: string, body: string, data: Record<string, string>) {
-  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}|${Date.now()}`;
+  const key = `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.shift ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}|${Date.now()}`;
   const alarm = data.alarm === '1';
   // будильник — и когда окно свёрнуто: звенит, пока не выключат
   if (document.visibilityState === 'visible' || alarm) {
-    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), ...(data.ev ? { ev: true } : {}), date: data.date || undefined, title, body }] }));
+    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.shift ? { shift: data.shift } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), ...(data.ev ? { ev: true } : {}), date: data.date || undefined, title, body }] }));
     if (alarm) ringWeb();
     else playChime();
   }
@@ -1003,7 +1044,7 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   if (pushActive()) return;
   const opts: NotificationOptions & { actions?: { action: string; title: string }[]; requireInteraction?: boolean } = {
     body,
-    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}`,
+    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.shift ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}`,
     icon: './icon-192.png',
     badge: './icon-192.png',
     data,
@@ -1435,6 +1476,17 @@ export async function exportTasksIcs(tasks: TaskItem[]) {
   await openIcs(buildIcs(list), 'supermind-tasks.ics');
 }
 
+/** Смены на год вперёд — файлом календаря */
+export async function exportShiftsIcs(books: ShiftBook[]) {
+  const { shiftsIcs } = await import('../shifts/ics');
+  const { text, count } = shiftsIcs(books, todayYmd());
+  if (!count) {
+    toast(t('Смен впереди нет — выгружать нечего'));
+    return;
+  }
+  await openIcs(text, 'supermind-shifts.ics');
+}
+
 async function openIcs(ics: string, filename: string) {
   if (isIOS() && !isNative()) {
     // iPhone: Safari сам предлагает «Добавить в Календарь» для text/calendar
@@ -1564,6 +1616,10 @@ export function reminderAction(r: InAppReminder, action: 'done' | 'snooze' | 'op
   }
   if (r.goalId) {
     if (action === 'open') void handleAction('open', { goalId: r.goalId });
+    return;
+  }
+  if (r.shift) {
+    if (action === 'open') void handleAction('open', { shift: r.shift, date: r.date ?? todayYmd() });
     return;
   }
   if (r.payId || r.briefing) {

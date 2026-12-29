@@ -1,4 +1,5 @@
 import type { ID } from '../types';
+import type { ShiftDay, ShiftPlan } from '../shifts/model';
 import { isRu, LOCALE, lowerDate, t, tn, nw } from '../i18n/index';
 import { fmtDate } from '../i18n/dates';
 import { addDaysYmd, fromYmd, todayYmd, toYmd } from '../utils/mapTasks';

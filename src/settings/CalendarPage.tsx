@@ -1,6 +1,6 @@
 /** Настройки → «Календарь телефона» */
 import { useEffect, useState } from 'react';
-import { CalendarBlank, CalendarPlus, Repeat } from '@phosphor-icons/react';
+import { Briefcase, CalendarBlank, CalendarPlus, Repeat } from '@phosphor-icons/react';
 import { isIOSApp, isNative } from '../platform';
 import { t } from '../i18n/index';
 import { ensureTasks, setPrefs, useTasks } from '../tasks/store';
@@ -9,6 +9,7 @@ import {
   disableCalendarSync,
   enableCalendarSync,
   enablePhoneEvents,
+  exportShiftsIcs,
   exportTasksIcs,
   listPhoneCalendars,
   onPhoneEventsChanged,
@@ -18,6 +19,7 @@ import {
   type CalendarAccess,
   type PhoneCalendar,
 } from '../tasks/sync';
+import { shiftBooks } from '../shifts/model';
 import { IconTile } from '../ui/icons';
 import { ListRow, ListSection, SelectRow, SwitchRow } from '../ui/list';
 
@@ -42,6 +44,7 @@ export function CalendarPage() {
   }, [cal.writing]);
 
   if (!data) return null;
+  const books = shiftBooks(data);
 
   return (
     <ListSection
@@ -95,6 +98,9 @@ export function CalendarPage() {
         tone="accent"
         onClick={() => void exportTasksIcs(data.tasks.filter((t) => !t.done))}
       />
+      {books.length > 0 && (
+        <ListRow icon={<IconTile icon={Briefcase} tone="blue" size="list" />} title={t('Смены в календарь (.ics)')} subtitle={t('На год вперёд, с подменами и отпусками')} tone="accent" onClick={() => void exportShiftsIcs(books)} />
+      )}
     </ListSection>
   );
 }

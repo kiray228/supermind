@@ -7,6 +7,7 @@ import { categoryMap, fmtMoney, limitOf, monthEnd, monthStart, sortedAccounts, s
 import { ensureNotes } from '../notes/store';
 import { isActive, WEEKDAYS, type TaskItem, type TasksData } from '../tasks/model';
 import { addDaysYmd } from '../utils/mapTasks';
+import { hoursText, shiftOn, shownBooks, type DayShift } from '../shifts/model';
 import { assistantPrivacy } from './privacy';
 import { byPriorityThenTime, computeBriefing, loadBriefingInputs, type BriefingInputs } from './briefing';
 import { lang as uiLang, type Lang } from '../i18n/index';
@@ -112,6 +113,23 @@ function financeBlock(f: FinanceData | null, today: string): string {
     .join('\n');
 }
 
+const SHIFT = { d: 'день', e: 'вечер', n: 'ночь', f: 'сутки' };
+const shiftWord = (s: DayShift) =>
+  s.state === 'work' ? `${SHIFT[s.code!]} ${hoursText(s.hours!)}` : s.state === 'vac' ? 'отпуск' : s.state === 'sick' ? 'больничный' : s.state === 'off' ? 'выходной' : '';
+
+/** Смены на ближайшие 8 дней по каждому графику; графиков нет — пусто */
+export function shiftsBlock(d: TasksData | null, today: string): string {
+  return shownBooks(d)
+    .slice(0, 4)
+    .map((b) => {
+      const days = Array.from({ length: 8 }, (_, i) => shiftOn(b, addDaysYmd(today, i))).filter((s) => s.state !== 'none');
+      if (!days.length) return '';
+      return `График смен «${cut(b.name, 40)}»${b.busy === false ? ' (чужой: времени пользователя не занимает)' : ''}: ${days.map((s) => `${s.date} ${shiftWord(s)}`).join('; ')}`;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
 /** Снимок данных пользователя (≈ до 8–10 тыс. символов) */
 export async function buildContext(inputs?: BriefingInputs): Promise<string> {
   const inp = inputs ?? (await loadBriefingInputs());
@@ -121,6 +139,8 @@ export async function buildContext(inputs?: BriefingInputs): Promise<string> {
   const parts: string[] = [];
   parts.push(`Сегодня ${today} (${WEEKDAYS[now.getDay()]}), время ${now.toTimeString().slice(0, 5)}. Завтра ${addDaysYmd(today, 1)}.${b.name ? ` Имя пользователя: ${b.name}.` : ''}`);
   parts.push(tasksBlock(inp.tasks, today));
+  const shifts = shiftsBlock(inp.tasks, today);
+  if (shifts) parts.push(shifts);
   if (b.yesterday.count) parts.push(`Вчера выполнено: ${b.yesterday.count} (${b.yesterday.titles.map((t) => cut(t, 40)).join(', ')})`);
   parts.push(
     b.habits.length

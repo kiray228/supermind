@@ -2,14 +2,14 @@ import { LOCALE, lowerDate, more, t } from '../i18n/index';
 import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
+import { Briefcase, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
 import { deadlineOf } from '../tasks/deadline';
 import { dayLabel, eventPast, isActive, isEvent, isLive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
-import { exportTasksIcs } from '../tasks/sync';
+import { exportShiftsIcs, exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
 import { usePhoneEvents } from '../tasks/usePhoneEvents';
 import { addDaysYmd, collectMapTasks, fromYmd, PRIORITY_META, todayYmd, toYmd } from '../utils/mapTasks';
@@ -32,6 +32,9 @@ import { useSectionNav } from '../nav/store';
 import { datelessActive } from './today/model';
 import { Segmented } from '../ui/kit/Segmented';
 import { SX } from '../ui/dir';
+import { shownBooks, type ShiftBook } from '../shifts/model';
+import { CellMarks, cellShifts, hasShift, ShiftBands, ShiftChips, ShiftPills } from '../shifts/ui/calendar';
+import { openShifts } from '../shifts/ui/state';
 
 // ---------- Константы ----------
 
@@ -500,6 +503,9 @@ export default function Calendar() {
     [data, maps, events, from, to, today, now, planner, goals, daily],
   );
 
+  /** графики смен, включённые в календаре */
+  const books = useMemo(() => shownBooks(data), [data]);
+
   const setView = (v: CalView) => {
     setViewState(v);
     try {
@@ -579,11 +585,11 @@ export default function Calendar() {
         {!data ? (
           <div className="empty">{t('Загрузка…')}</div>
         ) : view === 'month' ? (
-          <MonthView days={days} items={items} cursor={cursor} today={today} narrow={narrow} onSelect={setCursor} onMore={goDay} />
+          <MonthView days={days} items={items} books={books} cursor={cursor} today={today} narrow={narrow} onSelect={setCursor} onMore={goDay} />
         ) : view === 'agenda' ? (
-          <Agenda days={days} items={items} today={today} />
+          <Agenda days={days} items={items} books={books} today={today} />
         ) : (
-          <TimeGrid key={view} days={days} items={items} today={today} now={now} busy={busy} onDay={goDay} />
+          <TimeGrid key={view} days={days} items={items} books={books} today={today} now={now} busy={busy} onDay={goDay} />
         )}
       </div>
 
@@ -601,9 +607,17 @@ export default function Calendar() {
               <MenuSep />
             </>
           )}
+          <MenuItem icon={<Briefcase />} onClick={() => openShifts()}>
+            {t('График смен')}
+          </MenuItem>
           <MenuItem icon={<Download />} onClick={() => data && void exportTasksIcs(data.tasks)}>
             {t('Экспорт .ics')}
           </MenuItem>
+          {books.length > 0 && (
+            <MenuItem icon={<Download />} onClick={() => void exportShiftsIcs(books)}>
+              {t('Смены в календарь (.ics)')}
+            </MenuItem>
+          )}
           <MenuItem icon={<NotebookPen />} onClick={() => void openDaily(cursor)}>
             {t('Заметка дня: {day}', { day: dayLabel(cursor, today).toLowerCase() })}
           </MenuItem>
@@ -787,12 +801,15 @@ function NodateRow({ task, day, cursor }: { task: TaskItem; day: string; cursor:
   );
 }
 
-function DayHead({ date, today }: { date: string; today: string }) {
+function DayHead({ date, today, books }: { date: string; today: string; books: ShiftBook[] }) {
   return (
-    <div className={`cv-list-head${date === today ? ' today' : ''}`}>
-      <b>{dayLabel(date, today)}</b>
-      <span className="faint small">{longDate(date)}</span>
-    </div>
+    <>
+      <div className={`cv-list-head${date === today ? ' today' : ''}`}>
+        <b>{dayLabel(date, today)}</b>
+        <span className="faint small">{longDate(date)}</span>
+      </div>
+      <ShiftPills books={books} date={date} />
+    </>
   );
 }
 
@@ -801,6 +818,7 @@ function DayHead({ date, today }: { date: string; today: string }) {
 function MonthView({
   days,
   items,
+  books,
   cursor,
   today,
   narrow,
@@ -809,6 +827,7 @@ function MonthView({
 }: {
   days: string[];
   items: ByDay;
+  books: ShiftBook[];
   cursor: string;
   today: string;
   narrow: boolean;
@@ -872,12 +891,19 @@ function MonthView({
           const cls = `cv-cell${fromYmd(d).getMonth() !== month ? ' out' : ''}${d === today ? ' today' : ''}${d === cursor ? ' sel' : ''}${
             drag?.over === d ? ' over' : ''
           }`;
+          const sh = cellShifts(books, d);
           return (
-            <div key={d} data-date={d} className={cls} onClick={(e) => cellClick(e, d)}>
+            <div key={d} data-date={d} className={cls} style={sh.style} onClick={(e) => cellClick(e, d)}>
               <span className="cv-num">{fromYmd(d).getDate()}</span>
+              {!narrow && sh.marks.length > 0 && (
+                <span className="shf-corner">
+                  <CellMarks marks={sh.marks} />
+                </span>
+              )}
               {narrow ? (
                 <span className="cv-dots">
-                  {list.slice(0, 4).map((it) => (
+                  <CellMarks marks={sh.marks} />
+                  {list.slice(0, sh.marks.length ? 3 - Math.min(2, sh.marks.length - 1) : 4).map((it) => (
                     <i key={it.key} className={it.done ? 'done' : ''} style={{ background: it.color }} />
                   ))}
                 </span>
@@ -900,7 +926,7 @@ function MonthView({
 
       {narrow && (
         <div className="cv-daylist">
-          <DayHead date={cursor} today={today} />
+          <DayHead date={cursor} today={today} books={books} />
           {sel.length ? (
             <div className="card cv-list">
               {sel.map((it) => (
@@ -926,8 +952,8 @@ function MonthView({
 
 // ---------- Список (повестка) ----------
 
-function Agenda({ days, items, today }: { days: string[]; items: ByDay; today: string }) {
-  const filled = days.filter((d) => noHabits(items[d]).length);
+function Agenda({ days, items, books, today }: { days: string[]; items: ByDay; books: ShiftBook[]; today: string }) {
+  const filled = days.filter((d) => noHabits(items[d]).length || hasShift(books, d));
   if (!filled.length) {
     return (
       <div className="empty cv-agenda-empty">
@@ -941,12 +967,14 @@ function Agenda({ days, items, today }: { days: string[]; items: ByDay; today: s
     <div className="cv-agenda">
       {filled.map((d) => (
         <section key={d} className="cv-ag-day">
-          <DayHead date={d} today={today} />
-          <div className="card cv-list">
-            {noHabits(items[d]).map((it) => (
-              <Row key={it.key} it={it} />
-            ))}
-          </div>
+          <DayHead date={d} today={today} books={books} />
+          {noHabits(items[d]).length > 0 && (
+            <div className="card cv-list">
+              {noHabits(items[d]).map((it) => (
+                <Row key={it.key} it={it} />
+              ))}
+            </div>
+          )}
         </section>
       ))}
     </div>
@@ -1002,6 +1030,7 @@ interface TgDrag {
 function TimeGrid({
   days,
   items,
+  books,
   today,
   now,
   busy,
@@ -1009,6 +1038,7 @@ function TimeGrid({
 }: {
   days: string[];
   items: ByDay;
+  books: ShiftBook[];
   today: string;
   now: number;
   busy: RefObject<boolean>;
@@ -1201,6 +1231,7 @@ function TimeGrid({
                 if (!(e.target as HTMLElement).closest('.cv-chip')) addHere({ date: d });
               }}
             >
+              <ShiftChips books={books} date={d} offToo={days.length === 1} />
               {(items[d] ?? [])
                 .filter((it) => it.start == null)
                 .map((it) => (
@@ -1221,6 +1252,7 @@ function TimeGrid({
         </div>
         {days.map((d) => (
           <div key={d} data-col={d} className={`cv-tg-col${d === today ? ' today' : ''}`} onClick={(e) => slotClick(e, d)}>
+            <ShiftBands books={books} date={d} hour={HOUR} />
             {layoutDay((items[d] ?? []).filter((it) => it.start != null)).map((p) => block(p.it, p.it.start!, p.it.dur, p.col, p.cols))}
             {drag && drag.date === d && block(drag.it, drag.start, drag.dur, 0, 1, true)}
             {d === today && <div className="cv-now" style={{ top: (nowMin / 60) * HOUR }} />}

@@ -36,9 +36,9 @@ export function PlaceSheet({ day, items, nowMin, onClose }: { day: string; items
 
   const rows = useMemo(() => placeable(items), [items]);
   const byId = useMemo(() => new Map(rows.map((it) => [it.task!.id, it])), [rows]);
-  // задачи и события SuperMind (и то, что тянется со вчера) — из задач, встречи телефона — из записей дня
+  // смены, задачи и события SuperMind (и то, что тянется со вчера) — из данных задач, встречи телефона — из записей дня
   const busy = useMemo<Span[]>(
-    () => [...(data ? busyIntervals(data.tasks, day, { today: todayYmd() }) : []), ...items.filter((it) => it.kind === 'phone' && it.start != null).map((it) => ({ start: it.start!, end: it.start! + it.dur }))],
+    () => [...(data ? busyIntervals(data.tasks, day, { today: todayYmd(), shifts: data }) : []), ...items.filter((it) => it.kind === 'phone' && it.start != null).map((it) => ({ start: it.start!, end: it.start! + it.dur }))],
     [data, day, items],
   );
   const from = placeFrom(nowMin, DAY_START);

@@ -36,6 +36,7 @@ import { ViewBoundary } from './ui/ViewBoundary';
 import { initPlace } from './store/place';
 import { preload } from './ui/chunkGuard';
 import { HostBoundary } from './ui/HostBoundary';
+import { useShiftUi } from './shifts/ui/state';
 
 // код-пароль — до первой отрисовки: содержимое не мелькнёт перед экраном блокировки
 initLock();
@@ -77,6 +78,8 @@ const strictOnStart = (() => {
 // сам экран — сразу, а не после FocusHost: иначе на медленном телефоне долго видна заглушка
 if (strictOnStart) void import('./focus/FocusLayer').catch(() => {});
 const SupportHost = lazy(() => import('./ui/Support').then((m) => ({ default: m.SupportHost })));
+// график смен: окна открываются из календаря, поиска и напоминаний
+const ShiftsHost = lazy(() => import('./shifts/ui/ShiftsHost'));
 const ReminderStack = lazy(() => import('./tasks/ui/Reminders').then((m) => ({ default: m.ReminderStack })));
 
 /** Разделы из карточек: у остальных заготовка на время загрузки — список */
@@ -105,6 +108,7 @@ export default function App() {
   });
   const wide = useWide();
   const taskOpen = useTasks((s) => !!s.openTaskId);
+  const shiftsOpen = useShiftUi((s) => !!(s.plan || s.edit || s.day));
   // нужен только до отложенного запуска (потом окно быстрого ввода и так в DOM): иначе каждое его открытие перерисовывало бы весь экран
   const quickAdd = useTasks((s) => !deferred && !!s.quickAdd);
   const tabs = useApp((s) => s.tabs);
@@ -283,6 +287,11 @@ export default function App() {
       {taskOpen && (
         <HostBoundary onFail={() => openTask(null)}>
           <TaskDetailHost />
+        </HostBoundary>
+      )}
+      {shiftsOpen && (
+        <HostBoundary onFail={() => useShiftUi.setState({ plan: null, edit: null, day: null })}>
+          <ShiftsHost />
         </HostBoundary>
       )}
       {/* окно быстрого добавления всегда в DOM (фокус на iPhone) — но после первой отрисовки */}

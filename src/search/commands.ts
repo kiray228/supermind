@@ -3,7 +3,7 @@ import { useApp, toast, type View } from '../store/appStore';
 import { t } from '../i18n/index';
 import { createAndOpen } from '../actions';
 import { docFromTemplate, TEMPLATES } from '../templates';
-import { openQuickAdd } from '../tasks/store';
+import { ensureTasks, openQuickAdd } from '../tasks/store';
 import { createNote, ensureNotes, openNote } from '../notes/store';
 import { ensureGoals } from '../goals/store';
 import { openTxSheet } from '../finance/ui/state';
@@ -76,6 +76,17 @@ export function buildCommands(): Entry[] {
       body: 'статья ссылка сайт url прочитать позже пересказ главное сохранить страницу',
       run: async () => {
         await (await import('../notes/article')).askArticle();
+      },
+    }),
+    entry({
+      key: 'c:shifts',
+      kind: 'cmd',
+      title: t('График смен'),
+      emoji: '💼',
+      body: 'смена смены сменный график работы вахта вахтовый сутки через трое двое 2/2 3/3 5/2 ночная дневная ночь отпуск больничный подмена выходной shift schedule rota roster',
+      run: async () => {
+        await ensureTasks();
+        (await import('../shifts/ui/state')).openShifts();
       },
     }),
     entry({

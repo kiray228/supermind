@@ -45,6 +45,7 @@ export function removePlan(id: ID) {
         const list = (d.shifts ?? []).filter((x) => x.id !== id);
         list.splice(Math.min(at, list.length), 0, { ...plan, updatedAt: now });
         d.shifts = list;
+        unbury(d, [id]);
         putDays(d, days, now);
       }),
   });

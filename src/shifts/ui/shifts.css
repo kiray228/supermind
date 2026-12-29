@@ -1,0 +1,148 @@
+/* ================= График смен (src/shifts) =================
+   --sc — цвет графика. День — светлая заливка, ночь — тёмная, сутки — пополам: вид смены видно и без буквы */
+
+.shf-sheet, .shf-line, .shf-pill, .shf-chip, .shf-let {
+  --shf-day: color-mix(in srgb, var(--sc, var(--mark)) 24%, var(--panel, var(--surface)));
+  --shf-eve: color-mix(in srgb, var(--sc, var(--mark)) 48%, var(--panel, var(--surface)));
+  --shf-night: color-mix(in srgb, var(--sc, var(--mark)) 72%, #0b0d12);
+  --shf-day-ink: color-mix(in srgb, var(--sc, var(--mark)) 45%, var(--ink));
+}
+html[data-theme='dark'] :is(.shf-sheet, .shf-line, .shf-pill, .shf-chip, .shf-let) {
+  --shf-day: color-mix(in srgb, var(--sc, var(--mark)) 34%, var(--panel, var(--surface)));
+  --shf-night: color-mix(in srgb, var(--sc, var(--mark)) 88%, #0b0d12);
+  --shf-day-ink: color-mix(in srgb, var(--sc, var(--mark)) 30%, var(--ink));
+}
+
+/* буква дня */
+.shf-mark {
+  display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 6px;
+  font-size: 12px; font-style: normal; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  background: var(--shf-day); color: var(--shf-day-ink);
+}
+.shf-mark[data-k='e'] { background: var(--shf-eve); color: var(--ink); }
+.shf-mark[data-k='n'] { background: var(--shf-night); color: #fff; }
+.shf-mark[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 50%, var(--shf-night) 50%); color: #fff; text-shadow: 0 0 3px rgba(11, 13, 18, .75); }
+.shf-mark:is([data-k='vac'], [data-k='sick'], [data-k='o']) { background: var(--well-2); color: var(--ink); }
+.shf-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sc); }
+
+/* сетка дней: предпросмотр и месяц */
+.shf-grid { display: flex; flex-direction: column; gap: 4px; }
+.shf-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.shf-wd span { overflow: hidden; font-size: 12px; font-weight: 500; line-height: 18px; text-align: center; color: var(--ink-2); }
+.shf-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 0; height: 40px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--ink-2); font: inherit;
+}
+button.shf-day { height: 48px; cursor: pointer; }
+.shf-day b { font-size: 15px; font-weight: 500; line-height: 18px; font-variant-numeric: tabular-nums; }
+.shf-day span { height: 13px; font-size: 11px; font-weight: 700; line-height: 13px; }
+.shf-day span:empty { display: none; }
+.shf-day[data-k='d'] { background: var(--shf-day); color: var(--shf-day-ink); }
+.shf-day[data-k='e'] { background: var(--shf-eve); color: var(--ink); }
+.shf-day[data-k='n'] { background: var(--shf-night); color: #fff; }
+.shf-day[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 50%, var(--shf-night) 50%); color: #fff; text-shadow: 0 0 3px rgba(11, 13, 18, .75); }
+.shf-day:is([data-k='vac'], [data-k='sick']) { background: var(--well); color: var(--ink); }
+.shf-day.is-today { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--mark); }
+.shf-day.is-past, .shf-day.is-none { opacity: .45; }
+.shf-day.is-out { opacity: .35; }
+/* день изменён руками: точка в углу */
+.shf-day.is-own::after { content: ''; position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+button.shf-day:active { transform: scale(.95); }
+@media (hover: hover) { button.shf-day:not([data-k]):hover { background: var(--well); } }
+
+/* окна */
+.shf-gap { margin-top: 10px; }
+.shf-fields { display: flex; flex-direction: column; gap: 8px; }
+.shf-prev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.shf-prev-head small { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.shf-prev-head + .shf-grid .shf-day { height: 38px; }
+.shf-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; min-height: 20px; margin: 10px 0 14px; font-size: 13px; color: var(--ink-2); }
+.shf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+/* раскрытое поле времени — на всю ширину: лента в полстроки не читается */
+.shf-hours > :has(.kt-tf-pane) { grid-column: 1 / -1; }
+.shf-watch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 16px; }
+.shf-rate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+@media (max-width: 380px) { .shf-rate { grid-template-columns: 1fr; } }
+
+/* свой цикл */
+.shf-build { margin-top: 12px; }
+.shf-build-row { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 10px; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--well); }
+.shf-cycle { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px; max-height: 132px; padding: 8px 0; overflow-y: auto; }
+.shf-cycle .shf-mark { min-width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+.shf-cycle-empty { font-size: 15px; color: var(--ink-2); }
+.shf-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: none; border-radius: 12px; background: none; color: var(--ink); }
+.shf-back:disabled { opacity: .35; }
+
+/* график: месяц и итоги */
+.shf-plans { margin-bottom: 12px; }
+.shf-now { margin-bottom: 8px; font-size: 16px; line-height: 1.4; color: var(--ink); }
+.shf-now p { margin: 0; }
+.shf-now p span { color: var(--ink-2); }
+.shf-now-name { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.shf-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px -10px 4px; }
+.shf-month h3 { margin: 0; font-size: 17px; font-weight: 650; }
+.shf-month h3 button { min-height: 44px; padding: 0 12px; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.shf-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 14px; }
+.shf-sum > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 14px; background: var(--well); }
+.shf-sum > .is-wide { grid-column: 1 / -1; }
+.shf-sum b { font-size: 20px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.shf-sum span { font-size: 13px; line-height: 1.3; color: var(--ink-2); }
+.shf-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.hgf-label + .shf-rows { margin-top: 0; }
+
+/* один день */
+.shf-day-now { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* ---------- Календарь и «Сегодня» ---------- */
+/* буква смены в клетке дня */
+.shf-let {
+  display: inline-grid; place-items: center; flex: none; min-width: 15px; height: 14px; padding: 0 3px; border-radius: 4px;
+  font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 1; background: var(--shf-day); color: var(--shf-day-ink);
+}
+.shf-let[data-k='e'] { background: var(--shf-eve); color: var(--ink); }
+.shf-let:is([data-k='n'], [data-k='f']) { background: var(--shf-night); color: #fff; }
+.shf-let:is([data-k='vac'], [data-k='sick']) { background: var(--well-2); color: var(--ink); }
+/* месяц на компьютере: буквы напротив числа */
+.cv-cell { position: relative; }
+.shf-corner { position: absolute; top: 7px; right: 6px; display: flex; gap: 3px; }
+.shf-corner .shf-let { min-width: 20px; height: 18px; font-size: 12px; border-radius: 5px; }
+/* месяц на телефоне и клетки «Сегодня»: буква в строке точек */
+.cv-month.narrow .cv-dots:has(.shf-let), .td-dots:has(.shf-let) { align-items: center; height: 14px; }
+
+/* пилюля дня */
+.shf-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 8px; }
+.shf-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 4px 12px 4px 8px; border: none; border-radius: 12px;
+  background: color-mix(in srgb, var(--sc) 12%, var(--surface)); color: var(--ink); font: inherit; font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.shf-pill::after { content: ''; position: absolute; inset: -4px 0; }
+.shf-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shf-pill > .shf-dot { margin-left: 4px; }
+
+/* сетка часов: чип в строке «весь день» и полоса смены под задачами */
+.shf-chip {
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-width: 0; min-height: 24px; padding: 2px 4px; border: none; border-radius: 6px;
+  background: color-mix(in srgb, var(--sc) 14%, var(--surface)); color: var(--ink); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.shf-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-tg-1 .shf-chip { justify-content: flex-start; min-height: 32px; font-size: 14px; }
+@media (max-width: 700px) {
+  .cv-tg-7 .shf-chip { padding: 2px 0; background: none; }
+  .cv-tg-7 .shf-chip > span { display: none; }
+}
+.shf-band {
+  position: absolute; z-index: 0; pointer-events: none; border-left: 3px solid color-mix(in srgb, var(--sc) 70%, transparent);
+  background: color-mix(in srgb, var(--sc) 12%, transparent);
+}
+.shf-band[data-k='n'] { background: color-mix(in srgb, var(--sc) 24%, transparent); }
+.shf-band[data-k='f'] { background: color-mix(in srgb, var(--sc) 18%, transparent); }
+
+/* строка смены на «Сегодня» */
+.shf-line {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: none; border-radius: 12px; text-align: start;
+  background: color-mix(in srgb, var(--sc) 10%, var(--surface)); color: var(--ink); font: inherit; font-size: 15px; line-height: 1.35; cursor: pointer;
+}
+.shf-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shf-line-text b { font-weight: 600; }
+.shf-line-text :is(small, span) { font-size: 14px; color: var(--ink-2); }
+.shf-line > svg { flex: none; color: var(--ink-2); }

@@ -133,7 +133,7 @@ export function WhenSheet({ value, onDone, onClose, title, start = 'date', count
     change(next, mixed?.includes('time') && !next.time && !draft.time && !touched(draft, next).length ? ['time', 'duration'] : []);
 
   const day = draft.date ?? ctx.today;
-  const busy = useMemo(() => (data ? busyIntervals(data.tasks, day, { today: ctx.today, exclude }) : []), [data, day, ctx.today, exclude]);
+  const busy = useMemo(() => (data ? busyIntervals(data.tasks, day, { today: ctx.today, exclude, shifts: data }) : []), [data, day, ctx.today, exclude]);
   const load = useMemo(() => (data && draft.date ? (dayLoad(data.tasks, draft.date, draft.date, { today: ctx.today, exclude }).get(draft.date) ?? 0) : 0), [data, draft.date, ctx.today, exclude]);
 
   const finish = () => {

@@ -22,6 +22,7 @@ import { fmtMoney, summarize } from '../finance/model';
 import { openTxSheet } from '../finance/ui/state';
 import { focusPerDay, tasksPerDay } from '../review/weekly';
 import { useDayItems } from '../views/today/useDayItems';
+import { busyBooks, shiftBusy } from '../shifts/model';
 import { PlaceSheet } from '../views/today/PlaceSheet';
 import { DayUnloadSheet } from '../views/today/UnloadSheet';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
@@ -239,7 +240,9 @@ function PlanStep({ today }: { today: string }) {
   // события (№13) тоже занимают время дня — как встречи телефона
   const items = useMemo(() => (by[today] ?? []).filter((it) => !it.done && (it.kind === 'task' || it.kind === 'map' || it.kind === 'phone' || it.kind === 'event')), [by, today]);
   const nm = nowMin();
-  const load = dayLoad(items, nm, dayEnd);
+  const shiftData = useTasks((s) => s.data);
+  const load = dayLoad(items, nm, dayEnd, shiftBusy(busyBooks(shiftData), today));
+  const onShift = load.shifts.length > 0;
   const heavy = isOverloaded(load);
   const pct = load.free > 0 ? Math.min(1, load.planned / load.free) : load.planned > 0 ? 1 : 0;
   const sorted = [...items].sort((a, b) => (a.start ?? 1e5) - (b.start ?? 1e5));
@@ -250,7 +253,11 @@ function PlanStep({ today }: { today: string }) {
           {heavy ? <WarningCircle size={18} weight="fill" aria-hidden="true" /> : <Clock size={18} weight="bold" aria-hidden="true" />}
           <span className="grow">
             {load.planned === 0
-              ? t('Дел на сегодня нет — до {end} всё время ваше', { end: clockLabel(load.end) })
+              ? onShift
+                ? t('Дел на сегодня нет, только смена')
+                : t('Дел на сегодня нет — до {end} всё время ваше', { end: clockLabel(load.end) })
+              : onShift
+                ? t('Дел на {planned} · вне смены до {end} свободно {free}', { planned: durationLabel(load.planned), end: clockLabel(load.end), free: durationLabel(load.free) })
               : t('Дел на {planned} · до {end} свободно {free}', { planned: durationLabel(load.planned), end: clockLabel(load.end), free: durationLabel(load.free) })}
           </span>
         </div>
