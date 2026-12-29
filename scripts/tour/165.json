@@ -20,7 +20,7 @@
  },
  {
   "name": "04-tx-always",
-  "js": "click('Продукты',document.querySelector('.sh-panel')||document);await wait(900);click('Кафе и рестораны',[...document.querySelectorAll('.sh-body')].pop()||document);await wait(900);",
+  "js": "const P=()=>[...document.querySelectorAll('.sh-panel')].pop();const hit=(re)=>{const b=[...P().querySelectorAll('button')].find((x)=>re.test(x.textContent||'')&&x.offsetParent);if(!b)throw new Error('нет '+re);b.click()};hit(/^\\s*🛒?\\s*Продукты\\s*$/);await wait(900);hit(/Кафе/);await wait(900);",
   "wait": 600
  },
  {
@@ -53,17 +53,17 @@
   "name": "09-focus-score",
   "view": "focus",
   "reload": true,
-  "js": "click('Статистика');await wait(1200);const e=[...document.querySelectorAll('button')].find((x)=>/30 дн/.test(x.textContent||''));if(!e)throw new Error('нет переключателя');e.scrollIntoView({block:'center'});",
+  "js": "click('Статистика');await wait(1200);const card=[...document.querySelectorAll('section,.card')].filter((x)=>/Оценка/.test((x.querySelector('h3,h2,.fi-title,b')||{}).textContent||'')).pop()||[...document.querySelectorAll('h3,h2')].find((x)=>/ценка/.test(x.textContent||''))?.closest('section,.card,div');if(!card)throw new Error('нет карточки оценки');card.scrollIntoView({block:'center'});",
   "wait": 700
  },
  {
   "name": "10-focus-month",
-  "js": "const e=[...document.querySelectorAll('button')].find((x)=>/30 дн/.test(x.textContent||''));e?.click();",
+  "js": "const card=[...document.querySelectorAll('section,.card')].filter((x)=>/Оценка/.test((x.querySelector('h3,h2,.fi-title,b')||{}).textContent||'')).pop()||[...document.querySelectorAll('h3,h2')].find((x)=>/ценка/.test(x.textContent||''))?.closest('section,.card,div');if(!card)throw new Error('нет карточки оценки');const b=[...card.querySelectorAll('button')].find((x)=>/30/.test(x.textContent||''));if(!b)throw new Error('нет 30');b.click();",
   "wait": 900
  },
  {
   "name": "11-focus-year",
-  "js": "const e=[...document.querySelectorAll('button')].filter((x)=>(x.textContent||'').trim()==='Год').pop();e?.click();",
+  "js": "const card=[...document.querySelectorAll('section,.card')].filter((x)=>/Оценка/.test((x.querySelector('h3,h2,.fi-title,b')||{}).textContent||'')).pop()||[...document.querySelectorAll('h3,h2')].find((x)=>/ценка/.test(x.textContent||''))?.closest('section,.card,div');if(!card)throw new Error('нет карточки оценки');const b=[...card.querySelectorAll('button')].find((x)=>/^\\s*Год/.test(x.textContent||''));if(!b)throw new Error('нет года');b.click();",
   "wait": 900
  },
  {
@@ -154,5 +154,12 @@
   "name": "26-budget-sheet",
   "js": "const U=await import('/src/finance/ui/state.ts');U.setFinTab('budget');await wait(900);const e=[...document.querySelectorAll('button')].find((x)=>/^\\s*(Изменить|Задать)/.test(x.textContent||''));e?.click();",
   "wait": 1000
+ },
+ {
+  "name": "27-month-tx",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');U.openTxSheet();await wait(1200);const c=F.useFinance.getState().data.categories.find((x)=>x.name.includes('Продукт'));const i=[...document.querySelectorAll('.sh-panel input,.sh-panel textarea')].pop();Object.getOwnPropertyDescriptor((i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement).prototype,'value').set.call(i,'Magnum');i.dispatchEvent(new Event('input',{bubbles:true}));await wait(800);",
+  "wait": 700
  }
 ]
