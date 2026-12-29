@@ -54,6 +54,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
 
   { page: 'look', title: t('Язык'), words: 'language english перевод' },
   { page: 'look', title: t('Нижняя панель'), words: 'вкладки меню разделы' },
+  { page: 'look', title: t('Кнопки на «Сегодня»'), words: 'разделы плитки быстрый переход значки' },
   { page: 'look', title: t('Тема@@look'), words: 'тёмная светлая ночь dark' },
   { page: 'look', title: t('Стекло'), words: 'liquid glass прозрачность' },
   { page: 'look', title: t('Фон'), words: 'аврора обои' },
@@ -79,6 +80,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { page: 'data', title: t('Восстановить из файла'), words: 'импорт копия' },
   { page: 'data', title: t('Удалить всё'), words: 'стереть очистить данные' },
 
+  { page: 'about', title: t('Как пользоваться'), words: 'помощь справка подсказки обучение с чего начать' },
   { page: 'about', title: t('Сообщить о проблеме'), words: 'ошибка баг не работает поддержка' },
   { page: 'about', title: t('Предложить идею'), words: 'поддержка пожелание' },
   { page: 'about', title: t('Задать вопрос'), words: 'помощь как справка поддержка' },

@@ -1,0 +1,22 @@
+/* Кнопки разделов на «Сегодня»: один ряд, лишнее — прокруткой вбок до края экрана. Высота ряда ≤ 84px */
+.qn {
+  display: flex; flex-shrink: 0; gap: 2px; margin: -4px -16px 0; padding: 0 10px; min-width: 0;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding: 0 10px;
+}
+.qn::-webkit-scrollbar { display: none; }
+.qn-b {
+  flex: 0 0 auto; min-width: 72px; max-width: 108px; min-height: 70px; padding: 4px 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  border: none; border-radius: 16px; background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s var(--ease-spring);
+}
+.qn-b:active { transform: scale(.94); }
+.qn-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.qn-b > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; }
+html[data-motion='lite'] .qn-b { transition: none; }
+@media (prefers-reduced-motion: reduce) { .qn-b { transition: none; } }
+
+/* настройка: строка раздела с кнопками «выше/ниже» */
+.qn-tools { display: flex; align-items: center; flex-shrink: 0; }
+.qn-tools .icon-btn { width: 44px; height: 44px; background: none; color: var(--text-2); }
+.qn-tools .icon-btn:disabled { opacity: .3; }
+.qn-tools > :last-child { margin-left: 6px; }
+.qn-row.is-off .ls-icon, .qn-row.is-off .ls-title { opacity: .45; }

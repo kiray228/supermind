@@ -1,6 +1,6 @@
 /**
  * Одинаковые настройки на всех устройствах: тема, цвет, стекло, фон, анимации, озвучка,
- * что видит ассистент. Хранятся в синхронизируемом ключе
+ * что видит ассистент, кнопки разделов на «Сегодня». Хранятся в синхронизируемом ключе
  * 'ui-prefs': у каждой настройки своё время изменения — при слиянии побеждает более свежая (merge.ts).
  * Код-пароль и защита экрана — только на этом устройстве и сюда не попадают.
  */
@@ -19,7 +19,7 @@ export interface SharedPrefs {
 /** Поля настроек приложения, общие для устройств. «model» (модель Claude) больше не читается: запись от старой версии просто остаётся в списке */
 export const SHARED_SETTINGS = ['theme', 'accent', 'glass', 'backdrop'] as const satisfies readonly (keyof Settings)[];
 /** Настройки в localStorage (значение — строка как есть, null — не задано) */
-export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate'] as const;
+export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate', 'sm-quick-nav'] as const;
 
 const settingField = (k: string) => `settings.${k}`;
 const localField = (k: string) => `ls:${k}`;

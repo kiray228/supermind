@@ -1,8 +1,9 @@
 /** Настройки → «О приложении и поддержка»: вопросы и идеи, версия, обновления, установка */
 import { useEffect, useState } from 'react';
-import { AndroidLogo, AppleLogo, ArrowClockwise, Bug, Desktop, Flag, Info as InfoIcon, Lightbulb, Question, Sparkle, Tray, WindowsLogo } from '@phosphor-icons/react';
+import { AndroidLogo, AppleLogo, ArrowClockwise, Bug, Desktop, Flag, HandPointing, Info as InfoIcon, Lightbulb, Question, Sparkle, Tray, WindowsLogo } from '@phosphor-icons/react';
 import { canInstallPwa, installPwa, isDesktopApp, isNative, onInstallChange, WINDOWS_SETUP_URL } from '../platform';
 import { t } from '../i18n/index';
+import { openHowTo } from '../onboarding/howTips';
 import { openWhatsNew } from '../onboarding/state';
 import { toast } from '../store/appStore';
 import { APP_VERSION } from '../store/safety';
@@ -35,9 +36,10 @@ export function AboutPage() {
         header={t('Поддержка')}
         footer={t('Нашли ошибку, есть идея или вопрос? Напишите — ответим в приложении и на почту аккаунта.')}
       >
+        <ListRow icon={<IconTile icon={HandPointing} tone="green" size="list" />} title={t('Как пользоваться')} subtitle={t('Что нажать, чтобы записать дело, трату, привычку')} chevron onClick={openHowTo} />
         <ListRow icon={<IconTile icon={Bug} tone="red" size="list" />} title={t('Сообщить о проблеме')} chevron onClick={() => openSupport('problem')} />
         <ListRow icon={<IconTile icon={Lightbulb} tone="yellow" size="list" />} title={t('Предложить идею')} chevron onClick={() => openSupport('idea')} />
-        <ListRow icon={<IconTile icon={Question} tone="blue" size="list" />} title={t('Задать вопрос')} subtitle={t('Как пользоваться приложением')} chevron onClick={() => openSupport('question')} />
+        <ListRow icon={<IconTile icon={Question} tone="blue" size="list" />} title={t('Задать вопрос')} subtitle={t('Ответит ИИ или человек')} chevron onClick={() => openSupport('question')} />
         <ListRow
           icon={<IconTile icon={Flag} tone="orange" size="list" />}
           title={t('Пожаловаться на ответ ИИ')}
