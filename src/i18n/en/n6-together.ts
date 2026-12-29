@@ -100,6 +100,18 @@ const d: Record<string, string> = {
   'Это может только тот, кто открыл общий доступ': 'Only the person who started sharing can do this',
   'Слишком много запросов — попробуйте позже': 'Too many requests — try again later',
   'Здесь уже 20 человек — больше нельзя': 'There are already 20 people here — that is the maximum',
+  // «Что нового» 1.64
+  'Общие списки, график смен и своя планета': 'Shared lists, shift schedule and your own planet',
+  'Общие списки': 'Shared lists',
+  'Поделитесь списком по ссылке и ведите дела вместе: видно, кто что делает и кто отметил. Меню списка → «Общий доступ».': 'Share a list with a link and get things done together: you can see who does what and who ticked it off. List menu → “Sharing”.',
+  'Общие траты и лимиты семьи на одном экране. Какие операции показать, каждый решает сам. «Финансы» → «Бюджет» → «Семейный».': 'Shared family spending and limits on one screen. Everyone decides which transactions to show. “Finance” → “Budget” → “Family”.',
+  '2/2, сутки через трое, вахта или своя схема. Смены видны в календаре и на «Сегодня», а о начале можно напомнить.': '2/2, 24 hours on and three days off, rotation work or your own pattern. Shifts show in the calendar and on “Today”, with a reminder before the start.',
+  'План на 2027': 'Plan for 2027',
+  'До трёх целей, первый шаг к каждой и слово года. В конце — картинка для сторис в четырёх стилях.': 'Up to three goals, a first step for each and a word of the year. At the end, a picture for your story in four styles.',
+  'Своя планета': 'Your own planet',
+  'Она растёт от выполненных дел, привычек и фокуса: от голого камня до города с кольцами. Живёт в «Прогрессе».': 'It grows with the tasks you finish, your habits and focus time: from a bare rock to a city with rings. It lives in “Progress”.',
+  'Быстрые кнопки на «Сегодня»': 'Quick buttons on “Today”',
+  'Заметки, цели, привычки и другие разделы в одно касание. Набор меняете сами, а можно и скрыть.': 'Notes, goals, habits and other sections in one tap. Choose the set yourself or hide it.',
 };
 
 export default d;

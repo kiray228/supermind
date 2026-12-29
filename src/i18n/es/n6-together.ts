@@ -100,6 +100,18 @@ const d: Record<string, string> = {
   'Это может только тот, кто открыл общий доступ': 'Solo puede hacerlo quien empezó a compartir',
   'Слишком много запросов — попробуйте позже': 'Demasiadas solicitudes: inténtalo más tarde',
   'Здесь уже 20 человек — больше нельзя': 'Ya hay 20 personas aquí: es el máximo',
+  // «Что нового» 1.64
+  'Общие списки, график смен и своя планета': 'Listas compartidas, turnos y tu propio planeta',
+  'Общие списки': 'Listas compartidas',
+  'Поделитесь списком по ссылке и ведите дела вместе: видно, кто что делает и кто отметил. Меню списка → «Общий доступ».': 'Comparte una lista con un enlace y haced las cosas juntos: se ve quién hace qué y quién lo marcó. Menú de la lista → «Compartir».',
+  'Общие траты и лимиты семьи на одном экране. Какие операции показать, каждый решает сам. «Финансы» → «Бюджет» → «Семейный».': 'Gastos y límites de la familia en una sola pantalla. Cada uno decide qué operaciones mostrar. «Finanzas» → «Presupuesto» → «Familiar».',
+  '2/2, сутки через трое, вахта или своя схема. Смены видны в календаре и на «Сегодня», а о начале можно напомнить.': '2/2, 24 horas por tres días libres, turnos por campaña o tu propio esquema. Se ven en el calendario y en «Hoy», con aviso antes de empezar.',
+  'План на 2027': 'Plan para 2027',
+  'До трёх целей, первый шаг к каждой и слово года. В конце — картинка для сторис в четырёх стилях.': 'Hasta tres metas, un primer paso para cada una y la palabra del año. Al final, una imagen para tus historias en cuatro estilos.',
+  'Своя планета': 'Tu propio planeta',
+  'Она растёт от выполненных дел, привычек и фокуса: от голого камня до города с кольцами. Живёт в «Прогрессе».': 'Crece con las tareas hechas, los hábitos y el enfoque: de una roca desnuda a una ciudad con anillos. Vive en «Progreso».',
+  'Быстрые кнопки на «Сегодня»': 'Botones rápidos en «Hoy»',
+  'Заметки, цели, привычки и другие разделы в одно касание. Набор меняете сами, а можно и скрыть.': 'Notas, metas, hábitos y otras secciones con un toque. Tú eliges cuáles, y también puedes ocultarlos.',
 };
 
 export default d;

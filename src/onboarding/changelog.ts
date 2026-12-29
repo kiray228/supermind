@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Moon, Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity, NotebookTabs, FolderTree, PanelLeftClose, ChartPie } from 'lucide-react';
+import { Moon, Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity, NotebookTabs, FolderTree, PanelLeftClose, ChartPie, HandCoins, Briefcase, Globe, PanelBottom } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -19,9 +19,15 @@ export const CHANGELOG: ChangelogEntry[] = [
   // 1.50 и новее — с переводом (t), старые записи остаются по-русски
   {
     version: '1.64',
-    title: t('Цели каждый день, заметки с напоминанием, деньги до зарплаты'),
+    title: t('Общие списки, график смен и своя планета'),
     items: [
-      { icon: LayoutGrid, title: t('Каждый раздел — как своё приложение'), text: t('У Финансов, Целей, Задач и других разделов своя нижняя панель с вкладками. «Главная» слева вернёт обратно, подержите её — откроются все разделы.') },
+      { icon: Users, title: t('Общие списки'), text: t('Поделитесь списком по ссылке и ведите дела вместе: видно, кто что делает и кто отметил. Меню списка → «Общий доступ».') },
+      { icon: HandCoins, title: t('Семейный бюджет'), text: t('Общие траты и лимиты семьи на одном экране. Какие операции показать, каждый решает сам. «Финансы» → «Бюджет» → «Семейный».') },
+      { icon: Briefcase, title: t('График смен'), text: t('2/2, сутки через трое, вахта или своя схема. Смены видны в календаре и на «Сегодня», а о начале можно напомнить.') },
+      { icon: Sparkles, title: t('План на 2027'), text: t('До трёх целей, первый шаг к каждой и слово года. В конце — картинка для сторис в четырёх стилях.') },
+      { icon: Globe, title: t('Своя планета'), text: t('Она растёт от выполненных дел, привычек и фокуса: от голого камня до города с кольцами. Живёт в «Прогрессе».') },
+      { icon: LayoutGrid, title: t('Быстрые кнопки на «Сегодня»'), text: t('Заметки, цели, привычки и другие разделы в одно касание. Набор меняете сами, а можно и скрыть.') },
+      { icon: PanelBottom, title: t('Каждый раздел — как своё приложение'), text: t('У Финансов, Целей, Задач и других разделов своя нижняя панель с вкладками. «Главная» слева вернёт обратно, подержите её — откроются все разделы.') },
       { icon: SlidersHorizontal, title: t('Короткие «Ещё» и настройки'), text: t('Разделы плитками на одном экране, а настройки — семь страниц с поиском: напишите «пароль» или «тема».') },
       { icon: Target, title: t('Шаги к целям на «Сегодня»'), text: t('По одному ближайшему шагу от каждой цели, отметка одним касанием. Новая цель создаётся за полминуты, а ИИ разобьёт её на шаги.') },
       { icon: Gauge, title: t('Темп и прогноз целей'), text: t('Видно, идёт ли цель по плану, когда вы дойдёте и сколько делать, чтобы успеть. Раз в неделю — короткий обзор.') },
