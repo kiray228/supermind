@@ -6,8 +6,8 @@
 
 1. `package.json` — `1.64.0`, `android/app/build.gradle` — `versionCode 67`, `versionName "1.64"` (уже стоят).
 2. **App Store.** Черновик 1.63.0 переименовать в 1.64.0, затем `node scripts/appstore.mjs check 1.64.0`, `prepare`, `shots`, сборка «Build iOS app» с галочкой upload, `submit 1.64.0 <номер сборки>`.
-3. **Google Play.** Переводы и скриншоты — как в `store/release-1.63.md`, «Что нового» — ниже и `news` в `store/listings/<язык>.json`.
-   Раздел «Безопасность данных»: общие списки и семейный бюджет видят участники, которых пригласил сам пользователь. Это действие пользователя, а не передача третьим лицам; проверить формулировку перед отправкой.
+3. **Google Play.** Отправлено на проверку 29.12.2026: сборка 67 и страницы на 22 языках (16 новых). «Что нового» — ниже и `news` в `store/listings/<язык>.json`.
+   Раздел «Безопасность данных» менять не пришлось: общие списки и семейный бюджет видят участники, которых пригласил сам пользователь. Это действие пользователя, а не передача третьим лицам.
 4. **Сайт.** `APPS_HAVE_LANGS = true` в `build.mjs`; через несколько недель после выхода добавить `/join` в `apple-app-site-association`, чтобы приглашения открывались сразу в приложении на iPhone.
 5. «План на 2027» убирается из приглашений сам после 15 февраля.
 
@@ -26,6 +26,7 @@
 • Режим сна, утро с таймером, прогноз денег до зарплаты
 • Приложение теперь на 20 языках
 • Карты по папкам, поиск внутри карт, большие карты работают быстрее
+• iPhone: ближайшие напоминания больше не теряются, когда их много
 ```
 
 ## App Store — en-US
@@ -43,6 +44,7 @@
 • Sleep mode, a timed morning routine, a forecast until payday
 • The app now speaks 20 languages
 • Mind maps in folders, search inside maps, faster large maps
+• iPhone: upcoming reminders no longer get lost when you have many of them
 ```
 
 ## App Store — es-MX и es-ES
@@ -60,6 +62,7 @@
 • Modo sueño, rutina de mañana con temporizador, pronóstico hasta el día de pago
 • La app ahora habla 20 idiomas
 • Mapas en carpetas, búsqueda dentro de los mapas y mapas grandes más rápidos
+• iPhone: los recordatorios más próximos ya no se pierden cuando hay muchos
 ```
 
 ## Google Play — ru-RU, en-US, kk, es (≤500)
