@@ -29,3 +29,34 @@ export function mapTokenOf(url: string): string | null {
   const app = u.protocol === 'supermind:' && (u.hostname || u.pathname.replace(/^\/+/, '')) === 'map';
   return site || app ? parseShareToken(u.hash || u.search) : null;
 }
+
+// ================= Приглашения в общие списки и семейный бюджет =================
+
+/**
+ * Своя страница сайта, а не /app/: прежние версии приложения перехватывают ссылки /app/ и приглашение молча потеряли бы.
+ * Страница показывает, кто и куда приглашает, и открывает приложение или веб-версию (/app/#join=…).
+ */
+export const INVITE_BASE = 'https://supermind.kz/join/';
+export const inviteUrl = (token: string) => `${INVITE_BASE}#${token}`;
+
+/** Событие окна: приглашение ждёт входа (экран входа показывает, кто приглашает) */
+export const PENDING_INVITE_EVENT = 'sm-pending-invite';
+
+/** Ссылка-приглашение → её код; остальное — null */
+export function parseInviteToken(text: string): string | null {
+  const m = /(?:[#?&]join=|supermind\.kz\/join\/?#)([A-Za-z0-9_-]{10,64})(?![A-Za-z0-9_-])/.exec(text.trim());
+  return m ? m[1] : null;
+}
+
+/** Код приглашения из ссылки, которой открыли приложение: supermind.kz/join/#…, supermind.kz/app/#join=… или supermind://join?join=… */
+export function inviteTokenOf(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const site = u.protocol === 'https:' && u.hostname === 'supermind.kz' && /^\/(app|join)(\/|$)/.test(u.pathname);
+  const app = u.protocol === 'supermind:' && (u.hostname || u.pathname.replace(/^\/+/, '')) === 'join';
+  return site || app ? parseInviteToken(url) : null;
+}

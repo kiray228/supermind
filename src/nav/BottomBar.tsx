@@ -7,7 +7,7 @@ import { House, Plus, type Icon } from '@phosphor-icons/react';
 import { defaultHub, isHub, useApp, type PhoneTab, type View } from '../store/appStore';
 import { TAB_INFO } from '../store/phoneNav';
 import { useTasks } from '../tasks/store';
-import { isActive } from '../tasks/model';
+import { isMine } from '../tasks/model';
 import { todayYmd } from '../utils/mapTasks';
 import { tabIcon } from '../ui/tabIcons';
 import { SyncDot } from '../ui/SyncBadge';
@@ -47,7 +47,7 @@ export function BottomBar() {
 export const useTodayCount = () =>
   useTasks((s) => {
     const today = todayYmd();
-    return s.data ? s.data.tasks.filter((x) => isActive(x) && !!x.date && x.date <= today).length : 0;
+    return s.data ? s.data.tasks.filter((x) => isMine(x) && !!x.date && x.date <= today).length : 0;
   });
 
 function MainBar({ view, morph }: { view: View; morph: boolean }) {

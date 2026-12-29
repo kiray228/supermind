@@ -1,7 +1,7 @@
 /** Занятость дней: дела по дням (точки в календаре) и занятые промежутки выбранного дня. Чистая логика */
 import type { ID } from '../types';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
-import { daysBetween, DEFAULT_MINUTES, isLive, minutesOf, occurrences, taskMinutes, type TaskItem } from './model';
+import { daysBetween, DEFAULT_MINUTES, forMe, isLive, minutesOf, occurrences, taskMinutes, type TaskItem } from './model';
 
 export interface BusyOptions {
   today?: string;
@@ -27,7 +27,7 @@ function nearer(task: TaskItem, from: string): TaskItem {
  */
 export function taskDays(task: TaskItem, from: string, to: string, today = todayYmd()): string[] {
   const date = task.date;
-  if (!date || date > to || !isLive(task)) return [];
+  if (!date || date > to || !isLive(task) || !forMe(task)) return [];
   if (!task.repeat) return date >= from ? [date] : [];
   const base = date >= from ? occurrences(task, date, date) : [];
   const lo = today > from ? today : from;

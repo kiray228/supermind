@@ -206,6 +206,15 @@ export function mutateTasks(fn: (d: TasksData) => void) {
 
 export const tasksData = () => useTasks.getState().data;
 
+/** Заменить данные целиком: fn возвращает новые (неизменённое — те же объекты) или те же самые — тогда записи нет */
+export function patchTasks(fn: (d: TasksData) => TasksData) {
+  const cur = useTasks.getState().data;
+  const next = cur && fn(cur);
+  if (!next || next === cur) return;
+  useTasks.setState({ data: next });
+  store.schedule();
+}
+
 /**
  * Изменить одну задачу без копирования всего блока: копируется только она, остальные задачи —
  * те же объекты (сравнение при сохранении их пропускает, подписчики строк не перерисовываются).
@@ -337,6 +346,7 @@ export function restoreSnapshot(id: ID, snap: Snapshot) {
     x.done = snap.done;
     x.completedAt = snap.completedAt;
     x.wontDo = snap.wontDo;
+    delete x.doneBy;
     x.repeat = snap.repeat;
     for (const k of ['date', 'repeatDone', 'completedAt', 'wontDo', 'repeat'] as const) if (x[k] === undefined) delete x[k];
     x.updatedAt = Date.now();
@@ -373,6 +383,7 @@ function toggleDoneNow(id: ID, quiet: boolean) {
       x.done = false;
       delete x.wontDo;
       delete x.completedAt;
+      delete x.doneBy;
       x.updatedAt = Date.now();
       // запись в статистике есть только у выполненных (не у «Не буду делать»)
       if (wasDone) unlogLast(d, id);
@@ -752,7 +763,7 @@ export function duplicateTask(id: ID): TaskItem | null {
   if (!t) return null;
   const copy: Partial<TaskItem> = { ...structuredClone(t), title: MSG.copy(t.title), done: false };
   // копия — новая задача: без отметок выполнения, истории повторов, фокуса и корзины
-  for (const k of ['id', 'cal', 'completedAt', 'wontDo', 'repeatDone', 'focusMinutes', 'deleted', 'createdAt', 'updatedAt', 'order', 'noteRef'] as const) delete copy[k];
+  for (const k of ['id', 'cal', 'completedAt', 'wontDo', 'repeatDone', 'focusMinutes', 'deleted', 'createdAt', 'updatedAt', 'order', 'noteRef', 'doneBy'] as const) delete copy[k];
   copy.checklist = (copy.checklist ?? []).map((c) => ({ ...c, id: uid() }));
   return addTask(copy);
 }

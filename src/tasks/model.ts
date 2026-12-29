@@ -107,6 +107,10 @@ export interface TaskItem {
   parentId?: ID;
   /** раздел внутри списка (sections.ts); такого раздела в списке нет — «Без раздела» */
   sectionId?: ID;
+  /** общий список (together): кто делает — id человека; нет — любой */
+  assignee?: string;
+  /** общий список: выполнил другой человек (своё выполнение не помечается — опыт за него идёт как обычно) */
+  doneBy?: string;
 }
 
 export interface TaskList {
@@ -119,6 +123,8 @@ export interface TaskList {
   sections?: TaskSection[];
   /** свой вид списка с разделами (пока — только группировка) */
   view?: TaskView;
+  /** список ведут несколько человек: id общего доступа (together) */
+  share?: { id: string };
 }
 
 /** Раздел внутри списка (правила — в sections.ts) */
@@ -565,7 +571,7 @@ export function reminderFires(tasks: TaskItem[], fromMs: number, toMs: number): 
   const out: ReminderFire[] = [];
   const fromDay = toYmd(new Date(fromMs - 2 * 86400000));
   for (const t of tasks) {
-    if (t.done || t.deleted || t.wontDo || !t.date || !t.reminders.length) continue;
+    if (t.done || t.deleted || t.wontDo || !t.date || !t.reminders.length || !forMe(t)) continue;
     // напоминание «за 2 недели» срабатывает задолго до самой задачи — расширяем окно поиска
     const ahead = Math.max(2 * 1440, ...t.reminders.map((r) => -r + 1440));
     const toDay = toYmd(new Date(toMs + ahead * 60000));
@@ -806,6 +812,17 @@ export function isLive(t: Pick<TaskItem, 'deleted' | 'done' | 'wontDo'>) {
 export function isActive(t: TaskItem) {
   return isLive(t) && !isEvent(t);
 }
+
+/** Кто открыл приложение (id аккаунта); без входа — пусто. Нужен только общим спискам: чья задача */
+let meId = '';
+export const setMe = (id: string) => void (meId = id);
+export const me = () => meId;
+
+/** Задача общего списка, которую делает другой человек, — не моя: её нет в «Сегодня», напоминаниях и счётчиках */
+export const forMe = (t: Pick<TaskItem, 'assignee'>) => !t.assignee || !meId || t.assignee === meId;
+
+/** Моя задача в работе */
+export const isMine = (t: TaskItem) => isActive(t) && forMe(t);
 
 /**
  * Событие без даты некуда поставить — оно снова задача (иначе пропало бы из всех экранов).

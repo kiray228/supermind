@@ -30,6 +30,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="supermind.kz" android:pathPrefix="/app" />
+                <!-- приглашение в общий список или семейный бюджет -->
+                <data android:scheme="https" android:host="supermind.kz" android:pathPrefix="/join" />
             </intent-filter>
             <!-- supermind://sso?code=… — возврат после входа через Google/Apple; supermind://map?t=… — «Открыть в приложении» на сайте -->
             <intent-filter>

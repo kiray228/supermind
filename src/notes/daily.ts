@@ -25,11 +25,11 @@ export function dailyNotes(): Map<string, ID> {
 /** Задачи дня: на этот день, а для сегодняшнего — и просроченные */
 async function tasksOf(ymd: string): Promise<string[]> {
   const { ensureTasks } = await import('../tasks/store');
-  const { isActive } = await import('../tasks/model');
+  const { isMine } = await import('../tasks/model');
   const d = await ensureTasks();
   const today = todayYmd();
   return d.tasks
-    .filter((t) => isActive(t) && t.date && (t.date === ymd || (ymd === today && t.date < today)))
+    .filter((t) => isMine(t) && t.date && (t.date === ymd || (ymd === today && t.date < today)))
     .sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || b.priority - a.priority)
     .map((t) => t.title)
     .filter((t) => t.trim());

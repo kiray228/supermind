@@ -148,7 +148,7 @@ export function tasksPerDay(t: TasksData | null): Map<string, number> {
     per.set(d, (per.get(d) ?? 0) + 1);
   }
   for (const x of t.tasks ?? []) {
-    if (x.done && x.completedAt && !logged.has(x.id) && !x.deleted) {
+    if (x.done && x.completedAt && !x.doneBy && !logged.has(x.id) && !x.deleted) {
       const d = dayOf(x.completedAt);
       per.set(d, (per.get(d) ?? 0) + 1);
     }

@@ -9,7 +9,7 @@ import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn, nw } from '../i18n/index';
 import { deadlineFires } from './deadline';
-import { dayLabelInline, isActive, isEvent, isLive, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
+import { dayLabelInline, forMe, isEvent, isLive, isMine, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
 import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
@@ -224,7 +224,7 @@ export function planReminders(fromMs: number, toMs: number): Promise<Planned[]> 
 const isActiveTask = (id: string) => {
   const t = getTask(id);
   // отложенное напоминание события тоже в силе (у события нет отметки «выполнено»)
-  return !!t && isLive(t);
+  return !!t && isLive(t) && forMe(t);
 };
 
 /** Отложенные напоминания веб-версии — тоже уходят на push-сервер */
@@ -503,14 +503,14 @@ export async function planFocusSchedule(slots: FocusSlot[] | undefined, fromMs: 
 
 /** Текст утреннего уведомления на день */
 export function briefingFor(tasks: TaskItem[], p: PlannerData | undefined, day: string): { title: string; body: string } {
-  const active = tasks.filter((t) => isActive(t) && t.date);
+  const active = tasks.filter((t) => isMine(t) && t.date);
   const today = active.filter((t) => t.date === day).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.time ?? '99').localeCompare(b.time ?? '99'));
   // «завтра» — один раз, а не для каждой задачи
   const overdue = day <= addDaysYmd(toYmd(new Date()), 1) ? active.filter((t) => t.date! < day).length : 0;
   const due = p ? hm.activeHabits(p.habits ?? []).filter((h) => hm.dueOn(p.days ?? {}, h, day)) : [];
   const habits = due.filter((h) => !hm.doneOn(p?.days ?? {}, h, day)).length;
   // события дня (№13): не задачи — отдельным счётом; повтор ищем по правилу (дата события — начало серии)
-  const events = tasks.filter((x) => isEvent(x) && isLive(x) && occurrences(x, day, day, 1).length > 0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const events = tasks.filter((x) => isEvent(x) && isLive(x) && forMe(x) && occurrences(x, day, day, 1).length > 0).sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
   const parts: string[] = [];
   parts.push(today.length ? t('Задач на сегодня: {n}', { n: today.length }) : t('Задач на сегодня нет'));
   if (overdue) parts.push(t('просрочено: {n}', { n: overdue }));
@@ -1250,7 +1250,7 @@ async function writeCalendar(): Promise<void> {
   if (!enabled && !Object.keys(idx).length) return;
   // старые выполненные задачи в календарь не пишем
   const since = addDaysYmd(todayYmd(), -60);
-  const wantedOf = (list: TaskItem[]) => list.filter((t) => !t.deleted && t.date && !t.wontDo && !(t.done && t.date < since));
+  const wantedOf = (list: TaskItem[]) => list.filter((t) => !t.deleted && t.date && !t.wontDo && forMe(t) && !(t.done && t.date < since));
   const cal = phoneCalendarId(d);
   const sigOf = (t: TaskItem) => JSON.stringify([eventFor(t), cal ?? '']);
   if (enabled && (calCheck || wantedOf(d.tasks).some((t) => idx[t.id]?.sig !== sigOf(t)))) {

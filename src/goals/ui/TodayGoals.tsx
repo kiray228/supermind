@@ -8,7 +8,7 @@ import { toast, useApp } from '../../store/appStore';
 import { useTasks } from '../../tasks/store';
 import { useFinance } from '../../finance/store';
 import { datelessActive } from '../../views/today/model';
-import { isActive } from '../../tasks/model';
+import { isMine } from '../../tasks/model';
 import type { WeekGoal } from '../../types';
 import { Menu, MenuItem } from '../../ui/menu/Menu';
 import { t } from '../../i18n/index';
@@ -40,7 +40,7 @@ function Rows({ data, today, week }: { data: GoalsData; today: string; week?: re
   useFinance((s) => (data.goals.some((g) => g.mode === 'savings') ? s.data : null));
   const [skipped, setSkipped] = useState(() => skippedGoals(today));
   const [all, setAll] = useState(false);
-  const shown = useMemo(() => new Set(datelessActive((tasks ?? []).filter(isActive)).slice(0, 3).map((x) => x.id)), [tasks]);
+  const shown = useMemo(() => new Set(datelessActive((tasks ?? []).filter(isMine)).slice(0, 3).map((x) => x.id)), [tasks]);
   const { rows, more } = todayGoals(data, look, today, { shown, week, skipped });
   if (!rows.length && !more.length) return null;
   const hide = (g: Goal, on: boolean) => {

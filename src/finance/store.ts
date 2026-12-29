@@ -118,6 +118,14 @@ function patchFinance(fn: (d: FinanceData) => FinanceData | void) {
   spendDayChanged(cur, d);
 }
 
+/** Заменить данные целиком; вернули те же — записи нет */
+export function patchFinanceData(fn: (d: FinanceData) => FinanceData) {
+  patchFinance((d) => {
+    const next = fn(d);
+    return next === d ? undefined : next;
+  });
+}
+
 /** Изменить данные: fn получает копию, сохранение — автоматически через 250 мс */
 export function mutateFinance(fn: (d: FinanceData) => void) {
   const cur = useFinance.getState().data;
@@ -194,6 +202,7 @@ function normalizeTx(t: Transaction): Transaction {
     delete t.toAccountId;
     delete t.toAmount;
   }
+  if (t.type !== 'expense') delete t.family;
   if (!t.time) delete t.time;
   if (!t.note?.trim()) delete t.note;
   else t.note = t.note.trim();

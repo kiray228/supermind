@@ -11,7 +11,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { openExternal, PRIVACY_URL } from './links';
 import { Eye, EyeOff } from 'lucide-react';
-import { EnvelopeSimple, LinkSimple } from '@phosphor-icons/react';
+import { EnvelopeSimple, LinkSimple, UsersThree } from '@phosphor-icons/react';
 import { ArrowLeft } from './dirIcons';
 import { InstallAppButton } from './InstallAppButton';
 import { IconTile } from './icons';
@@ -19,8 +19,8 @@ import type { SectionId } from './sections';
 import { login, register, requestReset, resetPassword, useCloud } from '../store/cloud';
 import { consumeSsoHash, signInWith, ssoLabel, ssoProviders, useSso, type SsoProvider } from '../store/sso';
 import { isIOSApp, isNative } from '../platform';
-import { PENDING_MAP_EVENT } from '../share/link';
-import { t } from '../i18n/index';
+import { PENDING_INVITE_EVENT, PENDING_MAP_EVENT } from '../share/link';
+import { quoted, t } from '../i18n/index';
 import './auth.css';
 
 type Mode = 'register' | 'login' | 'forgot' | 'reset';
@@ -64,14 +64,42 @@ function sharedToken(): string | null {
   }
 }
 
+/** Приглашение в общий список или семейный бюджет (ждёт входа): код и, когда ответит сервер, кто приглашает */
+function useInvite(): { token: string; text: string } | null {
+  const [got, setGot] = useState<{ token: string; text: string } | null>(null);
+  useEffect(() => {
+    let off = false;
+    const look = () =>
+      void import('../together/invites').then(async (m) => {
+        const token = m.pendingInvite();
+        if (off || !token) return;
+        setGot({ token, text: t('Вас пригласили — приглашение откроется сразу после входа.') });
+        const v = await m.previewInvite(token);
+        if (off) return;
+        const o = { who: v.owner, name: quoted(v.name) };
+        setGot({
+          token,
+          text: v.kind === 'list' ? t('{who} приглашает в общий список {name} — он откроется сразу после входа.', o) : t('{who} приглашает в семейный бюджет {name} — он откроется сразу после входа.', o),
+        });
+      }).catch(() => {});
+    look();
+    window.addEventListener(PENDING_INVITE_EVENT, look);
+    return () => {
+      off = true;
+      window.removeEventListener(PENDING_INVITE_EVENT, look);
+    };
+  }, []);
+  return got;
+}
+
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=app.twomind.mindmap';
 const APP_STORE_URL = 'https://apps.apple.com/app/id6832500680';
 
 /** Телефон в браузере: ссылку на карту можно открыть в приложении (оно есть — откроется, нет — магазин) */
-function openInApp(token: string) {
+function openInApp(token: string, kind: 'map' | 'join' = 'map') {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) {
-    location.href = `intent://map?map=${token}#Intent;scheme=supermind;package=app.twomind.mindmap;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
+    location.href = `intent://${kind}?${kind}=${token}#Intent;scheme=supermind;package=app.twomind.mindmap;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
     return;
   }
   // iPhone: приложения нет — страница остаётся на месте, тогда App Store
@@ -79,7 +107,7 @@ function openInApp(token: string) {
     if (document.visibilityState === 'visible') location.href = APP_STORE_URL;
   }, 1600);
   document.addEventListener('visibilitychange', () => clearTimeout(timer), { once: true });
-  location.href = `supermind://map?map=${token}`;
+  location.href = `supermind://${kind}?${kind}=${token}`;
 }
 const phoneBrowser = () => !isNative() && /Android|iPhone|iPad/i.test(navigator.userAgent);
 
@@ -200,6 +228,7 @@ export function AuthGate() {
   const [msg, setMsg] = useState('');
   const [skipped, setSkipped] = useState(localOnly);
   const [shared, setShared] = useState(sharedToken);
+  const invite = useInvite();
 
   // вернулись со страницы Google/Apple (сайт): код входа в адресе
   useEffect(() => consumeSsoHash(), []);
@@ -289,7 +318,18 @@ export function AuthGate() {
             SuperMind
           </h1>
           <p className="auth-tagline">{t('Карты мыслей, задачи, привычки и заметки — на всех ваших устройствах')}</p>
-          {shared && (
+          {invite && (
+            <div className="auth-shared">
+              <UsersThree size={18} weight="bold" />
+              <span>{invite.text}</span>
+              {phoneBrowser() && (
+                <button type="button" className="auth-shared-app" onClick={() => openInApp(invite.token, 'join')}>
+                  {t('Открыть в приложении')}
+                </button>
+              )}
+            </div>
+          )}
+          {shared && !invite && (
             <div className="auth-shared">
               <LinkSimple size={16} weight="bold" />
               <span>{t('С вами поделились картой — она откроется сразу после входа.')}</span>

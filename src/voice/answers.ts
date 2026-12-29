@@ -4,7 +4,7 @@
 import type { VoiceAction } from './intent';
 import type { Habit } from '../types';
 import { ensureTasks, mutateTasks, openTask, toggleDone, unlogLast } from '../tasks/store';
-import { isActive, occurrences } from '../tasks/model';
+import { isMine, occurrences } from '../tasks/model';
 import { ensureFinance } from '../finance/store';
 import { balances, categoryMap, fmtMoney, sortedAccounts, summarize, toMainLoose } from '../finance/model';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
@@ -87,7 +87,7 @@ export async function findDone(query: string, strict: boolean, kind?: 'task' | '
   }
   const d = await ensureTasks();
   for (const t of kind === 'habit' ? [] : d.tasks) {
-    if (!isActive(t) || t.deleted) continue;
+    if (!isMine(t) || t.deleted) continue;
     const soon = !t.date || t.date <= addDaysYmd(today, 1);
     const sc = score(query, t.title) + (soon ? 0.04 : 0);
     if (sc >= (strict ? 0.5 : 0.75) && sc > top) {
@@ -159,7 +159,7 @@ export async function answer(a: Extract<VoiceAction, { type: 'ask' }>): Promise<
     const d = await ensureTasks();
     const today = todayYmd();
     const items = d.tasks
-      .filter((x) => isActive(x) && !x.deleted && !!x.date && (x.repeat ? occurrences(x, a.date, a.date, 1).length > 0 : x.date === a.date || (a.date === today && x.date! < today)))
+      .filter((x) => isMine(x) && !x.deleted && !!x.date && (x.repeat ? occurrences(x, a.date, a.date, 1).length > 0 : x.date === a.date || (a.date === today && x.date! < today)))
       .sort((x, y) => (x.time ?? '99').localeCompare(y.time ?? '99'));
     const p = await loadPlanner();
     const left = activeHabits(p.habits).filter(

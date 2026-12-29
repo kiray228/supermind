@@ -7,7 +7,7 @@
  */
 import type { ID } from '../types';
 import { uid } from '../utils/tree';
-import { advanceRepeatSteps, isActive, pruneSkip, timeOf, type TaskItem } from './model';
+import { advanceRepeatSteps, isMine, pruneSkip, timeOf, type TaskItem } from './model';
 import { stepOf, type MoveUndo } from './reschedule';
 import { editWhen, type DefaultReminders } from './when';
 
@@ -126,7 +126,7 @@ export function planPlaces(tasks: TaskItem[], places: Place[], rem: DefaultRemin
   const undo: MoveUndo = [];
   const one = (x: TaskItem): TaskItem[] => {
     const p = want.get(x.id);
-    if (!p || !isActive(x) || !x.date || x.time) return [x];
+    if (!p || !isMine(x) || !x.date || x.time) return [x];
     if (x.date !== p.date && (!x.repeat || p.date < x.date)) return [x];
     const parts = x.repeat ? split(x, p.date, now, newId) : null;
     const target = parts?.copy ?? x;

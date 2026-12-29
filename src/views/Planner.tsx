@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { Habit, PlannerData, PlannerDay } from '../types';
 import { useTasks, ensureTasks, addTask } from '../tasks/store';
-import { compareTasks, isEvent, occurrences, parsedReminder } from '../tasks/model';
+import { compareTasks, forMe, isEvent, occurrences, parsedReminder } from '../tasks/model';
 import { parseTask } from '../tasks/parse';
 import { askNotifyIfNeeded, syncSoon } from '../tasks/sync';
 import { TaskRow } from '../tasks/ui/TaskRow';
@@ -225,7 +225,7 @@ export default function Planner() {
         m[k] = { j: !!d.journal.trim() };
       }
     for (const t of mapTasks) if (t.task.due) (m[t.task.due] ??= {}).m = true;
-    for (const t of tasksDataState?.tasks ?? []) if (t.date && !t.deleted && !t.wontDo) (m[t.date] ??= {}).t = true;
+    for (const t of tasksDataState?.tasks ?? []) if (t.date && !t.deleted && !t.wontDo && forMe(t)) (m[t.date] ??= {}).t = true;
     return m;
   }, [data, mapTasks, tasksDataState]);
 
@@ -245,7 +245,7 @@ export default function Planner() {
   const day = data.days[date] ?? emptyDay();
   const tasks = (tasksDataState?.tasks ?? [])
     // события (№13) не входят в «Задачи дня»: их не отмечают
-    .filter((t) => !t.deleted && !t.wontDo && !isEvent(t) && (t.date === date || (t.repeat && !t.done && occurrences(t, date, date).length > 0)))
+    .filter((t) => !t.deleted && !t.wontDo && forMe(t) && !isEvent(t) && (t.date === date || (t.repeat && !t.done && occurrences(t, date, date).length > 0)))
     .sort((a, b) => compareTasks(a, b, 'date'));
   const doneCount = tasks.filter((t) => t.done).length;
 

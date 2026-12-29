@@ -278,6 +278,8 @@ export async function restoreData(data: Record<string, unknown>): Promise<{ maps
   const incoming = (Array.isArray(data['docs:index']) ? data['docs:index'] : []).filter(isObj).map((m): Obj => ({ ...m, metaAt: now }));
   const merged = [...incoming, ...cur.filter((c) => !incoming.some((i) => i.id === c.id))];
   await set('docs:index', merged);
+  // общие списки: старая копия не должна откатить правки остальных
+  await import('../together/sync').then((m) => m.trustServer()).catch(() => {});
   await reloadAll();
   return { maps: incoming.length };
 }

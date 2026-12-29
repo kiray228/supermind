@@ -283,6 +283,12 @@ export function onBeforeSync(fn: () => Promise<void> | void) {
   flushers.push(fn);
 }
 
+/** После успешной синхронизации: общие списки и бюджет обмениваются правками уже со свежими личными данными */
+const followers: (() => void)[] = [];
+export function onAfterSync(fn: () => void) {
+  followers.push(fn);
+}
+
 export function syncNow(): Promise<void> {
   if (!account) return Promise.resolve();
   if (running) {
@@ -321,6 +327,7 @@ export function syncNow(): Promise<void> {
         }
       }
       running = null;
+      if (useCloud.getState().status === 'idle') for (const f of followers) f();
       if (again) {
         again = false;
         syncSoon(500);

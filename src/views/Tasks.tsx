@@ -29,6 +29,7 @@ import {
   SquareCheck as CheckSquare,
   LayoutTemplate,
   Rows3,
+  Users,
 } from 'lucide-react';
 import { toast, useApp } from '../store/appStore';
 import { TASKS_SEL_EVENT, type TasksSel } from './tasksNav';
@@ -48,6 +49,7 @@ import {
   compareTasks,
   dayLabel,
   durationLabel,
+  forMe,
   isActive,
   isEvent,
   LIST_COLORS,
@@ -105,6 +107,10 @@ import { registerDropZone } from '../tasks/ui/touchDrag';
 import { ListMotion } from '../ui/motion/ListMotion';
 import { moveAround } from '../ui/motion/listMove';
 import { SmartInput } from '../tasks/ui/QuickAdd';
+import { useTogether, useWatch } from '../together/sync';
+import { PeopleButton } from '../together/ui/people';
+import { ShareSheet } from '../together/ui/ShareSheet';
+import { leaveList } from '../together/ui/leave';
 import '../tasks/ui/tasks.css';
 import './tasksSheets.css';
 import { IconTile } from '../ui/icons';
@@ -168,6 +174,8 @@ function inSelection(d: TasksData, sel: Sel, t: TaskItem, today: string, dateles
     case 'matrix':
       return true;
     case 'smart':
+      // что делает другой человек, видно в самом общем списке и во «Всех задачах», а не среди своих дел
+      if ((sel.id === 'today' || sel.id === 'tomorrow' || sel.id === 'week' || sel.id === 'nodate') && !forMe(t)) return false;
       switch (sel.id) {
         case 'today':
           if (!t.date) {
@@ -277,6 +285,10 @@ export default function Tasks() {
   const [filterDlg, setFilterDlg] = useState<TaskFilter | null>(null);
   /** долгое нажатие на фильтр в разделах: его меню */
   const [held, setHeld] = useState<string | null>(null);
+  /** открыто окно «Общий доступ» этого списка */
+  const [share, setShare] = useState<string | null>(null);
+  const shared = useTogether((s) => s.spaces);
+  useWatch(sel.k === 'list' ? data?.lists.find((l) => l.id === sel.id)?.share?.id : undefined);
   const [tplOpen, setTplOpen] = useState(false);
   const [shut, toggleShut] = useShut();
   // в группе сначала столько задач (тысячи строк сразу — долго на телефоне)
@@ -433,6 +445,7 @@ export default function Tasks() {
 
   const tagNames = allTags(data);
   const curList = sel.k === 'list' ? data.lists.find((l) => l.id === sel.id) : undefined;
+  const curShared = curList?.share ? shared[curList.share.id] : undefined;
   const smart = sel.k === 'smart' ? SMART.find((s) => s.id === sel.id) : undefined;
   const title =
     sel.k === 'matrix'
@@ -475,10 +488,10 @@ export default function Tasks() {
   const heldFilter = held ? data.filters.find((f) => f.id === held) : undefined;
   const onDrop = (g: Group, id: string) => g.drop && updateTask(id, g.drop);
 
-  const navItem = (key: string, s: Sel, icon: ReactNode, name: string, color?: string, onHold?: () => void) => {
+  const navItem = (key: string, s: Sel, icon: ReactNode, name: string, color?: string, onHold?: () => void, mark?: ReactNode) => {
     const on = JSON.stringify(s) === JSON.stringify(sel) && !q;
     return (
-      <NavItem key={key} on={on} color={color} icon={icon} name={name} count={counts[key]} onClick={() => (setQuery(null), setSel(s))} onHold={onHold} />
+      <NavItem key={key} on={on} color={color} icon={icon} name={name} count={counts[key]} onClick={() => (setQuery(null), setSel(s))} onHold={onHold} mark={mark} />
     );
   };
 
@@ -494,7 +507,7 @@ export default function Tasks() {
       </div>
       {[...data.lists]
         .sort((a, b) => a.order - b.order)
-        .map((l) => navItem('list:' + l.id, { k: 'list', id: l.id }, l.emoji ? <span className="tk-emoji">{l.emoji}</span> : <i className="tk-dot" style={{ background: l.color }} />, l.name, l.color))}
+        .map((l) => navItem('list:' + l.id, { k: 'list', id: l.id }, l.emoji ? <span className="tk-emoji">{l.emoji}</span> : <i className="tk-dot" style={{ background: l.color }} />, l.name, l.color, undefined, l.share && <Users size={15} className="tk-nav-shared" aria-label={t('Общий список')} />))}
       <div className="tk-nav-sec">
         <span>{t('Фильтры')}</span>
         <button className="icon-btn" onClick={() => setFilterDlg({ id: uid(), name: '', color: LIST_COLORS[data.filters.length % LIST_COLORS.length] })} aria-label={t('Новый фильтр')}>
@@ -695,6 +708,7 @@ export default function Tasks() {
             <Search />
           </button>
         )}
+        {curList && curList.id !== 'inbox' && query === null && !browsing && <PeopleButton spaceId={curList.share?.id} onClick={() => setShare(curList.id)} />}
         {sel.k !== 'matrix' && !isTrash && !isCompleted && (
           <Segmented
             className="tk-mode"
@@ -785,13 +799,20 @@ export default function Tasks() {
                   <Pencil size={16} /> {t('Изменить список')}
                 </button>
                 {curList.id !== 'inbox' && (
+                  <button onClick={() => setShare(curList.id)}>
+                    <Users size={16} /> {t('Общий доступ')}
+                  </button>
+                )}
+                {curList.id !== 'inbox' && (
                   <button
                     className="danger"
                     onClick={async () => {
+                      // у общего списка «удалить» — это выйти или закрыть доступ, а не удалить задачи у всех
+                      if (curShared) return void (await leaveList(curShared, curList.name));
                       if (await confirmDialog(t('Удалить список «{name}»?', { name: curList.name }), t('Задачи списка будут перемещены в корзину.'), { danger: true, okText: t('Удалить') })) deleteList(curList.id);
                     }}
                   >
-                    <Trash2 size={16} /> {t('Удалить список')}
+                    <Trash2 size={16} /> {!curShared ? t('Удалить список') : curShared.owner ? t('Закрыть общий доступ') : t('Выйти из списка')}
                   </button>
                 )}
               </>
@@ -888,6 +909,7 @@ export default function Tasks() {
           </MenuItem>
         </Menu>
       )}
+      {share && <ShareSheet listId={share} onClose={() => setShare(null)} />}
       {listDlg && <ListDialog id={listDlg.id} onClose={() => setListDlg(null)} onCreated={(id) => setSel({ k: 'list', id })} />}
       {filterDlg && (
         <FilterDialog
@@ -912,12 +934,13 @@ function removeFilter(f: TaskFilter) {
 }
 
 /** Строка раздела; у фильтра долгое нажатие или правая кнопка — меню */
-function NavItem({ on, color, icon, name, count, onClick, onHold }: { on: boolean; color?: string; icon: ReactNode; name: string; count?: number; onClick: () => void; onHold?: () => void }) {
+function NavItem({ on, color, icon, name, count, onClick, onHold, mark }: { on: boolean; color?: string; icon: ReactNode; name: string; count?: number; onClick: () => void; onHold?: () => void; mark?: ReactNode }) {
   const press = useLongPress(() => onHold?.());
   return (
     <button className={`tk-nav-item${on ? ' active' : ''}`} onClick={onClick} style={color ? ({ '--nc': color } as CSSProperties) : undefined} {...(onHold ? press : {})}>
       <span className="tk-nav-ico">{icon}</span>
       <span className="grow ellipsis">{name}</span>
+      {mark}
       {!!count && <span className="tk-nav-count">{count}</span>}
     </button>
   );

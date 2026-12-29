@@ -5,7 +5,7 @@
  */
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
 import { t } from '../i18n/index';
-import { daysBetween, dayMonth, isActive, isEvent, isLive, startAt, type TaskItem } from './model';
+import { daysBetween, dayMonth, forMe, isEvent, isLive, isMine, startAt, type TaskItem } from './model';
 
 /** За сколько дней до крайнего срока он желтеет, а задача без даты появляется на «Сегодня» */
 export const SOON_DAYS = 3;
@@ -50,7 +50,7 @@ export function deadlinesSoon(tasks: TaskItem[], today: string): TaskItem[] {
   return tasks
     .filter((x) => {
       const d = deadlineOf(x);
-      return !!d && d <= to && isActive(x) && (!x.date || (x.date > d && x.date > today));
+      return !!d && d <= to && isMine(x) && (!x.date || (x.date > d && x.date > today));
     })
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!) || (a.priority || 9) - (b.priority || 9) || a.order - b.order);
 }
@@ -76,7 +76,7 @@ export function deadlineFires(tasks: TaskItem[], fromMs: number, toMs: number): 
   const last = addDaysYmd(toYmd(new Date(toMs)), 1);
   for (const x of tasks) {
     const deadline = deadlineOf(x);
-    if (!deadline || x.deadlineQuiet || !isLive(x) || deadline < first || deadline > last) continue;
+    if (!deadline || x.deadlineQuiet || !isLive(x) || !forMe(x) || deadline < first || deadline > last) continue;
     for (const before of [1, 0] as const) {
       const at = new Date(fromYmd(addDaysYmd(deadline, -before)));
       at.setHours(0, DEADLINE_AT, 0, 0);

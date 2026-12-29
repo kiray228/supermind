@@ -6,7 +6,7 @@ import { streamText } from '../ai/claude';
 import { get } from '../store/kv';
 import { useCloud } from '../store/cloud';
 import { ensureTasks, useTasks } from '../tasks/store';
-import { isActive, isEvent, isLive, longDate, occurrences, type TaskItem, type TasksData } from '../tasks/model';
+import { forMe, isMine, isEvent, isLive, longDate, occurrences, type TaskItem, type TasksData } from '../tasks/model';
 import { ensureGoals, useGoals } from '../goals/store';
 import { goalsDueBetween, makeTaskLookup, type GoalDue, type GoalsData } from '../goals/model';
 import { ensureFinance, upcomingPayments, useFinance } from '../finance/store';
@@ -130,11 +130,11 @@ export function recentMoods(planner: PlannerData | null, today: string, days = 7
 export function computeBriefing({ tasks, goals, finance, planner, name, now = new Date() }: BriefingInputs): BriefingData {
   const today = toYmd(now);
   const yesterday = addDaysYmd(today, -1);
-  const list = (tasks?.tasks ?? []).filter(isActive);
+  const list = (tasks?.tasks ?? []).filter(isMine);
   const overdue = list.filter((t) => !!t.date && t.date < today).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || byPriorityThenTime(a, b));
   const todayTasks = list.filter((t) => t.date === today).sort(byPriorityThenTime);
   // события (№13): повторяющееся стоит на дате начала серии — сегодняшний повтор ищем по правилу
-  const events = (tasks?.tasks ?? []).filter((t) => isEvent(t) && isLive(t) && occurrences(t, today, today, 1).length > 0).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  const events = (tasks?.tasks ?? []).filter((t) => isEvent(t) && isLive(t) && forMe(t) && occurrences(t, today, today, 1).length > 0).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
   const scheduled = [...todayTasks, ...events].filter((t) => !!t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 
   const dayStart = fromYmd(today).getTime();
