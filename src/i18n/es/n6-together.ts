@@ -105,7 +105,7 @@ const d: Record<string, string> = {
   'Общие списки': 'Listas compartidas',
   'Поделитесь списком по ссылке и ведите дела вместе: видно, кто что делает и кто отметил. Меню списка → «Общий доступ».': 'Comparte una lista con un enlace y haced las cosas juntos: se ve quién hace qué y quién lo marcó. Menú de la lista → «Compartir».',
   'Общие траты и лимиты семьи на одном экране. Какие операции показать, каждый решает сам. «Финансы» → «Бюджет» → «Семейный».': 'Gastos y límites de la familia en una sola pantalla. Cada uno decide qué operaciones mostrar. «Finanzas» → «Presupuesto» → «Familiar».',
-  '2/2, сутки через трое, вахта или своя схема. Смены видны в календаре и на «Сегодня», а о начале можно напомнить.': '2/2, 24 horas por tres días libres, turnos por campaña o tu propio esquema. Se ven en el calendario y en «Hoy», con aviso antes de empezar.',
+  '2/2, 3/3, сутки через трое, вахта или свой цикл. Смены видны в календаре и на «Сегодня», приложение напомнит о них и посчитает часы за месяц.': '2/2, 3/3, 24 h de trabajo y 72 libres, rotación o tu propio ciclo. Los turnos se ven en el calendario y en «Hoy», con recordatorios y horas del mes.',
   'План на 2027': 'Plan para 2027',
   'До трёх целей, первый шаг к каждой и слово года. В конце — картинка для сторис в четырёх стилях.': 'Hasta tres metas, un primer paso para cada una y la palabra del año. Al final, una imagen para tus historias en cuatro estilos.',
   'Своя планета': 'Tu propio planeta',
