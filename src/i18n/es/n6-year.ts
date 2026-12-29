@@ -70,7 +70,7 @@ const d: Record<string, string> = {
   '2 минуты: три цели и красивая картинка': '2 minutos: tres metas y una imagen bonita',
   'Больше не показывать': 'No volver a mostrar',
   'Целей в плане не осталось. Добавьте новые': 'No quedan metas en el plan. Añade otras',
-  'Созвездие': 'Constelación',
+  'Созвездие': 'Estrellas',
   'Рассвет': 'Amanecer',
   'Плакат': 'Póster',
   'Билет': 'Billete',

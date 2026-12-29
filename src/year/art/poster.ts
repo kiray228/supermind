@@ -97,9 +97,9 @@ export function poster(p: Pen) {
 
 /** Наклейка: радиус, отступ снизу и сколько места под ней не занимать целями */
 function sticker(tall: boolean) {
-  const R = tall ? 206 : 156;
+  const R = tall ? 206 : 148;
   const under = tall ? 74 : 26;
-  return { R, under, room: 2 * R + under + (tall ? 22 : 4) };
+  return { R, under, room: 2 * R + under + (tall ? 34 : 28) };
 }
 
 /** Наклейка-звёздочка со словом года, чуть повёрнута */
@@ -107,7 +107,9 @@ function wordSticker(p: Pen, word: string) {
   const { c, w, h, a, tall } = p;
   const big: TextStyle = { weight: 900, color: CREAM };
   const { R, under } = sticker(tall);
-  const f = p.fit(word, big, { width: R * 1.52, max: tall ? 76 : 58, min: 15, lines: 3 });
+  // короткое слово без пробелов (тайский, китайский) не рвём на строки
+  const lines = /\s/.test(word) || word.length > 10 ? 3 : 1;
+  const f = p.fit(word, big, { width: R * 1.45, max: tall ? 76 : 58, min: 15, lines });
   const x = p.x(w - R - (tall ? 44 : 34));
   const y = h - R - under;
   const rnd = seeded(a.year);
