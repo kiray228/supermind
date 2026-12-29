@@ -41,6 +41,8 @@ export interface Transaction {
   splitId?: string;
   /** введено в другой валюте (например, ₸ со счёта в юанях): сумма как ввели; amount — пересчёт по курсу в валюту счёта */
   orig?: { amount: number; currency: string };
+  /** расход записан и в семейный бюджет: id общего доступа (together) */
+  family?: string;
   createdAt: number;
   updatedAt: number;
 }
