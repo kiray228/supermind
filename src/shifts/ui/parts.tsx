@@ -11,7 +11,7 @@ import './shifts.css';
 /** Цвет графика — для всего, что внутри (--sc) */
 export const planColor = (color: string) => ({ '--sc': color }) as CSSProperties;
 
-/** Плитка с буквой: день — светлая, ночь — тёмная, сутки — пополам, отпуск и больничный — серые */
+/** Плитка с буквой: день — светлая, ночь — тёмная, сутки — тёмная со светлым углом, отпуск и больничный — серые */
 export function ShiftMark({ kind, className }: { kind: ShiftCode | 'vac' | 'sick'; className?: string }) {
   return (
     <i className={cx('shf-mark', className)} data-k={kind} aria-hidden="true">

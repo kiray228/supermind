@@ -62,7 +62,8 @@ export function ShiftPills({ books, date }: { books: ShiftBook[]; date: string }
       {list.map(({ b, p }) => (
         <button key={b.id} type="button" className="shf-pill" style={planColor(b.color)} onClick={() => openShiftDay(b.id, date)}>
           {p!.k === 'o' ? <i className="shf-dot" aria-hidden="true" /> : <ShiftMark kind={p!.k} />}
-          <span className="shf-pill-text">{books.length > 1 ? `${b.name}: ${p!.text}` : p!.text}</span>
+          {books.length > 1 && <span className="shf-name">{b.name}:</span>}
+          <span className="shf-what">{p!.text}</span>
           <span className="sr-only">{t('Изменить день')}</span>
         </button>
       ))}
@@ -93,7 +94,8 @@ export function ShiftChips({ books, date, single }: { books: ShiftBook[]; date: 
         }}
       >
         {mark === 'o' ? <i className="shf-dot" aria-hidden="true" /> : <ShiftMark kind={mark} />}
-        <span>{single && books.length > 1 ? `${b.name}: ${text}` : text}</span>
+        {single && books.length > 1 && <span className="shf-name">{b.name}:</span>}
+        <span className="shf-what">{text}</span>
       </button>
     );
   });

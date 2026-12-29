@@ -28,7 +28,7 @@ const d: Record<string, string> = {
   'Б': 'S',
   'Сутки через двое': '24 h on, 48 off',
   'Сутки через трое': '24 h on, 72 off',
-  'День, ночь, два выходных': 'Day, night, two off',
+  'День, ночь, 48 ч отдыха': 'Day, night, 48 h off',
   'Вахта {n}': 'Rotation {n}',
   'Ночная смена {h}': 'Night shift {h}',
   'Вечерняя смена {h}': 'Evening shift {h}',

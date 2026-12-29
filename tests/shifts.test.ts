@@ -205,6 +205,27 @@ describe('напоминания', () => {
     assert.deepEqual(all.map((x) => [x.date, new Date(x.at).toTimeString().slice(0, 5)]), [['2026-06-02', '23:00']]);
   });
 
+  test('обращение №26: 2/2, 3/3, сутки через трое, день-ночь-48 — дни и напоминание за час до каждой смены', () => {
+    const want = {
+      '2x2': ['ddooddooddoo', ['07:00', '07:00', '07:00', '07:00', '07:00', '07:00']],
+      '3x3': ['dddooodddooo', ['07:00', '07:00', '07:00', '07:00', '07:00', '07:00']],
+      f3: ['fooofooofooo', ['07:00', '07:00', '07:00']],
+      dn: ['dnoodnoodnoo', ['07:00', '19:00', '07:00', '19:00', '07:00', '19:00']],
+    } as const;
+    for (const [id, [days, times]] of Object.entries(want)) {
+      const b = book({ cycle: M.PRESETS.find((p) => p.id === id)!.cycle, remind: [60] });
+      assert.equal(line(b, '2026-06-01', 12), days, id);
+      const all = M.shiftAlerts(b, at('2026-06-01T00:00'), at('2026-06-12T23:59'));
+      assert.deepEqual(all.map((x) => new Date(x.at).toTimeString().slice(0, 5)), times, id);
+      assert.deepEqual(all.map((x) => x.date), [...days].flatMap((c, i) => (c === 'o' ? [] : [addDaysYmd('2026-06-01', i)])), id);
+    }
+    // «48» — от конца ночной до следующей дневной ровно двое суток
+    const b = book({ cycle: M.PRESETS.find((p) => p.id === 'dn')!.cycle });
+    const night = M.shiftOn(b, '2026-06-02');
+    const day = M.shiftOn(b, '2026-06-05');
+    assert.equal(M.momentOf(day.date, day.start!) - M.momentOf(night.date, night.start! + night.dur!), 48 * 3600e3);
+  });
+
   test('тексты: что за смена и когда', () => {
     const b = book({ cycle: ['d', 'n', 'o', 'o'], remind: [60], eve: '20:00' });
     const all = M.shiftAlerts(b, at('2026-06-01T00:00'), at('2026-06-02T23:59'));

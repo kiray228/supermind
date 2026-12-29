@@ -39,7 +39,7 @@ export const markOf = (s: DayShift): ShiftCode | 'vac' | 'sick' | null => (s.sta
 export function presetName(id: PresetId): string {
   if (id === 'f2') return t('Сутки через двое');
   if (id === 'f3') return t('Сутки через трое');
-  if (id === 'dn') return t('День, ночь, два выходных');
+  if (id === 'dn') return t('День, ночь, 48 ч отдыха');
   const b = blockOf(PRESETS.find((p) => p.id === id)!.cycle)!;
   return id === 'w15' || id === 'w30' ? watchName(b.work, b.rest) : `${b.work}/${b.rest}`;
 }

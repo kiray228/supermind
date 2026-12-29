@@ -83,7 +83,7 @@ export function buildCommands(): Entry[] {
       kind: 'cmd',
       title: t('График смен'),
       emoji: '💼',
-      body: 'смена смены сменный график работы вахта вахтовый сутки через трое двое 2/2 3/3 5/2 ночная дневная ночь отпуск больничный подмена выходной shift schedule rota roster',
+      body: 'смена смены сменный график работы вахта вахтовый сутки через трое двое 2/2 3/3 1/3 5/2 день ночь 48 отсыпной ночная дневная отпуск больничный подмена выходной shift schedule rota roster',
       run: async () => {
         await ensureTasks();
         (await import('../shifts/ui/state')).openShifts();

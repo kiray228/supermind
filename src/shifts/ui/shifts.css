@@ -1,5 +1,5 @@
 /* ================= График смен (src/shifts) =================
-   --sc — цвет графика. День — светлая заливка, ночь — тёмная, сутки — пополам: вид смены видно и без буквы */
+   --sc — цвет графика. День — светлая заливка, ночь — тёмная, сутки — тёмная со светлым углом: вид смены видно и без буквы */
 
 .shf-sheet, .shf-line, .shf-pill, .shf-chip, .shf-let {
   --shf-day: color-mix(in srgb, var(--sc, var(--mark)) 24%, var(--panel, var(--surface)));
@@ -21,7 +21,7 @@ html[data-theme='dark'] :is(.shf-sheet, .shf-line, .shf-pill, .shf-chip, .shf-le
 }
 .shf-mark[data-k='e'] { background: var(--shf-eve); color: var(--ink); }
 .shf-mark[data-k='n'] { background: var(--shf-night); color: #fff; }
-.shf-mark[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 50%, var(--shf-night) 50%); color: #fff; text-shadow: 0 0 3px rgba(11, 13, 18, .75); }
+.shf-mark[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 34%, var(--shf-night) 34%); color: #fff; }
 .shf-mark:is([data-k='vac'], [data-k='sick'], [data-k='o']) { background: var(--well-2); color: var(--ink); }
 .shf-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sc); }
 
@@ -40,7 +40,7 @@ button.shf-day { height: 48px; cursor: pointer; }
 .shf-day[data-k='d'] { background: var(--shf-day); color: var(--shf-day-ink); }
 .shf-day[data-k='e'] { background: var(--shf-eve); color: var(--ink); }
 .shf-day[data-k='n'] { background: var(--shf-night); color: #fff; }
-.shf-day[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 50%, var(--shf-night) 50%); color: #fff; text-shadow: 0 0 3px rgba(11, 13, 18, .75); }
+.shf-day[data-k='f'] { background: linear-gradient(135deg, var(--shf-eve) 27%, var(--shf-night) 27%); color: #fff; }
 .shf-day:is([data-k='vac'], [data-k='sick']) { background: var(--well); color: var(--ink); }
 .shf-day.is-today { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--mark); }
 .shf-day.is-past, .shf-day.is-none { opacity: .45; }
@@ -61,9 +61,9 @@ button.shf-day:active { transform: scale(.95); }
 /* раскрытое поле времени — на всю ширину: лента в полстроки не читается */
 .shf-hours > :has(.kt-tf-pane) { grid-column: 1 / -1; }
 .shf-watch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 16px; }
-/* сумма и «за час / за смену»: слова не режутся, не поместились в строку — встают ниже */
+/* сумма и «за час / за смену»: слова не режутся — не поместились в строку, встают ниже */
 .shf-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.shf-rate > :first-child { flex: 1 1 140px; min-width: 0; }
+.shf-rate > :first-child { flex: 1 1 172px; min-width: 0; }
 .shf-rate > .kt-seg { flex: none; }
 
 /* свой цикл */
@@ -99,8 +99,9 @@ button.shf-day:active { transform: scale(.95); }
 .shf-day-now { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
 
 /* плитки дня: вид смены говорит буква, полоска слева не нужна; «По графику» — на всю ширину */
-.shf-daysheet .kt-tile { grid-template-columns: minmax(0, 1fr) auto; height: 54px; padding-left: 14px; }
-.shf-daysheet .kt-tile:first-child { grid-column: 1 / -1; }
+.shf-daysheet .kt-tile { grid-template-columns: minmax(0, 1fr); height: 54px; padding: 0 8px 0 14px; }
+.shf-daysheet .kt-tile:first-child { grid-template-columns: minmax(0, 1fr) auto; grid-column: 1 / -1; padding-right: 16px; }
+@media (max-width: 380px) { .shf-daysheet .kt-tile:not(:first-child) { padding-left: 10px; font-size: 15px; } }
 .shf-daysheet .kt-tile-bar { display: none; }
 .shf-daysheet .kt-tile-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 
@@ -127,7 +128,9 @@ button.shf-day:active { transform: scale(.95); }
   background: color-mix(in srgb, var(--sc) 12%, var(--surface)); color: var(--ink); font: inherit; font-size: 14px; font-weight: 550; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .shf-pill::after { content: ''; position: absolute; inset: -4px 0; }
-.shf-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* места мало — сокращается название графика, а не часы */
+:is(.shf-pill, .shf-chip) > .shf-name { flex: 0 1 auto; min-width: 24px; margin-right: -3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shf-pill > .shf-what, .shf-name + .shf-what { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shf-pill > .shf-dot { margin-left: 4px; }
 
 /* сетка часов: чип в строке «весь день» и полоса смены под задачами */
@@ -135,7 +138,7 @@ button.shf-day:active { transform: scale(.95); }
   display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-width: 0; min-height: 24px; padding: 2px 4px; border: none; border-radius: 6px;
   background: color-mix(in srgb, var(--sc) 14%, var(--surface)); color: var(--ink); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.shf-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shf-chip > .shf-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-tg-1 .shf-chip { justify-content: flex-start; min-height: 32px; font-size: 14px; }
 @media (max-width: 700px) {
   .cv-tg-7 .shf-chip { padding: 2px 0; background: none; }
