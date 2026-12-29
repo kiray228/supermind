@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n/index';
 import { addDaysYmd, fromYmd, toYmd } from '../utils/mapTasks';
-import { dayLabelInline, forMe, isLive, occurrences, timeOf, type ChecklistItem, type TaskItem } from './model';
+import { dayLabelInline, dayMonth, forMe, isLive, occurrences, timeOf, type ChecklistItem, type TaskItem } from './model';
 
 export type CheckRemind = NonNullable<ChecklistItem['remind']>;
 
@@ -54,11 +54,13 @@ export function checkFires(tasks: TaskItem[], fromMs: number, toMs: number): Che
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** Подпись в строке: «18:30» у задачи с датой, «завтра, 18:30» у пункта со своим днём; day — когда прошло */
+/** Подпись в строке: «18:30» у задачи с датой; у пункта со своим днём — «завтра, 18:30» или «1 янв, 18:30» */
 export function checkRemindLabel(task: Pick<TaskItem, 'date'>, c: Pick<ChecklistItem, 'remind'>, today: string): string {
   const x = checkAt(task, c);
   if (!x) return c.remind?.time ?? '';
-  return c.remind?.on ? t('{day}, {time}@@check', { day: dayLabelInline(x.day, today), time: x.time }) : x.time;
+  if (!c.remind?.on) return x.time;
+  const near = x.day === today || x.day === addDaysYmd(today, 1);
+  return t('{day}, {time}@@check', { day: near ? dayLabelInline(x.day, today) : dayMonth(fromYmd(x.day), false, true), time: x.time });
 }
 
 /** С чего начать выбор: сегодня — через час (ближайшие полчаса), в другой день — время задачи или 09:00 */

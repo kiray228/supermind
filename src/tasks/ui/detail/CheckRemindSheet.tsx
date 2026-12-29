@@ -6,7 +6,7 @@ import { TimeField } from '../../../ui/kit/time/TimeField';
 import { Sheet } from '../../../ui/sheet/Sheet';
 import { todayYmd } from '../../../utils/mapTasks';
 import { checkAt, suggestRemind, type CheckRemind } from '../../checkRemind';
-import { dayLabel, type ChecklistItem, type TaskItem } from '../../model';
+import { dayLabelInline, type ChecklistItem, type TaskItem } from '../../model';
 
 export function CheckRemindSheet({ task, item, onSave, onClose }: {
   task: Pick<TaskItem, 'date' | 'time' | 'repeat'>;
@@ -19,7 +19,7 @@ export function CheckRemindSheet({ task, item, onSave, onClose }: {
   const at = checkAt(task, { remind: r });
   const past = !!at && at.at <= now.getTime();
   // день задачи: у повторяющейся — каждый её день
-  const day = r.on || !task.date ? '' : task.repeat ? t('В каждый день этой задачи') : t('В день задачи: {day}', { day: dayLabel(task.date, todayYmd()) });
+  const day = r.on || !task.date ? '' : task.repeat ? t('В каждый день этой задачи') : t('В день задачи: {day}', { day: dayLabelInline(task.date, todayYmd()) });
   const save = () => {
     onSave(r);
     onClose();
