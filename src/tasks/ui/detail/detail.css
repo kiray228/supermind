@@ -317,6 +317,7 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
   background: none;
   color: var(--ink);
   font: 400 16px/22px var(--kt-font);
+  text-overflow: ellipsis;
 }
 .tdx-sub-tx::placeholder { color: var(--ink-2); }
 .tdx-sub.is-done .tdx-sub-tx { color: var(--ink-2); text-decoration: line-through; }
@@ -346,8 +347,8 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  max-width: 45%;
   padding: 0 8px;
+  white-space: nowrap;
   border: 0;
   background: none;
   color: var(--accent);

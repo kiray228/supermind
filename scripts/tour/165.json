@@ -20,14 +20,14 @@
  },
  {
   "name": "04-tx-always",
-  "js": "const F=await import('/src/finance/store.ts');const x=[...document.querySelectorAll('.sh-body button')].find((b)=>/Кафе/.test(b.textContent||''));x?.click();await wait(700);",
+  "js": "click('Продукты',document.querySelector('.sh-panel')||document);await wait(900);click('Кафе и рестораны',[...document.querySelectorAll('.sh-body')].pop()||document);await wait(900);",
   "wait": 600
  },
  {
   "name": "05-import",
   "view": "finance",
   "reload": true,
-  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const csv='Дата;Сумма;Описание\\n28.12.2026;-4500;Magnum Абая\\n27.12.2026;-1200;Zapravka Helios\\n26.12.2026;-900;Zapravka Helios\\n25.12.2026;-3300;Dodo Astana\\n24.12.2026;-2100;Dodo Astana\\n24.12.2026;250000;Зарплата';const oc=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'){const dt=new DataTransfer();dt.items.add(new File([csv],'kaspi.csv',{type:'text/csv'}));this.files=dt.files;this.dispatchEvent(new Event('change',{bubbles:true}));return;}oc.call(this)};U.setFinTab('more');await wait(900);click('Импорт из CSV');await wait(1200);const b=[...document.querySelectorAll('.sh-root button,.sh-body button')].find((x)=>/файл/i.test(x.textContent||''));b?.click();await wait(1500);",
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const csv='Дата;Сумма;Описание\\n28.12.2026;-4500;Magnum Абая\\n27.12.2026;-1200;Aruana LLP 12\\n26.12.2026;-900;Aruana LLP 12\\n25.12.2026;-3300;IP Serikov 4\\n24.12.2026;-2100;IP Serikov 4\\n24.12.2026;250000;Зарплата';const oc=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'){const dt=new DataTransfer();dt.items.add(new File([csv],'kaspi.csv',{type:'text/csv'}));this.files=dt.files;this.dispatchEvent(new Event('change',{bubbles:true}));return;}oc.call(this)};U.setFinTab('more');await wait(900);click('Импорт из CSV');await wait(1200);const b=[...document.querySelectorAll('.sh-root button,.sh-body button')].find((x)=>/файл/i.test(x.textContent||''));b?.click();await wait(1500);",
   "wait": 900
  },
  {
@@ -53,7 +53,7 @@
   "name": "09-focus-score",
   "view": "focus",
   "reload": true,
-  "js": "const e=[...document.querySelectorAll('h3,h2,b,span')].find((x)=>/Оценка/.test(x.textContent||''));e?.scrollIntoView({block:'center'});await wait(500);",
+  "js": "click('Статистика');await wait(1200);const e=[...document.querySelectorAll('button')].find((x)=>/30 дн/.test(x.textContent||''));if(!e)throw new Error('нет переключателя');e.scrollIntoView({block:'center'});",
   "wait": 700
  },
  {
@@ -125,7 +125,7 @@
   "name": "21-month-day",
   "view": "finance",
   "reload": true,
-  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));U.setFinTab('more');await wait(700);const e=[...document.querySelectorAll('button')].find((x)=>/Месяц начинается/.test(x.textContent||''));if(e){e.click();await wait(900);const b=[...document.querySelectorAll('.fn-md button')].find((x)=>x.textContent==='25');b?.click();}",
+  "js": "const T=await import('/src/tasks/store.ts');T.openTask(null);await wait(700);const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));U.setFinTab('more');await wait(700);const e=[...document.querySelectorAll('button')].find((x)=>/Месяц начинается/.test(x.textContent||''));if(e){e.click();await wait(900);const b=[...document.querySelectorAll('.fn-md button')].find((x)=>x.textContent==='25');b?.click();}",
   "wait": 700
  },
  {

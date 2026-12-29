@@ -41,6 +41,7 @@ test('с чего начать выбор и подпись', () => {
   assert.deepEqual(suggestRemind({}, new Date(2026, 11, 29, 23, 40)), { time: '09:00', on: '2026-12-30' });
   assert.equal(checkRemindLabel({ date: '2026-12-30' }, { remind: { time: '18:30' } }, '2026-12-29'), '18:30');
   assert.equal(checkRemindLabel({}, { remind: { time: '18:30', on: '2026-12-30' } }, '2026-12-29'), 'завтра, 18:30');
+  assert.equal(checkRemindLabel({}, { remind: { time: '18:30', on: '2027-01-01' } }, '2026-12-29'), '1 янв, 18:30');
   assert.equal(checkAt({}, { remind: { time: '18:30' } }), null);
 });
 
