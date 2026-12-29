@@ -213,6 +213,47 @@ export const SCHEMA = [
     created boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // общее: списки задач и семейный бюджет на несколько человек (spaces.ts)
+  `CREATE TABLE IF NOT EXISTS spaces (
+    id uuid PRIMARY KEY,
+    owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    seq bigint NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    closed_at timestamptz
+  )`,
+  `CREATE INDEX IF NOT EXISTS spaces_owner ON spaces (owner_id)`,
+  // вышедший остаётся строкой с left_at: его имя нужно у сделанных задач и трат
+  `CREATE TABLE IF NOT EXISTS space_members (
+    space_id uuid NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at timestamptz NOT NULL DEFAULT now(),
+    left_at timestamptz,
+    PRIMARY KEY (space_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS space_members_user ON space_members (user_id)`,
+  `CREATE TABLE IF NOT EXISTS space_invites (
+    token text PRIMARY KEY,
+    space_id uuid NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    created_by uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    revoked_at timestamptz
+  )`,
+  `CREATE INDEX IF NOT EXISTS space_invites_space ON space_invites (space_id)`,
+  // base — версия, от которой сделана правка: запись принимается, только если она последняя
+  `CREATE TABLE IF NOT EXISTS space_items (
+    space_id uuid NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+    id text NOT NULL,
+    value jsonb,
+    updated_at bigint NOT NULL,
+    deleted boolean NOT NULL DEFAULT false,
+    seq bigint NOT NULL,
+    base bigint NOT NULL DEFAULT 0,
+    author uuid,
+    editor uuid,
+    PRIMARY KEY (space_id, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS space_items_seq ON space_items (space_id, seq)`,
 ];
 
 export async function ensureSchema(sql: Sql) {

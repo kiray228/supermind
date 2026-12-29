@@ -21,9 +21,13 @@
  *   POST /shares {docId, role} · GET /shares?docId= · DELETE /shares/:token — ссылки владельца на свою карту (смотреть / править)
  *   GET /s/:token — открыть карту по ссылке · PUT /s/:token — сохранить правку (ссылка с правом правки)
  *   GET /shared — карты, открытые по ссылкам · DELETE /shared/:token — убрать чужую карту из своего списка
+ *   POST /spaces · POST /spaces/sync · POST|DELETE /spaces/:id/invite · DELETE /spaces/:id · DELETE /spaces/:id/members/:id|me
+ *   GET /invites/:token · POST /invites/:token/join — общие списки задач и семейный бюджет (src/spaces.ts)
  *   POST /cron — Neon Function Trigger раз в минуту: рассылает наступившие напоминания
  */
 import { hashPassword, newToken, tokenHash, verifyPassword } from './crypto.ts';
+import { body, CORS, HttpError, json, str } from './http.ts';
+import { createSpaces } from './spaces.ts';
 import { ensureSchema, type Row, type Sql } from './sql.ts';
 import { generateVapidKeys, sendPush, type PushResult, type PushSubscription, type VapidKeys } from './webpush.ts';
 import type { NextDueMark, NextDueStore } from './objectStore.ts';
@@ -141,35 +145,7 @@ const KEEP_DAYS = 30;
 const NEXT_DUE_SETTLE = 3 * 60_000;
 const NEXT_DUE_MAX_AGE = 3 * 3600_000;
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Max-Age': '86400',
-};
-
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS } });
-
-async function body<T>(request: Request): Promise<T> {
-  try {
-    return (await request.json()) as T;
-  } catch {
-    throw new HttpError(400, 'Некорректный запрос');
-  }
-}
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Строка из тела запроса: не строка (число, объект) — пустая, а не ошибка 500 */
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 export function createApp(deps: Deps) {
   const { sql } = deps;
@@ -306,6 +282,8 @@ export function createApp(deps: Deps) {
     const [id, email, name] = rows[0] as string[];
     return { id, email, name };
   }
+
+  const spaces = createSpaces({ sql, now, userOf, limitIp });
 
   async function register(request: Request) {
     const b = await body<{ email?: string; password?: string; name?: string }>(request);
@@ -1208,6 +1186,8 @@ export function createApp(deps: Deps) {
       // без пароля (вход через Google/Apple) — подтверждение своим email
       throw new HttpError(401, 'Введите email этого аккаунта');
     }
+    // общие списки и бюджет остаются тем, с кем он их вёл
+    await spaces.handOver(user.id);
     await sql.query(`DELETE FROM users WHERE id = $1`, [user.id]);
     return json({ ok: true });
   }
@@ -1742,6 +1722,8 @@ export function createApp(deps: Deps) {
     if (m === 'GET' && path === '/shared') return sharedWithMe(request);
     const sw = /^\/shared\/([A-Za-z0-9_-]{10,64})$/.exec(path);
     if (sw && m === 'DELETE') return leaveShare(request, sw[1]);
+    const together = await spaces.route(request, path);
+    if (together) return together;
     if (m === 'GET' && path === '/snapshots') return listSnapshots(request);
     if (m === 'POST' && path === '/snapshots') return manualSnapshot(request);
     const snap = /^\/snapshots\/([^/]+)$/.exec(path);
