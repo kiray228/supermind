@@ -120,4 +120,4 @@ export function hintsFor(idea: string | undefined, areaId: string | undefined): 
 
 export const presetOf = (name: string): HabitPreset | undefined => HABIT_LIBRARY.find((x) => x.name === name);
 
-export const YEAR_WORDS: string[] = [t('Смелость'), t('Спокойствие'), t('Здоровье'), t('Рост'), t('Свобода'), t('Радость'), t('Порядок'), t('Семья'), t('Баланс')];
+export const YEAR_WORDS: string[] = [t('Смелость'), t('Спокойствие'), t('Здоровье'), t('Рост'), t('Свобода'), t('Радость'), t('Порядок'), t('Семья'), t('Равновесие')];

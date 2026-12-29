@@ -26,7 +26,7 @@ import { fromYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import { fmtDate } from '../i18n/dates';
 import { t } from '../i18n/index';
-import { hintsFor, presetOf, YEAR_SPHERES, YEAR_WORDS, type YearIdea } from './ideas';
+import { hintsFor, presetOf, YEAR_IDEAS, YEAR_SPHERES, YEAR_WORDS, type YearIdea } from './ideas';
 import { itemFromGoal, MAX_GOALS, planForEdit, planRows, quarterEnds, sameText, stepShows, WORD_MAX, type YearHabit, type YearItem, type YearPlan } from './plan';
 import { patchPlan, planNow } from './state';
 import { finishPlan } from './store';
@@ -45,7 +45,11 @@ export function YearSheet({ year, onClose }: { year: number; onClose: () => void
   const data = useGoals((s) => s.data)!;
   const look = useTaskLookup();
   const today = todayYmd();
-  const [start] = useState<YearPlan>(() => planNow(year) ?? { items: [], word: '' });
+  const [start] = useState<YearPlan>(() => {
+    const p = planNow(year) ?? { items: [], word: '' };
+    // черновик со своей целью, которую с тех пор удалили: из плана она тоже уходит
+    return p.doneAt ? p : { ...p, items: p.items.filter((x) => !x.goalId || data.goals.some((g) => g.id === x.goalId)) };
+  });
   const [ready, setReady] = useState(!!start.doneAt);
   const [items, setItems] = useState<YearItem[]>(start.items);
   const [word, setWord] = useState(start.word);
@@ -232,8 +236,12 @@ export function YearSheet({ year, onClose }: { year: number; onClose: () => void
 }
 
 const yearEnd = (y: number) => `${y}-12-31`;
-const ownItem = (title: string, year: number): YearItem => ({ id: uid(), title: title.trim().slice(0, 200), emoji: '🎯', deadline: yearEnd(year), step: '' });
 const ideaItem = (x: YearIdea, year: number): YearItem => ({ id: uid(), title: x.title, emoji: x.emoji, idea: x.id, areaId: x.areaId, deadline: yearEnd(year), step: '' });
+/** Своя цель; написали то же, что в подсказке, — берём её шаги и привычки */
+function ownItem(title: string, year: number): YearItem {
+  const idea = YEAR_IDEAS.find((x) => sameText(x.title, title));
+  return idea ? ideaItem(idea, year) : { id: uid(), title: title.trim().slice(0, 200), emoji: '🎯', deadline: yearEnd(year), step: '' };
+}
 
 // ================= Выбор целей =================
 
@@ -254,7 +262,9 @@ function PickStep(p: {
   onWord: () => void;
 }) {
   const { year, items, own } = p;
-  const mine = useMemo(() => p.data.goals.filter((g) => g.status === 'active').sort(compareGoals), [p.data.goals]);
+  // в готовом плане его цели уже стоят списком выше — второй раз не показываем
+  const [skip] = useState(() => new Set(p.onOpen ? items.map((x) => x.goalId) : []));
+  const mine = useMemo(() => p.data.goals.filter((g) => g.status === 'active' && !skip.has(g.id)).sort(compareGoals), [p.data.goals, skip]);
   const [tab, setTab] = useState(() => (mine.length ? MINE : YEAR_SPHERES[0].id));
   const sphere = YEAR_SPHERES.find((s) => s.id === tab);
   const rows = sphere

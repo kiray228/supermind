@@ -20,6 +20,7 @@
 /* ---------- Лист: выбор целей ---------- */
 .yp-step { display: flex; flex-direction: column; gap: 16px; }
 .yp-step > .rt-sub { margin: -10px 0 0; }
+.yp-sheet .kt-field, .yp-sheet .kt-chiprow { margin-top: 0; }
 .yp-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .yp-item { display: flex; align-items: center; border-radius: var(--kt-r-field); background: var(--well); }
 .yp-item.is-on { background: var(--tint); }
@@ -31,7 +32,7 @@ button.yp-item-main { cursor: pointer; }
 button.yp-item-main:active { background: var(--well-2); }
 .is-on > button.yp-item-main:active { background: var(--tint-2); }
 .yp-emoji { flex: none; width: 24px; font-size: 20px; line-height: 1; text-align: center; }
-.yp-item-t { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.yp-item-t { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .yp-item-add { flex: none; display: grid; place-items: center; color: var(--ink-2); }
 .yp-item.is-off .yp-item-t { color: var(--ink-2); }
 .yp-item.is-off .yp-item-add { color: var(--ok); }
@@ -45,10 +46,10 @@ button.yp-item-main:active { background: var(--well-2); }
 .yp-goal-emoji { flex: none; font-size: 34px; line-height: 1; }
 .yp-goal-x { flex: 1; min-width: 0; }
 .yp-goal-x > small { display: block; margin-bottom: 2px; font-size: 13px; color: var(--ink-2); }
-.yp-goal-x > .rt-title { overflow-wrap: anywhere; line-height: 1.2; }
+.yp-goal-x > .rt-title { overflow-wrap: anywhere; line-height: 1.2; text-wrap: pretty; }
 .yp-goal-h > .icon-btn { flex: none; width: 44px; height: 44px; color: var(--ink-2); }
 .yp-block { display: flex; flex-direction: column; gap: 8px; }
-.yp-block > .hgf-label { margin: 0; }
+.yp-block > .hgf-label { margin: 0; padding-inline-start: 2px; }
 .yp-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
 /* чипы, которые важно видеть все сразу, переносятся; длинный — в две строки, а не за край */
 .yp-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
@@ -74,14 +75,13 @@ button.yp-item-main:active { background: var(--well-2); }
 .yp-style.is-on .yp-style-art { outline-color: var(--mark); }
 .yp-style-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yp-show { display: flex; flex-direction: column; gap: 8px; }
-.yp-show > .hgf-label { margin: 0; }
+.yp-show > .hgf-label { margin: 0; padding-inline-start: 2px; }
 .yp-send { display: inline-flex; align-items: center; gap: 8px; }
 
 @media (min-width: 760px) {
   .yp-pic-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
-  .yp-art { align-self: start; }
-  .yp-art.is-story { height: min(600px, 64vh); }
-  .yp-art.is-post { height: min(500px, 60vh); }
+  /* ширина одна у обоих размеров: колонка справа не прыгает */
+  .yp-art:is(.is-story, .is-post) { align-self: start; width: clamp(180px, calc((100vh - 240px) * 9 / 16), 349px); height: auto; }
   .yp-pic-side { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -22,7 +22,7 @@ export function YearCard({ invite }: { invite: YearInvite }) {
         <YearMark />
         <span className="rt-card-x">
           <b>{draft ? t('Продолжить план на {y}', { y: year }) : t('План на {y}', { y: year })}</b>
-          <small>{draft ? t('Черновик ждёт там, где вы остановились') : t('Три цели, первые шаги и красивая картинка. 2 минуты')}</small>
+          <small>{draft ? t('Черновик сохранён') : t('2 минуты: три цели и красивая картинка')}</small>
         </span>
         <CaretRight size={16} weight="bold" className="rt-card-chev" aria-hidden="true" />
       </button>
@@ -67,7 +67,7 @@ export function YearRows({ data, today, place }: { data: GoalsData; today: strin
     }
     if (year !== next || (place === 'top') !== inSeason(today)) return [];
     const draft = isDraft(p);
-    return [<Row key={year} year={year} title={draft ? t('Продолжить план на {y}', { y: year }) : t('План на {y}', { y: year })} sub={draft ? t('Черновик ждёт там, где вы остановились') : t('Три цели, первые шаги и красивая картинка')} />];
+    return [<Row key={year} year={year} title={draft ? t('Продолжить план на {y}', { y: year }) : t('План на {y}', { y: year })} sub={draft ? t('Черновик сохранён') : t('2 минуты: три цели и красивая картинка')} />];
   });
   return rows.length ? <div className="yp-rows">{rows}</div> : null;
 }
