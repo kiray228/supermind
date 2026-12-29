@@ -5615,5 +5615,6 @@
 "Оплатить счета":"Opłać rachunki",
 "Перенесено на {date}: {n}":"Przeniesione na {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Wydatki z widżetu jeszcze niezapisane ({n}): brakuje konta w {cur}. Dodaj je, a zapiszą się automatycznie",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Niektórych zmian z widżetu nie zapisano — spróbujemy ponownie przy następnym otwarciu aplikacji"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Niektórych zmian z widżetu nie zapisano — spróbujemy ponownie przy następnym otwarciu aplikacji",
+"Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».":"Osiem krótkich wskazówek: co nacisnąć, żeby zapisać zadanie, wydatek lub nawyk. „Wypróbuj” od razu otwiera właściwe miejsce. Znajdziesz je w „Więcej”."
 }

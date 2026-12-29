@@ -5615,5 +5615,6 @@
 "Оплатить счета":"Rechnungen bezahlen",
 "Перенесено на {date}: {n}":"Auf {date} verschoben: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Ausgaben aus dem Widget noch nicht gespeichert ({n}): Es gibt kein {cur}-Konto. Lege eins an, dann werden sie automatisch gespeichert",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Einige Widget-Änderungen wurden nicht gespeichert — wir versuchen es beim nächsten Öffnen der App erneut"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Einige Widget-Änderungen wurden nicht gespeichert — wir versuchen es beim nächsten Öffnen der App erneut",
+"Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».":"Acht kurze Tipps: wo du tippst, um eine Aufgabe, eine Ausgabe oder eine Gewohnheit einzutragen. „Ausprobieren“ öffnet gleich die richtige Stelle. Zu finden unter „Mehr“."
 }

@@ -5615,5 +5615,6 @@
 "Оплатить счета":"Rekeningen betalen",
 "Перенесено на {date}: {n}":"Verplaatst naar {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Uitgaven uit de widget nog niet bewaard ({n}): er is geen rekening in {cur}. Voeg er een toe, dan worden ze automatisch bewaard",
-"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sommige wijzigingen uit de widget zijn niet bewaard: we proberen het opnieuw als je de app weer opent"
+"Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Sommige wijzigingen uit de widget zijn niet bewaard: we proberen het opnieuw als je de app weer opent",
+"Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».":"Acht korte tips: waar je tikt om een taak, uitgave of gewoonte toe te voegen. ‘Probeer het’ opent meteen de juiste plek. Te vinden onder ‘Meer’."
 }

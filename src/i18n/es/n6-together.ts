@@ -110,6 +110,7 @@ const d: Record<string, string> = {
   'До трёх целей, первый шаг к каждой и слово года. В конце — картинка для сторис в четырёх стилях.': 'Hasta tres metas, un primer paso para cada una y la palabra del año. Al final, una imagen para tus historias en cuatro estilos.',
   'Своя планета': 'Tu propio planeta',
   'Она растёт от выполненных дел, привычек и фокуса: от голого камня до города с кольцами. Живёт в «Прогрессе».': 'Crece con las tareas hechas, los hábitos y el enfoque: de una roca desnuda a una ciudad con anillos. Vive en «Progreso».',
+  'Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».': "Ocho consejos breves: qué tocar para anotar una tarea, un gasto o un hábito. «Probar» te lleva directo al lugar. Están en «Más».",
   'Быстрые кнопки на «Сегодня»': 'Botones rápidos en «Hoy»',
   'Заметки, цели, привычки и другие разделы в одно касание. Набор меняете сами, а можно и скрыть.': 'Notas, metas, hábitos y otras secciones con un toque. Tú eliges cuáles, y también puedes ocultarlos.',
 };
