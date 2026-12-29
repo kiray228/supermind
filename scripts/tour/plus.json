@@ -1,0 +1,84 @@
+[
+ {
+  "name": "01-today",
+  "view": "today",
+  "reload": true,
+  "wait": 2500
+ },
+ {
+  "name": "02-today-shift",
+  "js": "const S=await import('/src/shifts/store.ts');const M=await import('/src/utils/mapTasks.ts');const T=await import('/src/tasks/store.ts');await T.ensureTasks();S.putPlan({id:'p1',name:'Работа',color:'#3b82f6',cycle:['d','d','o','o'],start:M.addDaysYmd(M.todayYmd(),-40),hours:{},remind:[60],createdAt:1,updatedAt:1});",
+  "wait": 1500
+ },
+ {
+  "name": "03-today-mid",
+  "js": "const w=[...document.querySelectorAll('.page-body,.page,.more-page,main')].find((e)=>e.scrollHeight>e.clientHeight+40)||document.scrollingElement;w.scrollTop=620;window.scrollTo(0,620);",
+  "wait": 700
+ },
+ {
+  "name": "04-today-end",
+  "js": "const w=[...document.querySelectorAll('.page-body,.page,.more-page,main')].find((e)=>e.scrollHeight>e.clientHeight+40)||document.scrollingElement;w.scrollTop=5000;window.scrollTo(0,5000);",
+  "wait": 700
+ },
+ {
+  "name": "05-goals",
+  "view": "goals",
+  "reload": true,
+  "wait": 1800
+ },
+ {
+  "name": "06-calendar",
+  "view": "calendar",
+  "wait": 1800
+ },
+ {
+  "name": "07-tasks",
+  "view": "tasks",
+  "wait": 1500
+ },
+ {
+  "name": "08-progress",
+  "view": "progress",
+  "wait": 2500
+ },
+ {
+  "name": "09-finance",
+  "view": "finance",
+  "wait": 1500
+ },
+ {
+  "name": "10-budget",
+  "js": "const F=await import('/src/finance/ui/state.ts');F.useFinUi.setState({tab:'budget'});",
+  "wait": 1200
+ },
+ {
+  "name": "11-family",
+  "js": "click((await import('/src/i18n/index.ts')).t('Семейный'));",
+  "wait": 1200
+ },
+ {
+  "name": "12-more",
+  "view": "more",
+  "reload": true,
+  "wait": 1500
+ },
+ {
+  "name": "13-howto",
+  "js": "click((await import('/src/i18n/index.ts')).t('Как пользоваться'));",
+  "wait": 1500
+ },
+ {
+  "name": "14-today-360",
+  "view": "today",
+  "reload": true,
+  "width": 360,
+  "height": 640,
+  "wait": 2500
+ },
+ {
+  "name": "15-whatsnew",
+  "view": "more",
+  "js": "const N=await import('/src/onboarding/state.ts');(N.openWhatsNew??N.showWhatsNew)();",
+  "wait": 1500
+ }
+]
