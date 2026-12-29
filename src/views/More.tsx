@@ -3,10 +3,11 @@
  * На компьютере те же разделы — в боковой панели.
  */
 import { useState } from 'react';
-import { DownloadSimple, GearSix, Gift, Question, SlidersHorizontal, UserCircle } from '@phosphor-icons/react';
+import { DownloadSimple, GearSix, Gift, HandPointing, Question, SlidersHorizontal, UserCircle } from '@phosphor-icons/react';
 import { t } from '../i18n/index';
 import { useTodayCount } from '../nav/BottomBar';
 import { PlainTile, SectionTiles } from '../nav/SectionTiles';
+import { openHowTo } from '../onboarding/howTips';
 import { openWhatsNew } from '../onboarding/state';
 import { LevelBadge } from '../progress/LevelBadge';
 import { openSettings } from '../settings/nav';
@@ -71,6 +72,7 @@ export default function More() {
               />
             )}
             <ListRow icon={<IconTile icon={GearSix} tone="gray" size="list" />} title={t('Настройки')} chevron onClick={() => go('settings')} />
+            <ListRow icon={<IconTile icon={HandPointing} tone="green" size="list" />} title={t('Как пользоваться')} chevron onClick={openHowTo} />
             <ListRow icon={<IconTile icon={Question} tone="blue" size="list" />} title={t('Помощь и идеи')} chevron onClick={() => openSupport('question')} />
             <ListRow icon={<IconTile icon={Gift} tone="orange" size="list" />} title={t('Что нового')} value={APP_VERSION.replace(/\.0$/, '')} chevron onClick={openWhatsNew} />
           </ListSection>

@@ -100,3 +100,19 @@ test('у кого записи старше двух недель, «Первы�
   assert.equal(hasHistory({ ...EMPTY, notes: { notes: [{ createdAt: old }] } as never }, now), true);
   assert.equal(hasHistory({ ...EMPTY, goals: { goals: [{ createdAt: now }] } as never }, now), false);
 });
+
+test('знакомство — только после входа: без аккаунта не открывает его и ?onboarding=1', async () => {
+  const { readFileSync } = await import('node:fs');
+  const host = readFileSync(new URL('../src/onboarding/OnboardingHost.tsx', import.meta.url), 'utf8');
+  const gate = host.indexOf('if (decided || !signedIn || !synced) return;');
+  assert.ok(gate > 0 && gate < host.indexOf("takeParam('onboarding')"));
+  // своего пути мимо входа у знакомства нет
+  for (const f of ['Onboarding.tsx', 'OnboardingHost.tsx', 'DeedForm.tsx', 'saveDeed.ts']) assert.doesNotMatch(readFileSync(new URL(`../src/onboarding/${f}`, import.meta.url), 'utf8'), /sm-local-only/, f);
+});
+
+test('«Как пользоваться» — отдельной строкой в «Ещё», в вопросе поддержке и в настройках', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  for (const f of ['views/More.tsx', 'settings/AboutPage.tsx']) assert.match(src(f), /title=\{t\('Как пользоваться'\)\}.*onClick=\{openHowTo\}/, f);
+  assert.match(src('ui/Support.tsx'), /onClick=\{toHowTo\}/);
+});
