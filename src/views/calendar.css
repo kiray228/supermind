@@ -189,6 +189,13 @@ html .cv-views.kt-seg > .kt-seg-item, .cv-views .kt-seg-lens > .kt-seg-text { pa
   background: color-mix(in srgb, var(--c) 65%, transparent); opacity: 0; transition: opacity .15s;
 }
 .cv-block:hover .cv-block-resize::after { opacity: 1; }
+.cv-focus {
+  position: absolute; left: 0; right: 0; overflow: visible; padding: 1px 10px 0 5px; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 4px;
+  font-size: 11px; line-height: 13px; color: var(--text-2);
+}
+.cv-focus > span { display: block; }
+.cv-focus::after { content: ''; position: absolute; z-index: 2; right: 1px; top: 1px; bottom: 1px; width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .cv-now { position: absolute; left: -1px; right: 0; z-index: 3; height: 2px; margin-top: -1px; background: #ef4444; pointer-events: none; }
 .cv-now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; }
 

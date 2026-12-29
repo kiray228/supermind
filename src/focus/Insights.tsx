@@ -5,17 +5,20 @@
 import { useMemo, useState } from 'react';
 import { CalendarCheck, Plus, Tag, Trash, Wind } from '@phosphor-icons/react';
 import { CaretRight } from '../ui/dirIcons';
-import { durationLabel, type FocusSlot, type TasksData } from '../tasks/model';
+import { durationLabel, longDate, MONTHS, type FocusSlot, type TasksData } from '../tasks/model';
 import { setPrefs } from '../tasks/store';
 import { setLabel, useFocus } from '../tasks/focusTimer';
 import { notifyPermission, requestNotifyPermission } from '../tasks/sync';
 import { Sheet } from '../ui/sheet/Sheet';
+import { Segmented } from '../ui/kit/Segmented';
 import { Stepper } from '../ui/kit/Stepper';
 import { TimeField } from '../ui/kit/time/TimeField';
 import { SwitchLine } from '../habits/sheetParts';
+import { fromYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
 import { toast } from '../store/appStore';
-import { t, tn } from '../i18n/index';
+import { nw, t, tn } from '../i18n/index';
+import { monthYear } from '../i18n/dates';
 import {
   cleanLabel,
   daysLabel,
@@ -24,7 +27,9 @@ import {
   MAX_SLOTS,
   periodDays,
   recentLabels,
+  meanScore,
   scoreHistory,
+  scoreMonths,
   scoreOfDay,
   SCORE_BASE,
   SCORE_BONUS_EACH,
@@ -146,7 +151,22 @@ export function TimeReportCard({ data, today }: { data: TasksData; today: string
 
 export function ScoreCard({ data, today }: { data: TasksData; today: string }) {
   const goal = data.prefs.pomo.goal;
-  const hist = useMemo(() => scoreHistory(data.focus, today, goal, 14), [data.focus, today, goal]);
+  const [span, setSpan] = useState<'14' | '30' | 'year'>('14');
+  const hist = useMemo(() => scoreHistory(data.focus, today, goal, span === '30' ? 30 : 14), [data.focus, today, goal, span]);
+  const months = useMemo(() => (span === 'year' ? scoreMonths(data.focus, today, goal) : []), [data.focus, today, goal, span]);
+  const mean = useMemo(() => {
+    if (span !== 'year') return meanScore(hist);
+    const days = months.reduce((a, m) => a + m.days, 0);
+    return days ? Math.round(months.reduce((a, m) => a + m.score * m.days, 0) / days) : null;
+  }, [span, hist, months]);
+  const monthName = (ym: string) => {
+    const d = fromYmd(`${ym}-01`);
+    return monthYear(d, MONTHS[d.getMonth()]);
+  };
+  const cols =
+    span === 'year'
+      ? months.map((m) => ({ key: m.month, score: m.score, now: today.startsWith(m.month), title: `${monthName(m.month)}: ${m.score}` }))
+      : hist.map((h) => ({ key: h.day, score: h.score, now: h.day === today, title: `${longDate(h.day)}: ${h.score}` }));
   const day = scoreOfDay(data.focus, today, goal);
   const R = 26;
   const C = 2 * Math.PI * R;
@@ -168,12 +188,26 @@ export function ScoreCard({ data, today }: { data: TasksData; today: string }) {
           </div>
         </div>
       </div>
-      <div className="fi-hist" role="img" aria-label={t('Оценка за 14 дней')}>
-        {hist.map((h) => (
-          <span key={h.day} className={'fi-hist-col' + (h.day === today ? ' is-today' : '')} title={`${h.day}: ${h.score}`}>
+      <Segmented
+        label={t('Период')}
+        value={span}
+        onChange={setSpan}
+        options={[
+          { value: '14', label: nw(14, 'день', 'дня', 'дней') },
+          { value: '30', label: nw(30, 'день', 'дня', 'дней') },
+          { value: 'year', label: t('Год') },
+        ]}
+      />
+      <div className={'fi-hist' + (span === '30' ? ' is-dense' : '')} role="img" aria-label={mean === null ? t('За этот период фокуса не было') : t('Средняя оценка за период: {n}', { n: mean })}>
+        {cols.map((h) => (
+          <span key={h.key} className={'fi-hist-col' + (h.now ? ' is-today' : '')} title={h.title}>
             <i style={{ height: `${Math.max(h.score ? 6 : 2, h.score)}%` }} />
           </span>
         ))}
+      </div>
+      <div className="small muted">
+        {mean === null ? t('За этот период фокуса не было') : t('Средняя оценка за период: {n}', { n: mean })}
+        {span === 'year' && mean !== null && <> · {t('столбец — месяц')}</>}
       </div>
       <div className="tiny faint fi-how">
         {t('Как считается: минуты к цели дня ({goal}) — до {base} баллов, +{plus} за каждую завершённую сессию от {min} мин (до +{cap}), −{minus} за рассыпавшуюся.', {

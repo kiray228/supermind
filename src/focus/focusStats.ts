@@ -174,14 +174,87 @@ export function scoreOfDay(sessions: readonly FocusSession[], day: string, goalM
 
 export const focusScore = (sessions: readonly FocusSession[], day: string, goalMin?: number): number => scoreOfDay(sessions, day, goalMin).score;
 
+/** Сессии по дням: считать год по всему списку на каждый день было бы долго */
+function byDay(sessions: readonly FocusSession[], from: string): Map<string, FocusSession[]> {
+  const m = new Map<string, FocusSession[]>();
+  // сутки в запас: начало дня зависит от часового пояса и перевода часов
+  const min = new Date(`${from}T12:00:00`).getTime() - DAY;
+  for (const s of sessions) {
+    if (!(s.minutes > 0) || s.start < min) continue;
+    const d = ymdOf(s.start);
+    const l = m.get(d);
+    if (l) l.push(s);
+    else m.set(d, [s]);
+  }
+  return m;
+}
+
 /** История оценок за n дней, последний — today */
 export function scoreHistory(sessions: readonly FocusSession[], today: string, goalMin: number | undefined, n = 14): { day: string; score: number; minutes: number }[] {
   const end = new Date(`${today}T12:00:00`).getTime();
-  return Array.from({ length: n }, (_, i) => {
-    const day = ymdOf(end - (n - 1 - i) * DAY);
-    const p = scoreOfDay(sessions, day, goalMin);
+  const days = Array.from({ length: n }, (_, i) => ymdOf(end - (n - 1 - i) * DAY));
+  const by = byDay(sessions, days[0]);
+  return days.map((day) => {
+    const p = scoreOfDay(by.get(day) ?? [], day, goalMin);
     return { day, score: p.score, minutes: p.minutes };
   });
+}
+
+/** За год: средняя оценка дней с фокусом по месяцам «ГГГГ-ММ», последний — месяц today. Дни без фокуса среднее не портят */
+export function scoreMonths(sessions: readonly FocusSession[], today: string, goalMin: number | undefined, n = 12): { month: string; score: number; days: number }[] {
+  const [y, m] = today.split('-').map(Number);
+  const months = Array.from({ length: n }, (_, i) => ymdOf(new Date(y, m - 1 - (n - 1 - i), 1, 12).getTime()).slice(0, 7));
+  const sum = new Map(months.map((k) => [k, { all: 0, days: 0 }]));
+  for (const [day, list] of byDay(sessions, `${months[0]}-01`)) {
+    const x = sum.get(day.slice(0, 7));
+    if (!x || day > today) continue;
+    x.all += scoreOfDay(list, day, goalMin).score;
+    x.days++;
+  }
+  return months.map((month) => {
+    const x = sum.get(month)!;
+    return { month, score: x.days ? Math.round(x.all / x.days) : 0, days: x.days };
+  });
+}
+
+/** Средняя оценка дней с фокусом; null — фокуса за период не было */
+export function meanScore(list: readonly { score: number; minutes: number }[]): number | null {
+  const on = list.filter((x) => x.minutes > 0);
+  return on.length ? Math.round(on.reduce((a, x) => a + x.score, 0) / on.length) : null;
+}
+
+// ================= Сессии в календаре =================
+
+export interface FocusPiece {
+  id: string;
+  /** минуты от полуночи этого дня; сессия через полночь — двумя частями */
+  start: number;
+  end: number;
+  minutes: number;
+  taskId?: string;
+  label?: string;
+}
+
+/** Сессии, которые шли в этот день, — для сетки времени календаря. Короче минуты не показываем */
+export function focusPieces(sessions: readonly FocusSession[], day: string): FocusPiece[] {
+  const [y, m, d] = day.split('-').map(Number);
+  const from = new Date(y, m - 1, d).getTime();
+  const to = new Date(y, m - 1, d + 1).getTime();
+  const out: FocusPiece[] = [];
+  for (const s of sessions) {
+    const end = s.start + s.minutes * 60_000;
+    if (!(s.minutes >= 1) || end <= from || s.start >= to) continue;
+    // минуты — по часам на стене: в день перевода часов сутки не ровно 1440 минут
+    const wall = (ms: number) => {
+      const x = new Date(ms);
+      return x.getHours() * 60 + x.getMinutes() + x.getSeconds() / 60;
+    };
+    const a = s.start <= from ? 0 : wall(s.start);
+    const b = end >= to ? 1440 : wall(end);
+    if (b - a < 1) continue;
+    out.push({ id: s.id, start: a, end: b, minutes: s.minutes, ...(s.taskId ? { taskId: s.taskId } : {}), ...(s.label ? { label: s.label } : {}) });
+  }
+  return out.sort((a, b) => a.start - b.start);
 }
 
 // ================= Расписание фокуса =================

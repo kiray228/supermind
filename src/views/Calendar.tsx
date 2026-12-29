@@ -2,12 +2,12 @@ import { LOCALE, lowerDate, more, t } from '../i18n/index';
 import { fmtDateRange, monthYear } from '../i18n/dates';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as RMouseEvent, PointerEvent as RPointerEvent, RefObject, TouchEvent as RTouchEvent } from 'react';
-import { Briefcase, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat } from 'lucide-react';
+import { Briefcase, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Download, ListTodo, MoreHorizontal, Network, NotebookPen, Plus, Repeat, Timer } from 'lucide-react';
 import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../tasks/store';
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
 import { deadlineOf } from '../tasks/deadline';
-import { dayLabel, eventPast, forMe, isEvent, isLive, isMine, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
+import { dayLabel, durationLabel, eventPast, forMe, isEvent, isLive, isMine, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
 import { exportShiftsIcs, exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
@@ -35,6 +35,8 @@ import { SX } from '../ui/dir';
 import { shownBooks, type ShiftBook } from '../shifts/model';
 import { CellMarks, cellShifts, hasShift, ShiftBands, ShiftChips, ShiftPills } from '../shifts/ui/calendar';
 import { openShifts } from '../shifts/ui/state';
+import { focusPieces } from '../focus/focusStats';
+import type { FocusSession } from '../tasks/model';
 
 // ---------- Константы ----------
 
@@ -43,6 +45,8 @@ export type CalView = 'month' | 'week' | '3day' | 'day' | 'agenda';
 /** шаг навигации ‹ › в днях (месяц листается отдельно) */
 const STEP: Record<CalView, number> = { month: 0, week: 7, '3day': 3, day: 1, agenda: 30 };
 const VIEW_KEY = 'sm-cal-view';
+/** '0' — фокус-сессии в сетке времени скрыты */
+const FOCUS_KEY = 'sm-cal-focus';
 /** высота часа в сетке времени, px (как --cv-hour в calendar.css) */
 const HOUR = 52;
 const SNAP = 15;
@@ -445,6 +449,21 @@ export default function Calendar() {
   const [goalsSrc, setGoalsSrc] = useState<{ data: GoalsData | null; due: GoalsDueFn } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState(false);
+  const [showFocus, setShowFocus] = useState(() => {
+    try {
+      return localStorage.getItem(FOCUS_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleFocus = () => {
+    setShowFocus(!showFocus);
+    try {
+      localStorage.setItem(FOCUS_KEY, showFocus ? '0' : '1');
+    } catch {
+      /* не страшно */
+    }
+  };
   const moreBtn = useRef<HTMLButtonElement>(null);
   const narrow = useNarrow();
   /** идёт перетаскивание — свайп и нажатия игнорируются */
@@ -589,7 +608,7 @@ export default function Calendar() {
         ) : view === 'agenda' ? (
           <Agenda days={days} items={items} books={books} today={today} />
         ) : (
-          <TimeGrid key={view} days={days} items={items} books={books} today={today} now={now} busy={busy} onDay={goDay} />
+          <TimeGrid key={view} days={days} items={items} books={books} focus={showFocus ? data.focus : NO_FOCUS} tasks={data.tasks} today={today} now={now} busy={busy} onDay={goDay} />
         )}
       </div>
 
@@ -610,6 +629,11 @@ export default function Calendar() {
           <MenuItem icon={<Briefcase />} onClick={() => openShifts()}>
             {t('График смен')}
           </MenuItem>
+          {!!data?.focus.length && view !== 'month' && view !== 'agenda' && (
+            <MenuItem icon={<Timer />} checked={showFocus} onClick={toggleFocus}>
+              {t('Показывать фокус')}
+            </MenuItem>
+          )}
           <MenuItem icon={<Download />} onClick={() => data && void exportTasksIcs(data.tasks)}>
             {t('Экспорт .ics')}
           </MenuItem>
@@ -1020,6 +1044,26 @@ function layoutDay(list: Item[]): Placed[] {
   return out;
 }
 
+const NO_FOCUS: readonly FocusSession[] = [];
+
+/** Сколько длился фокус и над чем: бледная полоса под делами, у правого края её видно и поверх них */
+function FocusBands({ focus, tasks, date }: { focus: readonly FocusSession[]; tasks: TaskItem[]; date: string }) {
+  const list = useMemo(() => focusPieces(focus, date), [focus, date]);
+  return list.map((p) => {
+    const h = ((p.end - p.start) / 60) * HOUR;
+    const name = (p.taskId ? tasks.find((x) => x.id === p.taskId)?.title : '') || p.label || t('Фокус');
+    return (
+      <div key={p.id} className="cv-focus" style={{ top: (p.start / 60) * HOUR, height: Math.max(3, h) }}>
+        {h >= 15 && (
+          <span className="ellipsis">
+            {name} · {durationLabel(Math.round(p.minutes))}
+          </span>
+        )}
+      </div>
+    );
+  });
+}
+
 interface TgDrag {
   it: Item;
   date: string;
@@ -1031,6 +1075,8 @@ function TimeGrid({
   days,
   items,
   books,
+  focus,
+  tasks,
   today,
   now,
   busy,
@@ -1039,6 +1085,8 @@ function TimeGrid({
   days: string[];
   items: ByDay;
   books: ShiftBook[];
+  focus: readonly FocusSession[];
+  tasks: TaskItem[];
   today: string;
   now: number;
   busy: RefObject<boolean>;
@@ -1253,6 +1301,7 @@ function TimeGrid({
         {days.map((d) => (
           <div key={d} data-col={d} className={`cv-tg-col${d === today ? ' today' : ''}`} onClick={(e) => slotClick(e, d)}>
             <ShiftBands books={books} date={d} hour={HOUR} />
+            <FocusBands focus={focus} tasks={tasks} date={d} />
             {layoutDay((items[d] ?? []).filter((it) => it.start != null)).map((p) => block(p.it, p.it.start!, p.it.dur, p.col, p.cols))}
             {drag && drag.date === d && block(drag.it, drag.start, drag.dur, 0, 1, true)}
             {d === today && <div className="cv-now" style={{ top: (nowMin / 60) * HOUR }} />}

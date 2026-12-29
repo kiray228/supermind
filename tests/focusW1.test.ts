@@ -104,6 +104,26 @@ describe('оценка фокуса', () => {
     assert.equal(h[0].score, 88);
     assert.equal(h[5].score, 0);
   });
+
+  test('история за год: средняя по дням с фокусом, пустые месяцы — 0', () => {
+    const list = [sess(TODAY, 60), sess('2026-12-01', 30), sess('2026-10-05', 60), sess('2025-12-31', 60), sess('2026-01-01', 60)];
+    const y = m.scoreMonths(list, TODAY, 60);
+    assert.equal(y.length, 12);
+    assert.deepEqual([y[0].month, y[0].days, y[0].score], ['2026-01', 1, 88]);
+    assert.deepEqual([y[11].month, y[11].days, y[11].score], ['2026-12', 2, Math.round((88 + m.focusScore([sess('2026-12-01', 30)], '2026-12-01', 60)) / 2)]);
+    assert.deepEqual([y[10].days, y[10].score], [0, 0]);
+    assert.equal(y[9].days, 1);
+    assert.equal(m.meanScore([{ score: 80, minutes: 5 }, { score: 0, minutes: 0 }, { score: 60, minutes: 9 }]), 70);
+    assert.equal(m.meanScore([{ score: 0, minutes: 0 }]), null);
+  });
+
+  test('сессии в календаре: по времени дня, через полночь — двумя частями', () => {
+    const late = { ...sess('2026-12-08', 90), start: at('2026-12-08', 23), id: 'late' };
+    const noon = { ...sess(TODAY, 25), start: at(TODAY, 12), id: 'noon', label: 'Работа' };
+    assert.deepEqual(m.focusPieces([noon, late, { ...noon, id: 'x', minutes: 0.4 }], TODAY).map((p: { id: string; start: number; end: number }) => [p.id, p.start, p.end]), [['late', 0, 30], ['noon', 720, 745]]);
+    assert.deepEqual(m.focusPieces([noon, late], '2026-12-08').map((p: { start: number; end: number }) => [p.start, p.end]), [[1380, 1440]]);
+    assert.deepEqual(m.focusPieces([noon, late], '2026-12-10'), []);
+  });
 });
 
 describe('расписание фокуса', () => {
