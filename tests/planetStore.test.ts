@@ -19,6 +19,9 @@ test('новая планета записывается сразу целико
   await S.ensurePlanet();
   const { seed } = data();
   assert.ok(seed > 0);
+  // приложение закрыли в первую минуту: зерно уже на диске, камень останется тем же
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await disk())?.seed, seed);
   S.growPlanet(stats({ tasks: 120 }, { '2026-12-05': 60, '2026-12-01': 60, '2026-11-20': 0 }));
   await S.flushPlanet();
   const d = (await disk())!;

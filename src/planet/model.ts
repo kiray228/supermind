@@ -167,7 +167,7 @@ export function lookOf(deeds: AreaXp, seed: number): Look {
     trees: Math.min(760, some(habits, 3, 0.8) + Math.floor(250 * st(4.7, 5.35) + 60 * st(6, 12))),
     bloom: 0.06 + 0.32 * much(habits),
     buildings: Math.min(260, some(tasks, 1.2, 0.78) + Math.floor(12 * st(6.9, 7.15) + 46 * st(7.6, 8.3) + 34 * st(8.3, 12))),
-    city: Math.min(1, 0.45 * st(6.9, 9) + 0.55 * much(tasks)),
+    city: Math.min(1, 0.18 * st(6.9, 7.3) + 0.4 * st(7.7, 8.15) + 0.42 * much(tasks)),
     roads: Math.min(12, some(tasks, 0.5, 0.55) + Math.floor(4 * st(7.4, 8.6))),
     rivers: Math.min(18, some(knowledge, 1.1, 0.62) + Math.floor(3 * st(4, 7))),
     lakes: 0.15 * st(3, 5) + 0.85 * much(knowledge),

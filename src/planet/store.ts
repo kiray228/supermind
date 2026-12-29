@@ -39,9 +39,15 @@ export function ensurePlanet(): Promise<void> {
   return (loading ??= (async () => {
     const disk = normalizePlanet(await get(KEY).catch(() => undefined));
     usePlanetStore.setState({ data: disk ?? newborn() });
-    if (!disk) save();
     if (last) growPlanet(last);
+    if (!disk) keepNewborn();
   })());
+}
+
+/** Зерно — на диск сразу: приложение закрыли в первую минуту, а планета должна остаться той же */
+function keepNewborn() {
+  save();
+  void flushPlanet();
 }
 
 function save() {
@@ -76,7 +82,7 @@ export async function reloadPlanet(reset = false) {
   if (disk) usePlanetStore.setState({ data: normalizePlanet(mergePlanet(disk, mem)) });
   else if (reset && loading) {
     usePlanetStore.setState({ data: newborn() });
-    save();
+    keepNewborn();
   }
 }
 
