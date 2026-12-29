@@ -301,6 +301,9 @@ export interface TasksData {
   logArchive?: Record<string, LogDay>;
   focus: FocusSession[];
   countdowns: Countdown[];
+  /** графики смен (src/shifts) и исключения дней: подмены, отпуска, больничные */
+  shifts?: ShiftPlan[];
+  shiftDays?: ShiftDay[];
   prefs: TaskPrefs;
   /** удалённое навсегда (id) — чтобы синхронизация не вернула его с другого устройства */
   gone?: Record<string, number>;

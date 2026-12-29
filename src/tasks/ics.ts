@@ -66,14 +66,14 @@ function pinnedLater(r: RepeatRule, date: string): string | null {
   return toYmd(at) > date ? toYmd(at) : null;
 }
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+export const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 export function utcStamp(ms: number): string {
   return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
 /** Складывание длинных строк по RFC 5545 (75 октетов) */
-function fold(line: string): string {
+export function fold(line: string): string {
   const out: string[] = [];
   let cur = '';
   let bytes = 0;
