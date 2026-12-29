@@ -1,7 +1,7 @@
 /** График смен словами: названия, буквы, строки «Сегодня» и напоминаний. Без React */
 import { fmtDate } from '../i18n/dates';
 import { isRu, t } from '../i18n/index';
-import { daysBetween, minutesOf, shortDate, timeOf, WD_SHORT } from '../tasks/model';
+import { shortDate, timeOf, WD_SHORT } from '../tasks/model';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import type { DayKind, DayShift, PresetId, ShiftAlert, ShiftBook, ShiftCode, WorkCode } from './model';
 import { blockOf, hoursText, nextShift, PRESETS, rangeOn, runningShift, shiftOn } from './model';
@@ -129,12 +129,8 @@ export function alertTitle(a: ShiftAlert): string {
 }
 export const alertBody = (b: Pick<ShiftBook, 'name'>, a: ShiftAlert) => [b.name, hoursText(a.shift.hours!)].filter(Boolean).join(' · ');
 
-/** «с 20:00 · 12 ч» — сколько длится, для подсказок */
-export const crossesMidnight = (from: string, to: string) => minutesOf(to) <= minutesOf(from);
-
 /** Промежуток дат: «1 – 14 июл» */
 export function rangeText(from: string, to: string | undefined): string {
   if (!to || to === from) return shortDate(from);
   return `${shortDate(from)} – ${shortDate(to)}`;
 }
-export const rangeDays = (from: string, to: string | undefined) => (to ? daysBetween(from, to) + 1 : 1);

@@ -47,8 +47,8 @@ export function ShiftDaySheet({ book, date, onClose, onAll }: { book: ShiftBook;
 
   // вечерняя смена — только тем, у кого она бывает
   const items: TileItem<DayKind>[] = [
-    { id: 'plan', label: t('По графику'), color: 'transparent', count: base.state === 'work' ? kindName(base.code!) : base.state === 'off' ? kindName('o') : '—' },
-    { id: 'o', label: kindName('o'), color: 'transparent' },
+    { id: 'plan', label: t('По графику'), count: base.state === 'work' ? kindName(base.code!) : base.state === 'off' ? kindName('o') : undefined },
+    { id: 'o', label: kindName('o'), icon: <ShiftMark kind="o" /> },
     { id: 'd', label: kindName('d'), icon: <ShiftMark kind="d" /> },
     ...(codesIn(book.cycle).includes('e') || kind === 'e' ? [{ id: 'e' as const, label: kindName('e'), icon: <ShiftMark kind="e" /> }] : []),
     { id: 'n', label: kindName('n'), icon: <ShiftMark kind="n" /> },

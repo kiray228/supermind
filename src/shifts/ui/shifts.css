@@ -61,8 +61,10 @@ button.shf-day:active { transform: scale(.95); }
 /* раскрытое поле времени — на всю ширину: лента в полстроки не читается */
 .shf-hours > :has(.kt-tf-pane) { grid-column: 1 / -1; }
 .shf-watch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 16px; }
-.shf-rate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
-@media (max-width: 380px) { .shf-rate { grid-template-columns: 1fr; } }
+/* сумма и «за час / за смену»: слова не режутся, не поместились в строку — встают ниже */
+.shf-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shf-rate > :first-child { flex: 1 1 140px; min-width: 0; }
+.shf-rate > .kt-seg { flex: none; }
 
 /* свой цикл */
 .shf-build { margin-top: 12px; }
@@ -75,6 +77,9 @@ button.shf-day:active { transform: scale(.95); }
 
 /* график: месяц и итоги */
 .shf-plans { margin-bottom: 12px; }
+/* длинное название графика — с многоточием: соседний чип остаётся на виду */
+.shf-plans .kt-chip { max-width: 240px; }
+.shf-plans .kt-chip-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shf-now { margin-bottom: 8px; font-size: 16px; line-height: 1.4; color: var(--ink); }
 .shf-now p { margin: 0; }
 .shf-now p span { color: var(--ink-2); }
@@ -92,6 +97,12 @@ button.shf-day:active { transform: scale(.95); }
 
 /* один день */
 .shf-day-now { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* плитки дня: вид смены говорит буква, полоска слева не нужна; «По графику» — на всю ширину */
+.shf-daysheet .kt-tile { grid-template-columns: minmax(0, 1fr) auto; height: 54px; padding-left: 14px; }
+.shf-daysheet .kt-tile:first-child { grid-column: 1 / -1; }
+.shf-daysheet .kt-tile-bar { display: none; }
+.shf-daysheet .kt-tile-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 
 /* ---------- Календарь и «Сегодня» ---------- */
 /* буква смены в клетке дня */
@@ -134,8 +145,8 @@ button.shf-day:active { transform: scale(.95); }
   position: absolute; z-index: 0; pointer-events: none; border-left: 3px solid color-mix(in srgb, var(--sc) 70%, transparent);
   background: color-mix(in srgb, var(--sc) 12%, transparent);
 }
-.shf-band[data-k='n'] { background: color-mix(in srgb, var(--sc) 24%, transparent); }
-.shf-band[data-k='f'] { background: color-mix(in srgb, var(--sc) 18%, transparent); }
+.shf-band[data-k='n'] { background: color-mix(in srgb, var(--sc) 22%, transparent); }
+.shf-band[data-k='f'] { background: color-mix(in srgb, var(--sc) 15%, transparent); }
 
 /* строка смены на «Сегодня» */
 .shf-line {

@@ -1231,7 +1231,7 @@ function TimeGrid({
                 if (!(e.target as HTMLElement).closest('.cv-chip')) addHere({ date: d });
               }}
             >
-              <ShiftChips books={books} date={d} offToo={days.length === 1} />
+              <ShiftChips books={books} date={d} single={days.length === 1} />
               {(items[d] ?? [])
                 .filter((it) => it.start == null)
                 .map((it) => (

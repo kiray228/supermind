@@ -10,7 +10,7 @@ import './shifts.css';
 
 type Kind = ShiftCode | 'vac' | 'sick';
 /** Насколько густая заливка дня: ночь темнее дня, отпуск без заливки */
-const TINT: Partial<Record<Kind, number>> = { d: 15, e: 22, f: 28, n: 34 };
+const TINT: Partial<Record<Kind, number>> = { d: 13, e: 18, f: 21, n: 28 };
 
 export interface CellShifts {
   marks: { id: string; k: Kind; color: string }[];
@@ -70,13 +70,15 @@ export function ShiftPills({ books, date }: { books: ShiftBook[]; date: string }
   );
 }
 
-/** Строка «весь день» в сетке часов: буква и часы; в неделе на телефоне остаётся буква. Выходной — только в виде «День» */
-export function ShiftChips({ books, date, offToo }: { books: ShiftBook[]; date: string; offToo: boolean }) {
+/** Строка «весь день» в сетке часов: буква и часы; в неделе на телефоне остаётся буква. В виде «День» — и выходной, и чей это график */
+export function ShiftChips({ books, date, single }: { books: ShiftBook[]; date: string; /** вид «День»: место есть */ single: boolean }) {
   return books.map((b) => {
     const s = shiftOn(b, date);
     const k = markOf(s);
-    if (!k && !(offToo && s.state === 'off')) return null;
-    const text = s.state === 'work' ? hoursText(s.hours!) : kindName(k ?? 'o');
+    const p = single ? pill(b, date) : null;
+    if (!k && !p) return null;
+    const text = p?.text ?? (s.state === 'work' ? hoursText(s.hours!) : kindName(k!));
+    const mark = p ? p.k : k!;
     return (
       <button
         key={b.id}
@@ -84,29 +86,32 @@ export function ShiftChips({ books, date, offToo }: { books: ShiftBook[]; date: 
         className="shf-chip"
         style={planColor(b.color)}
         title={`${b.name} · ${text}`}
-        aria-label={`${b.name}: ${k ? `${kindName(k)} ` : ''}${s.state === 'work' ? text : k ? '' : text}`.trim()}
+        aria-label={`${b.name}: ${s.state === 'work' ? `${kindName(k!)} ` : ''}${text}`}
         onClick={(e) => {
           e.stopPropagation();
           openShiftDay(b.id, date);
         }}
       >
-        {k && <ShiftMark kind={k} />}
-        <span>{text}</span>
+        {mark === 'o' ? <i className="shf-dot" aria-hidden="true" /> : <ShiftMark kind={mark} />}
+        <span>{single && books.length > 1 ? `${b.name}: ${text}` : text}</span>
       </button>
     );
   });
 }
 
-/** Полоса смены по часам — под задачами дня; нажатия проходят сквозь неё. Графики — рядом, каждый своей колонкой */
+/** Полоса смены по часам — под задачами дня; нажатия проходят сквозь неё. Смены двух графиков пересеклись — встают рядом */
 export function ShiftBands({ books, date, hour }: { books: ShiftBook[]; date: string; hour: number }) {
-  return books.map((b, i) =>
-    piecesOn(b, date).map((p) => (
+  const all = books.map((b) => ({ b, list: piecesOn(b, date) })).filter((x) => x.list.length);
+  const meet = all.some((x, i) => all.slice(i + 1).some((y) => x.list.some((p) => y.list.some((q) => p.start < q.end && q.start < p.end))));
+  const lanes = meet ? all.length : 1;
+  return all.map(({ b, list }, i) =>
+    list.map((p) => (
       <div
         key={`${b.id}:${p.date}`}
         className="shf-band"
         data-k={p.code}
         aria-hidden="true"
-        style={{ ...planColor(b.color), top: (p.start / 60) * hour, height: ((p.end - p.start) / 60) * hour, left: `${(i / books.length) * 100}%`, width: `${100 / books.length}%` }}
+        style={{ ...planColor(b.color), top: (p.start / 60) * hour, height: ((p.end - p.start) / 60) * hour, left: meet ? `${(i / lanes) * 100}%` : 0, width: `${100 / lanes}%` }}
       />
     )),
   );
