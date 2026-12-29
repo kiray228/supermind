@@ -1,0 +1,158 @@
+[
+ {
+  "name": "01-categories",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const c=cat('Продукт');F.setCategoryWords(c.id,['Magnum','пекарня']);U.setFinTab('more');U.useFinUi.setState({more:'categories'});",
+  "wait": 1500
+ },
+ {
+  "name": "02-category-words",
+  "js": "click('Продукт');await wait(900);",
+  "wait": 900
+ },
+ {
+  "name": "03-tx-suggest",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const type=(el,v)=>{const p=el.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))};U.openTxSheet();await wait(1200);const i=[...document.querySelectorAll('.sh-body input,.sh-body textarea')].find((e)=>/коммент|опис|замет|что/i.test((e.placeholder||'')+(e.getAttribute('aria-label')||'')))||[...document.querySelectorAll('.sh-body input[type=text],.sh-body textarea')].pop();type(i,'Magnum Абая');await wait(800);",
+  "wait": 600
+ },
+ {
+  "name": "04-tx-always",
+  "js": "const F=await import('/src/finance/store.ts');const x=[...document.querySelectorAll('.sh-body button')].find((b)=>/Кафе/.test(b.textContent||''));x?.click();await wait(700);",
+  "wait": 600
+ },
+ {
+  "name": "05-import",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const csv='Дата;Сумма;Описание\\n28.12.2026;-4500;Magnum Абая\\n27.12.2026;-1200;Zapravka Helios\\n26.12.2026;-900;Zapravka Helios\\n25.12.2026;-3300;Dodo Astana\\n24.12.2026;-2100;Dodo Astana\\n24.12.2026;250000;Зарплата';const oc=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'){const dt=new DataTransfer();dt.items.add(new File([csv],'kaspi.csv',{type:'text/csv'}));this.files=dt.files;this.dispatchEvent(new Event('change',{bubbles:true}));return;}oc.call(this)};U.setFinTab('more');await wait(900);click('Импорт из CSV');await wait(1200);const b=[...document.querySelectorAll('.sh-root button,.sh-body button')].find((x)=>/файл/i.test(x.textContent||''));b?.click();await wait(1500);",
+  "wait": 900
+ },
+ {
+  "name": "06-import-end",
+  "js": "const w=document.querySelector('.sh-body');if(w)w.scrollTop=5000;",
+  "wait": 700
+ },
+ {
+  "name": "07-calendar-focus",
+  "view": "calendar",
+  "reload": true,
+  "js": "const T=await import('/src/tasks/store.ts');await T.ensureTasks();const M=await import('/src/utils/mapTasks.ts');T.mutateTasks((d)=>{const s=(h,m,n,x={})=>({id:'fx'+h+m+Math.random(),start:new Date(new Date().setHours(h,m,0,0)).getTime(),minutes:n,kind:'pomo',...x});const live=d.tasks.find((t)=>!t.done&&!t.deleted);d.focus=[...(d.focus||[]),s(8,0,25),s(8,30,50,{taskId:live?.id}),s(11,15,25,{broken:true}),s(14,0,90,{taskId:live?.id})]});localStorage.setItem('sm-cal-view','day');",
+  "wait": 500
+ },
+ {
+  "name": "08-calendar-day",
+  "view": "calendar",
+  "reload": true,
+  "js": "const b=[...document.querySelectorAll('button')].find((x)=>(x.textContent||'').trim()==='День');b?.click();await wait(900);",
+  "wait": 900
+ },
+ {
+  "name": "09-focus-score",
+  "view": "focus",
+  "reload": true,
+  "js": "const e=[...document.querySelectorAll('h3,h2,b,span')].find((x)=>/Оценка/.test(x.textContent||''));e?.scrollIntoView({block:'center'});await wait(500);",
+  "wait": 700
+ },
+ {
+  "name": "10-focus-month",
+  "js": "const e=[...document.querySelectorAll('button')].find((x)=>/30 дн/.test(x.textContent||''));e?.click();",
+  "wait": 900
+ },
+ {
+  "name": "11-focus-year",
+  "js": "const e=[...document.querySelectorAll('button')].filter((x)=>(x.textContent||'').trim()==='Год').pop();e?.click();",
+  "wait": 900
+ },
+ {
+  "name": "12-data",
+  "view": "settings",
+  "reload": true,
+  "js": "const N=await import('/src/settings/nav.ts');N.openSettings('data');await wait(900);const e=[...document.querySelectorAll('*')].find((x)=>x.children.length===0&&(x.textContent||'').trim()==='Дневник в PDF');e?.scrollIntoView({block:'center'});",
+  "wait": 900
+ },
+ {
+  "name": "13-diary-sheet",
+  "js": "click('Дневник в PDF');",
+  "wait": 1200
+ },
+ {
+  "name": "14-diary-pdf",
+  "js": "const J=await import('/src/journal/diaryExport.ts');let got;const o=URL.createObjectURL;URL.createObjectURL=(b)=>{got=b;return o.call(URL,b)};const ok=await J.exportDiary(String(new Date().getFullYear()));URL.createObjectURL=o;if(!ok||!got)throw new Error('дневник пуст');const u=new Uint8Array(await got.arrayBuffer());let a=-1,z=-1;for(let i=0;i<u.length-2;i++){if(a<0&&u[i]===255&&u[i+1]===216&&u[i+2]===255)a=i;else if(a>=0&&u[i]===255&&u[i+1]===217){z=i+2;break}}const im=new Image();im.src=o.call(URL,new Blob([u.slice(a,z)],{type:'image/jpeg'}));im.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#888;z-index:99999';document.body.append(im);await im.decode();",
+  "wait": 500
+ },
+ {
+  "name": "15-year-pixels",
+  "view": "today",
+  "reload": true,
+  "js": "const O=await import('/src/journal/openers.tsx');await O.openYearPixels();await wait(900);const e=[...document.querySelectorAll('button')].find((x)=>/PDF/.test(x.textContent||''));e?.scrollIntoView({block:'center'});",
+  "wait": 700
+ },
+ {
+  "name": "16-habits-mine",
+  "view": "habits",
+  "reload": true,
+  "js": "click('Мои');await wait(900);const e=[...document.querySelectorAll('button')].find((x)=>/CSV/.test(x.textContent||''));e?.scrollIntoView({block:'end'});",
+  "wait": 700
+ },
+ {
+  "name": "17-checklist",
+  "view": "tasks",
+  "reload": true,
+  "js": "const T=await import('/src/tasks/store.ts');await T.ensureTasks();const M=await import('/src/utils/mapTasks.ts');const x=T.addTask({title:'Поездка в Астану',date:M.addDaysYmd(M.todayYmd(),1),time:'19:00',checklist:[{id:'k1',text:'Купить билеты на поезд',done:true},{id:'k2',text:'Собрать документы',done:false,remind:{time:'09:30'}},{id:'k3',text:'Заказать такси до вокзала и проверить адрес',done:false,remind:{time:'17:00'}},{id:'k4',text:'Полить цветы',done:false}]});window.__t=x.id;T.openTask(x.id);",
+  "wait": 1500
+ },
+ {
+  "name": "18-checklist-row",
+  "js": "const i=document.querySelector('[data-ck=k4]');i?.focus();",
+  "wait": 700
+ },
+ {
+  "name": "19-checklist-sheet",
+  "js": "click('Напоминание: 17:00');",
+  "wait": 1200
+ },
+ {
+  "name": "20-checklist-undated",
+  "view": "tasks",
+  "reload": true,
+  "js": "const T=await import('/src/tasks/store.ts');await T.ensureTasks();const M=await import('/src/utils/mapTasks.ts');const x=T.addTask({title:'Ремонт на кухне',checklist:[{id:'q1',text:'Позвонить мастеру',done:false,remind:{time:'10:00',on:M.addDaysYmd(M.todayYmd(),2)}},{id:'q2',text:'Выбрать плитку',done:false}]});T.openTask(x.id);await wait(1200);click('Напоминание');",
+  "wait": 1200
+ },
+ {
+  "name": "21-month-day",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));U.setFinTab('more');await wait(700);const e=[...document.querySelectorAll('button')].find((x)=>/Месяц начинается/.test(x.textContent||''));if(e){e.click();await wait(900);const b=[...document.querySelectorAll('.fn-md button')].find((x)=>x.textContent==='25');b?.click();}",
+  "wait": 700
+ },
+ {
+  "name": "22-month-budget",
+  "view": "finance",
+  "reload": true,
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));F.setFinancePrefs({monthDay:25});U.setFinTab('budget');",
+  "wait": 1200
+ },
+ {
+  "name": "23-month-overview",
+  "js": "const U=await import('/src/finance/ui/state.ts');U.setFinTab('overview');",
+  "wait": 1200
+ },
+ {
+  "name": "24-month-analytics",
+  "js": "const U=await import('/src/finance/ui/state.ts');U.setFinTab('analytics');",
+  "wait": 1500
+ },
+ {
+  "name": "25-month-bars",
+  "js": "const e=document.querySelector('.fn-bars');e?.scrollIntoView({block:'center'});",
+  "wait": 700
+ },
+ {
+  "name": "26-budget-sheet",
+  "js": "const U=await import('/src/finance/ui/state.ts');U.setFinTab('budget');await wait(900);const e=[...document.querySelectorAll('button')].find((x)=>/^\\s*(Изменить|Задать)/.test(x.textContent||''));e?.click();",
+  "wait": 1000
+ }
+]

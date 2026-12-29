@@ -3,7 +3,7 @@ import { t } from '../i18n/index';
 import type { Block } from '../notes/model';
 import { todayYmd } from '../utils/mapTasks';
 import { loadPlannerData } from './data';
-import { diaryBlocks, diaryYears, ownBlocks, periodRange, type DiaryPeriod } from './diaryCore';
+import { diaryBlocks, diaryYears, monthTitle, ownBlocks, periodRange, type DiaryPeriod } from './diaryCore';
 
 /** Ширина фото в файле, точек: больше на странице A4 не видно, а память телефона кончается */
 const PHOTO = 1000;
@@ -69,7 +69,7 @@ export async function exportDiary(period: DiaryPeriod): Promise<boolean> {
   }
   const blocks = diaryBlocks(p.days, notes, from, to);
   if (!blocks.length) return false;
-  const title = period === 'all' ? t('Дневник') : t('Дневник {period}', { period: period === 'month' ? today.slice(0, 7) : period });
+  const title = [t('Дневник'), period === 'all' ? '' : period === 'month' ? monthTitle(today.slice(0, 7)) : period].filter(Boolean).join(' · ');
   const [{ notePdf }, { downloadBlob, safeFilename }] = await Promise.all([import('../notes/notePdf'), import('../io/download')]);
   await downloadBlob(await notePdf(title, blocks, images), `${safeFilename(title)}.pdf`);
   return true;
