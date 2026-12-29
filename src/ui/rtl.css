@@ -1,15 +1,30 @@
 /*
  * Арабский интерфейс (html[dir=rtl]). Стороны в остальных стилях зеркалит сборка (rtl.ts);
- * здесь — чему зеркалиться нельзя (шкалы времени, графики, карта) и стрелки, которые должны.
+ * здесь — чему зеркалиться нельзя (шкалы времени, графики, карта, цифровая клавиатура) и стрелки, которые должны.
  */
 [dir='rtl'] svg,
 [dir='rtl'] .kt-tape,
 [dir='rtl'] .kt-ov,
 [dir='rtl'] .kt-sld,
 [dir='rtl'] .kt-dock-rail,
+[dir='rtl'] .kt-kp,
 [dir='rtl'] .gantt-scroll,
 [dir='rtl'] .hq-year {
   direction: ltr;
+}
+
+/* числа с разрядами и суммы «1200+350»: справа налево «1 250» читалось бы как «250 1» */
+[dir='rtl'] input[inputmode='decimal'],
+[dir='rtl'] input[inputmode='numeric'] {
+  direction: ltr;
+}
+[dir='rtl'] .fn-txi-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+/* по центру и к другому краю — как задано у самого поля */
+:where([dir='rtl'] input[inputmode='decimal'], [dir='rtl'] input[inputmode='numeric']) {
+  text-align: right;
 }
 
 /* отдельным свойством scale: повороты стрелок (transform) остаются как есть */
