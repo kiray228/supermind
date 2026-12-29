@@ -117,13 +117,27 @@ function Mini() {
           at(7000, () => setSay(''));
         })
         .catch(() => {});
-    } else if (x.growth.stage >= 3 && !seenDeeds(x.seed) && !greeted.has('first')) {
-      greeted.add('first');
-      at(1200, () => setSay(t('Это ваша планета: она выросла из ваших дел')));
-      at(9000, () => setSay(''));
+    } else if (x.growth.stage >= 3 && !seenDeeds(x.seed) && !toldOnce()) {
+      at(1200, () => {
+        tell();
+        setSay(t('Это ваша планета: она выросла из ваших дел'));
+      });
+      at(7000, () => setSay(''));
     }
     return () => ids.forEach(clearTimeout);
   }, [ready, asleep, today]);
+
+  // под подсказкой — кнопки разделов: коснулись экрана или листают — она больше не нужна
+  useEffect(() => {
+    if (!say) return;
+    const hide = () => setSay('');
+    window.addEventListener('pointerdown', hide, true);
+    window.addEventListener('scroll', hide, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', hide, true);
+      window.removeEventListener('scroll', hide, true);
+    };
+  }, [say]);
 
   // дело сделано
   const before = useRef<AreaXp | null>(null);
@@ -167,3 +181,20 @@ function Mini() {
 
 /** Что уже показали за этот запуск */
 const greeted = new Set<string>();
+
+/** Подсказка «это ваша планета» — один раз на устройстве */
+const TOLD = 'sm-planet-told';
+function toldOnce(): boolean {
+  try {
+    return localStorage.getItem(TOLD) === '1';
+  } catch {
+    return true;
+  }
+}
+function tell() {
+  try {
+    localStorage.setItem(TOLD, '1');
+  } catch {
+    /* не сохранится — покажем ещё раз */
+  }
+}
