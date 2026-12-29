@@ -172,6 +172,9 @@ async function calendarChecks() {
     { name: 'раз в год', repeat: { freq: 'yearly', interval: 1 }, days: 1200 },
     { name: 'раз в год, этот раз перенесли', repeat: { freq: 'yearly', interval: 1 }, move: 3, days: 1200 },
     { name: 'раз в год, этот раз раньше', repeat: { freq: 'yearly', interval: 1 }, move: -3, days: 1200 },
+    // от сегодняшнего числа не зависят: конец месяца через Новый год и 29 февраля
+    { name: 'раз в год, 31-го, перенесли', date: next(31), repeat: { freq: 'yearly', interval: 1 }, move: 3, days: 1200 },
+    { name: 'раз в год, 29 февраля', date: '2028-02-29', repeat: { freq: 'yearly', interval: 1 }, days: 1400 },
     { name: '5 раз', repeat: { freq: 'daily', interval: 1, count: 5 }, time: '07:00', days: 60 },
     { name: 'до даты, со временем', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, time: '23:30', days: 60 },
     { name: 'до даты, весь день', repeat: { freq: 'daily', interval: 1, until: addDaysYmd(today, 9) }, days: 60 },

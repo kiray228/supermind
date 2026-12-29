@@ -14,8 +14,10 @@ export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; d
   if (r.interval > 1) parts.push(`INTERVAL=${r.interval}`);
   if (r.freq === 'yearly' && r.month != null && r.day != null) {
     const d = fromYmd(date);
+    // 29 февраля в обычный год — 28-е, как в приложении, а не пропуск года
+    if (r.month === 1 && r.day > 28) parts.push('BYMONTH=2;BYMONTHDAY=-1');
     // перенесённая ежегодная задача: дата повтора — закреплённые месяц и число
-    if ((d.getMonth() !== r.month || d.getDate() !== r.day) && r.day <= 28) parts.push(`BYMONTH=${r.month + 1};BYMONTHDAY=${r.day}`);
+    else if (d.getMonth() !== r.month || d.getDate() !== r.day) parts.push(`BYMONTH=${r.month + 1};BYMONTHDAY=${r.day}`);
   }
   if (r.freq === 'weekly') parts.push(`BYDAY=${(r.weekdays?.length ? r.weekdays : [fromYmd(date).getDay()]).map((d) => WD[d]).join(',')}`);
   if (r.freq === 'monthly') {

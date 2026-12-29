@@ -288,6 +288,12 @@ describe('повторы в календаре — те же дни, что в S
     assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day: 5 } }, '2026-12-14')!.skip, [], 'число уже прошло');
     assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'yearly', interval: 1, month: 11, day: 20 } }, '2026-12-14')!.skip, [], 'раз в год — и в SuperMind в этом же году');
     assert.deepEqual(seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day: 31, until: '2026-12-20' } }, '2026-12-14')!.skip, []);
+    // раз в год: перенесли один раз — остальные в прежний день, и у 29–31-го тоже (в том числе через Новый год)
+    const year = (month: number, day: number, date: string) => seriesOf({ ...moved, repeat: { freq: 'yearly', interval: 1, month, day } }, date, 'android')!.rrule;
+    assert.equal(year(11, 29, '2027-01-01'), 'FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=29');
+    assert.equal(year(11, 31, '2026-12-26'), 'FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=31');
+    assert.equal(year(11, 29, '2026-12-29'), 'FREQ=YEARLY', 'не переносили');
+    for (const d of ['2028-02-29', '2027-02-28', '2027-03-03']) assert.equal(year(1, 29, d), 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1', '29 февраля: в обычный год — 28-е');
     // 29–31-е: каждому календарю — правило, которое он понимает (проверено на симуляторах)
     const rule = (day: number, date: string, target: 'ics' | 'android' | 'ios') => seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day } }, date, target)!.rrule;
     for (const target of ['ics', 'android', 'ios'] as const) assert.equal(rule(31, '2026-12-14', target), 'FREQ=MONTHLY;BYMONTHDAY=-1');
