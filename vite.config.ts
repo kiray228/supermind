@@ -56,7 +56,7 @@ self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'SuperMind', body: e.data ? e.data.text() : '' }; }
   const data = m.data || {};
-  const tag = data.taskId ? data.taskId + '|' + (data.date || '') : data.habitId ? 'habit|' + data.habitId : undefined;
+  const tag = data.taskId ? (data.check || data.taskId) + '|' + (data.date || '') : data.habitId ? 'habit|' + data.habitId : undefined;
   e.waitUntil(self.registration.showNotification(m.title || 'SuperMind', {
     body: m.body || '',
     data,
@@ -67,7 +67,7 @@ self.addEventListener('push', (e) => {
     vibrate: data.alarm === '1' ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : undefined,
     icon: './icon-192.png',
     badge: './icon-192.png',
-    actions: data.taskId ? (data.ev ? [] : [{ action: 'done', title: '✓ Выполнено' }]).concat([{ action: 'snooze', title: 'Отложить 10 мин' }]) : data.spend ? [{ action: 'spend', title: data.btn || '+ трата' }] : [],
+    actions: data.check ? [] : data.taskId ? (data.ev ? [] : [{ action: 'done', title: '✓ Выполнено' }]).concat([{ action: 'snooze', title: 'Отложить 10 мин' }]) : data.spend ? [{ action: 'spend', title: data.btn || '+ трата' }] : [],
   }));
 });
 // нажатие на напоминание или кнопку в нём («Выполнено», «Отложить»)

@@ -27,7 +27,7 @@ export function ReminderStack() {
                 {t('Выключить')}
               </button>
             )}
-            {r.taskId && (
+            {r.taskId && !r.check && (
               <button className="btn btn-sm" onClick={() => reminderAction(r, 'snooze')}>
                 {t('Отложить 10 мин')}
               </button>

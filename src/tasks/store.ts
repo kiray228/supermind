@@ -41,6 +41,7 @@ import {
   type TaskSection,
   type TaskView,
 } from './model';
+import { checkAt } from './checkRemind';
 import { planMove, undoMove, type MoveUndo } from './reschedule';
 import { endOrder, reorderTasks, seedOrder, type Place } from './order';
 import { moveSection, nextOrder, sectionOf } from './sections';
@@ -728,7 +729,10 @@ export function promoteChecklistItem(taskId: ID, itemId: ID): TaskItem | null {
   const t = getTask(taskId);
   const item = t?.checklist.find((c) => c.id === itemId);
   if (!t || !item || !item.text.trim()) return null;
-  const child = addTask({ title: item.text.trim(), listId: t.listId, tags: [...t.tags], priority: t.priority, parentId: t.id, sectionId: t.sectionId });
+  // напоминание пункта переезжает: задача встаёт на его день и время
+  const at = item.done ? null : checkAt(t, item);
+  const rem = at && at.at > Date.now() ? at : null;
+  const child = addTask({ ...(rem ? { date: rem.day, time: rem.time, reminders: [0] } : {}), title: item.text.trim(), listId: t.listId, tags: [...t.tags], priority: t.priority, parentId: t.id, sectionId: t.sectionId });
   if (!child) return null;
   mutateTasks((d) => {
     const p = d.tasks.find((x) => x.id === taskId);

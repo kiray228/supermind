@@ -41,6 +41,8 @@ export interface ChecklistItem {
   done: boolean;
   /** когда отметили (опыт засчитывается в этот день) */
   doneAt?: number;
+  /** напомнить о пункте: время; on — свой день, если у задачи даты нет (checkRemind.ts) */
+  remind?: { time: string; on?: string };
 }
 
 /**

@@ -340,6 +340,28 @@ html:root .tdx-wsh .kt-ins { background: none; box-shadow: none; border-radius: 
   .tdx-sub:hover .tdx-sub-act { display: grid; }
   .tdx-sub:not(.is-add):hover { background: var(--well); }
 }
+.tdx-sub-when {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  max-width: 45%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.tdx-sub-when > svg { flex: none; width: 14px; height: 14px; }
+.tdx-sub-when.is-past { color: var(--ink-2); }
+.tdx-rem { display: flex; flex-direction: column; gap: 12px; }
+.tdx-rem-tx { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.tdx-rem-sub { margin: 0; font-size: 14px; color: var(--ink-2); }
 
 /* отдельные задачи и «Из задачи …» */
 .tdx-kids { display: flex; flex-direction: column; }
