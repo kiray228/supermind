@@ -1,0 +1,94 @@
+/* «План на год»: карточка на «Сегодня», строка в «Целях», лист и картинка. Кнопки, поля и чипы — из набора */
+
+/* значок: одна звезда мерцает — единственное украшение снаружи */
+.yp-mark { flex: none; display: block; }
+.yp-mark-star { transform-origin: 19px 13.5px; animation: yp-twinkle 4.8s var(--ease-out, ease-out) 3; }
+@keyframes yp-twinkle { 0%, 70%, 100% { transform: none; opacity: 1; } 82% { transform: scale(0.72) rotate(18deg); opacity: 0.75; } 92% { transform: scale(1.12); opacity: 1; } }
+:root[data-motion='lite'] .yp-mark-star { animation: none; }
+
+.yp-rows { display: flex; flex-direction: column; gap: 8px; }
+.yp-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px 8px 12px; border: none; border-radius: var(--radius-group);
+  background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.yp-row:active { background: var(--fill-3); }
+.yp-row-x { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.yp-row-x b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.yp-row-x small { font-size: 13px; line-height: 1.3; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.yp-row-chev { flex: none; color: var(--text-3); }
+
+/* ---------- Лист: выбор целей ---------- */
+.yp-step { display: flex; flex-direction: column; gap: 16px; }
+.yp-step > .rt-sub { margin: -10px 0 0; }
+.yp-sheet .kt-field, .yp-sheet .kt-chiprow { margin-top: 0; }
+.yp-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.yp-item { display: flex; align-items: center; border-radius: var(--kt-r-field); background: var(--well); }
+.yp-item.is-on { background: var(--tint); }
+.yp-item-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: none; border-radius: inherit;
+  background: none; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.3; text-align: start;
+}
+button.yp-item-main { cursor: pointer; }
+button.yp-item-main:active { background: var(--well-2); }
+.is-on > button.yp-item-main:active { background: var(--tint-2); }
+.yp-emoji { flex: none; min-width: 24px; font-size: 20px; line-height: 1; text-align: center; }
+.yp-item-t { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.yp-item-add { flex: none; display: grid; place-items: center; color: var(--ink-2); }
+.yp-item.is-off .yp-item-t { color: var(--ink-2); }
+.yp-item.is-off .yp-item-add { color: var(--ok); }
+.yp-item-x { flex: none; width: 48px; height: 48px; margin-inline-end: 2px; color: var(--ink-2); }
+.yp-own { display: flex; align-items: flex-end; gap: 8px; }
+.yp-own > .kt-field { flex: 1; min-width: 0; }
+.yp-ideas { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Лист: одна цель ---------- */
+.yp-goal-h { display: flex; align-items: center; gap: 12px; }
+.yp-goal-emoji { flex: none; font-size: 34px; line-height: 1; }
+.yp-goal-x { flex: 1; min-width: 0; }
+.yp-goal-x > small { display: block; margin-bottom: 2px; font-size: 13px; color: var(--ink-2); }
+.yp-goal-x > .rt-title { overflow-wrap: anywhere; line-height: 1.2; text-wrap: pretty; }
+.yp-goal-h > .icon-btn { flex: none; width: 44px; height: 44px; color: var(--ink-2); }
+.yp-block { display: flex; flex-direction: column; gap: 8px; }
+.yp-block > .hgf-label { margin: 0; padding-inline-start: 2px; }
+/* срок виден целиком и на узком телефоне, и крупным шрифтом */
+.yp-sheet .kt-df .kt-rowv-label { flex: 1 0 auto; min-width: 0; max-width: 50%; }
+.yp-sheet .kt-df .kt-rowv-value { max-width: none; white-space: normal; text-align: end; }
+.yp-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+/* чипы, которые важно видеть все сразу, переносятся; длинный — в две строки, а не за край */
+.yp-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.yp-chips .kt-chip-main { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; white-space: normal; text-align: start; }
+.yp-chips .kt-chip-text { flex: 0 1 auto; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- Картинка ---------- */
+.yp-pic-grid { display: flex; flex-direction: column; gap: 14px; }
+.yp-pic-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.yp-pic-x p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.yp-art { align-self: center; max-width: 100%; border-radius: 18px; overflow: hidden; box-shadow: 0 14px 40px rgba(11, 13, 18, 0.26), 0 1px 4px rgba(11, 13, 18, 0.14); }
+.yp-art.is-story { height: clamp(260px, 50vh, 560px); aspect-ratio: 9 / 16; }
+.yp-art.is-post { height: clamp(240px, 46vh, 520px); aspect-ratio: 4 / 5; }
+.yp-art canvas, .yp-style-art canvas { display: block; width: 100%; height: 100%; }
+.yp-art.is-fresh { animation: yp-reveal 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes yp-reveal { from { opacity: 0; transform: translateY(26px) scale(0.92) rotate(-1.6deg); } }
+.yp-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.yp-style { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border: none; border-radius: 14px; background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.yp-style-art { display: block; width: min(64px, 100%); border-radius: 10px; overflow: hidden; background: var(--well); outline: 3px solid transparent; outline-offset: 2px; transition: outline-color var(--dur-2) var(--ease-out); }
+.yp-style.is-story .yp-style-art { aspect-ratio: 9 / 16; }
+.yp-style.is-post .yp-style-art { aspect-ratio: 4 / 5; }
+.yp-style.is-on { color: var(--ink); font-weight: 600; }
+.yp-style.is-on .yp-style-art { outline-color: var(--mark); }
+.yp-style-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-show { display: flex; flex-direction: column; gap: 8px; }
+.yp-show > .hgf-label { margin: 0; padding-inline-start: 2px; }
+.yp-send { display: inline-flex; align-items: center; gap: 8px; }
+/* кнопки по длине слов: «Поделиться» крупным шрифтом и «Herunterladen» на узком телефоне не режутся */
+.yp-pic .sh-actions > .btn { flex: 1 1 auto; padding: 0 12px; }
+
+@media (min-width: 760px) {
+  .yp-pic-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
+  /* ширина одна у обоих размеров: колонка справа не прыгает */
+  .yp-art:is(.is-story, .is-post) { align-self: start; width: clamp(180px, calc((100vh - 240px) * 9 / 16), 349px); height: auto; }
+  .yp-pic-side { gap: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yp-mark-star, .yp-art.is-fresh { animation: none; }
+}

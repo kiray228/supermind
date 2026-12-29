@@ -25,6 +25,7 @@ import { Celebration } from '../goals/ui/Celebration';
 import { GoalReview } from '../goals/ui/GoalReview';
 import { WheelTab } from '../goals/ui/Wheel';
 import { WeekStrip } from '../goals/ui/WeekStrip';
+import { YearRows } from '../year/YearCard';
 import { GOAL_TEMPLATES } from '../goals/templates';
 import { areaOf, useTaskLookup } from '../goals/ui/parts';
 import './goals.css';
@@ -184,6 +185,7 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
     <div className="gl-list-page">
       <ViewTabs view={view} saved={view} onTab={onTab} />
 
+      {view === 'active' && <YearRows data={data} today={today} place="top" />}
       {view === 'active' && <WeekStrip data={data} look={look} today={today} />}
 
       {groups.length === 0 &&
@@ -252,6 +254,7 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
           </button>
         </div>
       )}
+      {view === 'active' && <YearRows data={data} today={today} place="bottom" />}
     </div>
   );
 }

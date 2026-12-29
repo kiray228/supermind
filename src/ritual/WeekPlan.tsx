@@ -135,8 +135,9 @@ function GoalMark({ id }: { id?: string }) {
 /**
  * Карточка на «Сегодня»: план есть — три строки с отметками; плана нет — в начале недели (пн–ср) приглашение
  * его задать (можно скрыть до следующей недели). С четверга пустой план не напоминает о себе.
+ * quiet — рядом уже есть другое приглашение («План на год»): своё не показываем.
  */
-export function WeekPlanCard({ planner, today }: { planner: PlannerData | null; today: string }) {
+export function WeekPlanCard({ planner, today, quiet }: { planner: PlannerData | null; today: string; quiet?: boolean }) {
   const [edit, setEdit] = useState(false);
   const [, setHide] = useState(0);
   const monday = mondayOfYmd(today);
@@ -145,7 +146,7 @@ export function WeekPlanCard({ planner, today }: { planner: PlannerData | null; 
   const wd = (fromYmd(today).getDay() + 6) % 7;
   const sheet = edit && <WeekPlanSheet monday={monday} initial={list} onClose={() => setEdit(false)} />;
   if (!list.length) {
-    if (wd > 2 || hiddenFor(monday)) return sheet || null;
+    if (quiet || wd > 2 || hiddenFor(monday)) return sheet || null;
     return (
       <>
         <section className="td-card wp-invite">

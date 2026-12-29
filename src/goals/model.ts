@@ -10,6 +10,7 @@ import { accountFlows, normalizeSavings, savingsFinance, savingsInfo, savingsNex
 import { findHabit, habitData, habitEvents, habitTargetValue } from './habitLink';
 import { intlDates, isEn, isEs, LOCALE, more, t, tn } from '../i18n/index';
 import { fmtDate, monthYear } from '../i18n/dates';
+import type { YearKey, YearPlan } from '../year/plan';
 
 export type GoalPeriod = 'year' | 'quarter' | 'month' | 'week' | 'custom';
 export type GoalStatus = 'active' | 'done' | 'paused' | 'archived';
@@ -146,6 +147,8 @@ export interface GoalsPrefs {
   reviewSnooze?: string;
   /** не напоминать об обзоре недели */
   reviewOff?: boolean;
+  /** «План на 2027»: у каждого года свой ключ — слияние устройств берёт их по отдельности */
+  [year: YearKey]: YearPlan | undefined;
   updatedAt: number;
 }
 
@@ -924,6 +927,12 @@ export function nextMove(g: Goal, look: TaskLookup): GoalMove | null {
     const up = tg.target >= tg.start;
     const rest = Math.round((up ? tg.target - tg.current : tg.current - tg.target) * 1000) / 1000;
     if (rest <= 0) return { kind: 'finish' };
+    // число ещё не трогали, а первый шаг записан («Выбрать первые 3 книги») — начинают с него
+    const steps = tg.current === tg.start ? g.stages.flatMap((st) => st.steps.map((s) => ({ s, st }))) : [];
+    if (steps.length && !steps.some((x) => stepDone(x.s, look))) {
+      const { s, st } = steps[0];
+      return { kind: 'step', id: s.id, stageId: st.id, ...(s.taskId && look(s.taskId) ? { taskId: s.taskId } : {}), title: s.title };
+    }
     const left = t('Осталось {amount}', { amount: `${fmtNum(rest)}${tg.unit ? ' ' + tg.unit : ''}` });
     // «по привычке» — пока привычка есть; удалили её — снова считаем вручную
     if (tg.habitId && habitTargetValue(g) !== null) return { kind: 'habit', left };

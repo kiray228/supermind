@@ -26,8 +26,11 @@ export interface FirstStepsCardData {
   pick: (s: Step) => Promise<void>;
 }
 
-/** newcomer — первые дни и записей ещё мало; card — null, если карточка скрыта, пройдена или не нужна */
-export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData | null } {
+/**
+ * newcomer — первые дни и записей ещё мало; card — null, если карточка скрыта, пройдена или не нужна.
+ * settled — уже известно, что карточки нет и сама она не появится (данные загружены): можно звать к чему-то ещё.
+ */
+export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData | null; settled: boolean } {
   const [win, setWin] = useState(readWindow);
   const [notify, setNotify] = useState<boolean | null>(null);
   const tasks = useTasks((s) => s.data);
@@ -83,5 +86,6 @@ export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData |
 
   // разрешение на уведомления ещё проверяется — не мигать карточкой
   const show = newcomer && !win.hidden && notify !== null && done < steps.length;
-  return { newcomer, card: show ? { steps, done, dismiss, pick } : null };
+  const settled = !win.open || (ready && (!newcomer || win.hidden || (notify !== null && done >= steps.length)));
+  return { newcomer, card: show ? { steps, done, dismiss, pick } : null, settled };
 }

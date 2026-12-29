@@ -2,7 +2,7 @@
  * Карточка ритуала на «Сегодня»: утром (4:00–12:00) — «Спланировать день», вечером (с 18:00) — «Закрыть день».
  * Пройденный ритуал и скрытая на сегодня карточка не показываются; выключается в настройках задач.
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { MoonStars, SunHorizon, X } from '@phosphor-icons/react';
 import { CaretRight } from '../ui/dirIcons';
 import type { PlannerData } from '../types';
@@ -24,7 +24,8 @@ const isHidden = (today: string, part: RitualPart) => {
   }
 };
 
-export function RitualCard({ planner, today }: { planner: PlannerData | null; today: string }) {
+/** onShow — видна ли карточка сейчас: «План на год» уступает ей место наверху */
+export function RitualCard({ planner, today, onShow }: { planner: PlannerData | null; today: string; onShow?: (on: boolean) => void }) {
   const enabled = useTasks((s) => s.data?.prefs.ritual !== false);
   const [tick, setTick] = useState(() => Date.now());
   const [open, setOpen] = useState<RitualPart | null>(null);
@@ -48,6 +49,7 @@ export function RitualCard({ planner, today }: { planner: PlannerData | null; to
   const part = ritualPart(new Date(tick));
   const day = planner?.days?.[today];
   const show = !!planner && enabled && !!part && !ritualDone(day, part) && !isHidden(today, part);
+  useLayoutEffect(() => onShow?.(show), [show, onShow]);
   const sheet = open && planner && (
     <Suspense fallback={null}>
       <RitualSheet part={open} today={today} planner={planner} onClose={() => setOpen(null)} />
