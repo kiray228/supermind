@@ -9,6 +9,7 @@ import { LevelRing } from '../progress/LevelBadge';
 import { AREA_IDS, LEVEL_TITLES, XP, xpForLevel, type AreaId, type ProgressStats } from '../progress/model';
 import { achievementColor, achievementStates, AREAS, type AchievementState } from '../progress/achievements';
 import { clearFresh, peekFresh } from '../progress/seen';
+import { PlanetHero } from '../planet/ui/PlanetHero';
 import { WeeklyReviewEntry } from '../review/WeeklyEntry';
 import './progress.css';
 import { IconTile } from '../ui/icons';
@@ -64,9 +65,10 @@ export default function Progress() {
             </div>
             {tab === 'overview' && (
               <>
+                <PlanetHero p={p} />
+                {p.total === 0 && <StartCard />}
                 <WeeklyReviewEntry />
                 <Hero p={p} states={states} />
-                {p.total === 0 && <StartCard />}
                 <AreasCard p={p} />
               </>
             )}
@@ -85,7 +87,7 @@ export default function Progress() {
   );
 }
 
-// ================= Герой: уровень =================
+// ================= Уровень: коротко, лицо раздела — планета =================
 
 function Hero({ p, states }: { p: ProgressStats; states: AchievementState[] }) {
   const lv = p.level;
@@ -97,16 +99,13 @@ function Hero({ p, states }: { p: ProgressStats; states: AchievementState[] }) {
     [states],
   );
   const got = states.filter((s) => s.done).length;
-  const nextTitle = LEVEL_TITLES.find(([from]) => from > lv.level);
   return (
     <section className="card pg-hero">
       <div className="pg-hero-top">
-        <LevelRing pct={lv.pct} size={104} stroke={12}>
+        <LevelRing pct={lv.pct} size={64} stroke={7}>
           <span className="pg-hero-lvl">{lv.level}</span>
-          <span className="pg-hero-lvl-cap">{t('уровень')}</span>
         </LevelRing>
         <div className="pg-hero-main">
-          <div className="pg-hero-kicker">{t('Ваше звание')}</div>
           <div className="pg-hero-title">{lv.title}</div>
           <div className="pg-xpbar" title={t('{cur} из {need} XP', { cur: fmt(lv.cur), need: fmt(lv.need) })}>
             <span style={{ width: `${Math.max(2, lv.pct * 100)}%` }} />
@@ -114,11 +113,6 @@ function Hero({ p, states }: { p: ProgressStats; states: AchievementState[] }) {
           <div className="pg-hero-sub">
             <b>{fmt(lv.cur)}</b> / {fmt(lv.need)} XP · {t('ещё {xp} до {level} ур.', { xp: fmt(lv.nextAt - lv.xp), level: lv.level + 1 })}
           </div>
-          {nextTitle && (
-            <div className="pg-hero-hint">
-              {t('«{name}» — с {level} уровня', { name: nextTitle[1], level: nextTitle[0] })}
-            </div>
-          )}
         </div>
       </div>
       <div className="pg-hero-stats">

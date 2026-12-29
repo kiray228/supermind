@@ -42,6 +42,7 @@ export async function setupCloud() {
   onBeforeSync(async () => (await import('../finance/store')).flushFinance());
   onBeforeSync(async () => (await import('../goals/store')).flushGoals());
   onBeforeSync(async () => (await import('../notes/store')).flushNotes());
+  onBeforeSync(async () => (await import('../planet/store')).flushPlanet());
 
   onRemoteChange(
     (k) => k === 'tasks',
@@ -79,6 +80,10 @@ export async function setupCloud() {
   onRemoteChange(
     (k) => k === 'ui-prefs',
     async () => void (await import('./sharedPrefs')).applySharedPrefs(),
+  );
+  onRemoteChange(
+    (k) => k === 'planet',
+    async () => (await import('../planet/store')).reloadPlanet(),
   );
   onRemoteChange(
     (k) => k === 'board',

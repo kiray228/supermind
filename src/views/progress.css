@@ -13,17 +13,14 @@
 .pg-count { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: 4px; font-variant-numeric: tabular-nums; }
 
 /* ---------- Герой: кольцо уровня, звание, опыт ---------- */
-.pg-hero { position: relative; overflow: hidden; padding: 18px 16px 0; display: flex; flex-direction: column; gap: 16px; border-radius: var(--radius-group); box-shadow: none; }
-.pg-hero-top { display: flex; align-items: center; gap: 18px; }
+.pg-hero { position: relative; overflow: hidden; padding: 18px 16px 0; display: flex; flex-direction: column; gap: 14px; border-radius: var(--radius-group); box-shadow: none; }
+.pg-hero-top { display: flex; align-items: center; gap: 14px; }
 .pg-hero .lvl-ring-track { color: color-mix(in srgb, var(--accent) 16%, transparent); }
-.pg-hero-lvl { font-family: var(--font-display); font-size: 36px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1; }
-.pg-hero-lvl-cap { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin-top: 4px; }
+.pg-hero-lvl { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1; }
 .pg-hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pg-hero-kicker { font-size: 13px; font-weight: 600; color: var(--accent); }
-.pg-hero-title { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; overflow-wrap: anywhere; }
+.pg-hero-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; overflow-wrap: anywhere; }
 .pg-hero-sub { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pg-hero-sub b { color: var(--text); font-weight: 600; }
-.pg-hero-hint { font-size: 13px; color: var(--text-2); }
 
 .pg-xpbar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--fill-4)); overflow: hidden; }
 .pg-xpbar > span {
@@ -33,7 +30,7 @@
 }
 .pg-xpbar.thin { height: 5px; }
 
-/* четыре числа — одна строка с тонкими разделителями (на телефоне 2×2) */
+/* четыре числа — одна строка с тонкими разделителями */
 .pg-hero-stats {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--hairline); margin: 0 -16px;
   background: var(--separator); border-top: var(--hairline) solid var(--separator);
@@ -186,12 +183,9 @@
 /* ---------- Телефон ---------- */
 @media (max-width: 520px) {
   .pg-hero { padding: 16px 16px 0; }
-  .pg-hero-top { gap: 16px; }
-  .pg-hero .lvl-ring { width: 92px !important; height: 92px !important; }
-  .pg-hero .lvl-ring svg { width: 92px; height: 92px; }
-  .pg-hero-lvl { font-size: 32px; }
-  .pg-hero-title { font-size: clamp(17px, 5.1vw, 22px); }
-  .pg-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-hero-stats .pg-stat { padding: 10px 6px 11px 12px; }
+  .pg-stat-v { font-size: 18px; gap: 3px; }
+  .pg-stat-l { font-size: 12px; hyphens: auto; }
   .pg-achs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 6px; }
   .pg-ach-ic { width: 58px; height: 58px; }
   .pg-ach-title { font-size: 13px; }
