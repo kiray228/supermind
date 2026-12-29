@@ -162,11 +162,11 @@ test('трата в основной валюте со счёта в друго�
   assert.equal(Math.round(txMain(d, plain) * 100) / 100, 7000.5);
 });
 
-test('знакомство: без аккаунта не обещаем облако', () => {
-  const ob = readFileSync(new URL('../src/onboarding/Onboarding.tsx', import.meta.url), 'utf8');
-  assert.match(ob, /useCloud\(\(s\) => !!s\.account\)/);
-  assert.match(ob, /\? 'Вы вошли в аккаунт/);
-  assert.match(ob, /: 'Всё хранится на этом устройстве/);
+test('знакомство: про облако и аккаунт не говорим вовсе — без аккаунта это было бы неправдой', () => {
+  for (const f of ['Onboarding.tsx', 'DeedForm.tsx', 'saveDeed.ts', 'picks.ts']) {
+    const texts = [...readFileSync(new URL(`../src/onboarding/${f}`, import.meta.url), 'utf8').matchAll(/t\('([^']+)'/g)].map((m) => m[1]).join('\n');
+    assert.doesNotMatch(texts, /облак|аккаунт|копи[яию]/i, f);
+  }
 });
 
 test('политика конфиденциальности — на экране входа и в настройках', () => {

@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { Bug, Lightbulb, Question, Image as ImageIcon, X, PaperPlaneTilt, CheckCircle, Sparkle } from '@phosphor-icons/react';
+import { Bug, HandPointing, Lightbulb, Question, Image as ImageIcon, X, PaperPlaneTilt, CheckCircle, Sparkle } from '@phosphor-icons/react';
 import { api, useCloud } from '../store/cloud';
 import { APP_VERSION } from '../store/safety';
 import { toast } from '../store/appStore';
@@ -13,6 +13,10 @@ import { pickFile } from '../io/download';
 import { deviceInfo, diagnostics } from './errorReport';
 import { lang, t } from '../i18n/index';
 import { openAssistant } from '../assistant/draft';
+import { HowToHost } from '../onboarding/HowTo';
+import { openHowTo } from '../onboarding/howTips';
+import { CaretRight } from './dirIcons';
+import { IconTile } from './icons';
 import { Sheet } from './sheet/Sheet';
 import { Segmented } from './kit/Segmented';
 import { Switch } from './kit/Switch';
@@ -54,6 +58,11 @@ const close = () => useSupport.setState({ open: null, text: '' });
 const toAssistant = (text: string) => {
   close();
   openAssistant(text);
+};
+
+const toHowTo = () => {
+  close();
+  openHowTo();
 };
 
 /** Снимок экрана → JPEG до ~1200px (base64 без префикса) */
@@ -121,8 +130,12 @@ export function Thread({ messages, mine, names = AUTHOR }: { messages: Msg[]; mi
 export function SupportHost() {
   const open = useSupport((s) => s.open);
   const text = useSupport((s) => s.text);
-  if (!open) return null;
-  return <SupportSheet initial={open} initialText={text} />;
+  return (
+    <>
+      <HowToHost onAsk={() => openSupport('question')} />
+      {open && <SupportSheet initial={open} initialText={text} />}
+    </>
+  );
 }
 
 const PLACEHOLDER: Record<Kind, string> = {
@@ -262,6 +275,16 @@ function SupportSheet({ initial, initialText }: { initial: Kind; initialText: st
               })}
             />
 
+            {kind === 'question' && (
+              <button type="button" className="hw-entry" onClick={toHowTo}>
+                <IconTile icon={HandPointing} tone="green" size="sm" />
+                <span>
+                  <b>{t('Как пользоваться')}</b>
+                  <small>{t('Что нажать, чтобы записать дело, трату, привычку')}</small>
+                </span>
+                <CaretRight size={15} weight="bold" />
+              </button>
+            )}
             {kind === 'question' && (
               <div className="sp-ai-hint">
                 <p>

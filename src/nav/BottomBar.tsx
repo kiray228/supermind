@@ -19,6 +19,7 @@ import { navSpec, openSections, runAction, selectTab, useNav } from './store';
 import type { NavTab } from './types';
 import { HoldHint, learnHold } from './HoldHint';
 import { useHold } from './useHold';
+import './quickNavStore';
 import './nav.css';
 
 const SectionsSheet = lazy(() => import('./SectionsSheet'));

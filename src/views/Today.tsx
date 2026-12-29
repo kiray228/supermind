@@ -30,6 +30,7 @@ import { toast } from '../store/appStore';
 import { haptic } from '../editor/touch';
 import { CalendarCard } from './today/CalendarCard';
 import { RitualCard } from '../ritual/RitualCard';
+import { QuickRow } from '../nav/QuickRow';
 import { WeekPlanCard } from '../ritual/WeekPlan';
 import { weekPlanOf } from '../ritual/model';
 import { TodayGoals } from '../goals/ui/TodayGoals';
@@ -111,6 +112,7 @@ export default function Today() {
       </div>
       <div className="page-body">
         <div className="td-wrap" ref={wrap}>
+          <QuickRow newcomer={newcomer} today={today} />
           {!newcomer && <RitualCard planner={planner} today={today} onShow={setRitual} />}
           {year && !ritual && <YearCard invite={year} />}
           <CalendarCard
@@ -174,7 +176,7 @@ export default function Today() {
 function Starter({ today }: { today: string }) {
   return (
     <div className="td-start">
-      <p>{t('На сегодня задач нет. С чего начнём?')}</p>
+      <p>{t('На сегодня задач нет')}</p>
       <button className="btn btn-primary" onClick={() => openQuickAdd({ hintDate: today })}>
         <CheckCircle size={19} weight="bold" /> {t('Добавить задачу')}
       </button>

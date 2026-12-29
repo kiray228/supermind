@@ -1,6 +1,6 @@
 /** Настройки → «Оформление и язык» */
-import { useEffect, useState, type CSSProperties } from 'react';
-import { CircleHalf, Confetti, Drop, Image as ImageIcon, Moon, SlidersHorizontal, SunHorizon, Translate, Vibrate, Wind } from '@phosphor-icons/react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
+import { CircleHalf, Confetti, DotsThree, Drop, Image as ImageIcon, Moon, SlidersHorizontal, SunHorizon, Translate, Vibrate, Wind } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { langPref, setLangPref, t, type LangPref } from '../i18n/index';
 import { MORE, MORE_CODES } from '../i18n/more';
@@ -13,6 +13,8 @@ import { Segmented } from '../ui/kit/Segmented';
 import { ListCell, ListRow, ListSection, SelectRow, SwitchRow } from '../ui/list';
 import { setMotionPref, useMotion, type MotionPref, type MotionState } from '../ui/motionMode';
 import { TabsEditor } from '../ui/TabsEditor';
+
+const QuickNavEditor = lazy(() => import('../nav/QuickNavEditor'));
 
 /** Подпись к «Движению»: обещаем только то, что это устройство умеет узнать (iPhone не сообщает ни память, ни заряд) */
 function motionHint(m: MotionState): string {
@@ -29,6 +31,7 @@ export function LookPage() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
   const [editTabs, setEditTabs] = useState(false);
+  const [editQuick, setEditQuick] = useState(false);
   const [cheers, setCheers] = useState(celebrationsOn);
   const [buzz, setBuzz] = useState(hapticsOn);
   const motion = useMotion();
@@ -59,6 +62,7 @@ export function LookPage() {
           onChange={(v) => setLangPref(v as LangPref)}
         />
         <ListRow icon={<IconTile icon={SlidersHorizontal} tone="accent" size="list" />} title={t('Нижняя панель')} subtitle={t('Какие разделы стоят внизу на телефоне')} chevron onClick={() => setEditTabs(true)} />
+        <ListRow icon={<IconTile icon={DotsThree} tone="blue" size="list" />} title={t('Кнопки на «Сегодня»')} subtitle={t('Быстрый переход в разделы на телефоне')} chevron onClick={() => setEditQuick(true)} />
         <ListCell>
           <Segmented<'system' | 'light' | 'dark'>
             label={t('Тема@@look')}
@@ -151,6 +155,11 @@ export function LookPage() {
         </ListCell>
       </ListSection>
       {editTabs && <TabsEditor onClose={() => setEditTabs(false)} />}
+      {editQuick && (
+        <Suspense fallback={null}>
+          <QuickNavEditor onClose={() => setEditQuick(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

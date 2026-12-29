@@ -17,15 +17,18 @@ import WhatsNew from './WhatsNew';
 import WelcomeBack from './WelcomeBack';
 import './onboarding.css';
 
-/** Есть ли уже данные: карты (кроме приветственной), задачи или привычки */
+/** Есть ли уже данные: карты (кроме приветственной), задачи, привычки, деньги, цели или заметки — тогда это не новичок */
 async function hasUserData(): Promise<boolean> {
   try {
-    const [docs, tasks, planner] = await Promise.all([
+    const [docs, tasks, planner, finance, goals, notes] = await Promise.all([
       get<unknown[]>('docs:index'),
       get<{ tasks?: unknown[] }>('tasks'),
       get<{ habits?: unknown[] }>('planner'),
+      get<{ transactions?: unknown[] }>('finance'),
+      get<{ goals?: unknown[] }>('goals'),
+      get<{ notes?: unknown[] }>('notes'),
     ]);
-    return (docs?.length ?? 0) > 1 || (tasks?.tasks?.length ?? 0) > 0 || (planner?.habits?.length ?? 0) > 0;
+    return (docs?.length ?? 0) > 1 || [tasks?.tasks, planner?.habits, finance?.transactions, goals?.goals, notes?.notes].some((x) => (x?.length ?? 0) > 0);
   } catch {
     return false;
   }
@@ -104,10 +107,15 @@ export default function OnboardingHost() {
     return () => clearTimeout(t);
   }, [signedIn, synced]);
 
-  const doneOnboarding = () => {
-    lsSet(ONBOARDED_KEY, String(Date.now()));
+  // первое дело записано — знакомство пройдено, даже если приложение сейчас закроют.
+  // Открыли повторно (?onboarding=1): дата первого знакомства остаётся, «Первые шаги» не возвращаются
+  const markOnboarded = () => {
+    if (!lsGet(ONBOARDED_KEY)) lsSet(ONBOARDED_KEY, String(Date.now()));
     window.dispatchEvent(new Event(ONBOARDED_EVENT));
     lsSet(WHATSNEW_KEY, APP_VERSION);
+  };
+  const doneOnboarding = () => {
+    markOnboarded();
     setOnboarding(false);
   };
   // приложение на iPhone может днями «спать» в памяти — перерыв считаем и при возвращении
@@ -129,7 +137,7 @@ export default function OnboardingHost() {
   if (!signedIn) return null;
   return (
     <>
-      {onboarding && <Onboarding onDone={doneOnboarding} />}
+      {onboarding && <Onboarding onStarted={markOnboarded} onDone={doneOnboarding} />}
       {wn && !onboarding && <WhatsNew onClose={closeWhatsNew} />}
       {welcome && !wn && !onboarding && <WelcomeBack onClose={() => setWelcome(false)} />}
     </>
