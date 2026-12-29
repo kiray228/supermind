@@ -58,12 +58,12 @@
  },
  {
   "name": "10-focus-month",
-  "js": "const card=document.querySelector('.fi-score');if(!card)throw new Error('нет карточки оценки');const b=[...card.querySelectorAll('button')].find((x)=>/30/.test(x.textContent||''));if(!b)throw new Error('нет 30');b.click();",
+  "js": "const r=document.querySelectorAll('.fi-score input[type=radio]')[1];if(!r)throw new Error('нет переключателя');r.click();document.querySelector('.fi-score').scrollIntoView({block:'center'});",
   "wait": 900
  },
  {
   "name": "11-focus-year",
-  "js": "const card=document.querySelector('.fi-score');if(!card)throw new Error('нет карточки оценки');const b=[...card.querySelectorAll('button')].find((x)=>/^\\s*Год/.test(x.textContent||''));if(!b)throw new Error('нет года');b.click();",
+  "js": "const r=document.querySelectorAll('.fi-score input[type=radio]')[2];if(!r)throw new Error('нет переключателя');r.click();document.querySelector('.fi-score').scrollIntoView({block:'center'});",
   "wait": 900
  },
  {
