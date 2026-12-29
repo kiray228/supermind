@@ -96,7 +96,9 @@ export function growthOf(deeds: number): Growth {
 /** «Ещё 4 дела — появится вода» */
 export function nextLine(g: Growth): string {
   const deeds = nw(g.left, 'дело', 'дела', 'дел');
-  return g.stage < LAST ? STAGES[g.stage + 1].soon(deeds) : t('Ещё {deeds} — загорится новая звезда', { deeds });
+  const line = g.stage < LAST ? STAGES[g.stage + 1].soon(deeds) : t('Ещё {deeds} — загорится новая звезда', { deeds });
+  // тире не начинает строку
+  return line.replace(' — ', '\u00a0— ');
 }
 
 // ================= Облик =================

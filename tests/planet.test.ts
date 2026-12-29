@@ -22,6 +22,18 @@ test('первые две ступени — в первый день: посл�
   assert.equal(stageOf({ habits: XP.habit * 3 }), 2);
 });
 
+test('карта-подсказка от приложения — не дело человека: новичок видит камень', async () => {
+  const { computeProgress } = await import('../src/progress/model.ts');
+  const { welcomeDoc } = await import('../src/templates.ts');
+  const own = { ...welcomeDoc(), id: 'моя' };
+  const run = (docs: unknown[]) => computeProgress({ tasks: null, goals: null, finance: null, notes: null, planner: null, docs } as never, '2026-12-29');
+  const fresh = run([welcomeDoc()]);
+  assert.equal(fresh.total, 0);
+  assert.equal(fresh.counters.maps, 0);
+  assert.equal(stageOf(fresh.byArea), 0);
+  assert.equal(run([welcomeDoc(), own]).counters.maps, 1, 'своя карта считается');
+});
+
 test('ступеней не меньше десяти, пороги растут; дальние — за месяцы', () => {
   assert.ok(M.STAGES.length >= 10);
   for (let i = 1; i < M.STAGES.length; i++) assert.ok(M.STAGES[i].at > M.STAGES[i - 1].at);
@@ -38,9 +50,9 @@ test('сколько осталось: никогда не ноль и ведё�
     if (g.stage < M.LAST) assert.ok(M.growthOf(n + g.left).stage > g.stage, `${n} + ${g.left}`);
     else assert.ok(M.growthOf(n + g.left).stars > g.stars);
   }
-  assert.equal(M.nextLine(M.growthOf(0)), 'Ещё 1 дело — появится воздух');
-  assert.equal(M.nextLine(M.growthOf(10)), 'Ещё 4 дела — разольются моря');
-  assert.equal(M.nextLine(M.growthOf(1405)), 'Ещё 95 дел — загорится новая звезда');
+  assert.equal(M.nextLine(M.growthOf(0)), 'Ещё 1 дело\u00a0— появится воздух');
+  assert.equal(M.nextLine(M.growthOf(10)), 'Ещё 4 дела\u00a0— разольются моря');
+  assert.equal(M.nextLine(M.growthOf(1405)), 'Ещё 95 дел\u00a0— загорится новая звезда');
 });
 
 test('облик только прибавляет: ни одно новое дело ничего не убирает', () => {

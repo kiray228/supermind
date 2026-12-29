@@ -74,10 +74,15 @@ export function docFromMarkdown(md: string, title?: string, structure: Structure
   return newDoc(title ?? (root.text || t('Новая карта')), sheet);
 }
 
+/** Начало id карты-подсказки, которую создаёт приложение */
+export const STARTER_ID = 'start-';
+
 export const WELCOME_MD = t('# Добро пожаловать в SuperMind\n- Основы\n  - Нажмите на тему — выбрать\n  - Нажмите ещё раз — изменить текст\n  - Кнопка «+» рядом с темой — подтема\n  - Удерживайте тему — меню\n  - Удерживайте и тяните — перенести\n  - Два пальца — масштаб и прокрутка\n- Нижняя панель\n  - Подтема и тема рядом\n  - Связь между темами\n  - Граница и итог\n  - Удалить и отменить\n- Верхняя панель\n  - ✨ — ИИ-помощник\n  - Ползунки — стиль, маркеры, задачи\n  - Карта, Структура, Гант\n  - «…» — экспорт, презентация, пароль\n- Ещё в приложении\n  - Доска задач\n  - Привычки, здоровье и финансы\n  - Работает без интернета');
 
 export function welcomeDoc(): MindDoc {
   const doc = docFromMarkdown(WELCOME_MD, t('Добро пожаловать'), 'logic-right');
+  // карту создало приложение: опыта и наград за неё нет, планета новичка начинается с камня (progress/model)
+  doc.id = STARTER_ID + doc.id;
   doc.sheets[0].themeId = 'classic';
   return doc;
 }

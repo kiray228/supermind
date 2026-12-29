@@ -58,9 +58,6 @@ export function sleptBefore(p: ProgressStats): boolean {
 }
 
 let greeted = '';
-/** «С возвращением» на экране Прогресса — один раз за день */
-export function takeDawn(p: ProgressStats): boolean {
-  if (!sleptBefore(p) || greeted === p.today) return false;
-  greeted = p.today;
-  return true;
-}
+/** Показать рассвет на экране Прогресса: после сна, один раз за день (показали — dawnShown) */
+export const dawnDue = (p: ProgressStats): boolean => sleptBefore(p) && greeted !== p.today;
+export const dawnShown = (p: ProgressStats) => void (greeted = p.today);
