@@ -397,6 +397,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
           {extra === 'who' && spaceId && <WhoPage task={task} spaceId={spaceId} onPick={(id) => (save({ assignee: id }), setExtra(null))} />}
           {/* у события подзадачи — только если они уже есть (событие не выполняют) */}
           {(!ev || task.checklist.length > 0 || children.length > 0) && <Subtasks
+            task={task}
             list={task.checklist}
             kids={kidCounts(children)}
             setList={setChecklist}

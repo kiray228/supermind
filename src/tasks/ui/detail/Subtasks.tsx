@@ -6,17 +6,24 @@
  * Текст пишется, когда курсор уходит из строки; Enter — новая строка ниже, ⌫ в пустой — убрать, Alt+↑/↓ — переставить.
  */
 import { useRef, useState } from 'react';
-import { ArrowSquareOut, Check, Plus, X } from '@phosphor-icons/react';
+import { ArrowSquareOut, Bell, Check, Plus, X } from '@phosphor-icons/react';
 import { t } from '../../../i18n/index';
 import { hapticSelection } from '../../../ui/haptics';
 import { motionLevel } from '../../../ui/motion/motion';
 import { uid } from '../../../utils/tree';
-import { subtaskProgress, type ChecklistItem } from '../../model';
+import { todayYmd } from '../../../utils/mapTasks';
+import { checkAt, checkRemindLabel } from '../../checkRemind';
+import { subtaskProgress, type ChecklistItem, type TaskItem } from '../../model';
+import { askNotifyIfNeeded } from '../../sync';
+import { CheckRemindSheet } from './CheckRemindSheet';
 
 type SetList = (fn: (c: ChecklistItem[]) => ChecklistItem[]) => void;
+type Of = Pick<TaskItem, 'date' | 'time' | 'repeat'>;
 
-function Row({ item, onChange, onDelete, onEnter, onMove, onPromote }: {
+function Row({ item, task, onChange, onDelete, onEnter, onMove, onPromote, onBell }: {
   item: ChecklistItem;
+  task: Of;
+  onBell(): void;
   onChange(p: Partial<ChecklistItem>): void;
   onDelete(): void;
   onPromote(): void;
@@ -30,6 +37,8 @@ function Row({ item, onChange, onDelete, onEnter, onMove, onPromote }: {
     setSeen(item.text);
     setText(item.text);
   }
+  const at = checkAt(task, item);
+  const when = checkRemindLabel(task, item, todayYmd());
   return (
     <li className={'tdx-sub' + (item.done ? ' is-done' : '')}>
       <button
@@ -70,6 +79,18 @@ function Row({ item, onChange, onDelete, onEnter, onMove, onPromote }: {
           else if (e.altKey && e.key === 'ArrowDown') onMove(1);
         }}
       />
+      {item.remind && !item.done ? (
+        <button type="button" className={'tdx-sub-when' + (at && at.at < Date.now() && !task.repeat ? ' is-past' : '')} onClick={onBell} aria-label={t('Напоминание: {when}', { when })}>
+          <Bell weight="fill" aria-hidden="true" />
+          {when}
+        </button>
+      ) : (
+        !item.done && (
+          <button type="button" className="tdx-sub-act" onClick={onBell} aria-label={t('Напомнить о пункте')} title={t('Напомнить о пункте')}>
+            <Bell />
+          </button>
+        )
+      )}
       <button type="button" className="tdx-sub-act" onClick={onPromote} aria-label={t('Сделать отдельной задачей')} title={t('Сделать отдельной задачей — со своей датой и напоминанием')}>
         <ArrowSquareOut />
       </button>
@@ -122,8 +143,10 @@ function AddRow({ onAdd }: { onAdd(text: string): void }) {
 }
 
 /** kids — отдельные задачи из пунктов (выполнено из скольких): идут в общий счёт */
-export function Subtasks({ list, setList, onPromote, kids }: { list: ChecklistItem[]; setList: SetList; onPromote(id: string): void; kids?: { done: number; total: number } }) {
+export function Subtasks({ task, list, setList, onPromote, kids }: { task: Of; list: ChecklistItem[]; setList: SetList; onPromote(id: string): void; kids?: { done: number; total: number } }) {
   const prog = subtaskProgress(list, kids);
+  const [bell, setBell] = useState<string | null>(null);
+  const belled = list.find((c) => c.id === bell);
   return (
     <section className="tdx-subs" aria-label={t('Подзадачи')}>
       <h3 className="tdx-sec">
@@ -149,6 +172,8 @@ export function Subtasks({ list, setList, onPromote, kids }: { list: ChecklistIt
           <Row
             key={c.id}
             item={c}
+            task={task}
+            onBell={() => setBell(c.id)}
             onChange={(p) => setList((all) => all.map((x) => (x.id === c.id ? { ...x, ...p } : x)))}
             onDelete={() => setList((all) => all.filter((x) => x.id !== c.id))}
             onPromote={() => onPromote(c.id)}
@@ -174,6 +199,23 @@ export function Subtasks({ list, setList, onPromote, kids }: { list: ChecklistIt
         ))}
         <AddRow onAdd={(text) => setList((all) => [...all, { id: uid(), text, done: false }])} />
       </ul>
+      {belled && (
+        <CheckRemindSheet
+          task={task}
+          item={belled}
+          onClose={() => setBell(null)}
+          onSave={(remind) => {
+            setList((all) =>
+              all.map((x) => {
+                if (x.id !== belled.id) return x;
+                const { remind: _r, ...rest } = x;
+                return remind ? { ...rest, remind } : rest;
+              }),
+            );
+            if (remind) void askNotifyIfNeeded();
+          }}
+        />
+      )}
     </section>
   );
 }

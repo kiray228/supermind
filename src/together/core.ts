@@ -139,9 +139,11 @@ export function applyVal(old: TaskItem, v: Val, ctx: Ctx): TaskItem {
   next.order = Number(v.order) || 0;
   next.createdAt = Number(v.createdAt) || old.createdAt || ctx.now;
   if (next.doneBy === ctx.me) delete next.doneBy;
+  // напоминания о пунктах — личные, как и напоминания задачи: в общем списке их нет, свои остаются
+  const rem = new Map(old.checklist.map((c) => [c.id, c.remind]));
   next.checklist = (Array.isArray(v.checklist) ? (v.checklist as Val[]) : [])
     .filter((c) => c && typeof c.id === 'string')
-    .map((c) => ({ id: c.id as string, text: String(c.text ?? ''), done: c.done === true, ...(c.done && c.doneAt ? { doneAt: Number(c.doneAt) } : {}) }));
+    .map((c) => ({ id: c.id as string, text: String(c.text ?? ''), done: c.done === true, ...(c.done && c.doneAt ? { doneAt: Number(c.doneAt) } : {}), ...(rem.get(c.id as string) ? { remind: rem.get(c.id as string) } : {}) }));
   // срок поменяли там: свои напоминания подстраиваются под новое время, чужих человек не получает
   if (next.date !== old.date || next.time !== old.time) {
     const had = old.reminders.length > 0;

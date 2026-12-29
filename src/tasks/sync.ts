@@ -8,6 +8,7 @@ import { useApp, toast } from '../store/appStore';
 import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn, nw } from '../i18n/index';
+import { checkFires } from './checkRemind';
 import { deadlineFires } from './deadline';
 import { nearestThatFit } from './pendingLimit';
 import { dayLabelInline, forMe, isEvent, isLive, isMine, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
@@ -116,6 +117,8 @@ export interface InAppReminder {
   alarm?: boolean;
   /** событие: без кнопки «Выполнено» */
   ev?: boolean;
+  /** пункт чек-листа (id): только «Открыть» */
+  check?: string;
 }
 export const useReminders = create<{ items: InAppReminder[] }>(() => ({ items: [] }));
 export const dismissReminder = (key: string) => useReminders.setState((s) => ({ items: s.items.filter((i) => i.key !== key) }));
@@ -291,6 +294,15 @@ async function plan(fromMs: number, toMs: number): Promise<Planned[]> {
       title: `🚩 ${f.before ? t('Завтра крайний срок') : t('Сегодня крайний срок')}: ${f.task.title || t('Задача')}`,
       body: f.task.date === f.deadline || !f.task.date ? t('Нажмите, чтобы открыть задачу') : t('В плане: {when}', { when: whenLabel({ date: f.task.date, time: f.task.time }, toYmd(new Date(f.at))) }),
       extra: { taskId: f.task.id, date: f.task.date ?? f.deadline, sm: 1 },
+    });
+  // пункты чек-листа со своим временем: без кнопок — «Выполнено» отметило бы всю задачу
+  for (const f of checkFires(d.tasks, fromMs, toMs))
+    out.push({
+      id: hash(`check|${f.task.id}|${f.item.id}|${f.date}`),
+      at: f.at,
+      title: `☑️ ${f.item.text}`,
+      body: [f.task.title || t('Задача'), d.lists.find((l) => l.id === f.task.listId && l.id !== 'inbox')?.name].filter(Boolean).join(' · '),
+      extra: { taskId: f.task.id, date: f.date, sm: 1, ev: 1, check: f.item.id },
     });
   // платежи по подпискам (раздел «Финансы»): напоминание в 09:00 за указанное число дней
   // финансы в памяти (если раздел уже загружен) — без чтения всего блока из базы на каждое изменение задач
@@ -879,7 +891,7 @@ async function syncNative() {
         isExactNotification: exact,
         channelId: 'sm-reminders',
         ...(w.extra.alarm && isIOSApp() ? { sound: RING_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
-        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId || w.extra.shift ? undefined : w.extra.ev ? 'sm-event' : 'sm-task',
+        actionTypeId: w.extra.spend ? 'sm-spend' : w.extra.focus ? 'sm-focus' : w.extra.habitId ? 'sm-habit' : w.extra.payId || w.extra.briefing || w.extra.saver || w.extra.goalId || w.extra.shift || w.extra.check ? undefined : w.extra.ev ? 'sm-event' : 'sm-task',
         autoCancel: true,
         extra: { ...w.extra, sig: sig(w) },
       })),
@@ -1065,7 +1077,7 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   const alarm = data.alarm === '1';
   // будильник — и когда окно свёрнуто: звенит, пока не выключат
   if (document.visibilityState === 'visible' || alarm) {
-    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.shift ? { shift: data.shift } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), ...(data.ev ? { ev: true } : {}), date: data.date || undefined, title, body }] }));
+    useReminders.setState((s) => ({ items: [...s.items.filter((i) => i.taskId !== data.taskId || !data.taskId || i.check !== data.check), { key, taskId: data.taskId, habitId: data.habitId, payId: data.payId, briefing: !!data.briefing, saver: !!data.saver, ...(data.spend ? { spend: true } : {}), ...(data.focus ? { focus: data.focus } : {}), ...(data.goalId ? { goalId: data.goalId } : {}), ...(data.shift ? { shift: data.shift } : {}), ...(data.brain ? { brain: data.brain, extra: data } : {}), ...(alarm ? { alarm } : {}), ...(data.ev ? { ev: true } : {}), ...(data.check ? { check: data.check } : {}), date: data.date || undefined, title, body }] }));
     if (alarm) ringWeb();
     else playChime();
   }
@@ -1074,13 +1086,13 @@ async function showWeb(title: string, body: string, data: Record<string, string>
   if (pushActive()) return;
   const opts: NotificationOptions & { actions?: { action: string; title: string }[]; requireInteraction?: boolean } = {
     body,
-    tag: `${data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.shift ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}`,
+    tag: `${data.check ?? data.taskId ?? data.habitId ?? data.payId ?? data.goalId ?? data.shift ?? data.brain ?? (data.spend ? 'spend' : data.focus ? 'focus' : 'brief')}|${data.date ?? ''}`,
     icon: './icon-192.png',
     badge: './icon-192.png',
     data,
     requireInteraction: alarm || (!!tasksData()?.prefs.nag && !data.ev),
     ...(alarm ? { vibrate: [800, 400, 800, 400, 800, 400, 800], renotify: true } : {}),
-    actions: data.taskId
+    actions: data.taskId && !data.check
       ? [
           // у события выполнять нечего — только отложить
           ...(data.ev ? [] : [{ action: 'done', title: t('✓ Выполнено') }]),
