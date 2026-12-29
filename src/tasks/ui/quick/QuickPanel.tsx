@@ -9,7 +9,7 @@
  * Черновик (текст и выбранное) живёт до отправки или «Очистить»: закрыли окно — при следующем открытии он на месте.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Alarm, CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, FlagPennant, Hash, Microphone, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
+import { Alarm, Briefcase, CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, FlagPennant, Hash, Microphone, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
 import { fmtDate } from '../../../i18n/dates';
 import { t, nw } from '../../../i18n/index';
 import { haptic, hapticSuccess } from '../../../ui/haptics';
@@ -32,6 +32,7 @@ import { afterAdd, applyWhen, clearDeadline, clearQuick, emptyQuick, keepWhenWor
 import { sectionOf } from '../../sections';
 import { addTask, openTask, tasksData, useTasks } from '../../store';
 import { toast } from '../../../store/appStore';
+import { openShifts } from '../../../shifts/ui/state';
 import { askAlarmPermissions, askNotifyIfNeeded } from '../../sync';
 import { autoTitle } from '../../autoTitle';
 import { alarmNow, busyIntervals, draftWhen, quickDates, setAlarm, setTime, toggleReminder, whenCtx, whenSummary, type WhenDraft } from '../../when';
@@ -105,7 +106,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     if (!data) return [];
     const day = draft.date ?? today;
     const color = new Map(data.tasks.map((x) => [x.id, data.lists.find((l) => l.id === x.listId)?.color]));
-    return busyOf(busyIntervals(data.tasks, day, { today }), (b) => color.get(b.id));
+    return busyOf(busyIntervals(data.tasks, day, { today, shifts: data }), (b) => color.get(b.id) ?? b.color);
   }, [data, draft.date, today]);
 
   // черновик не теряется: каждый шаг сразу записан (пустой текст — черновика нет)
@@ -396,6 +397,12 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
       {deadlineLabel(r.deadline, today)}
     </Chip>
   );
+  // «+» календаря: пока ничего не написано, отсюда же заводят график смен
+  const shiftChip = place.kindMemo && !has && (
+    <Chip key="shifts" icon={<Briefcase aria-hidden="true" />} onClick={() => (onClose(), openShifts())}>
+      {t('График смен')}
+    </Chip>
+  );
   let row: ReactNode;
   if (page === 'date') row = <DatePresets value={draft.date} today={today} onChange={setDay} />;
   else if (page === 'time' || page === 'rep' || page === 'rem')
@@ -423,6 +430,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
         <Chip onClick={() => setPage('date')}>{t('Дата…')}</Chip>
         {/* «по будням до 30 ноя» — 4 касания и без даты: повтор сам ставит ближайший подходящий день */}
         <Chip onClick={() => setPage('rep')}>{t('Повтор…')}</Chip>
+        {shiftChip}
       </ChipRow>
     );
   } else {
@@ -441,6 +449,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
           </Chip>
         )}
         {!draft.repeat && <Chip onClick={() => setPage('rep')}>{t('Повтор…')}</Chip>}
+        {shiftChip}
       </ChipRow>
     );
   }

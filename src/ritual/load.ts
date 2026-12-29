@@ -4,8 +4,10 @@
  * Считаются невыполненные задачи и дела из карт (без длительности — 30 минут, как в календаре), встречи телефона
  * и события SuperMind (kind 'event'): событие со временем занимает своё время, на весь день (день рождения) — нисколько.
  * Переносить события «Разгрузить» не предлагает: их время назначено.
+ * Смена (график смен) — не дело, а занятое время: она уменьшает свободное, а дела внутри неё не считаются дважды.
  * Сегодня — только то, что ещё впереди: прошедшая часть задачи со временем не в счёт, окно — от «сейчас» до конца дня.
  */
+import { coveredMinutes } from '../shifts/model';
 import { DEFAULT_MINUTES, minutesOf, taskMinutes } from '../tasks/model';
 import type { TaskItem } from '../tasks/model';
 
@@ -43,7 +45,12 @@ export interface DayLoad {
   end: number;
   /** дел в счёте */
   count: number;
+  /** смены, которые ещё впереди в этом окне: их время не свободно */
+  shifts: Busy[];
 }
+
+/** Промежуток дня, минуты от полуночи */
+type Busy = { start: number; end: number };
 
 /** «22:00» → минуты; мусор — конец дня по умолчанию */
 export function dayEndMin(pref: string | undefined): number {
@@ -61,7 +68,7 @@ export const untimedMinutes = (it: LoadItem) => (it.kind === 'phone' || it.kind 
  * Загрузка дня. nowMin — минуты текущего времени для сегодняшнего дня (null — день целиком впереди).
  * Встречи на весь день (события телефона без времени) время не занимают.
  */
-export function dayLoad(items: LoadItem[], nowMin: number | null, endPref?: string): DayLoad {
+export function dayLoad(items: LoadItem[], nowMin: number | null, endPref?: string, shifts: Busy[] = []): DayLoad {
   const end = dayEndMin(endPref);
   const from = nowMin == null ? DAY_START : Math.max(0, Math.min(end, nowMin));
   let planned = 0;
@@ -78,17 +85,26 @@ export function dayLoad(items: LoadItem[], nowMin: number | null, endPref?: stri
     // со временем: только часть, которая впереди и до конца дня
     const a = Math.max(it.start, nowMin ?? 0);
     const b = Math.min(it.start + (it.dur || DEFAULT_MINUTES), end);
-    if (b > a) {
-      planned += b - a;
+    // часть, которая идёт во время смены, свободного времени не занимает
+    const m = b - a - coveredMinutes(shifts, a, b);
+    if (m > 0) {
+      planned += m;
       count++;
     }
   }
-  const free = Math.max(0, end - from);
-  return { planned, free, over: Math.max(0, planned - free), from, end, count };
+  const free = Math.max(0, end - from - coveredMinutes(shifts, from, end));
+  return { planned, free, over: Math.max(0, planned - free), from, end, count, shifts: shifts.filter((s) => s.end > from && s.start < end) };
 }
 
 /** День перегружен: не помещается заметно больше погрешности */
 export const isOverloaded = (l: DayLoad) => l.over >= SLACK;
+
+/** Сколько времени освободит перенос: у дела посреди смены — только то, что вне её */
+export function movableMinutes(it: LoadItem, shifts: Busy[] = []): number {
+  if (it.start == null) return untimedMinutes(it);
+  const dur = it.dur || DEFAULT_MINUTES;
+  return Math.max(0, dur - coveredMinutes(shifts, it.start, it.start + dur));
+}
 
 /** Что предложить перенести: задача, сколько минут освободит */
 export interface UnloadPick {
@@ -100,7 +116,7 @@ export interface UnloadPick {
  * Какие дела перенести, чтобы день поместился: сначала без времени, с низкой важностью, добавленные позже;
  * повторяющиеся и с высокой важностью — в последнюю очередь. Берём, пока не освободим `need` минут.
  */
-export function suggestUnload(items: LoadItem[], need: number, nowMin: number | null): UnloadPick[] {
+export function suggestUnload(items: LoadItem[], need: number, nowMin: number | null, shifts: Busy[] = []): UnloadPick[] {
   if (need <= 0) return [];
   const pool = items.filter((it) => counts(it) && it.kind === 'task' && it.task && (it.start == null || it.start >= (nowMin ?? 0)));
   const weight = (it: LoadItem) => {
@@ -112,7 +128,8 @@ export function suggestUnload(items: LoadItem[], need: number, nowMin: number | 
   let freed = 0;
   for (const it of sorted) {
     if (freed >= need) break;
-    const m = it.start == null ? untimedMinutes(it) : it.dur || DEFAULT_MINUTES;
+    const m = movableMinutes(it, shifts);
+    if (!m) continue;
     out.push({ id: it.task!.id, minutes: m });
     freed += m;
   }

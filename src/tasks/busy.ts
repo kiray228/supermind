@@ -1,12 +1,15 @@
 /** Занятость дней: дела по дням (точки в календаре) и занятые промежутки выбранного дня. Чистая логика */
 import type { ID } from '../types';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
+import { busyBooks, shiftBusy, type ShiftData } from '../shifts/model';
 import { daysBetween, DEFAULT_MINUTES, forMe, isLive, minutesOf, occurrences, taskMinutes, type TaskItem } from './model';
 
 export interface BusyOptions {
   today?: string;
   /** задача, которую сейчас меняют: сама себе она не мешает */
   exclude?: ID;
+  /** графики смен: смена — занятое время, пока человек не выключил это в графике */
+  shifts?: ShiftData | null;
 }
 
 /**
@@ -52,9 +55,11 @@ export interface BusyInterval {
   title: string;
   start: number;
   end: number;
+  /** цвет графика у смены */
+  color?: string;
 }
 
-/** Промежутки дня, занятые задачами со временем (и тем, что началось накануне и идёт через полночь), по порядку */
+/** Промежутки дня, занятые сменами и задачами со временем (и тем, что началось накануне и идёт через полночь), по порядку */
 export function busyIntervals(tasks: TaskItem[], date: string, o: BusyOptions = {}): BusyInterval[] {
   const today = o.today ?? todayYmd();
   const out: BusyInterval[] = [];
@@ -71,6 +76,7 @@ export function busyIntervals(tasks: TaskItem[], date: string, o: BusyOptions = 
       if (end > 0) out.push({ id: x.id, title: x.title, start: Math.max(0, start), end });
     }
   }
+  for (const b of busyBooks(o.shifts)) for (const p of shiftBusy([b], date)) out.push({ id: `shift:${b.id}`, title: b.name, start: p.start, end: p.end, color: b.color });
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
 

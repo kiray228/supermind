@@ -15,7 +15,7 @@ import { addDaysYmd } from '../../utils/mapTasks';
 import { durationLabel } from '../../habits/model';
 import { t } from '../../i18n/index';
 import { bulkOf } from './whenBulk';
-import { DEFAULT_MINUTES, suggestUnload, untimedMinutes, type DayLoad, type LoadItem, type UnloadPick } from '../../ritual/load';
+import { movableMinutes, suggestUnload, type DayLoad, type LoadItem, type UnloadPick } from '../../ritual/load';
 
 export interface UnloadRow {
   task: TaskItem;
@@ -123,7 +123,7 @@ type DayItem = LoadItem & { task?: TaskItem; base: boolean };
 /** Лист «Разгрузить день» по записям дня: свои задачи (не будущие повторы), предложенное — выбрано */
 export function DayUnloadSheet({ day, items, load, nowMin, onClose }: { day: string; items: DayItem[]; load: DayLoad; nowMin: number | null; onClose: () => void }) {
   const [own] = useState(() => items.filter((it) => it.kind === 'task' && it.task && it.base && !it.done && (it.start == null || it.start >= (nowMin ?? 0))));
-  const [picks] = useState(() => suggestUnload(own, load.over, nowMin));
-  const rows = own.map((it) => ({ task: it.task!, minutes: it.start == null ? untimedMinutes(it) : it.dur || DEFAULT_MINUTES }));
+  const [picks] = useState(() => suggestUnload(own, load.over, nowMin, load.shifts));
+  const rows = own.map((it) => ({ task: it.task!, minutes: movableMinutes(it, load.shifts) }));
   return <UnloadSheet day={day} rows={rows} load={load} picks={picks} onClose={onClose} />;
 }

@@ -26,6 +26,8 @@ import { DeadlineTag } from '../../tasks/ui/DeadlineTag';
 import { clockLabel, dayLoad, isOverloaded, placeable } from '../../ritual/load';
 import { durationLabel } from '../../habits/model';
 import { useDayItems } from './useDayItems';
+import { busyBooks, shiftBusy, shownBooks } from '../../shifts/model';
+import { CellMarks, cellShifts, cellShiftsText, ShiftLines } from '../../shifts/ui/calendar';
 import { openTasksAt, openTasksSmart } from '../tasksNav';
 import { applyFilter } from '../../tasks/filter';
 import { datelessActive, dayDots, dayProgress, monthGrid, shiftDay, splitDay, weekOf } from './model';
@@ -135,6 +137,9 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
   const [placing, setPlacing] = useState(false);
   const dayEnd = useTasks((s) => s.data?.prefs.dayEnd);
   const filters = useTasks((s) => s.data?.filters);
+  // графики смен: буквы в клетках, строка дня, занятое время
+  const shiftData = useTasks((s) => s.data);
+  const books = useMemo(() => shownBooks(shiftData), [shiftData]);
   // свои фильтры, которые человек вынес на «Сегодня»: сколько в них задач
   const pinned = useMemo(() => (filters ?? []).filter((f) => f.onToday).map((f) => ({ f, n: tasks.filter((x) => applyFilter(x, f, today)).length })), [filters, tasks, today]);
   const [now, setNow] = useState(() => Date.now());
@@ -173,7 +178,7 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
   // «сделано из всего» — только дела: встречи телефона и сроки целей здесь не отметить
   const { total, done } = useMemo(() => dayProgress(by[sel]), [by, sel]);
   // перегрузка: хватит ли времени до конца дня (прошедшие дни не считаем)
-  const load = useMemo(() => (sel >= today ? dayLoad(by[sel] ?? [], nowMin, dayEnd) : null), [by, sel, today, nowMin, dayEnd]);
+  const load = useMemo(() => (sel >= today ? dayLoad(by[sel] ?? [], nowMin, dayEnd, shiftBusy(busyBooks(shiftData), sel)) : null), [by, sel, today, nowMin, dayEnd, shiftData]);
   const heavy = !!load && isOverloaded(load);
   // «Разложить по времени»: сегодня и дальше, когда есть дела без времени
   const canPlace = useMemo(() => sel >= today && placeable(by[sel] ?? []).length > 0, [by, sel, today]);
@@ -213,19 +218,22 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
   const cell = (day: string, big: boolean) => {
     const d = fromYmd(day);
     const dd = dots.get(day) ?? [];
+    const sh = cellShifts(books, day);
     return (
       <button
         key={day}
         type="button"
         className={`td-day${big ? '' : ' is-cell'}${day === sel ? ' is-sel' : ''}${day === today ? ' is-today' : ''}${!big && d.getMonth() !== sd.getMonth() ? ' is-out' : ''}`}
+        style={day === sel ? undefined : sh.style}
         onClick={() => choose(day)}
         aria-pressed={day === sel}
-        aria-label={t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] })}
+        aria-label={[t('{weekday}, {day} {month}', { weekday: WEEKDAYS[d.getDay()], day: d.getDate(), month: MONTHS_GEN[d.getMonth()] }), cellShiftsText(sh.marks)].filter(Boolean).join(', ')}
       >
         {big && <span>{WD[(d.getDay() + 6) % 7]}</span>}
         <b>{d.getDate()}</b>
         <i className="td-dots" aria-hidden="true">
-          {dd.map((c, k) => (
+          <CellMarks marks={sh.marks} />
+          {(sh.marks.length ? dd.slice(0, sh.marks.length > 1 ? 1 : 2) : dd).map((c, k) => (
             <u key={k} style={{ background: c }} />
           ))}
         </i>
@@ -287,6 +295,8 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
         </button>
       </div>
 
+      <ShiftLines books={books} date={sel} nowMin={nowMin} />
+
       {isToday && pinned.length > 0 && (
         <div className="td-filters">
           {pinned.map(({ f, n }) => (
@@ -302,7 +312,9 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
         <div className="td-load" role="status">
           <WarningCircle size={18} weight="fill" aria-hidden="true" />
           <span className="grow">
-            {isToday
+            {load.shifts.length > 0
+              ? t('Дел на {planned}, а вне смены до {end} — {free}', { planned: durationLabel(load.planned), end: clockLabel(load.end), free: durationLabel(load.free) })
+              : isToday
               ? t('Дел на {planned}, а до {end} осталось {free}', { planned: durationLabel(load.planned), end: clockLabel(load.end), free: durationLabel(load.free) })
               : t('Дел на {planned}, а в дне — {free}', { planned: durationLabel(load.planned), free: durationLabel(load.free) })}
           </span>

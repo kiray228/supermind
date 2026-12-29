@@ -162,7 +162,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const list = data.lists.find((l) => l.id === task.listId);
   const section = sectionOf(task, list);
   const did = focusNotes(task.id, data.focus);
-  const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id }), [data.tasks, draft.date, ctx.today, task.id]);
+  const busy = useMemo(() => busyIntervals(data.tasks, draft.date ?? ctx.today, { today: ctx.today, exclude: task.id, shifts: data }), [data, draft.date, ctx.today, task.id]);
   const closed = task.done || task.wontDo;
   const deadline = deadlineOf(task);
   const openExtra = (x: NonNullable<typeof extra>) => {
