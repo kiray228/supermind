@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Boat, CloudSun, HouseLine, Lighthouse, Mountains, TreeEvergreen, Waves, type Icon } from '@phosphor-icons/react';
+import { hasOverlay } from '../../ui/dialogs';
 import { t } from '../../i18n/index';
 import type { AreaId } from '../../progress/model';
 import { AREAS } from '../../progress/achievements';
@@ -118,11 +119,14 @@ function Mini() {
         })
         .catch(() => {});
     } else if (x.growth.stage >= 3 && !seenDeeds(x.seed) && !toldOnce()) {
-      at(1200, () => {
+      // «Что нового» или другое окно сверху — подождём, пока закроют
+      const hint = () => {
+        if (hasOverlay()) return at(1500, hint);
         tell();
         setSay(t('Это ваша планета: она выросла из ваших дел'));
-      });
-      at(7000, () => setSay(''));
+        at(5800, () => setSay(''));
+      };
+      at(1200, hint);
     }
     return () => ids.forEach(clearTimeout);
   }, [ready, asleep, today]);
