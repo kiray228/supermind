@@ -24,6 +24,8 @@ import { accountMap, fmtMoney, txMain } from '../finance/model';
 import { linkHealth, openHealthSettings, unlinkHealth, useHealth, type HealthSource } from '../health/connect';
 import { fmtSleep } from '../health/healthCore';
 import { confirmDialog } from '../ui/dialogs';
+import { SleepCard } from '../sleep/SleepCard';
+import { ensureTasks } from '../tasks/store';
 import './health.css';
 
 const existedOn = (h: Habit, ymd: string) => !h.createdAt || toYmd(new Date(h.createdAt)) <= ymd;
@@ -144,6 +146,8 @@ export default function Health() {
   const fin = useFinance((s) => s.data);
   useEffect(() => {
     void ensureFinance().catch(() => undefined);
+    // события «Режима сна» лежат в задачах
+    void ensureTasks();
   }, []);
   const today = todayYmd();
   const days = data?.days ?? {};
@@ -213,6 +217,7 @@ export default function Health() {
               </div>
 
               <HealthLink />
+              {data && <SleepCard days={days} />}
 
               {data && due.length > 0 && (
                 <ListSection header={t('Сегодня')}>

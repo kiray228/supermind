@@ -359,6 +359,16 @@ export function setAlarm(d: WhenDraft, on: boolean, ctx: WhenCtx): WhenDraft {
   return { ...(d.reminders.length ? d : setReminders(d, own.length ? own : [d.time ? 0 : 540])), alarm: true };
 }
 
+/**
+ * «Будильник» одним касанием: дня или времени ещё нет — встаёт ближайшее, его тут же можно поправить.
+ * Звенит в само время: обычные «за 10 минут» из настроек здесь не годятся, выбранные руками остаются.
+ */
+export function alarmNow(d: WhenDraft, ctx: WhenCtx): WhenDraft {
+  const at = d.time && d.date ? d : setTime(d, d.time ?? suggestTime(d, ctx), ctx);
+  const usual = sameList(at.reminders, remindersFor(ctx, true));
+  return { ...(!at.reminders.length || (usual && !at.reminders.includes(0)) ? setReminders(at, [0]) : at), alarm: true };
+}
+
 // ---------- Повтор ----------
 
 /** Расписание без окончания и пропусков */

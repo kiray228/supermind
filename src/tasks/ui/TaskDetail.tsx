@@ -6,7 +6,7 @@
  * Телефон — лист почти во весь экран, компьютер — окно 520 по центру.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowCounterClockwise, CalendarDots, CalendarPlus, Check, Copy, DotsThree, FlagPennant, Graph, Layout, LinkBreak, Prohibit, PushPin, Repeat, Sparkle, Timer, Trash } from '@phosphor-icons/react';
+import { Alarm, ArrowCounterClockwise, CalendarDots, CalendarPlus, Check, Copy, DotsThree, FlagPennant, Graph, Layout, LinkBreak, Prohibit, PushPin, Repeat, Sparkle, Timer, Trash } from '@phosphor-icons/react';
 import { ArrowElbowLeftUp, CaretRight } from '../../ui/dirIcons';
 import { PRIORITY_META, todayYmd } from '../../utils/mapTasks';
 import { inLang } from '../../ai/lang';
@@ -32,9 +32,10 @@ import {
   updateTask,
   useTasks,
 } from '../store';
-import { addTaskToCalendar, askNotifyIfNeeded } from '../sync';
+import { addTaskToCalendar, askAlarmPermissions, askNotifyIfNeeded } from '../sync';
+import { isAutoTitle } from '../autoTitle';
 import { saveTaskTemplate } from '../templates';
-import { busyIntervals, clearDate, draftOf, draftWhen, whenCtx, WHEN_KEYS, type WhenDraft } from '../when';
+import { alarmNow, busyIntervals, clearDate, draftOf, draftWhen, setAlarm, whenCtx, WHEN_KEYS, type WhenDraft } from '../when';
 import { askText } from '../../ui/dialogs';
 import { hapticSelection, hapticSuccess } from '../../ui/haptics';
 import { Sheet } from '../../ui/sheet/Sheet';
@@ -133,6 +134,16 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
     setKnown(whenKey(getTask(task.id)));
     saved();
     if (w.date && w.reminders.length && todayYmd() <= w.date) void askNotifyIfNeeded();
+  };
+
+  /** «Будильник» одним касанием: без времени встаёт ближайшее, лента открыта — поправить */
+  const alarm = (on: boolean) => {
+    changeWhen(on ? alarmNow(draft, ctx) : setAlarm(draft, false, ctx));
+    if (!on) return;
+    void askAlarmPermissions();
+    setPage(null);
+    setExtra(null);
+    setSlot('time');
   };
 
   // строка или поле, в котором курсор, записывается при уходе курсора — и при закрытии тоже
@@ -331,9 +342,15 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
         />
 
         <div ref={rest} className="tdx-rest">
-          {!ev && !task.deleted && (
+          {!task.deleted && !(ev && closed) && (
             <div className="tdx-extras">
-              {!task.repeat && <Chip
+              {/* будильник на виду: ни день, ни время заранее выбирать не нужно */}
+              {!closed && (
+                <Chip kind={draft.alarm ? 'value' : 'suggest'} icon={<Alarm weight={draft.alarm ? 'fill' : 'regular'} aria-hidden="true" />} onClick={() => (draft.alarm ? setSlot('time') : alarm(true))} onClear={draft.alarm ? () => alarm(false) : undefined} clearLabel={t('Выключить будильник')}>
+                  {draft.alarm && draft.time ? t('Будильник {time}', { time: draft.time }) : t('Будильник')}
+                </Chip>
+              )}
+              {!ev && !task.repeat && <Chip
                 kind={deadline ? 'value' : 'suggest'}
                 selected={extra === 'deadline'}
                 icon={<FlagPennant weight={deadline ? 'fill' : 'regular'} className={deadline ? `dl-ico is-${closed ? 'far' : deadlineTone(deadline, ctx.today)}` : undefined} aria-hidden="true" />}
@@ -343,7 +360,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               >
                 {deadline ? deadlineLabel(deadline, ctx.today) : t('Крайний срок')}
               </Chip>}
-              <Chip
+              {!ev && <Chip
                 kind={task.pomos ? 'value' : 'suggest'}
                 selected={extra === 'pomos'}
                 icon={task.pomos ? undefined : <Timer aria-hidden="true" />}
@@ -356,7 +373,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
                 clearLabel={t('Убрать помидоры')}
               >
                 {task.pomos ? <PomoTag done={pomosDone(task, data.focus, data.log)} of={task.pomos} /> : t('Помидоры')}
-              </Chip>
+              </Chip>}
               {spaceId && <WhoChip task={task} spaceId={spaceId} open={extra === 'who'} onOpen={() => openExtra('who')} onClear={() => (save({ assignee: undefined }), setExtra(null))} />}
             </div>
           )}
@@ -637,6 +654,12 @@ function AutoText({ value, onChange, onEnter, placeholder, className, multiline,
       placeholder={placeholder}
       aria-label={label}
       enterKeyHint={multiline ? undefined : 'done'}
+      // название дали мы сами («Новая задача») — выделено целиком, новое пишется поверх
+      onFocus={(e) => {
+        const el = e.currentTarget;
+        // сразу нельзя: касание после фокуса ставит курсор и снимает выделение
+        if (!multiline && isAutoTitle(value)) setTimeout(() => document.activeElement === el && el.select());
+      }}
       onChange={(e) => onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, ' '))}
       onKeyDown={(e) => {
         if (!multiline && e.key === 'Enter') {

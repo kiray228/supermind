@@ -29,6 +29,8 @@ export const ITEM = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuit
 const SHEET_ITEMS = 9;
 /** Палец сдвинулся дальше — это уже ведение, а не касание, px */
 const SLOP = 8;
+/** Хвост удержания: столько после нажатия ещё может прийти contextmenu от него, мс */
+const HOLD_TAIL_MS = 1500;
 /** Родитель не убрал меню за это время — значит, закрыть не дал, мс */
 const REFUSED_MS = 350;
 
@@ -150,6 +152,7 @@ export function createMenu(root: HTMLElement, order: number, opener: Element | n
   let unlist: (() => void) | null = null;
   let entered = false;
   let closed = false;
+  let openedAt = 0;
   let leaving: Promise<unknown> | null = null;
   let fits = true;
 
@@ -333,6 +336,8 @@ export function createMenu(root: HTMLElement, order: number, opener: Element | n
   const hold = (e: Event) => keepsField() && e.preventDefault();
   const onContext = (e: MouseEvent) => {
     e.preventDefault();
+    // Android присылает contextmenu того же удержания, которым меню открыли: палец ещё на экране, а под ним уже фон меню (№30)
+    if (press?.touch && (press.down || performance.now() - press.at < HOLD_TAIL_MS) && press.at < openedAt) return;
     if (e.target === root || (dim && e.target === dim)) close();
   };
 
@@ -341,6 +346,7 @@ export function createMenu(root: HTMLElement, order: number, opener: Element | n
   /** Меню на экране. Возвращает «отключить» (React может вызвать дважды) */
   const open = () => {
     closed = false;
+    openedAt = performance.now();
     list_();
     enter();
     const offBack = backdropPress(root, close);

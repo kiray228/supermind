@@ -3,11 +3,13 @@
  * (клавиатура или страница: Дата, Время, Важно, Куда, Теги, полки «Повтор» и «Напомнить»). Верх панели не двигается.
  * Что покажут чипы и что сохранится, решает quickResolve.ts: ручной выбор главнее текста, текст главнее места «+»,
  * день экрана — только подсказка. По умолчанию — без даты.
+ * «Отправить» работает сразу, название не обязательно: без него задача называется сама (autoTitle), поправить — «Открыть».
+ * «Будильник» — отдельный чип с самого начала: день и время к нему выбирать заранее не нужно.
  * После отправки поле пустое, «когда» снова без даты, список и теги остаются; квитанция «Завтра · Работа · Открыть».
  * Черновик (текст и выбранное) живёт до отправки или «Очистить»: закрыли окно — при следующем открытии он на месте.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, FlagPennant, Hash, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
+import { Alarm, CalendarBlank, CalendarCheck, CalendarDots, Clock, DotsThree, Flag, FlagPennant, Hash, Microphone, Rows, Sparkle, Stack, Trash, Tray } from '@phosphor-icons/react';
 import { fmtDate } from '../../../i18n/dates';
 import { t, nw } from '../../../i18n/index';
 import { haptic, hapticSuccess } from '../../../ui/haptics';
@@ -30,8 +32,9 @@ import { afterAdd, applyWhen, clearDeadline, clearQuick, emptyQuick, keepWhenWor
 import { sectionOf } from '../../sections';
 import { addTask, openTask, tasksData, useTasks } from '../../store';
 import { toast } from '../../../store/appStore';
-import { askNotifyIfNeeded } from '../../sync';
-import { busyIntervals, draftWhen, quickDates, setTime, toggleReminder, whenCtx, whenSummary, type WhenDraft } from '../../when';
+import { askAlarmPermissions, askNotifyIfNeeded } from '../../sync';
+import { autoTitle } from '../../autoTitle';
+import { alarmNow, busyIntervals, draftWhen, quickDates, setAlarm, setTime, toggleReminder, whenCtx, whenSummary, type WhenDraft } from '../../when';
 import { DatePage } from '../when/DatePage';
 import { ReminderShelf } from '../when/ReminderShelf';
 import { RepeatShelf } from '../when/RepeatShelf';
@@ -156,6 +159,20 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     </Chip>
   );
 
+  /** «Будильник»: одним касанием, без «сначала время, потом напоминание»; ближайшее время встаёт само — и сразу лента */
+  const alarmOn = !!draft.alarm;
+  const toggleAlarm = () => {
+    if (alarmOn) return setWhen(setAlarm(draft, false, ctx));
+    setWhen(alarmNow(draft, ctx));
+    void askAlarmPermissions();
+    setPage('time');
+  };
+  const alarmChip = (
+    <Chip key="alarm" selected={alarmOn} icon={<Alarm weight={alarmOn ? 'fill' : 'regular'} aria-hidden="true" />} onClick={toggleAlarm}>
+      {t('Будильник')}
+    </Chip>
+  );
+
   // «Входящие» — на языке интерфейса, как в списке разделов (имя в данных — на языке, на котором их создали)
   const sectionName = (id = INBOX, sec?: string) => sectionOf({ sectionId: sec }, data?.lists.find((l) => l.id === id))?.name;
   /** «Ремонт › Кухня» */
@@ -163,12 +180,15 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   const listName = (id = INBOX) => (id === INBOX ? t('Входящие') : (data?.lists.find((l) => l.id === id)?.name ?? t('Входящие')));
 
   const send = () => {
-    const lines = many ? st.text.split('\n').filter((s) => s.trim()) : [st.text];
+    voice.stop();
+    const typed = many ? st.text.split('\n').filter((s) => s.trim()) : [st.text];
+    // названия нет — задача всё равно добавится (назовём сами)
+    const lines = typed.length ? typed : [''];
     const made: TaskItem[] = [];
     for (const line of lines) {
       const one = many ? resolveQuick(line, { manual: st.manual, preset: place, lists, prefs, plain }) : r;
-      if (!one.title.trim()) continue;
-      const task = addTask(one.task);
+      const title = one.title.trim() || autoTitle({ event: one.event, alarm: !!one.when.alarm });
+      const task = addTask({ ...one.task, title });
       if (task) made.push(task);
     }
     if (!made.length) return;
@@ -192,7 +212,15 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     back();
   };
 
-  const voice = useQuickVoice((s) => setSt((x) => typeQuick(x, s)));
+  // голос дописывает к тому, что уже набрано
+  const before = useRef('');
+  const voice = useQuickVoice((s) => setSt((x) => typeQuick(x, [before.current, s].filter(Boolean).join(' '))));
+  const talk = () => {
+    if (voice.on) return voice.stop();
+    before.current = st.text.trim();
+    if (page !== 'kb') setPage('kb');
+    voice.start(text.current);
+  };
 
   // постоянные обработчики для страниц поля (сами действия — свежие, из последней отрисовки)
   const act = useRef({ setWhen, setManual, back, setTags });
@@ -223,7 +251,8 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     // Shift+Enter — новая строка; в «Несколько сразу» строка — Enter, отправить — Ctrl/⌘+Enter
     if (e.shiftKey || (many && !e.ctrlKey && !e.metaKey)) return;
     e.preventDefault();
-    send();
+    // Enter в пустом поле — случайный: без названия отправляет только кнопка
+    if (st.text.trim()) send();
   };
 
   /** «Очистить»: сразу, а вернуть можно из квитанции */
@@ -351,9 +380,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   ];
   const action = voice.on
     ? { kind: 'voice' as const, label: t('Остановить'), onClick: voice.stop }
-    : has
-      ? { kind: 'send' as const, label: many ? t('Добавить все') : t('Добавить'), onClick: send }
-      : { kind: 'voice' as const, label: t('Сказать голосом'), onClick: () => voice.start(text.current) };
+    : { kind: 'send' as const, label: many ? t('Добавить все') : t('Добавить'), onClick: send };
 
   // ---------- строка следующего шага ----------
   const said = saidWhen(r);
@@ -374,6 +401,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
   else if (page === 'time' || page === 'rep' || page === 'rem')
     row = (
       <ChipRow label={t('Дата')}>
+        {alarmChip}
         {draft.date && valueChip}
         <Chip onClick={() => setPage('date')}>{draft.date ? t('Другой день') : t('Дата…')}</Chip>
       </ChipRow>
@@ -386,6 +414,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     row = (
       <ChipRow label={t('Дата')}>
         {dueChip || kindChip}
+        {alarmChip}
         {days.map((q) => (
           <Chip key={q.id} onClick={() => setDay(q.date)}>
             {name(q.date, q.id)}
@@ -401,6 +430,7 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
     row = (
       <ChipRow label={t('Дата')}>
         {kindChip}
+        {alarmChip}
         {valueChip}
         {dueChip}
         {said && <Chip onClick={keepWords}>{t('Оставить словами')}</Chip>}
@@ -462,6 +492,16 @@ export function QuickPanel({ preset, open, onClose, onTemplates }: QuickPanelPro
               onKeyDown={onKey}
               onTap={() => page !== 'kb' && back()}
             />
+            <button
+              type="button"
+              className={'kt-qa-more kt-qa-mic' + (voice.on ? ' is-on' : '')}
+              aria-label={voice.on ? t('Остановить') : t('Сказать голосом')}
+              aria-pressed={voice.on}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={talk}
+            >
+              <Microphone size={22} weight={voice.on ? 'fill' : 'bold'} />
+            </button>
             <button
               ref={more}
               type="button"

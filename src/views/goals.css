@@ -79,6 +79,7 @@
   color: var(--text); font-size: 15px; letter-spacing: -0.01em; text-align: left;
 }
 .gl-wheel-tip-main:active { background: var(--fill-3); }
+.gl-wheel-tip-tx { flex: 1; min-width: 0; padding: 10px 0; line-height: 1.3; }
 .gl-wheel-tip-ic { flex-shrink: 0; color: #af52de; }
 .gl-wheel-tip-chev { flex-shrink: 0; color: var(--text-3); }
 .gl-wheel-tip-x {
@@ -134,11 +135,13 @@
 .gl-card .gl-ring { margin-top: 1px; }
 .gl-card-emoji { font-size: 21px; line-height: 1; }
 .gl-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.gl-card-title { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; line-height: 1.25; min-width: 0; }
-.gl-card-meta { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14px; color: var(--text-2); letter-spacing: -0.01em; }
-.gl-card-area { color: var(--c); font-weight: 500; flex-shrink: 0; max-width: 55%; }
+.gl-card-title { display: flex; align-items: baseline; gap: 7px; font-size: 17px; font-weight: 600; letter-spacing: -0.024em; line-height: 1.25; min-width: 0; }
+/* название, срок и ближайший шаг видны целиком: длинное переносится на следующую строку (№35) */
+.gl-card-name { min-width: 0; overflow-wrap: anywhere; }
+.gl-card-meta { min-width: 0; font-size: 14px; line-height: 20px; color: var(--text-2); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.gl-card-area { color: var(--c); font-weight: 500; }
 .gl-card-sep { color: var(--text-3); }
-.gl-card-period { min-width: 0; flex: 0 1 auto; }
+.gl-card-next > .ellipsis { overflow: visible; white-space: normal; line-height: 1.3; overflow-wrap: anywhere; }
 .gl-card-next { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; color: var(--text-2); letter-spacing: -0.01em; }
 .gl-card-next svg { flex-shrink: 0; color: var(--c); }
 .gl-card-foot { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
@@ -146,7 +149,7 @@
 .gl-card-pct { font-size: 13px; font-weight: 600; color: var(--text-2); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 /* «осталось 35%» — пожелание №19: сколько ещё до цели */
 .gl-card-left { margin-left: -4px; font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.gl-card .gl-due { display: block; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: 14px; font-weight: 400; color: var(--text-2); }
+.gl-card .gl-due { display: inline; white-space: normal; margin: 0; font-size: 14px; font-weight: 400; color: var(--text-2); }
 .gl-card .gl-due::first-letter { text-transform: none; }
 .gl-card .gl-due.is-soon { color: var(--warn); }
 .gl-card .gl-due.is-overdue { color: var(--danger); }
@@ -185,8 +188,7 @@
 }
 
 /* Темп: метка в строке цели и блок в карточке цели */
-.gl-card-meta:has(.gl-pace-tag) { flex-wrap: wrap; row-gap: 4px; }
-.gl-pace-tag { flex-shrink: 0; white-space: nowrap; font-weight: 500; font-size: 12.5px; line-height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.gl-pace-tag { display: inline-block; flex-shrink: 0; white-space: nowrap; font-weight: 500; font-size: 12.5px; line-height: 18px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); }
 .gl-pace-tag.is-on, .gl-pace-tag.is-ahead { color: var(--ok); }
 .gl-pace-tag.is-behind { color: var(--warn); }
 .gl-pace { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -723,7 +725,7 @@
 @media (max-width: 760px) {
   /* телефон: фраза целиком сверху, дни — во всю ширину под ней */
   .gl-week-main { flex-wrap: wrap; gap: 9px 8px; padding: 11px 12px 10px 14px; }
-  .gl-week-x { order: -2; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .gl-week-x { order: -2; flex-direction: row; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; }
   .gl-week-x b { flex: 0 1 auto; }
   .gl-week-x small { flex: 0 1 auto; }
   .gl-week-chev { order: -1; }
@@ -763,7 +765,3 @@
 .gl-more-btn.open svg { rotate: 180deg; }
 .gl-loose { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .gl-loose::first-letter { text-transform: uppercase; }
-/* шаг — фраза: на телефоне переносим на вторую строку, а не режем */
-@media (max-width: 760px) {
-  .gl-card .gl-mv > .ellipsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
-}

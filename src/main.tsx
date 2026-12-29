@@ -20,9 +20,41 @@ const loadMore = async () => {
 };
 const dict = more ? loadMore().catch(() => undefined) : load ? load.then((m) => registerDict(m.default)).catch(() => undefined) : Promise.resolve();
 // песочница набора (только DEV, в сборку не попадает): /?qa&kitdemo
+// Без базы данных в телефоне хранить нечего и негде. Так бывает в «Режиме блокировки» iPhone и в приватных окнах:
+// раньше приложение молча падало, теперь — говорим, что включить
+const noStorage = () => {
+  try {
+    return !window.indexedDB;
+  } catch {
+    return true;
+  }
+};
+/** Сообщение вместо приложения (стили — прямо здесь: файлы приложения могли не загрузиться) */
+function bootNotice(message: string) {
+  const box = document.querySelector('.boot');
+  if (!box) return;
+  const text = document.createElement('p');
+  text.style.cssText = 'margin: 0; padding: 0 24px; max-width: 360px; text-align: center; font-weight: 400; line-height: 1.5; white-space: pre-line';
+  text.textContent = message;
+  const again = document.createElement('button');
+  again.style.cssText = 'min-height: 48px; padding: 0 24px; border: 0; border-radius: 14px; background: #007aff; color: #fff; font: inherit';
+  again.textContent = t('Попробовать ещё раз');
+  again.onclick = () => location.reload();
+  box.append(text, again);
+}
 const kitdemo = import.meta.env.DEV && location.search.includes('kitdemo');
 void dict
   .then(async () => {
+    if (noStorage()) {
+      const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+      bootNotice(
+        ios
+          ? t('Устройство не даёт SuperMind сохранять данные. Обычно так бывает в «Режиме блокировки».\n\nОткройте «Настройки» → «Конфиденциальность и безопасность» → «Режим блокировки» → «Настроить просмотр веб-страниц» и выключите его для SuperMind. Потом откройте приложение снова.')
+          : t('Браузер не даёт SuperMind сохранять данные. Откройте его в обычном окне, не в приватном, и разрешите сайту хранить данные.'),
+      );
+      void import('@capacitor/splash-screen').then((m) => m.SplashScreen.hide()).catch(() => {});
+      return;
+    }
     if (kitdemo) (await import('./ui/kit/demo/mount')).mountKitDemo();
     else await import('./boot');
   })
@@ -30,14 +62,5 @@ void dict
     // файл приложения не загрузился: страница старая, а на сайте уже новая версия, или пропала связь
     console.error(e);
     if (takeReload()) return location.reload();
-    const box = document.querySelector('.boot');
-    if (!box) return;
-    const text = document.createElement('p');
-    text.style.cssText = 'margin: 0; padding: 0 24px; max-width: 320px; text-align: center; font-weight: 400; line-height: 1.5';
-    text.textContent = t('Приложение не загрузилось. Проверьте интернет и попробуйте ещё раз.');
-    const again = document.createElement('button');
-    again.style.cssText = 'min-height: 48px; padding: 0 24px; border: 0; border-radius: 14px; background: #007aff; color: #fff; font: inherit';
-    again.textContent = t('Попробовать ещё раз');
-    again.onclick = () => location.reload();
-    box.append(text, again);
+    bootNotice(t('Приложение не загрузилось. Проверьте интернет и попробуйте ещё раз.'));
   });

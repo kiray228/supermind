@@ -234,7 +234,7 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
         <div className="gl-wheel-tip">
           <button className="gl-wheel-tip-main" onClick={onWheel}>
             <ChartPieSlice size={18} weight="duotone" className="gl-wheel-tip-ic" />
-            <span className="ellipsis">{data.wheel.length ? t('Колесо баланса: прошёл месяц — оцените снова') : t('Колесо баланса: оцените сферы жизни')}</span>
+            <span className="gl-wheel-tip-tx">{data.wheel.length ? t('Колесо баланса: прошёл месяц — оцените снова') : t('Колесо баланса: оцените сферы жизни')}</span>
             <CaretRight size={13} weight="bold" className="gl-wheel-tip-chev" />
           </button>
           <button className="gl-wheel-tip-x" onClick={() => setGoalsPrefs({ wheelSnooze: today.slice(0, 7) })} aria-label={t('Не напоминать в этом месяце')} title={t('Не напоминать в этом месяце')}>
@@ -247,7 +247,7 @@ function GoalsList({ data, onNew, onWheel, onTab }: { data: GoalsData; onNew: (p
         <div className="gl-wheel-tip">
           <button className="gl-wheel-tip-main" onClick={() => setSys('list')}>
             <Sparkle size={18} weight="duotone" className="gl-wheel-tip-ic" />
-            <span className="ellipsis">{t('Готовые системы: учёба, спорт, свой бизнес…')}</span>
+            <span className="gl-wheel-tip-tx">{t('Готовые системы: учёба, спорт, свой бизнес…')}</span>
             <CaretRight size={13} weight="bold" className="gl-wheel-tip-chev" />
           </button>
         </div>

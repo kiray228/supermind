@@ -44,6 +44,7 @@ import n6Planet from './n6-planet.ts';
 import n6Together from './n6-together.ts';
 import w5Tasks from './w5-tasks.ts';
 import w5Goals from './w5-goals.ts';
+import n6Care from './n6-care.ts';
 
-const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits, ...n5Goals, ...n5Notes, ...n5Finance, ...n5Tasks, ...n5Habits, ...n5Nav, ...n5Settings, ...n5Misc, ...n6Start, ...n6Year, ...n6Shifts, ...n6Planet, ...n6Together, ...w5Tasks, ...w5Goals };
+const en: Record<string, string> = { ...common, ...views, ...notes, ...finance, ...tasks, ...editor, ...ui, ...focus, ...maps, ...daily, ...money, ...motion, ...widgets, ...kit, ...kitCore, ...kitDate, ...kitDock, ...kitTime, ...w3Detail, ...w3Quick, ...w3Cal, ...w3Rest, ...w3Finance, ...w3Hgf, ...w4Day, ...w4News, ...w4Money, ...w4Focus, ...w4Journal, ...w4Habits, ...n5Goals, ...n5Notes, ...n5Finance, ...n5Tasks, ...n5Habits, ...n5Nav, ...n5Settings, ...n5Misc, ...n6Start, ...n6Year, ...n6Shifts, ...n6Planet, ...n6Together, ...n6Care, ...w5Tasks, ...w5Goals };
 export default en;

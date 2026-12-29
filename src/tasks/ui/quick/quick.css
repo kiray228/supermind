@@ -14,7 +14,7 @@
 .kt-qa-root.is-hidden .kt-qa-input { visibility: visible; }
 .kt-qa-root.is-hidden .orb > span { animation: none; will-change: auto; }
 
-/* ---------- табло: поле 1–4 строки + «⋯» ---------- */
+/* ---------- табло: поле 1–4 строки + микрофон и «⋯» ---------- */
 .kt-qa-board { display: flex; align-items: flex-start; gap: 4px; padding: 0 8px 0 20px; }
 .kt-qa-text { position: relative; flex: 1; min-width: 0; }
 .kt-qa-mirror,
@@ -71,6 +71,9 @@
 }
 .kt-qa-more:focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
 .kt-qa-more[aria-expanded='true'] { background: var(--well); }
+/* микрофон и «⋯» стоят рядом: вместе уже двух полных кнопок — полю больше места */
+.kt-qa-mic { width: 40px; margin-inline-end: -4px; }
+.kt-qa-mic.is-on { color: var(--mark); background: var(--well); }
 
 /* ---------- строка следующего шага ---------- */
 .kt-qa-step { height: 56px; display: flex; align-items: center; --kt-row-pad: 16px; }

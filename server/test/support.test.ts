@@ -80,6 +80,9 @@ test('промпт: метка АССИСТЕНТ, путь к «Ассисте�
     assert.match(p, /ровно одно слово АССИСТЕНТ/);
     assert.match(p, /НЕ_ЗНАЮ/);
     assert.match(p, /СПРАВКА/);
+    // «есть ли функция…» и «поменяй язык» — вопросы о приложении (№26, №34)
+    assert.match(p, /Есть ли в приложении…\?/);
+    assert.match(p, /Change every setting to Dari/);
     assert.ok(p.includes(ASSISTANT_WHERE[l]), l);
     for (const o of LANGS) if (o !== l) assert.ok(!p.includes(ASSISTANT_WHERE[o]), `${l}: без пути на языке ${o}`);
   }

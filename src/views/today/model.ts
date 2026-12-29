@@ -15,8 +15,11 @@ export function monthGrid(ymd: string): string[] {
 }
 
 /** Шаг ‹ ›: неделя или (при раскрытой сетке) месяц; день недели/число сохраняются */
-export function shiftDay(ymd: string, dir: number, byMonth: boolean): string {
-  return byMonth ? addMonthsClamped(ymd, dir) : addDaysYmd(ymd, 7 * dir);
+export function shiftDay(ymd: string, dir: number, byMonth: boolean, today?: string): string {
+  if (byMonth) return addMonthsClamped(ymd, dir);
+  // другая неделя открывается с понедельника (№31), а своя — с сегодняшнего дня
+  const monday = mondayOf(addDaysYmd(ymd, 7 * dir));
+  return today && mondayOf(today) === monday ? today : monday;
 }
 
 /** Цвета точек дня: до max первых невыполненных дел */

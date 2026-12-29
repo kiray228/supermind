@@ -194,7 +194,9 @@
 .rm-head { display: flex; align-items: flex-start; gap: 10px; }
 .rm-ico { width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .rm-title { font-weight: 700; font-size: 15px; }
-.rm-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.rm-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+/* у будильника четыре кнопки: на телефоне в строку не влезают — «Выключить» уезжала за край экрана */
+.rm-actions > .btn { flex: 1 1 auto; justify-content: center; }
 
 .tk-group-act {
   position: relative; margin-left: 6px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
