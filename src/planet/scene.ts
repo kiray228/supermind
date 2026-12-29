@@ -63,8 +63,9 @@ export class PlanetScene {
     this.day = o.day ?? 1;
     this.R = Math.min(o.h * 0.385, (o.w / 2 / reachOf(look)) * 0.98) * dpr;
     const big = this.R > 130 && !o.lite;
-    void growGlobe(look, { R: this.R, tex: big ? 1024 : 512, geo: 256, ball: dpr > 1 ? 0.75 : 1 }, { work: 12, alive: () => !this.dead }).then((g) => {
+    void growGlobe(look, { R: this.R, tex: big ? 1024 : 512, geo: 256, ball: dpr > 1 ? 0.75 : 1 }, { work: 12, alive: () => !this.dead, day: this.day }).then((g) => {
       if (!g) return;
+      if (this.dead) return g.destroy();
       this.globe = g;
       this.yaw = g.faceYaw;
       this.frame();
@@ -212,7 +213,7 @@ export class PlanetScene {
     const painted = globe.paint(this.show ? 24 : 8);
     const t0 = performance.now();
     ctx.clearRect(0, 0, cv.width, cv.height);
-    const growing = globe.draw(ctx, cv.width / 2, cv.height * 0.5, { yaw: this.yaw, time: this.time, day: this.day });
+    const growing = globe.draw(ctx, cv.width / 2, cv.height * 0.5, { yaw: this.yaw, time: this.time, day: Math.round(this.day * 40) / 40 });
     this.cost += (performance.now() - t0 - this.cost) * 0.3;
     this.dirty = growing || !painted;
   }

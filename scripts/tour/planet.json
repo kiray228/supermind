@@ -24,12 +24,13 @@
  },
  {
   "name": "04-first-card",
-  "wait": 2600
+  "wait": 1100,
+  "js": "for(let i=0;i<80&&!document.querySelector('.ps-card');i++)await wait(200);if(!document.querySelector('.ps-card'))throw new Error('нет карточки новой ступени');"
  },
  {
   "name": "05-third-card",
-  "js": "const c=await import('/scripts/planet/cases.ts');await wait(3000);await c.tasks(2);",
-  "wait": 2600
+  "js": "const c=await import('/scripts/planet/cases.ts');for(let i=0;i<60&&document.querySelector('.ps-card');i++)await wait(200);await c.tasks(2);for(let i=0;i<80&&!document.querySelector('.ps-card');i++)await wait(200);if(!document.querySelector('.ps-card'))throw new Error('нет карточки новой ступени');",
+  "wait": 1100
  },
  {
   "name": "06-three-progress",

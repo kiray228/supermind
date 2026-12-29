@@ -15,7 +15,7 @@ const HEIGHT: Record<ShareFormat, number> = { story: 1920, square: 1080 };
 /** Шар для картинок: крупный, строится один раз на оба вида. null — окно уже закрыли */
 export function shareGlobe(v: PlanetView, alive: () => boolean): Promise<Globe | null> {
   const look = lookOf(v.deeds, v.seed);
-  const R = Math.min(400, (W / 2 / reachOf(look)) * 1.02);
+  const R = Math.min(400, (W / 2 / reachOf(look)) * 1.12);
   // на слабом телефоне раскраска вдвое мельче: память важнее
   return growGlobe(look, { R, tex: motionLite() ? 1024 : 2048, geo: motionLite() ? 256 : 512, once: true }, { work: 24, alive });
 }

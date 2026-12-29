@@ -451,7 +451,8 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
     capped(list.map((n) => n.createdAt), XP.notesDayCap, XP.note);
   }
   if (src.docs) {
-    const list = src.docs.filter((d) => !d.trashed);
+    // карту-подсказку создало приложение, а не человек
+    const list = src.docs.filter((d) => !d.trashed && !d.id.startsWith('start-'));
     c.maps = list.length;
     capped(list.map((d) => d.createdAt), XP.mapsDayCap, XP.map);
   }

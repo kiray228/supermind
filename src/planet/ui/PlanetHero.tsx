@@ -9,7 +9,7 @@ import { askText } from '../../ui/dialogs';
 import { Button } from '../../ui/kit/Button';
 import { AREAS7, characterLine, NAME_MAX, nextLine, STAGES } from '../model';
 import { PlanetScene } from '../scene';
-import { markSeen, seenDeeds, takeDawn } from '../seen';
+import { dawnDue, dawnShown, markSeen, seenDeeds } from '../seen';
 import { setPlanetName, usePlanet, type PlanetView } from '../store';
 import { PlanetShare } from './PlanetShare';
 import './planet.css';
@@ -41,7 +41,8 @@ function Hero({ v, p }: { v: PlanetView; p: ProgressStats }) {
   const [ready, setReady] = useState(false);
   const [caption, setCaption] = useState<{ top: string; sub?: string } | null>(null);
   const [share, setShare] = useState(false);
-  const [dawn] = useState(() => takeDawn(p));
+  const [dawn] = useState(() => dawnDue(p));
+  const day = useRef(p);
   /** первый показ, рост с прошлого раза и рассвет — один раз, а не при каждой смене размера */
   const greeted = useRef(false);
 
@@ -94,7 +95,10 @@ function Hero({ v, p }: { v: PlanetView; p: ProgressStats }) {
             markSeen(x.seed, now.current.deeds);
             if (sleepy) {
               setCaption({ top: t('С возвращением') });
-              at(900, () => s.wake());
+              at(900, () => {
+                dawnShown(day.current);
+                s.wake();
+              });
               at(4600, () => setCaption(null));
             }
             // показ роста: с самого начала — впервые, с прошлого раза — потом
@@ -178,8 +182,8 @@ function Hero({ v, p }: { v: PlanetView; p: ProgressStats }) {
               <span style={{ width: `${Math.max(2, growth.pct * 100)}%` }} />
             </div>
           </div>
-          <Button size="m" icon={<ShareFat size={18} weight="fill" />} onClick={() => setShare(true)}>
-            {t('Поделиться')}
+          <Button size="m" icon={<ShareFat size={18} weight="fill" />} label={t('Поделиться')} onClick={() => setShare(true)}>
+            <span className="pn-share">{t('Поделиться')}</span>
           </Button>
         </div>
         <p className="pn-hint">{characterLine(deeds)}</p>

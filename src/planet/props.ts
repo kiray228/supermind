@@ -243,33 +243,46 @@ const DRAW: Record<PropKind, Draw> = {
   },
 };
 
-export type Atlas = Record<PropKind, HTMLCanvasElement[]>;
+/** Все рисунки на одном холсте: строка — вид, столбцы — освещённость. Семьдесят отдельных холстов стоили телефону дороже самого шара */
+export interface Atlas {
+  cv: HTMLCanvasElement;
+  at: Record<PropKind, { y: number; w: number; h: number }>;
+}
 
 /** Набор рисунков под радиус R (в точках холста); scale — насколько крупнее обычного (у значка) */
 export function buildAtlas(pal: Palette, R: number, scale: number): Atlas {
-  const out = {} as Atlas;
-  for (const kind of Object.keys(DRAW) as PropKind[]) {
+  const kinds = Object.keys(DRAW) as PropKind[];
+  const at = {} as Atlas['at'];
+  let y = 0;
+  let wide = 0;
+  for (const kind of kinds) {
     const [hh, ww] = PROP_SIZE[kind];
-    // не мельче 3 точек: иначе от рисунка остаётся грязь
-    const h = Math.max(3, Math.ceil(hh * R * scale));
-    const w = Math.max(3, Math.ceil(ww * R * scale));
-    out[kind] = TINT.map((tint, i) => {
-      const cv = canvasOf(w + 2, h + 2);
-      const ctx = cv.getContext('2d')!;
-      ctx.translate(1, 1);
+    // не мельче 3 точек: иначе от рисунка остаётся грязь; вокруг — пустая рамка в точку
+    const h = Math.max(3, Math.ceil(hh * R * scale)) + 2;
+    const w = Math.max(3, Math.ceil(ww * R * scale)) + 2;
+    at[kind] = { y, w, h };
+    y += h;
+    wide = Math.max(wide, w * LIGHTS);
+  }
+  const cv = canvasOf(wide, y);
+  const ctx = cv.getContext('2d')!;
+  for (const kind of kinds) {
+    const { y: top, w, h } = at[kind];
+    TINT.forEach((tint, i) => {
       const c: Paint = (col, face = 1) => {
         // ночью стороны почти не различаются
         const f = i === 0 ? 1 + (face - 1) * 0.35 : face;
         const v = (k: number) => Math.max(0, Math.min(255, Math.round(col[k] * tint[k] * f)));
         return `rgb(${v(0)},${v(1)},${v(2)})`;
       };
-      DRAW[kind](ctx, w, h, c, i <= 1, pal);
-      return cv;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(i * w, top, w, h);
+      ctx.clip();
+      ctx.translate(i * w + 1, top + 1);
+      DRAW[kind](ctx, w - 2, h - 2, c, i <= 1, pal);
+      ctx.restore();
     });
   }
-  return out;
-}
-
-export function freeAtlas(a: Atlas) {
-  for (const list of Object.values(a)) for (const c of list) c.width = c.height = 0;
+  return { cv, at };
 }

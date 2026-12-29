@@ -6,7 +6,7 @@
 import { canvasOf, clamp01, fbm, makeNoise, points, smooth, type RGB } from '../focus/noise';
 import { hash2, rng } from '../focus/planets';
 import type { Look } from './model';
-import { buildAtlas, freeAtlas, PROP_SIZE, type Atlas, type PropKind } from './props';
+import { buildAtlas, PROP_SIZE, type Atlas, type PropKind } from './props';
 import { geoBuilder, paintSteps, skinBuilder, type Geo, type Skin } from './surface';
 import { worldSteps, type Vec, type World } from './terrain';
 
@@ -170,6 +170,8 @@ export class Globe {
   private brush: Generator<void, void> | null = null;
   private atlas: Atlas;
   private items: Item[] = [];
+  /** таблицы точек шара и облаков, которые ещё не посчитаны */
+  private tables: (() => void)[] = [];
   // таблица точек диска
   private n = 0;
   private buf: HTMLCanvasElement;
@@ -202,6 +204,7 @@ export class Globe {
   private sun: Vec = DAY;
   private day = -1;
   private litFor = '';
+  private ringDue = false;
   private tone: (d: number) => number;
   private ct: number;
   private st: number;
@@ -243,7 +246,7 @@ export class Globe {
     this.spec = new Float32Array(cap);
     this.rim = new Float32Array(cap);
     this.shade = new Float32Array(cap).fill(1);
-    this.n = this.disc(size, br, o.tex, this.img, this.at, this.lon, this.row, this.pos, true);
+    this.tables.push(() => (this.n = this.disc(size, br, o.tex, this.img, this.at, this.lon, this.row, this.pos, true)));
 
     const cr = Math.max(8, Math.round(this.R * (this.R > 60 ? Math.min(0.8, this.o.ball) : 1)));
     const cs = cr * 2 + 4;
@@ -256,7 +259,7 @@ export class Globe {
     this.clight = new Float32Array(ccap);
     this.cedge = new Float32Array(ccap);
     this.cpos = new Float32Array(ccap * 3);
-    this.cn = this.disc(cs, cr, o.geo * 2, this.cimg, this.cat, this.clon, this.crow, this.cpos, false, this.cedge);
+    this.tables.push(() => (this.cn = this.disc(cs, cr, o.geo * 2, this.cimg, this.cat, this.clon, this.crow, this.cpos, false, this.cedge)));
   }
 
   /** Точки диска: номер пикселя, место на раскраске, положение на шаре */
@@ -307,6 +310,11 @@ export class Globe {
 
   /** Посчитать поля высот и зерно. true — можно красить */
   prepare(ms: number): boolean {
+    const table = this.tables.pop();
+    if (table) {
+      table();
+      return false;
+    }
     if (this.builder) {
       this.geo = this.builder.step(ms);
       if (!this.geo) return false;
@@ -343,8 +351,8 @@ export class Globe {
       const fresh = this.items.filter((it) => !was.has(it.key));
       fresh.forEach((it, k) => (it.at = now + 120 + (k / fresh.length) * grow));
     }
-    this.lights(true);
-    if (look.ring && !this.ring) this.ring = this.paintRing();
+    // свет пересчитает следующий кадр
+    this.litFor = '';
     while (this.moons.length < look.moons) this.moons.push(this.paintMoon(this.moons.length));
   }
 
@@ -373,10 +381,10 @@ export class Globe {
   // ---------- Свет ----------
 
   /** Пересчитать свет: сменились облик (воздух, кольцо) или положение солнца */
-  private lights(force: boolean) {
+  private lights() {
     const look = this.look!;
     const key = `${look.air.toFixed(2)}:${look.ring.toFixed(2)}:${this.day}`;
-    if (!force && key === this.litFor) return;
+    if (key === this.litFor) return;
     this.litFor = key;
     const L = this.sun;
     const [lx, ly, lz] = L;
@@ -391,11 +399,12 @@ export class Globe {
       const z = pos[i * 3 + 2];
       this.light[i] = x * lx + y * ly + z * lz;
       const [ax, ay, az] = this.toAxis(x, y, z);
-      const q = Math.max(0.05, Math.hypot(ax, az));
+      const q = Math.max(0.05, Math.sqrt(ax * ax + az * az));
       this.east[i] = (az * La[0] - ax * La[2]) / q;
       this.south[i] = (-ay * ax * La[0]) / q + q * La[1] - (ay * az * La[2]) / q;
-      this.spec[i] = Math.pow(Math.max(0, x * H[0] + y * H[1] + z * H[2]), 90) * 120;
-      this.rim[i] = Math.pow(1 - z, 2.3) * look.air;
+      const gl = x * H[0] + y * H[1] + z * H[2];
+      this.spec[i] = gl > 0.93 ? Math.pow(gl, 90) * 120 : 0;
+      this.rim[i] = look.air && z < 0.95 ? Math.pow(1 - z, 2.3) * look.air : 0;
       let sh = 1;
       if (spin) {
         // тень кольца: луч к солнцу пересекает его плоскость
@@ -407,7 +416,7 @@ export class Globe {
     for (let i = 0; i < this.cn; i++) this.clight[i] = this.cpos[i * 3] * lx + this.cpos[i * 3 + 1] * ly + this.cpos[i * 3 + 2] * lz;
     this.paintLut(look.air);
     this.paintHalo(look.air);
-    if (this.ring) this.ring = this.paintRing();
+    this.ringDue = look.ring > 0;
   }
 
   /** Освещённость → множители цвета и сила ночных огней. Без воздуха — резкая чёрная тень, с ним — тёплая заря */
@@ -452,6 +461,11 @@ export class Globe {
       }
     }
     this.halo.getContext('2d')!.putImageData(img, 0, 0);
+  }
+
+  private freshRing() {
+    this.ringDue = false;
+    this.ring = this.paintRing();
   }
 
   private paintRing(): HTMLCanvasElement {
@@ -536,18 +550,26 @@ export class Globe {
 
   // ---------- Кадр ----------
 
+  /** Солнце и свет под этот облик. Вызванный заранее, снимает работу с первого кадра */
+  shine(k: number) {
+    const look = this.look;
+    if (!look) return;
+    // первый рассвет: солнце ещё только выходит из-за края
+    // а у ступени светлячков вечер: ночная сторона шире, огоньки видны
+    const day = k * (look.s >= 1 ? 0.7 + 0.3 * smooth(1.2, 2, look.s) - 0.16 * smooth(5.95, 6.1, look.s) * smooth(7.1, 6.95, look.s) : 1);
+    if (day !== this.day) {
+      this.day = day;
+      this.sun = sunAt(day);
+    }
+    this.lights();
+  }
+
   /** Нарисовать с центром (cx, cy). Возвращает true, если что-то ещё вырастает */
   draw(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: Frame): boolean {
     const { look, R, skin, geo } = this;
     if (!look || !skin || !geo) return false;
-    // первый рассвет: солнце ещё только выходит из-за края
-    // а у ступени светлячков вечер: ночная сторона шире, огоньки видны
-    const day = (f.day ?? 1) * (look.s >= 1 ? 0.7 + 0.3 * smooth(1.2, 2, look.s) - 0.16 * smooth(5.95, 6.1, look.s) * smooth(7.1, 6.95, look.s) : 1);
-    if (day !== this.day) {
-      this.day = day;
-      this.sun = sunAt(day);
-      this.lights(true);
-    }
+    this.shine(f.day ?? 1);
+    if (this.ringDue) this.freshRing();
     const now = performance.now();
     ctx.save();
     ctx.translate(cx, cy);
@@ -706,7 +728,7 @@ export class Globe {
       let lv = l < -0.06 ? 0 : l < 0.14 ? 1 : l < 0.36 ? 2 : l < 0.66 ? 3 : 4;
       const hut = it.kind === 'hut';
       if (hut && lv) lv = Math.min(4, lv + 2);
-      const img = this.atlas[it.kind][lv];
+      const cell = this.atlas.at[it.kind];
       // «вверх» — от центра шара, но в середине диска рисунок не ложится плашмя, а стоит
       const uy = y - 0.5 * z;
       const len = Math.hypot(x, uy) || 1;
@@ -733,7 +755,7 @@ export class Globe {
         ctx.globalAlpha = 1;
       }
       ctx.scale(side, 1);
-      ctx.drawImage(img, -w / 2, -h, w, h * 1.04);
+      ctx.drawImage(this.atlas.cv, lv * cell.w, cell.y, cell.w, cell.h, -w / 2, -h, w, h * 1.04);
       ctx.restore();
     }
   }
@@ -950,7 +972,7 @@ export class Globe {
       const inc = (r() - 0.5) * 2.2;
       const node = r() * 6.28;
       const a = r() * 6.28 + f.time * (0.16 + r() * 0.1);
-      trail(40, (k) => at(a - k * 5.6, D, inc, node), [150, 214, 255], Math.max(0.8, R * 0.009), 0.7);
+      trail(20, (k) => at(a - k * 1.5, D, inc, node), [150, 214, 255], Math.max(0.8, R * 0.009), 0.7);
       const v = at(a, D, inc, node);
       if (v[2] < 0 !== back) continue;
       const u = R * 0.036 * Math.min(1.6, this.o.props);
@@ -1003,8 +1025,7 @@ export class Globe {
   }
 
   destroy() {
-    freeAtlas(this.atlas);
-    for (const c of [this.buf, this.cbuf, this.halo, this.dot, this.beam, this.curtain, this.spark, ...(this.ring ? [this.ring] : []), ...this.moons]) c.width = c.height = 0;
+    for (const c of [this.atlas.cv, this.buf, this.cbuf, this.halo, this.dot, this.beam, this.curtain, this.spark, ...(this.ring ? [this.ring] : []), ...this.moons]) c.width = c.height = 0;
     this.geo = this.skin = this.ring = this.builder = this.painter = this.brush = null;
     this.items = this.moons = [];
     this.look = null;
@@ -1014,7 +1035,7 @@ export class Globe {
 const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Построить шар, не занимая поток: работа по work мс, между ними передышка pause. null — больше не нужен (alive) */
-export async function growGlobe(look: Look, o: GlobeOptions, { work = 10, pause = 0, alive = () => true }: { work?: number; pause?: number; alive?: () => boolean } = {}): Promise<Globe | null> {
+export async function growGlobe(look: Look, o: GlobeOptions, { work = 10, pause = 0, alive = () => true, day = 1 }: { work?: number; pause?: number; alive?: () => boolean; day?: number } = {}): Promise<Globe | null> {
   const maker = worldMaker(look.seed);
   let world = maker.step(work);
   while (!world) {
@@ -1036,6 +1057,8 @@ export async function growGlobe(look: Look, o: GlobeOptions, { work = 10, pause 
       g.setLook(look);
     }
   }
+  g.shine(day);
+  await rest(pause);
   return g;
 }
 

@@ -89,7 +89,8 @@ test('сон: три дня без захода и без дел; дело на 
   assert.equal(localStorage.getItem('sm-planet-visit'), '2027-01-03');
   assert.equal(Seen.sleptBefore(stats({}, {}, '2027-01-06')), true);
   assert.equal(Seen.sleptBefore(stats({}, {}, '2027-01-06')), true, 'в этот день ответ один');
-  assert.equal(Seen.takeDawn(stats({}, {}, '2027-01-06')), true);
-  assert.equal(Seen.takeDawn(stats({}, {}, '2027-01-06')), false, 'рассвет — один раз');
+  assert.equal(Seen.dawnDue(stats({}, {}, '2027-01-06')), true);
+  Seen.dawnShown(stats({}, {}, '2027-01-06'));
+  assert.equal(Seen.dawnDue(stats({}, {}, '2027-01-06')), false, 'рассвет — один раз');
   assert.equal(Seen.sleptBefore(stats({}, { '2027-01-09': 10 }, '2027-01-10')), false);
 });
