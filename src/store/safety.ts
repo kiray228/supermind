@@ -5,6 +5,7 @@
  */
 import { createStore, entries, get as sget, set as sset, del as sdel, keys as skeys } from 'idb-keyval';
 import { get, set } from './kv';
+import { mergePlanet } from '../planet/data';
 import { t, nw } from '../i18n/index';
 
 declare const __APP_VERSION__: string;
@@ -271,7 +272,8 @@ export async function restoreData(data: Record<string, unknown>): Promise<{ maps
     if (k.startsWith('doc:') || k.startsWith('note:')) {
       // документ целиком; свежая отметка — чтобы при синхронизации победила копия
       await set(k, isObj(v) ? { ...v, updatedAt: now } : v);
-    } else await set(k, overlay(await get(k), v, now));
+    } else if (k === 'planet') await set(k, mergePlanet(v, await get(k)));
+    else await set(k, overlay(await get(k), v, now));
   }
   const cur = ((await get('docs:index')) ?? []) as Obj[];
   // свежая отметка и у записей списка: иначе при слиянии победила бы более поздняя (например, «в корзине»)
@@ -291,6 +293,7 @@ export async function reloadAll() {
     import('../finance/store').then((m) => m.reloadFinance()),
     import('../goals/store').then((m) => m.reloadGoals()),
     import('../notes/store').then((m) => m.reloadNotes()),
+    import('../planet/store').then((m) => m.reloadPlanet(true)),
   ]).catch(() => {});
   window.dispatchEvent(new Event('sm-planner-changed'));
   window.dispatchEvent(new Event('sm-board-changed'));

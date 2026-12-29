@@ -25,7 +25,7 @@ export interface Cell {
   time?: number;
 }
 
-export function sheet(cells: Cell[], cols: number, R: number, o: { bg?: string; tex?: number; geo?: number; props?: number; crowd?: number; box?: number; dx?: number } = {}): string {
+export function sheet(cells: Cell[], cols: number, R: number, o: { bg?: string; tex?: number; geo?: number; props?: number; crowd?: number; ball?: number; box?: number; dx?: number } = {}): string {
   const box = o.box ?? Math.round(R * 3.9);
   const cap = R > 30 ? 30 : 0;
   const rows = Math.ceil(cells.length / cols);
@@ -46,7 +46,7 @@ export function sheet(cells: Cell[], cols: number, R: number, o: { bg?: string; 
   cells.forEach((c, i) => {
     const look = lookOf(c.deeds, c.seed);
     const t0 = performance.now();
-    const g = stillGlobe(look, { R, tex: o.tex ?? 1024, geo: o.geo ?? 512, props: o.props, crowd: o.crowd });
+    const g = stillGlobe(look, { R, tex: o.tex ?? 1024, geo: o.geo ?? 512, props: o.props, crowd: o.crowd, ball: o.ball });
     const t1 = performance.now();
     const x = (i % cols) * box + box / 2;
     const y = Math.floor(i / cols) * (box * 0.86 + cap) + (box * 0.86) / 2;

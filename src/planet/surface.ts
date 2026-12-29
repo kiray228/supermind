@@ -122,10 +122,14 @@ export interface Skin {
   /** мелкий шум двух размеров, −127..127 */
   grain: Int8Array;
   elev: Float32Array;
+  /** сюда красится следующий облик: на экране до последнего мига прежний */
+  next: { rgb: Uint8ClampedArray; glow: Uint8ClampedArray };
 }
 
+const EMPTY = new Uint8ClampedArray(0);
+
 /** Память под раскраску — одна на всё время жизни шара. Зерно (мелкий шум) считается кусочками и один раз */
-export function skinBuilder(world: World, w: number): { step: (ms: number) => Skin | null } {
+export function skinBuilder(world: World, w: number, once = false): { step: (ms: number) => Skin | null } {
   const h = w / 2;
   const s: Skin = {
     w,
@@ -135,7 +139,9 @@ export function skinBuilder(world: World, w: number): { step: (ms: number) => Sk
     glow: new Uint8ClampedArray(w * h * 4),
     grain: new Int8Array(w * h * 2),
     elev: new Float32Array(w * h),
+    next: once ? { rgb: EMPTY, glow: EMPTY } : { rgb: new Uint8ClampedArray(w * h * 4), glow: new Uint8ClampedArray(w * h * 4) },
   };
+  if (once) s.next = { rgb: s.rgb, glow: s.glow };
   const { noise: n } = world;
   let row = 0;
   return {
@@ -179,8 +185,10 @@ function rockTable(world: World, warm: number): Float32Array {
   return out;
 }
 
-export function paintSkin(skin: Skin, geo: Geo, world: World, look: Look) {
-  const { w, h, rgb, slope, glow, grain: gr, elev } = skin;
+/** Раскраска кусочками: каждый шаг — строка сетки или одна работа с реками, городами. Готовое встаёт на место разом */
+export function* paintSteps(skin: Skin, geo: Geo, world: World, look: Look): Generator<void, void> {
+  const { w, h, slope, grain: gr, elev } = skin;
+  const { rgb, glow } = skin.next;
   const { pal } = world;
   const rock = rockTable(world, look.warm);
   // с водой кратеры сглаживаются, а материки проступают
@@ -316,9 +324,14 @@ export function paintSkin(skin: Skin, geo: Geo, world: World, look: Look) {
         glow[o + 2] = Math.min(255, c1[2] * f + 40 * f);
       }
     }
+    if (j % 4 === 3) yield;
   }
-  if (wet) stampRivers(skin, elev, world, look);
-  stampCities(skin, world, look);
+  const draft: Skin = { ...skin, rgb, glow };
+  if (wet) yield* stampRivers(draft, elev, world, look);
+  yield* stampCities(draft, world, look);
+  skin.next = { rgb: skin.rgb, glow: skin.glow };
+  skin.rgb = rgb;
+  skin.glow = glow;
   // наклон: разница высот с соседями, на восток — с поправкой на широту
   const bump = (w / 512) * 300 * (0.75 + 0.35 * look.relief);
   for (let j = 0; j < h; j++) {
@@ -333,7 +346,13 @@ export function paintSkin(skin: Skin, geo: Geo, world: World, look: Look) {
       slope[p * 2] = 128 + ((elev[j * w + ((i + 1) & (w - 1))] - elev[j * w + ((i - 1) & (w - 1))]) / q) * bump * flat;
       slope[p * 2 + 1] = 128 + (elev[dn + i] - elev[up + i]) * bump * flat;
     }
+    if (j % 16 === 15) yield;
   }
+}
+
+/** Раскрасить сразу целиком */
+export function paintSkin(skin: Skin, geo: Geo, world: World, look: Look) {
+  for (const _ of paintSteps(skin, geo, world, look));
 }
 
 /** Пройти по точкам сетки вокруг места: каждой — расстояние до него */
@@ -360,7 +379,7 @@ function near(skin: Skin, p: Vec, reach: number, fn: (i: number, d: number, x: n
   }
 }
 
-function stampRivers(skin: Skin, elev: Float32Array, world: World, look: Look) {
+function* stampRivers(skin: Skin, elev: Float32Array, world: World, look: Look): Generator<void, void> {
   const { rgb } = skin;
   const { pal } = world;
   const px = (Math.PI * 2) / skin.w;
@@ -384,12 +403,13 @@ function stampRivers(skin: Skin, elev: Float32Array, world: World, look: Look) {
         }
       });
     });
+    yield;
   }
 }
 
 const LAMP: RGB = [255, 190, 104];
 
-function stampCities(skin: Skin, world: World, look: Look) {
+function* stampCities(skin: Skin, world: World, look: Look): Generator<void, void> {
   const { rgb, glow, w } = skin;
   const { noise: n, cities } = world;
   const px = (Math.PI * 2) / w;
@@ -411,11 +431,13 @@ function stampCities(skin: Skin, world: World, look: Look) {
         add(o, LAMP, smooth(0.012, 0, d) * (i % 2 ? 0.1 : 0.42) * (0.35 + 0.65 * look.city));
       });
     });
+    yield;
   }
   // земля под городом и зарево над ним
-  cities.forEach((c, i) => {
+  for (const [i, c] of cities.entries()) {
+    yield;
     const mine = homes.filter((x) => x.city === i);
-    if (mine.length < 3) return;
+    if (mine.length < 3) continue;
     const reach = Math.max(...mine.map((x) => x.dist)) + 0.02;
     near(skin, c, reach * 2.3, (t, d, x, y, z) => {
       const o = t * 4;
@@ -432,7 +454,7 @@ function stampCities(skin: Skin, world: World, look: Look) {
       const lit = smooth(0.1, 0.42, n(x * 60 + 7, y * 60, z * 60)) * inside * look.city;
       add(o, LAMP, lit * 0.95);
     });
-  });
+  }
   // у каждого дома свой огонёк
   for (const x of homes) near(skin, x.p, 0.02, (t, d) => add(t * 4, LAMP, smooth(0.02, 0, d) * 0.7));
   // порт: огни на воде у лодок

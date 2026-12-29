@@ -15,6 +15,11 @@ import type { ProgressStats } from './model';
 import { LevelUpHost } from './LevelUp';
 import { LEVELUP_MS, showLevelUp } from './levelUpState';
 import { addFresh, readMilestones, readSeen, STREAK_MILESTONES, writeMilestones, writeSeen } from './seen';
+import { growPlanet, usePlanet, type PlanetView } from '../planet/store';
+import { lookOf, STAGES } from '../planet/model';
+import { sleptBefore, takeRise } from '../planet/seen';
+import { StageUpHost } from '../planet/ui/StageUp';
+import { showStageUp, STAGEUP_MS } from '../planet/ui/stageUpState';
 
 // ---------- Очередь поздравлений: не перебивать «Отменить» и друг друга ----------
 
@@ -81,6 +86,21 @@ function cheerLevel(from: number, p: ProgressStats) {
   pump();
 }
 
+/** На планете новая ступень — карточка с самой планетой; уровень, если вырос тогда же, — в ней же */
+async function cheerPlanet(v: PlanetView, stars: boolean, level?: number) {
+  const { got } = STAGES[v.growth.stage];
+  const text = stars ? t('Над планетой загорелась новая звезда') : got;
+  const src = celebrationsOn() && !stars ? await import('../planet/sprite').then((m) => m.planetSprite(lookOf(v.deeds, v.seed), { w: 108, h: 92, big: true })).catch(() => null) : null;
+  queue.push({
+    run: () => {
+      if (src) showStageUp({ name: v.name, got, src, level });
+      else toast(level ? `🪐 ${text}. ${t('И новый уровень: {n}', { n: level })}` : `🪐 ${text}`);
+    },
+    ms: src ? STAGEUP_MS + 300 : 2800,
+  });
+  pump();
+}
+
 // ---------- Уровень, достижения, вехи ----------
 
 function streakText(n: number): string {
@@ -91,7 +111,9 @@ function streakText(n: number): string {
 
 let lastActive: { day: string; on: boolean } | null = null;
 
-function check(p: ProgressStats) {
+function check(p: ProgressStats, planet: PlanetView | null) {
+  sleptBefore(p);
+  const rise = planet && takeRise(planet.seed, planet.growth);
   const states = achievementStates(p.counters);
   const unlocked = states.filter((s) => s.done).map((s) => s.a.id);
   const seen = readSeen();
@@ -115,7 +137,8 @@ function check(p: ProgressStats) {
   if (newAch.length) addFresh(newAch.map((s) => s.a.id));
   const up = p.level.level > seen.level;
   const many = (n: number) => `${nw(n, 'новое достижение', 'новых достижения', 'новых достижений')}`;
-  if (up) cheerLevel(seen.level, p);
+  if (rise && planet) void cheerPlanet(planet, rise.stars > 0, up ? p.level.level : undefined);
+  else if (up) cheerLevel(seen.level, p);
   if (newAch.length === 1) cheer(t('🏆 Достижение получено: «{title}»', { title: newAch[0].a.title }));
   else if (newAch.length > 1) cheer(`🏆 ${many(newAch.length)}!`);
   if (hit.length) cheer(streakText(Math.max(...hit)), true);
@@ -139,9 +162,19 @@ function watchTasks(): () => void {
 
 export default function ProgressWatcher() {
   const p = useProgress();
+  const planet = usePlanet(p);
   useEffect(() => {
-    if (p) check(p);
+    if (p) growPlanet(p);
   }, [p]);
+  useEffect(() => {
+    // планета загружается вместе с опытом: уровень и ступень, выросшие от одного дела, — одной карточкой
+    if (p && planet) check(p, planet);
+  }, [p, planet]);
   useEffect(watchTasks, []);
-  return <LevelUpHost />;
+  return (
+    <>
+      <LevelUpHost />
+      <StageUpHost />
+    </>
+  );
 }

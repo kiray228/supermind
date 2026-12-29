@@ -7,7 +7,7 @@ import { canvasOf, clamp01, fbm, makeNoise, points, smooth, type RGB } from '../
 import { hash2, rng } from '../focus/planets';
 import type { Look } from './model';
 import { buildAtlas, freeAtlas, PROP_SIZE, type Atlas, type PropKind } from './props';
-import { geoBuilder, paintSkin, skinBuilder, type Geo, type Skin } from './surface';
+import { geoBuilder, paintSteps, skinBuilder, type Geo, type Skin } from './surface';
 import { worldSteps, type Vec, type World } from './terrain';
 
 // ================= Взгляд и свет =================
@@ -93,6 +93,10 @@ export interface GlobeOptions {
   props?: number;
   /** доля деревьев и домов, которые рисуются */
   crowd?: number;
+  /** поверхность мельче, чем шар на экране (0.7): втрое меньше работы на кадр, деревья и огни остаются чёткими */
+  ball?: number;
+  /** шар нарисуют один раз: второй буфер раскраски не нужен */
+  once?: boolean;
 }
 
 interface Item {
@@ -120,6 +124,8 @@ export interface Frame {
   day?: number;
 }
 
+/** Поля высот последнего мира: вернулись на экран — считать заново не надо (меньше 1 МБ) */
+const lastGeo = new Map<number, { world: World; geo: Geo }>();
 /** Последний мир: тот же человек видит одну и ту же планету — места гор и деревьев заново не ищутся */
 let lastWorld: World | null = null;
 /** Мир кусочками: null — ещё не готов */
@@ -150,6 +156,8 @@ export class Globe {
   private painter: ReturnType<typeof skinBuilder> | null;
   private geo: Geo | null = null;
   private skin: Skin | null = null;
+  /** идущая перекраска */
+  private brush: Generator<void, void> | null = null;
   private atlas: Atlas;
   private items: Item[] = [];
   // таблица точек диска
@@ -195,10 +203,11 @@ export class Globe {
   constructor(world: World, o: GlobeOptions) {
     this.world = world;
     const { seed } = world;
-    this.o = { ...o, props: o.props ?? 1, crowd: o.crowd ?? 1 };
+    this.o = { ...o, props: o.props ?? 1, crowd: o.crowd ?? 1, ball: o.ball ?? 1, once: !!o.once };
     this.R = Math.max(8, Math.round(o.R));
-    this.builder = geoBuilder(world, o.geo);
-    this.painter = skinBuilder(world, o.tex);
+    this.geo = lastGeo.get(o.geo)?.world === world ? lastGeo.get(o.geo)!.geo : null;
+    this.builder = this.geo ? null : geoBuilder(world, o.geo);
+    this.painter = skinBuilder(world, o.tex, !!o.once);
     const { pal, tilt } = this.world;
     this.ct = Math.cos(tilt);
     this.st = Math.sin(tilt);
@@ -209,10 +218,11 @@ export class Globe {
     this.beam = strip([[0, 'rgba(255,248,214,.95)'], [0.35, 'rgba(255,232,170,.4)'], [1, 'rgba(255,225,160,0)']], true);
     this.curtain = strip([[0, rgba(pal.aurora[0], 0)], [0.1, rgba(pal.aurora[0], 0.85)], [0.45, rgba(pal.aurora[0], 0.32)], [0.75, rgba(pal.aurora[1], 0.26)], [1, rgba(pal.aurora[1], 0)]], true);
 
-    const size = this.R * 2 + 4;
+    const br = Math.max(8, Math.round(this.R * this.o.ball));
+    const size = br * 2 + 4;
     this.buf = canvasOf(size, size);
     this.img = new ImageData(size, size);
-    const cap = Math.ceil(Math.PI * (this.R + 2) * (this.R + 2)) + 64;
+    const cap = Math.ceil(Math.PI * (br + 2) * (br + 2)) + 64;
     this.at = new Int32Array(cap);
     this.lon = new Int16Array(cap);
     this.row = new Int32Array(cap);
@@ -223,9 +233,9 @@ export class Globe {
     this.spec = new Float32Array(cap);
     this.rim = new Float32Array(cap);
     this.shade = new Float32Array(cap).fill(1);
-    this.n = this.disc(size, this.R, o.tex, this.img, this.at, this.lon, this.row, this.pos, true);
+    this.n = this.disc(size, br, o.tex, this.img, this.at, this.lon, this.row, this.pos, true);
 
-    const cr = Math.max(8, Math.round(this.R * (this.R > 60 ? 0.8 : 1)));
+    const cr = Math.max(8, Math.round(this.R * (this.R > 60 ? Math.min(0.8, this.o.ball) : 1)));
     const cs = cr * 2 + 4;
     this.cbuf = canvasOf(cs, cs);
     this.cimg = new ImageData(cs, cs);
@@ -291,29 +301,37 @@ export class Globe {
       this.geo = this.builder.step(ms);
       if (!this.geo) return false;
       this.builder = null;
+      lastGeo.set(this.o.geo, { world: this.world, geo: this.geo });
     } else if (this.painter) {
       this.skin = this.painter.step(ms);
       if (this.skin) this.painter = null;
     }
     return !!this.geo && !!this.skin;
   }
-  get ready() {
-    return !!this.look;
+
+  /** Докрасить поверхность. true — готово */
+  paint(ms: number): boolean {
+    const until = performance.now() + ms;
+    while (this.brush) {
+      if (this.brush.next().done) this.brush = null;
+      else if (performance.now() >= until) return false;
+    }
+    return true;
   }
 
-  /** Новый облик. grow — появившееся вырастает на глазах (мс между соседями) */
+  /** Новый облик: красится по частям через paint(). grow — появившееся вырастает на глазах, всё вместе за столько мс */
   setLook(look: Look, grow = 0) {
     if (!this.geo || !this.skin) return;
     const was = new Set(grow ? this.items.map((x) => x.key) : []);
     this.look = look;
-    paintSkin(this.skin, this.geo, this.world, look);
+    this.brush = paintSteps(this.skin, this.geo, this.world, look);
     const thr = 0.8 - 0.34 * look.clouds;
     for (let i = 0; i < 256; i++) this.calpha[i] = look.clouds ? smooth(thr, thr + 0.24, i / 255) * 0.94 : 0;
     this.items = this.place(look);
     if (grow) {
       const now = performance.now();
-      let k = 0;
-      for (const it of this.items) if (!was.has(it.key)) it.at = now + 120 + k++ * grow;
+      const fresh = this.items.filter((it) => !was.has(it.key));
+      fresh.forEach((it, k) => (it.at = now + 120 + (k / fresh.length) * grow));
     }
     this.lights(true);
     if (look.ring && !this.ring) this.ring = this.paintRing();
@@ -530,7 +548,8 @@ export class Globe {
     const { back, front, growing } = this.project(f.yaw, now);
     this.drawItems(ctx, back, now, f.time);
     this.paintBall(skin, geo, f);
-    ctx.drawImage(this.buf, -this.buf.width / 2, -this.buf.height / 2);
+    const b = (R * this.buf.width) / (this.buf.width - 4);
+    ctx.drawImage(this.buf, -b, -b, b * 2, b * 2);
     this.drawItems(ctx, front, now, f.time);
     if (look.clouds) {
       this.paintClouds(geo, f);
@@ -970,13 +989,41 @@ export class Globe {
   destroy() {
     freeAtlas(this.atlas);
     for (const c of [this.buf, this.cbuf, this.halo, this.dot, this.beam, this.curtain, this.spark, ...(this.ring ? [this.ring] : []), ...this.moons]) c.width = c.height = 0;
-    this.geo = this.skin = this.ring = this.builder = this.painter = null;
+    this.geo = this.skin = this.ring = this.builder = this.painter = this.brush = null;
     this.items = this.moons = [];
     this.look = null;
   }
 }
 
-/** Готовый неподвижный шар — сразу, без кусочков (картинка «Поделиться», значок, листы ступеней) */
+const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Построить шар, не занимая поток: работа по work мс, между ними передышка pause. null — больше не нужен (alive) */
+export async function growGlobe(look: Look, o: GlobeOptions, { work = 10, pause = 0, alive = () => true }: { work?: number; pause?: number; alive?: () => boolean } = {}): Promise<Globe | null> {
+  const maker = worldMaker(look.seed);
+  let world = maker.step(work);
+  while (!world) {
+    await rest(pause);
+    if (!alive()) return null;
+    world = maker.step(work);
+  }
+  await rest(pause);
+  const g = new Globe(world, o);
+  let ready = false;
+  while (!ready || !g.paint(work)) {
+    await rest(pause);
+    if (!alive()) {
+      g.destroy();
+      return null;
+    }
+    if (!ready && g.prepare(work)) {
+      ready = true;
+      g.setLook(look);
+    }
+  }
+  return g;
+}
+
+/** Готовый неподвижный шар — сразу, без кусочков (листы ступеней) */
 export function stillGlobe(look: Look, o: GlobeOptions): Globe {
   const maker = worldMaker(look.seed);
   let world: World | null = null;
@@ -984,5 +1031,6 @@ export function stillGlobe(look: Look, o: GlobeOptions): Globe {
   const g = new Globe(world, o);
   while (!g.prepare(1000));
   g.setLook(look);
+  g.paint(1e9);
   return g;
 }

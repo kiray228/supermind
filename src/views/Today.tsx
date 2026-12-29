@@ -34,6 +34,7 @@ import { WeekPlanCard } from '../ritual/WeekPlan';
 import { weekPlanOf } from '../ritual/model';
 import { TodayGoals } from '../goals/ui/TodayGoals';
 import { OnThisDayCard } from '../journal/OnThisDay';
+import { TodayPlanet } from '../planet/ui/TodayPlanet';
 import './today.css';
 import './finance.css';
 
@@ -100,6 +101,7 @@ export default function Today() {
     <div className="page td-page">
       <div className="page-header">
         <h1 className="grow">{t('Сегодня')}</h1>
+        <TodayPlanet />
         <button className="icon-btn" onClick={() => openSearch()} aria-label={t('Поиск по всему')} title={t('Поиск по всему')}>
           <MagnifyingGlass size={20} weight="bold" />
         </button>

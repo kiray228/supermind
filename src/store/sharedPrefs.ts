@@ -19,7 +19,7 @@ export interface SharedPrefs {
 /** Поля настроек приложения, общие для устройств. «model» (модель Claude) больше не читается: запись от старой версии просто остаётся в списке */
 export const SHARED_SETTINGS = ['theme', 'accent', 'glass', 'backdrop'] as const satisfies readonly (keyof Settings)[];
 /** Настройки в localStorage (значение — строка как есть, null — не задано) */
-export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate'] as const;
+export const SHARED_LOCAL = ['sm-ai-privacy', 'sm-voice-speak', 'sm-celebrate', 'sm-planet-today'] as const;
 
 const settingField = (k: string) => `settings.${k}`;
 const localField = (k: string) => `ls:${k}`;

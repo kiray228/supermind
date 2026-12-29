@@ -1,11 +1,12 @@
 /** Настройки → «Оформление и язык» */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CircleHalf, Confetti, Drop, Image as ImageIcon, Moon, SlidersHorizontal, SunHorizon, Translate, Vibrate, Wind } from '@phosphor-icons/react';
+import { CircleHalf, Confetti, Drop, Image as ImageIcon, Moon, Planet, SlidersHorizontal, SunHorizon, Translate, Vibrate, Wind } from '@phosphor-icons/react';
 import { useApp } from '../store/appStore';
 import { langPref, setLangPref, t, type LangPref } from '../i18n/index';
 import { MORE, MORE_CODES } from '../i18n/more';
 import { ACCENTS, DEFAULT_ACCENT } from '../ui/appearance';
 import { AppIconPicker } from '../ui/AppIconPicker';
+import { planetOnToday, setPlanetOnToday } from '../planet/pref';
 import { celebrate, celebrationsOn, setCelebrations } from '../ui/celebrate';
 import { haptic, hapticsOn, hapticsSupported, setHaptics } from '../ui/haptics';
 import { IconTile } from '../ui/icons';
@@ -31,10 +32,14 @@ export function LookPage() {
   const [editTabs, setEditTabs] = useState(false);
   const [cheers, setCheers] = useState(celebrationsOn);
   const [buzz, setBuzz] = useState(hapticsOn);
+  const [planet, setPlanet] = useState(planetOnToday);
   const motion = useMotion();
   // настройки изменили на другом устройстве
   useEffect(() => {
-    const on = () => setCheers(celebrationsOn());
+    const on = () => {
+      setCheers(celebrationsOn());
+      setPlanet(planetOnToday());
+    };
     window.addEventListener('sm-prefs-changed', on);
     return () => window.removeEventListener('sm-prefs-changed', on);
   }, []);
@@ -113,6 +118,16 @@ export function LookPage() {
             setCelebrations(v);
             setCheers(v);
             if (v) celebrate();
+          }}
+        />
+        <SwitchRow
+          icon={<IconTile icon={Planet} tone="indigo" size="list" />}
+          title={t('Планета на «Сегодня»')}
+          subtitle={t('Растёт от ваших дел. Крупно — в «Прогрессе»')}
+          checked={planet}
+          onChange={(v) => {
+            setPlanetOnToday(v);
+            setPlanet(v);
           }}
         />
         {hapticsSupported() && (

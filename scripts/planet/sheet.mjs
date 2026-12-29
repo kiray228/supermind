@@ -8,7 +8,7 @@ import { launch } from '../store-shots/cdp.mjs';
 const BASE = process.env.TOUR_URL ?? 'http://127.0.0.1:5234/';
 const port = Number(process.env.CDP ?? 9630 + Math.floor(Math.random() * 60));
 const jobs = process.argv.slice(2);
-const profile = join(tmpdir(), 'sm-planet-' + port);
+const profile = join(tmpdir(), `sm-planet-${port}-${process.pid}`);
 const cdp = await launch({ port, profile, lang: 'ru' });
 try {
   await cdp.send('Page.enable');
@@ -28,7 +28,7 @@ try {
   cdp.close();
   await new Promise((r) => setTimeout(r, 700));
   try {
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
   } catch {
     /* Chrome ещё закрывается */
   }
