@@ -53,7 +53,7 @@
   "name": "09-focus-score",
   "view": "focus",
   "reload": true,
-  "js": "click('Статистика');await wait(1200);const card=document.querySelector('.fi-score');if(!card)throw new Error('нет карточки оценки');card.scrollIntoView({block:'center'});",
+  "js": "const T=await import('/src/tasks/store.ts');await T.ensureTasks();T.mutateTasks((d)=>{const a=[];for(let i=1;i<330;i++){if(i%7===3||(i>120&&i<150))continue;const at=new Date();at.setDate(at.getDate()-i);at.setHours(10,0,0,0);a.push({id:'fh'+i,start:at.getTime(),minutes:25+((i*37)%95),kind:'pomo'});}d.focus=[...a,...(d.focus||[])];});const F=await import('/src/focus/tab.ts');F.setFocusTab('pomo');await wait(1200);const card=document.querySelector('.fi-score');if(!card)throw new Error('нет карточки оценки');card.scrollIntoView({block:'center'});",
   "wait": 700
  },
  {
