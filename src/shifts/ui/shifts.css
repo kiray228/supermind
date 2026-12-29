@@ -102,8 +102,9 @@ button.shf-day:active { transform: scale(.95); }
 .shf-daysheet .kt-tile { grid-template-columns: minmax(0, 1fr); height: 54px; padding: 0 8px 0 14px; }
 .shf-daysheet .kt-tile:first-child { grid-template-columns: minmax(0, 1fr) auto; grid-column: 1 / -1; padding-right: 16px; }
 @media (max-width: 380px) { .shf-daysheet .kt-tile:not(:first-child) { padding-left: 10px; font-size: 15px; } }
+@media (max-width: 340px) { .shf-daysheet .kt-tiles { grid-template-columns: minmax(0, 1fr); } }
 .shf-daysheet .kt-tile-bar { display: none; }
-.shf-daysheet .kt-tile-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.shf-daysheet .kt-tile-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
 
 /* ---------- Календарь и «Сегодня» ---------- */
 /* буква смены в клетке дня */
