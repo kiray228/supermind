@@ -104,7 +104,12 @@ async function upsert(type, list, locale, attributes, parent) {
 
 async function prepare() {
   let ver = await version();
-  if (!ver) {
+  // черновик прошлой, не вышедшей версии: второй Apple завести не даёт — он становится этой версией
+  const draft = ver ? null : (await api('GET', `/v1/apps/${conf.app}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION`)).data[0];
+  if (draft) {
+    ver = (await api('PATCH', `/v1/appStoreVersions/${draft.id}`, { data: { type: 'appStoreVersions', id: draft.id, attributes: { versionString: VERSION } } })).data;
+    console.log('черновик', draft.attributes.versionString, '→', VERSION);
+  } else if (!ver) {
     ver = (await api('POST', '/v1/appStoreVersions', { data: { type: 'appStoreVersions',
       attributes: { platform: 'IOS', versionString: VERSION, releaseType: 'AFTER_APPROVAL', copyright: `${new Date().getFullYear()} JARVIS SOFT` },
       relationships: { app: rel('apps', conf.app) } } })).data;
