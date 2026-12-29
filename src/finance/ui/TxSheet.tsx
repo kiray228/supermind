@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import {
   ArrowsIn,
   CalendarBlank,
+  Check,
   Clock,
   CopySimple,
   CreditCard,
@@ -21,6 +22,7 @@ import {
   SquaresFour,
   TextAlignLeft,
   Trash,
+  UsersThree,
   X,
 } from '@phosphor-icons/react';
 import { uid } from '../../utils/tree';
@@ -29,9 +31,12 @@ import { toast, useApp } from '../../store/appStore';
 import { lowerDate, t, tn } from '../../i18n/index';
 import { askText } from '../../ui/dialogs';
 import { isTextField, primeKeyboard } from '../../ui/keyboard';
-import { hapticSuccess, hapticWarn } from '../../ui/haptics';
+import { hapticSelection, hapticSuccess, hapticWarn } from '../../ui/haptics';
 import { topLayer } from '../../ui/overlay/stack';
 import { Sheet } from '../../ui/sheet/Sheet';
+import { budgetName, familyDefault } from '../../together/budget';
+import { spacesOf, useTogether } from '../../together/sync';
+import '../../together/ui/together.css';
 import { Menu, MenuItem, MenuSep } from '../../ui/menu/Menu';
 import { Button } from '../../ui/kit/Button';
 import { Segmented } from '../../ui/kit/Segmented';
@@ -244,8 +249,16 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     fresh.current = true;
   };
 
+  // семейный бюджет: отметка у каждой траты своя; у новой — как у прошлой траты той же категории
+  const spaces = useTogether((s) => s.spaces);
+  const families = useMemo(() => spacesOf('budget', spaces), [spaces]);
+  /** отметку поставили или сняли сами ('' — снята) */
+  const [famPick, setFamPick] = useState<string | null>(null);
+  const famAuto = useMemo(() => (edit ? edit.family : (preset?.family ?? familyDefault(data, families.map((f) => f.id), cat || undefined))), [edit, preset, data, families, cat]);
+  const family = type === 'expense' ? (famPick ?? famAuto ?? '') : '';
+
   // введённое руками: пока оно не сохранено, окно не закрыть случайно
-  const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur]);
+  const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur, famPick]);
   const [firstForm] = useState(form);
   const dirty = form !== firstForm;
 
@@ -271,7 +284,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     const orig = foreign && type !== 'transfer' ? { amount: value, currency: inCur } : undefined;
     const split = type === 'transfer' ? [] : parts.map((p) => ({ categoryId: p.cat || undefined, amount: r2(p.amount * k) })).filter((p) => p.amount > 0);
     if (split.length && r2(value - partSum) <= 0) return toast(t('Части больше всей суммы — уменьшите их'));
-    const base = { type, amount: v, accountId, date, time: time || undefined, note: note.trim() || undefined, tags };
+    const base = { type, amount: v, accountId, date, time: time || undefined, note: note.trim() || undefined, tags, family: family || undefined };
     let patch: Partial<Transaction>;
     if (type === 'transfer') {
       if (!toAcc || toAccountId === accountId) {
@@ -689,8 +702,14 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
             </ChipRow>
           </div>
         )}
-        {(time || tags.length > 0) && (
+        {(time || tags.length > 0 || (type === 'expense' && families.length > 0)) && (
           <div className="fn-txi-meta">
+            {type === 'expense' &&
+              families.map((f) => (
+                <button key={f.id} type="button" className={'fn-txi-tag' + (family === f.id ? ' is-fam' : '')} aria-pressed={family === f.id} onClick={() => (hapticSelection(), setFamPick(family === f.id ? '' : f.id))}>
+                  {family === f.id ? <Check size={15} weight="bold" /> : <UsersThree size={16} />} {families.length > 1 ? budgetName(f) : t('В семейный бюджет')}
+                </button>
+              ))}
             {time && (
               <button type="button" className="fn-txi-tag" onClick={() => setTimeOpen(true)}>
                 <Clock size={15} weight="bold" /> {time}

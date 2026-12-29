@@ -263,7 +263,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
     }
     for (const x of t.tasks) {
       // выполненные без записи в журнале (старые задачи ежедневника, обрезанный журнал)
-      if (x.done && x.completedAt && !logged.has(x.id)) doneAt(x.completedAt, x.priority);
+      if (x.done && x.completedAt && !x.doneBy && !logged.has(x.id)) doneAt(x.completedAt, x.priority);
       if (x.deleted) continue;
       // каждый пункт — в день отметки (старые пункты без отметки — как раньше, по дню выполнения или правки)
       for (const ci of x.checklist ?? []) {

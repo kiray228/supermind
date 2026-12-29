@@ -12,7 +12,7 @@ import { FirstSteps } from '../onboarding/FirstSteps';
 import { useFirstSteps } from '../onboarding/useFirstSteps';
 import { createThing } from '../ui/createActions';
 import { activeHabits, activeQuitHabits } from '../habits/model';
-import { isActive, minutesOf, type TaskItem } from '../tasks/model';
+import { isMine, minutesOf, type TaskItem } from '../tasks/model';
 import { todayYmd } from '../utils/mapTasks';
 import { loadPlanner } from '../store/db';
 import type { Habit, PlannerData } from '../types';
@@ -77,7 +77,7 @@ export default function Today() {
     void ensureFinance().catch(() => undefined);
   }, []);
 
-  const tasks = useMemo(() => (data ? data.tasks.filter(isActive) : []), [data]);
+  const tasks = useMemo(() => (data ? data.tasks.filter(isMine) : []), [data]);
   const overdue = useMemo(() => tasks.filter((t) => t.date && t.date < today), [tasks, today]);
   const todays = useMemo(() => tasks.filter((t) => t.date === today), [tasks, today]);
   const timed = useMemo(() => todays.filter((t) => t.time).sort((a, b) => minutesOf(a.time!) - minutesOf(b.time!)), [todays]);

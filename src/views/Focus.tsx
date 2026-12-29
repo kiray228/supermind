@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Check, Clock, Flame, Hourglass, ListChecks, MagnifyingGlass, Meteor, Pause, Play, Plus, SlidersHorizontal, SpeakerHigh, Stop, Target, Timer, Trophy, WarningCircle, Watch } from '@phosphor-icons/react';
 import { SkipForward } from '../ui/dirIcons';
 import type { Countdown, FocusSession, TasksData } from '../tasks/model';
-import { daysBetween, durationLabel, isActive, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
+import { daysBetween, durationLabel, forMe, isActive, isMine, isOverdue, LIST_COLORS, shortDate, WEEKDAYS, whenLabel } from '../tasks/model';
 import { deleteCountdown, ensureTasks, saveCountdown, setFocusNote, setPrefs, toggleDone, useTasks } from '../tasks/store';
 import { pomosDone } from '../tasks/pomos';
 import { PomoTag } from '../tasks/ui/PomoTag';
@@ -327,7 +327,7 @@ function TaskPicker({ data, selected, onClose }: { data: TasksData; selected?: s
   const tasks = useMemo(() => {
     const s = q.trim().toLowerCase();
     return data.tasks
-      .filter((t) => isActive(t) && (!s || t.title.toLowerCase().includes(s)))
+      .filter((t) => isMine(t) && (!s || t.title.toLowerCase().includes(s)))
       .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.order - b.order)
       .slice(0, 200);
   }, [data.tasks, q]);
@@ -433,9 +433,9 @@ function StatsTab({ data }: { data: TasksData }) {
     const days7 = lastDays(today, 7);
     const week = days7.reduce((a, d) => a + (byDay.get(d) ?? 0), 0);
     const since7 = days7[0];
-    const pending = data.tasks.filter((t) => isActive(t) && t.date && t.date >= since7 && t.date <= today).length;
+    const pending = data.tasks.filter((t) => isMine(t) && t.date && t.date >= since7 && t.date <= today).length;
     const rate = week + pending ? Math.round((week / (week + pending)) * 100) : 0;
-    const overdue = data.tasks.filter((t) => isOverdue(t, today)).length;
+    const overdue = data.tasks.filter((t) => forMe(t) && isOverdue(t, today)).length;
 
     // серия: подряд дни с выполненными задачами (сегодня может быть ещё пустым)
     let streak = 0;

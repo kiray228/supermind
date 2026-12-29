@@ -4,7 +4,7 @@ import { CalendarCheck, Flame, Sprout } from 'lucide-react';
 import { Sheet } from '../ui/sheet/Sheet';
 import { useApp } from '../store/appStore';
 import { ensureTasks, rescheduleTasks, useTasks } from '../tasks/store';
-import { isActive } from '../tasks/model';
+import { isMine } from '../tasks/model';
 import { t, tn } from '../i18n/index';
 import { todayYmd } from '../utils/mapTasks';
 import { useProgress } from '../progress/hooks';
@@ -20,7 +20,7 @@ export default function WelcomeBack({ onClose }: { onClose: () => void }) {
     void ensureTasks().catch(() => undefined);
   }, []);
 
-  const overdue = useMemo(() => (tasks?.tasks ?? []).filter((x) => isActive(x) && !!x.date && x.date < today), [tasks, today]);
+  const overdue = useMemo(() => (tasks?.tasks ?? []).filter((x) => isMine(x) && !!x.date && x.date < today), [tasks, today]);
 
   // отмена — в уведомлении; после неё просроченные снова здесь, и кнопка снова работает
   const moveOverdue = () => setMoved(rescheduleTasks(overdue.map((x) => x.id), 'today') || null);

@@ -26,7 +26,10 @@ import {
 import { removeBudget, setBudget } from '../store';
 import { CatIcon, DangerLine, Money, MoneyField, Progress, Sheet, Stepper, SwitchLine, useToday } from './common';
 import { Tiles } from '../../ui/kit/Tiles';
-import { showOps } from './state';
+import { Segmented } from '../../ui/kit/Segmented';
+import { FamilyTab } from '../../together/ui/FamilyTab';
+import { spacesOf } from '../../together/sync';
+import { showOps, useFinUi } from './state';
 import { RateWarning } from './RateWarning';
 
 /** Из чего сложился лимит с переносом: «50 000 ₸ + 8 000 ₸ остаток прошлых месяцев»; переноса нет — пусто */
@@ -41,7 +44,27 @@ interface Edit {
   pick?: boolean;
 }
 
+/** «Мой» — свои лимиты и расходы, «Семейный» — общие с близкими (src/together/ui/FamilyTab.tsx) */
 export function BudgetTab({ data }: { data: FinanceData }) {
+  const family = useFinUi((s) => s.family);
+  return (
+    <div className="fn-stack">
+      <Segmented
+        className="tg-seg"
+        label={t('Чей бюджет')}
+        value={family ? 'family' : 'own'}
+        onChange={(v) => useFinUi.setState({ family: v === 'own' ? '' : (spacesOf('budget')[0]?.id ?? 'new') })}
+        options={[
+          { value: 'own', label: t('Мой@@budget') },
+          { value: 'family', label: t('Семейный@@budget') },
+        ]}
+      />
+      {family ? <FamilyTab data={data} /> : <OwnBudget data={data} />}
+    </div>
+  );
+}
+
+function OwnBudget({ data }: { data: FinanceData }) {
   const today = useToday();
   const [month, setMonth] = useState(monthStart(today));
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -72,7 +95,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
   const leftDays = isCur ? Math.max(1, Number(monthEnd(month).slice(8)) - Number(today.slice(8)) + 1) : 0;
 
   return (
-    <div className="fn-stack">
+    <>
       <Stepper label={monthTitle(month)} onPrev={() => setMonth(addMonthsYmd(month, -1))} onNext={() => setMonth(addMonthsYmd(month, 1))} onLabel={isCur ? undefined : () => setMonth(monthStart(today))} />
       <RateWarning data={data} range={{ from: month, to: monthEnd(month) }} />
 
@@ -177,7 +200,7 @@ export function BudgetTab({ data }: { data: FinanceData }) {
       )}
 
       {edit && <BudgetSheet data={data} edit={edit} spentByCat={s.byCat} onClose={() => setEdit(null)} />}
-    </div>
+    </>
   );
 }
 

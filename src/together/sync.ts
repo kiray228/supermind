@@ -12,7 +12,7 @@ import { api, onAfterSync, useCloud } from '../store/cloud';
 import { toast } from '../store/appStore';
 import { quoted, t } from '../i18n/index';
 import { DEFAULT_CUR } from '../finance/model';
-import { setMe } from '../tasks/model';
+import { INBOX, setMe } from '../tasks/model';
 import { deleteList, ensureTasks, flushTasks, patchTasks, tasksData, updateList, useTasks } from '../tasks/store';
 import { ensureFinance, financeData, flushFinance, patchFinanceData, useFinance } from '../finance/store';
 import { diffList, healList, listOf, listVal, META, pullList, settle, unlinkList, type Ctx, type Person, type Push, type Remote, type Space, type Val } from './core';
@@ -350,7 +350,8 @@ async function open(kind: Space['kind'], meta: Val, extra: Partial<Space> = {}):
 /** Открыть общий доступ к списку задач. Возвращает id доступа */
 export async function shareList(listId: string): Promise<string> {
   const list = tasksData()?.lists.find((l) => l.id === listId);
-  if (!list) throw new Error(t('Список не найден'));
+  // «Входящие» не делятся: туда попадает всё, что записано на ходу
+  if (!list || list.id === INBOX) throw new Error(t('Список не найден'));
   if (list.share) return list.share.id;
   const id = await open('list', listVal(list), { listId });
   updateList(listId, { share: { id } });
@@ -365,16 +366,6 @@ export async function createBudget(name: string): Promise<string> {
 
 export const inviteToken = async (id: string) => (await api<{ token: string }>(`/spaces/${id}/invite`, { method: 'POST', body: '{}' })).token;
 export const revokeInvite = (id: string) => api(`/spaces/${id}/invite`, { method: 'DELETE' });
-
-export interface Invite {
-  kind: Space['kind'];
-  name: string;
-  emoji: string;
-  color: string;
-  owner: string;
-  people: number;
-}
-export const previewInvite = (token: string) => api<Invite>(`/invites/${token}`);
 
 /** Присоединиться по приглашению; возвращает, где теперь это общее */
 export async function join(token: string): Promise<{ id: string; kind: Space['kind']; listId?: string }> {

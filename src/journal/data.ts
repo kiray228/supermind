@@ -18,7 +18,7 @@ async function doneTasks(): Promise<{ done: DoneTask[]; archive: Record<string, 
     const { ensureTasks } = await import('../tasks/store');
     const d = await ensureTasks();
     const done: DoneTask[] = [];
-    for (const x of d.tasks) if (x.done && x.completedAt && !x.deleted && !x.wontDo) done.push({ id: x.id, title: x.title, at: x.completedAt });
+    for (const x of d.tasks) if (x.done && x.completedAt && !x.deleted && !x.wontDo && !x.doneBy) done.push({ id: x.id, title: x.title, at: x.completedAt });
     for (const l of d.log) done.push({ id: l.taskId, title: l.title, at: l.at });
     const archive: Record<string, number> = {};
     for (const [ymd, v] of Object.entries(d.logArchive ?? {})) archive[ymd] = v.n;

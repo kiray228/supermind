@@ -7,7 +7,7 @@ import { ensureTasks, openQuickAdd, openTask, updateTask, useTasks } from '../ta
 import type { QuickPreset } from '../tasks/quickResolve';
 import { CAL_KIND_KEY, rememberedKind } from '../tasks/ui/quick/draft';
 import { deadlineOf } from '../tasks/deadline';
-import { dayLabel, eventPast, isActive, isEvent, isLive, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
+import { dayLabel, eventPast, forMe, isEvent, isLive, isMine, isOverdue, longDate, minutesOf, mondayOf, MONTHS, occurrences, pad2, timeOf, WD_SHORT } from '../tasks/model';
 import type { TasksData, TaskItem } from '../tasks/model';
 import { exportTasksIcs } from '../tasks/sync';
 import type { PhoneEvent } from '../tasks/sync';
@@ -142,7 +142,7 @@ export function buildItems(
 
   for (const task of data.tasks) {
     if (task.source) linked.add(task.source.topicId);
-    if (task.deleted || !task.date) continue;
+    if (task.deleted || !task.date || !forMe(task)) continue;
     const lc = listColor.get(task.listId) ?? '#64748b';
     if (isEvent(task)) {
       // событие: цвет списка, без отметки и просрочки; прошедшие повторы остаются на своих днях
@@ -284,7 +284,7 @@ export function buildItems(
   // крайние сроки задач — отметкой на своём дне (задача, назначенная на этот же день, видна и так)
   for (const task of data.tasks) {
     const d = deadlineOf(task);
-    if (!d || d < from || d > to || d === task.date || !isActive(task)) continue;
+    if (!d || d < from || d > to || d === task.date || !isMine(task)) continue;
     push({ key: `due:${task.id}`, kind: 'due', date: d, title: `🚩 ${task.title || t('Без названия')}`, dur: 0, color: d <= today ? 'var(--danger)' : '#f08a24', done: false, overdue: false, base: true, movable: false, dueId: task.id });
   }
 
@@ -727,7 +727,7 @@ function NodateTray({ tasks, cursor, today }: { tasks: TaskItem[]; cursor: strin
       return false;
     }
   });
-  const list = useMemo(() => datelessActive(tasks), [tasks]);
+  const list = useMemo(() => datelessActive(tasks.filter(forMe)), [tasks]);
   if (!list.length) return null;
   const toggle = () => {
     setOpen(!open);

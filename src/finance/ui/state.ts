@@ -28,6 +28,8 @@ interface FinUi {
   sub: 'expense' | 'income' | null;
   /** окно долга: id — открыть карточку, kind — новый долг */
   debt: { id?: string; kind?: 'owe' | 'lent'; edit?: boolean } | null;
+  /** «Бюджет»: какой семейный открыт ('' — свой) */
+  family: string;
 }
 
 /** вкладка больше не запоминается между запусками: «Финансы» всегда открываются с «Обзора» (там кольцо) */
@@ -36,7 +38,7 @@ const OLD_TAB_KEY = 'sm-fin-tab';
 let shown = false;
 let chosen = false;
 
-export const useFinUi = create<FinUi>(() => ({ tab: 'overview', sheet: null, filter: DEFAULT_FILTER, more: '', sub: null, debt: null }));
+export const useFinUi = create<FinUi>(() => ({ tab: 'overview', sheet: null, filter: DEFAULT_FILTER, more: '', sub: null, debt: null, family: '' }));
 
 export function setFinTab(tab: FinTab) {
   if (!shown) chosen = true;

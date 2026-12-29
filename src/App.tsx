@@ -147,6 +147,13 @@ export default function App() {
       void import('./native/widget').then((m) => m.initWidget()).catch(() => {});
       // карта по ссылке (#map=…) и обновление открытой чужой карты
       void import('./share/open').then((m) => m.initShare()).catch(() => {});
+      // общие списки и семейный бюджет: обмен правками и приглашения (#join=…)
+      void ensureTasks()
+        .then(() => import('./together/sync'))
+        .then((m) => m.initTogether())
+        .then(() => import('./together/invites'))
+        .then((m) => m.initInvites())
+        .catch(() => {});
       // шаги и сон из «Здоровья» (если подключено) — отметить привычки
       void import('./health/connect').then((m) => m.syncHealthOnStart()).catch(() => {});
       // приложение на Android упало в прошлый раз — отправить причину в отчёт об ошибках

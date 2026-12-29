@@ -15,7 +15,7 @@ import type { PlannerData } from '../types';
 import type { FinanceData } from '../finance/model';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
 import { ensureTasks, openQuickAdd, openTask, useTasks } from '../tasks/store';
-import { isActive } from '../tasks/model';
+import { isMine } from '../tasks/model';
 import { activeHabits, doneOn, dueOn } from '../habits/model';
 import { ensureGoals, openGoal } from '../goals/store';
 import { buildAgenda, buildHabits, buildMaps, invalidatePhoneEvents, subscribeGoals } from './widgetData';
@@ -129,7 +129,7 @@ async function buildPayload(own: string): Promise<string> {
   const today = todayYmd();
   const last = addDaysYmd(today, DAYS_AHEAD);
   const sorted = (data?.tasks ?? [])
-    .filter((t) => isActive(t) && !!t.date && t.date <= last)
+    .filter((t) => isMine(t) && !!t.date && t.date <= last)
     .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : (a.time ?? '99').localeCompare(b.time ?? '99')));
   const { list: shown, tn } = trimTasks(sorted, today, MAX_TASKS);
   const tasks = shown.map((x) => ({ id: x.id, t: x.title || t('Без названия'), d: x.date, ...(x.time ? { tm: x.time } : {}), ...(x.duration ? { du: x.duration } : {}), ...(x.priority ? { p: x.priority } : {}) }));

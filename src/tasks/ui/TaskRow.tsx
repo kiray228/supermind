@@ -20,6 +20,7 @@ import { DeadlineTag } from './DeadlineTag';
 import { TaskPomos } from './PomoTag';
 import { deadlineOf } from '../deadline';
 import { DeadlineSheet } from './when/DeadlinePage';
+import { TaskPerson } from '../../together/ui/people';
 import './tasks.css';
 
 export { EventMark, TaskCheck, Tick };
@@ -427,6 +428,7 @@ export function TaskRow({
               </div>
             )}
           </div>
+          {list?.share && <TaskPerson spaceId={list.share.id} assignee={task.assignee} doneBy={task.doneBy} done={task.done} />}
           {showList && list && (
             <span className="tk-list-dot" title={list.name}>
               <i style={{ background: list.color }} />

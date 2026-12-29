@@ -1,0 +1,53 @@
+/* Общие списки и семейный бюджет */
+.tg-ava {
+  --h: 210; --s: 28px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--s); height: var(--s); border-radius: 50%;
+  font-size: calc(var(--s) * .4); font-weight: 700; line-height: 1; letter-spacing: -.01em; user-select: none;
+  background: hsl(var(--h) 70% 87%); color: hsl(var(--h) 60% 27%);
+}
+:root[data-theme='dark'] .tg-ava { background: hsl(var(--h) 38% 27%); color: hsl(var(--h) 75% 86%); }
+.tg-ava.tg-more { background: var(--well, var(--fill-3)); color: var(--text-2); }
+
+/* стопка в шапке списка */
+.tg-people { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 6px; border: 0; background: none; color: var(--text-2); cursor: pointer; flex: none; border-radius: 12px; }
+.tg-people > .tg-ava { box-shadow: 0 0 0 2px var(--bg); }
+.tg-people > .tg-ava + .tg-ava { margin-inline-start: -8px; }
+.tk-row .tg-ava { align-self: center; }
+
+/* окно «Общий доступ» */
+.tg-dlg .sh-body { display: flex; flex-direction: column; gap: 14px; }
+.tg-note { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.tg-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.tg-points li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.4; }
+.tg-points svg { flex: none; margin-top: 1px; color: var(--mark, var(--accent)); }
+.tg-points small { display: block; font-size: 13.5px; color: var(--text-2); }
+.tg-dlg .ls-section { margin: 0; }
+.tg-link { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--well, var(--fill-3)); }
+.tg-link input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 14px; height: 44px; text-overflow: ellipsis; }
+.tg-link .icon-btn { width: 44px; height: 44px; }
+.tg-err { font-size: 14px; color: var(--danger-ink, var(--danger)); }
+.tg-act { border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--danger-ink, var(--danger)); min-height: 44px; padding: 0 6px; cursor: pointer; }
+
+/* «Кто делает» в окне задачи */
+.tg-who { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 6px; }
+.tg-who .tg-ava { margin-inline-start: -4px; }
+.tk-nav-shared { flex: none; color: var(--text-3); }
+
+/* семейный бюджет */
+.tg-seg { width: 100%; }
+.tg-start { gap: 16px; }
+.tg-start h3 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.tg-fam-head { display: flex; align-items: center; gap: 8px; }
+.tg-fam-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; font-size: 20px; letter-spacing: -.02em; cursor: pointer; text-align: start; }
+.tg-fam-name svg { flex: none; color: var(--text-3); }
+.tg-shares { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.tg-share { display: flex; align-items: center; gap: 12px; }
+.tg-share-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.tg-share-main .row { display: flex; align-items: baseline; gap: 8px; }
+.tg-share-main b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tg-share-main small { min-width: 34px; text-align: end; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tg-share-main i { height: 6px; border-radius: 3px; background: var(--fill-3); overflow: hidden; }
+.tg-share-main u { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.tg-tx { cursor: default; }
+.fn-txi-tag.is-fam { background: var(--tint); }
+.fn-txi-tag.is-fam svg { color: var(--mark); }

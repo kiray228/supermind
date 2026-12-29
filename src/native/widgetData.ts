@@ -10,7 +10,7 @@ import { mapSides } from '../layout/layout';
 import type { MindDoc, PlannerData } from '../types';
 import { addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { useTasks } from '../tasks/store';
-import { isActive, occurrences } from '../tasks/model';
+import { isMine, occurrences } from '../tasks/model';
 import { phoneEvents } from '../tasks/sync';
 import { activeHabits, compareByTime, countOn, currentStreak, doneOn, dueOn, partOf, targetOf } from '../habits/model';
 import { goalsDueBetween, useGoals } from '../goals/store';
@@ -93,7 +93,7 @@ export async function buildAgenda(today: string): Promise<AgendaItem[]> {
   if (data) {
     const listColor = new Map(data.lists.map((l) => [l.id, l.color]));
     for (const t of data.tasks) {
-      if (!isActive(t) || !t.date) continue;
+      if (!isMine(t) || !t.date) continue;
       const color = PRIORITY_COLORS[t.priority] ?? listColor.get(t.listId);
       for (const d of occurrences(t, from, to, 15)) {
         let te: string | undefined;

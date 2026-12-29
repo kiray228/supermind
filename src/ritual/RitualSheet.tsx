@@ -12,7 +12,7 @@ import { Chip, ChipRow } from '../ui/kit/Chip';
 import { hapticSelect, hapticTick } from '../ui/haptics';
 import { toast } from '../store/appStore';
 import { openQuickAdd, rescheduleTasks, useTasks } from '../tasks/store';
-import { isActive, whenLabel, type TaskItem } from '../tasks/model';
+import { isMine, whenLabel, type TaskItem } from '../tasks/model';
 import { bulkWhen } from '../tasks/bulk';
 import { habitsForDay, type BriefHabit } from '../assistant/briefing';
 import { bumpHabitOn, toggleHabitOn } from '../habits/store';
@@ -44,7 +44,7 @@ const nowMin = () => {
 export function RitualSheet({ part, today, planner, onClose }: { part: RitualPart; today: string; planner: PlannerData | null; onClose: () => void }) {
   const data = useTasks((s) => s.data);
   const fin = useFinance((s) => s.data);
-  const tasks = useMemo(() => (data ? data.tasks.filter(isActive) : []), [data]);
+  const tasks = useMemo(() => (data ? data.tasks.filter(isMine) : []), [data]);
   const overdue = useMemo(() => tasks.filter((x) => x.date && x.date < today).sort((a, b) => a.date!.localeCompare(b.date!)), [tasks, today]);
   const todays = useMemo(() => tasks.filter((x) => x.date === today), [tasks, today]);
   const habits = useMemo(() => habitsForDay(planner, today), [planner, today]);

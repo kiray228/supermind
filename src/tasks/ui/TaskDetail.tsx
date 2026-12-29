@@ -58,6 +58,7 @@ import { PriorityPage } from './pages/PriorityPage';
 import { TagsPage } from './pages/TagsPage';
 import { repEnd, repShort } from './when/timeWords';
 import { FromNote } from '../../notes/ui/FromNote';
+import { TaskPeople, WhoChip, WhoPage } from '../../together/ui/TaskShare';
 import './detail/detail.css';
 
 /** Окно задачи поверх любого раздела */
@@ -81,8 +82,8 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   const [notes, setNotes] = useState(task.notes ?? '');
   const [slot, setSlot] = useState<WhenSlot>(null);
   const [page, setPage] = useState<DockPage>(null);
-  /** раскрыто под строкой «когда»: крайний срок */
-  const [extra, setExtra] = useState<'deadline' | 'pomos' | null>(null);
+  /** раскрыто под строкой «когда»: крайний срок, помидоры, кто делает */
+  const [extra, setExtra] = useState<'deadline' | 'pomos' | 'who' | null>(null);
   const [menu, setMenu] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [flash, setFlash] = useState(0);
@@ -160,6 +161,8 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
   };
   /** событие (№13): без отметки выполнения, просрочки и «Не буду делать» */
   const ev = isEvent(task);
+  /** задача лежит в общем списке */
+  const spaceId = data.lists.find((l) => l.id === task.listId)?.share?.id;
   const setKind = (v: 'task' | 'event') => {
     setTaskKind(task.id, v === 'event' ? 'event' : undefined);
     saved();
@@ -354,6 +357,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               >
                 {task.pomos ? <PomoTag done={pomosDone(task, data.focus, data.log)} of={task.pomos} /> : t('Помидоры')}
               </Chip>
+              {spaceId && <WhoChip task={task} spaceId={spaceId} open={extra === 'who'} onOpen={() => openExtra('who')} onClear={() => (save({ assignee: undefined }), setExtra(null))} />}
             </div>
           )}
           {extra === 'deadline' && !task.repeat && <DeadlinePage task={task} onChange={saved} />}
@@ -373,6 +377,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
               )}
             </div>
           )}
+          {extra === 'who' && spaceId && <WhoPage task={task} spaceId={spaceId} onPick={(id) => (save({ assignee: id }), setExtra(null))} />}
           {/* у события подзадачи — только если они уже есть (событие не выполняют) */}
           {(!ev || task.checklist.length > 0 || children.length > 0) && <Subtasks
             list={task.checklist}
@@ -461,6 +466,7 @@ function TaskDetail({ task, onClose: closeNow }: { task: TaskItem; onClose: () =
             {task.completedAt && t(' · выполнено {date}', { date: stamp(task.completedAt) })}
             {!!task.repeatDone && t(' · повторов выполнено: {n}', { n: task.repeatDone })}
             {!!task.focusMinutes && t(' · фокус: {n} мин', { n: task.focusMinutes })}
+            {spaceId && <TaskPeople task={task} spaceId={spaceId} />}
           </p>
         </div>
       </div>

@@ -9,7 +9,7 @@ import { findInSheet } from '../utils/tree';
 import { t } from '../i18n/index';
 import { askText } from '../ui/dialogs';
 import { openShare, parseShareToken, sharedWithMe, cacheShared, type OpenResult } from './api';
-import { PENDING_MAP_EVENT } from './link';
+import { parseInviteToken, PENDING_MAP_EVENT } from './link';
 
 const PENDING = 'sm-open-map';
 
@@ -51,6 +51,12 @@ export async function openSharedMap(token: string): Promise<boolean> {
 
 /** Ссылка, вставленная в приложении */
 export async function openFromText(text: string): Promise<boolean> {
+  const invite = parseInviteToken(text);
+  if (invite) {
+    const { openInvite } = await import('../together/invites');
+    await openInvite(invite);
+    return true;
+  }
   const token = parseShareToken(text);
   if (!token) {
     toast(t('Это не ссылка на карту SuperMind'));
