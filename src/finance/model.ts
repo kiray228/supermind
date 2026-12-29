@@ -139,6 +139,8 @@ export interface FinancePrefs {
   budgetCarry?: Record<string, BudgetCarry>;
   /** «Не подписка»: ключи повторяющихся платежей, которые не предлагать как подписку (subsDetect.ts) */
   subsDismissed?: string[];
+  /** слова категорий: id категории → «Magnum», «пекарня» — такие операции попадают в неё сами (words.ts) */
+  catWords?: Record<string, string[]>;
   updatedAt: number;
 }
 

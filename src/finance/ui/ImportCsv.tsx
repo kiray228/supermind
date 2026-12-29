@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { FileArrowUp } from '@phosphor-icons/react';
 import { pickFile } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { categoryMap, curSymbol, dateShort, fmtMoney, sortedAccounts, type FinanceData } from '../model';
+import { categoryMap, curSymbol, dateShort, fmtMoney, sortedAccounts, sortedCategories, type FinanceData } from '../model';
 import { buildImport, detectDelimiter, dropPreamble, guessColumns, looksLikeHeader, parseCsv, type ColumnMap } from '../csv';
-import { addTransactions, removeTransactions } from '../store';
+import { addTransactions, setCategoryWords, undoable } from '../store';
+import { looseGroups, withWords, wordsOf, type LooseGroup } from '../words';
 import { Sheet, SwitchLine } from './common';
 import { Choice } from '../../ui/kit/Choice';
-import { t, nw } from '../../i18n/index';
+import { t, nw, quoted } from '../../i18n/index';
 
 interface Loaded {
   name: string;
@@ -57,19 +58,36 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
   const body = file ? (hasHeader ? file.rows.slice(1) : file.rows) : [];
   const width = file ? Math.max(...file.rows.slice(0, 20).map((r) => r.length)) : 0;
   const colName = (i: number) => (file && hasHeader ? file.rows[0][i] || t('Столбец {n}', { n: i + 1 }) : t('Столбец {n}', { n: i + 1 })) + (body[0]?.[i] ? ` — ${body[0][i].slice(0, 24)}` : '');
-  const preview = useMemo(() => (file && accountId ? buildImport(data, body, map, accountId, { invert }) : null), [file, data, map, accountId, invert, hasHeader]); // eslint-disable-line react-hooks/exhaustive-deps
+  // что не распределилось само — спросить один раз на название; ответ запомнится словом категории
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const plain = useMemo(() => (file && accountId ? buildImport(data, body, map, accountId, { invert }) : null), [file, data, map, accountId, invert, hasHeader]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => looseGroups(plain?.items ?? []), [plain]);
+  const chosen = useMemo(() => groups.filter((g) => picks[g.key]), [groups, picks]);
+  const preview = useMemo(() => {
+    if (!chosen.length) return plain;
+    const catWords = chosen.reduce((w, g) => withWords(w, data.categories, g.kind, picks[g.key], [...wordsOf(w, picks[g.key]), g.word]), data.prefs.catWords);
+    return buildImport({ ...data, prefs: { ...data.prefs, catWords } }, body, map, accountId, { invert });
+  }, [plain, chosen, picks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loose = preview?.items.filter((x) => !x.categoryId).length ?? 0;
+  const catOptions = (g: LooseGroup) => [{ value: '', label: t('Без категории') }, ...sortedCategories(data, g.kind).map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` }))];
 
   const run = () => {
     if (!preview || !preview.items.length) return toast(t('Нечего импортировать'));
-    const ids = addTransactions(preview.items);
+    let n = 0;
+    const undo = undoable(() => {
+      let words = data.prefs.catWords;
+      for (const g of chosen) {
+        const list = [...wordsOf(words, picks[g.key]), g.word];
+        words = withWords(words, data.categories, g.kind, picks[g.key], list);
+        setCategoryWords(picks[g.key], g.kind, list);
+      }
+      n = addTransactions(preview.items).length;
+    });
     toast(
       preview.duplicates
-        ? t('Импортировано операций: {n}, пропущено дубликатов: {dup}', { n: ids.length, dup: preview.duplicates })
-        : t('Импортировано операций: {n}', { n: ids.length }),
-      {
-      label: t('Вернуть'),
-      run: () => removeTransactions(ids),
-      },
+        ? t('Импортировано операций: {n}, пропущено дубликатов: {dup}', { n, dup: preview.duplicates })
+        : t('Импортировано операций: {n}', { n }),
+      { label: t('Вернуть'), run: undo },
     );
     onClose();
   };
@@ -129,7 +147,23 @@ export function ImportCsvSheet({ data, onClose }: { data: FinanceData; onClose: 
                 <span className="fn-pos">{t('Новых: {n}', { n: preview.items.length })}</span>
                 {preview.duplicates > 0 && <span className="muted">{t('Дубликатов: {n}', { n: preview.duplicates })}</span>}
                 {preview.errors > 0 && <span className="fn-warn-text">{t('Не распознано: {n}', { n: preview.errors })}</span>}
+                {loose > 0 && <span className="muted">{t('Без категории: {n}', { n: loose })}</span>}
               </div>
+              {groups.length > 0 && (
+                <div className="fn-form-stack">
+                  <p className="fn-muted-p">{t('Куда отнести? Приложение запомнит и дальше будет ставить категорию само.')}</p>
+                  {groups.map((g) => (
+                    <Choice
+                      key={g.key}
+                      label={`${quoted(g.word)} · ${nw(g.n, 'операция', 'операции', 'операций')}`}
+                      title={g.sample}
+                      value={picks[g.key] ?? ''}
+                      onChange={(v) => setPicks({ ...picks, [g.key]: v })}
+                      options={catOptions(g)}
+                    />
+                  ))}
+                </div>
+              )}
               <div className="fn-import-preview">
                 {preview.items.slice(0, 8).map((x, i) => {
                   const c = x.categoryId ? cats.get(x.categoryId) : undefined;

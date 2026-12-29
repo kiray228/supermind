@@ -9,6 +9,7 @@ import { addTask, ensureTasks, openTask, purgeTask } from '../tasks/store';
 import { repeatLabel, type Priority, type RepeatRule } from '../tasks/model';
 import { addTransaction, deleteTransaction, ensureFinance } from '../finance/store';
 import { fmtMoney, sortedAccounts, sortedCategories, toMain, type FinancePrefs } from '../finance/model';
+import { wordsCategory } from '../finance/words';
 import { answer, dayLabel, findDone, markDone, type Done } from './answers';
 import { createNote, ensureNotes, openNote, purgeNote } from '../notes/store';
 import { markdownToBlocks } from '../notes/model';
@@ -309,7 +310,9 @@ export async function execute(a: VoiceAction): Promise<Done> {
         note = [a.note, `${a.amount} ${a.currency}`].filter(Boolean).join(' · ');
       }
       const cats = sortedCategories(d, a.kind);
-      const category = cats.find((c) => c.id === a.categoryId) ?? byName(cats, a.category);
+      // слова, которые человек сам дал категории (words.ts), главнее общего словаря
+      const own = a.note ? wordsCategory(d.prefs.catWords, cats, a.note, a.kind) : undefined;
+      const category = cats.find((c) => c.id === (own ?? a.categoryId)) ?? byName(cats, a.category);
       const date = a.date ?? todayYmd();
       const tx = addTransaction({
         type: a.kind,

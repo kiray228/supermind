@@ -69,10 +69,25 @@ import {
   type Transaction,
   type TxType,
 } from '../model';
-import { addTransaction, deleteTransaction, mergeSplit, refreshRates, saveCategory, splitParts, splitTransaction, updateTransaction, type TxDraft } from '../store';
+import {
+  addTransaction,
+  categorize,
+  deleteTransaction,
+  financeData,
+  mergeSplit,
+  refreshRates,
+  saveCategory,
+  setCategoryWords,
+  splitParts,
+  splitTransaction,
+  undoable,
+  updateTransaction,
+  type TxDraft,
+} from '../store';
 import { autoRatesOn } from '../rates';
 import { historyIndex } from '../csv';
-import { suggestCategory } from '../suggest';
+import { suggest, type Suggested } from '../suggest';
+import { looseFor, wordsCategory, wordsOf, wordToRemember } from '../words';
 import { frequentTx, type Frequent } from '../frequent';
 import { duplicateTx, Sheet as FinSheet } from './common';
 import { closeTxSheet, openMore, useFinUi } from './state';
@@ -182,22 +197,37 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   // подсказка категории по «За что» из прошлых операций: только в новой операции, пока человек сам не выбрал
   const [sug, setSug] = useState<Record<CatKind, string>>({ expense: '', income: '' });
   const touched = useRef<Record<CatKind, boolean>>({ expense: false, income: false });
+  const [sugBy, setSugBy] = useState<Suggested['by']>('past');
   const histRef = useRef<{ tx: unknown; map: Map<string, string> } | null>(null);
+  // индекс строится один раз на набор операций, а не на каждую букву
+  const guess = (text: string): Suggested | undefined => {
+    if (text.trim().length < 3) return undefined;
+    if (histRef.current?.tx !== data.transactions) histRef.current = { tx: data.transactions, map: historyIndex(data) };
+    return suggest(data, histRef.current.map, text, kind);
+  };
   useEffect(() => {
     if (edit || type === 'transfer' || touched.current[kind]) return;
     const cur = catByKind[kind];
     // уже стоит не наша подсказка (выбор человека или заготовка) — не трогаем
     if (cur && cur !== sug[kind]) return;
-    let id: string | undefined;
-    if (note.trim().length >= 3) {
-      // индекс строится один раз на набор операций, а не на каждую букву
-      if (histRef.current?.tx !== data.transactions) histRef.current = { tx: data.transactions, map: historyIndex(data) };
-      id = suggestCategory(histRef.current.map, cats, note, kind);
-    }
-    if ((id ?? '') === sug[kind]) return;
-    setSug((s) => ({ ...s, [kind]: id ?? '' }));
-    setCatByKind((c) => ({ ...c, [kind]: id ?? '' }));
-  }, [edit, type, kind, note, cats, data, catByKind, sug]);
+    const g = guess(note);
+    const id = g?.id ?? '';
+    if (g) setSugBy(g.by);
+    if (id === sug[kind]) return;
+    setSug((s) => ({ ...s, [kind]: id }));
+    setCatByKind((c) => ({ ...c, [kind]: id }));
+  }, [edit, type, kind, note, cats, data, catByKind, sug]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // выбрали не ту категорию, что подсказало бы приложение, — предложить запомнить слово («Всегда для «magnum»»)
+  const [picked, setPicked] = useState(false);
+  const [always, setAlways] = useState(false);
+  const rule = useMemo(() => {
+    if (type === 'transfer' || !picked || !cat || note.trim().length < 3) return undefined;
+    if (wordsCategory(data.prefs.catWords, cats, note, kind) === cat) return undefined;
+    // новой операции с незнакомым описанием хватит памяти о прошлых: в следующий раз категория встанет сама
+    if (!edit && !guess(note)) return undefined;
+    return wordToRemember(data, note, kind, cat, edit?.id);
+  }, [type, picked, cat, note, data, cats, kind, edit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const acc = accounts.find((a) => a.id === accountId);
   const toAcc = accounts.find((a) => a.id === toAccountId);
@@ -258,7 +288,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
   const family = type === 'expense' ? (famPick ?? famAuto ?? '') : '';
 
   // введённое руками: пока оно не сохранено, окно не закрыть случайно
-  const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur, famPick]);
+  const form = JSON.stringify([type, expr, toExpr, accountId, toAccountId, cat, date, time, note, tags, parts, inCur, famPick, always && !!rule]);
   const [firstForm] = useState(form);
   const dirty = form !== firstForm;
 
@@ -302,6 +332,29 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     }
     let id = edit?.id;
     const toastBefore = useApp.getState().toast;
+    if (always && rule && cat) {
+      const word = rule;
+      let more = 0;
+      const undo = undoable(() => {
+        if (edit) updateTransaction(edit.id, patch);
+        else id = addTransaction({ ...(patch as TxDraft), subscriptionId: preset?.subscriptionId }, { silent: true })?.id;
+        if (id && split.length) splitTransaction(id, split);
+        setCategoryWords(cat, kind, [...wordsOf(data.prefs.catWords, cat), word]);
+        // такие же операции, которые остались без категории
+        const ids = looseFor(financeData()?.transactions ?? [], kind, [word]).filter((x) => x !== id);
+        more = ids.length;
+        categorize(ids, cat);
+      });
+      const name = catObj?.name ?? '';
+      toast(
+        more
+          ? t('«{word}» — всегда «{name}». Разложено ещё {n} {ops}', { word, name, n: more, ops: tn(more, 'операция', 'операции', 'операций') })
+          : t('«{word}» — всегда «{name}»', { word, name }),
+        { label: t('Вернуть'), run: undo },
+      );
+      hapticSuccess();
+      return closeTxSheet();
+    }
     if (edit) updateTransaction(edit.id, patch);
     else id = addTransaction({ ...(patch as TxDraft), subscriptionId: preset?.subscriptionId })?.id;
     const made = id && split.length ? splitTransaction(id, split) : null;
@@ -514,6 +567,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
     const id = uid();
     saveCategory({ id, name, emoji: '📦', color: COLORS[Math.floor(Math.random() * COLORS.length)], kind });
     touched.current[kind] = true;
+    setPicked(true);
     setCatByKind((c) => ({ ...c, [kind]: id }));
     toSum();
   };
@@ -546,6 +600,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
               value={cat}
               onChange={(id) => {
                 touched.current[kind] = true;
+                setPicked(id !== (edit?.categoryId ?? ''));
                 setCatByKind((c) => ({ ...c, [kind]: id }));
                 toSum();
               }}
@@ -702,8 +757,13 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
             </ChipRow>
           </div>
         )}
-        {(time || tags.length > 0 || (type === 'expense' && families.length > 0)) && (
+        {(rule || time || tags.length > 0 || (type === 'expense' && families.length > 0)) && (
           <div className="fn-txi-meta">
+            {rule && (
+              <button type="button" className={'fn-txi-tag' + (always ? ' is-fam' : '')} aria-pressed={always} onClick={() => (hapticSelection(), setAlways(!always))}>
+                {always ? <Check size={15} weight="bold" /> : <Sparkle size={15} weight="fill" />} {t('Всегда для «{word}»', { word: rule })}
+              </button>
+            )}
             {type === 'expense' &&
               families.map((f) => (
                 <button key={f.id} type="button" className={'fn-txi-tag' + (family === f.id ? ' is-fam' : '')} aria-pressed={family === f.id} onClick={() => (hapticSelection(), setFamPick(family === f.id ? '' : f.id))}>
@@ -725,7 +785,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
         {sug1 && (
           <div ref={sugRef} className="fn-txi-sug" role="status">
             <Sparkle size={15} weight="fill" aria-hidden="true" />
-            <span className="fn-txi-sug-t">{t('По прошлым операциям: {cat}', { cat: catObj?.name ?? '' })}</span>
+            <span className="fn-txi-sug-t">{sugBy === 'past' ? t('По прошлым операциям: {cat}', { cat: catObj?.name ?? '' }) : t('Подходит по описанию: {cat}', { cat: catObj?.name ?? '' })}</span>
             <button
               type="button"
               className="fn-txi-sug-x"

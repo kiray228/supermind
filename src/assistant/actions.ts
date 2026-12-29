@@ -9,6 +9,7 @@ import { createNote, ensureNotes } from '../notes/store';
 import { markdownToBlocks } from '../notes/model';
 import { addTransaction, ensureFinance } from '../finance/store';
 import { sortedAccounts, sortedCategories, fmtMoney, type FinanceData } from '../finance/model';
+import { wordsCategory } from '../finance/words';
 import { addGoal, addStages, ensureGoals, getGoal } from '../goals/store';
 import { addDaysYmd, todayYmd } from '../utils/mapTasks';
 import { uid } from '../utils/tree';
@@ -282,7 +283,9 @@ function txTarget(d: FinanceData, a: Extract<AssistantAction, { type: 'add_trans
   const accs = sortedAccounts(d);
   const account = pickByName(accs, a.account) ?? accs.find((x) => x.id === d.prefs.lastAccountId) ?? accs[0];
   const cats = sortedCategories(d, a.kind);
-  const category = pickByName(cats, a.category);
+  // слова, которые человек сам дал категории, главнее догадки ИИ
+  const own = a.note ? wordsCategory(d.prefs.catWords, cats, a.note, a.kind) : undefined;
+  const category = own ? cats.find((c) => c.id === own) : pickByName(cats, a.category);
   return { account, category };
 }
 

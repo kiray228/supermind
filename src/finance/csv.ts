@@ -1,7 +1,8 @@
 /**
  * CSV: разбор банковских выписок (импорт) и выгрузка операций (экспорт).
  */
-import { accountMap, categoryMap, r2, sortTx, type FinanceData, type Transaction } from './model';
+import { accountMap, categoryMap, r2, sortTx, type Category, type FinanceData, type Transaction } from './model';
+import { wordsCategory } from './words';
 import type { TxDraft } from './store';
 import { t } from '../i18n/index';
 
@@ -173,7 +174,7 @@ export function looksLikeHeader(row: string[]): boolean {
 
 const RULES: [RegExp, string][] = [
   [/zara|h&m|lc\s*waikiki|bershka|adidas|nike|reebok|одежд|обув|wildberries|ozon|lamoda|kaspi\s*магазин/i, 'c-clothes'],
-  [/magnum|small|галмарт|galmart|anvar|анвар|арзан|продукт|супермаркет|grocery|пятёрочк|пятерочк|перекр[её]сток|магнит|ашан|auchan|лента|вкусвилл|metro|market|маркет|магазин/i, 'c-food'],
+  [/magnum|магнум|small|галмарт|galmart|anvar|анвар|арзан|продукт|супермаркет|grocery|пятёрочк|пятерочк|перекр[её]сток|магнит|ашан|auchan|лента|вкусвилл|metro|market|маркет|магазин/i, 'c-food'],
   [/yandex\s*go|яндекс\s*go|такси|taxi|uber|indriver|indrive|bolt|onay|онай|автобус|метро|бензин|азс|helios|гелиос|sinooil|qazaq\s*oil|лукойл|parking|парков|авиабилет|ктж|ktz/i, 'c-transport'],
   [/кафе|cafe|coffee|кофе|starbucks|ресторан|restaurant|pub\b|burger|kfc|mcdonald|макдон|dodo|додо|пицц|pizza|суши|sushi|wolt|glovo|chocofood|delivery|доставк|столов/i, 'c-cafe'],
   [/коммунал|жкх|kegoc|алсеко|alseco|электроэнерг|водоканал|газоснаб|qazaqgaz|аренд|квартплат|ипотек|ikea|леруа|leroy/i, 'c-home'],
@@ -205,8 +206,17 @@ export function historyIndex(d: FinanceData): Map<string, string> {
   return m;
 }
 
+/** Категория из общего словаря («такси», «аптека») — только если она ещё есть */
+export function commonCategory(cats: readonly Category[], desc: string): string | undefined {
+  for (const [re, id] of RULES) if (re.test(desc) && cats.some((c) => c.id === id)) return id;
+  return undefined;
+}
+
+/** Категория строки выписки: слова человека, категория банка, прошлые операции, общий словарь */
 export function autoCategory(d: FinanceData, desc: string, type: 'expense' | 'income', hist: Map<string, string>, catName?: string): string | undefined {
   const cats = d.categories.filter((c) => c.kind === type);
+  const own = wordsCategory(d.prefs.catWords, cats, desc, type);
+  if (own) return own;
   if (catName?.trim()) {
     const n = catName.trim().toLowerCase();
     const c = cats.find((x) => x.name.toLowerCase() === n) ?? cats.find((x) => x.name.toLowerCase().includes(n) || n.includes(x.name.toLowerCase()));
@@ -214,8 +224,7 @@ export function autoCategory(d: FinanceData, desc: string, type: 'expense' | 'in
   }
   const h = hist.get(`${type}|${normDesc(desc)}`);
   if (h && cats.some((c) => c.id === h)) return h;
-  for (const [re, id] of RULES) if (re.test(desc) && cats.some((c) => c.id === id)) return id;
-  return undefined;
+  return commonCategory(cats, desc);
 }
 
 // ---------- Импорт ----------

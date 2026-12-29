@@ -45,4 +45,11 @@ export function revert(d: FinanceData, before: FinanceData, after: FinanceData, 
     for (const id of extra) gone[id] = now;
   }
   d.gone = gone;
+  // слова категорий (words.ts) — тем же правилом: вернуть, если с тех пор не правили
+  const [was, now0] = [before.prefs.catWords, after.prefs.catWords];
+  if (same(was, now0) || !same(d.prefs.catWords, now0)) return;
+  const prefs = { ...d.prefs, updatedAt: now };
+  if (was) prefs.catWords = structuredClone(was);
+  else delete prefs.catWords;
+  d.prefs = prefs;
 }

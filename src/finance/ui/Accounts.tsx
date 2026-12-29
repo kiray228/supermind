@@ -4,14 +4,15 @@ import { uid } from '../../utils/tree';
 import { toast } from '../../store/appStore';
 import { confirmDialog } from '../../ui/dialogs';
 import { balances, COLORS, fmtMoney, parseMoneyInput, r2, sortedAccounts, sortedCategories, type Account, type Category, type CatKind, type FinanceData, fmtInputNum } from '../model';
-import { deleteAccount, deleteCategory, moveAccount, moveCategory, saveAccount, saveCategory, undoable } from '../store';
+import { categorize, deleteAccount, deleteCategory, financeData, moveAccount, moveCategory, saveAccount, saveCategory, setCategoryWords, undoable } from '../store';
+import { looseFor, parseWords, takenWords, wordsOf } from '../words';
 import { CatIcon, ColorDots, CurrencySelect, DangerLine, EmojiPicker, Money, MoneyField, Sheet, SwitchLine } from './common';
 import { Field } from '../../ui/kit/Field';
 import { Segmented } from '../../ui/kit/Segmented';
 import { showOps } from './state';
 import { ensureGoals, useGoals } from '../../goals/store';
 import { savingsByAccount } from '../../goals/savings';
-import { t, tn } from '../../i18n/index';
+import { quoted, t, tn } from '../../i18n/index';
 
 // ================= Счета =================
 
@@ -185,7 +186,10 @@ export function CategoriesSection({ data }: { data: FinanceData }) {
           <div key={c.id} className="fn-item">
             <button className="fn-item-main" onClick={() => setEdit(c)}>
               <CatIcon emoji={c.emoji} color={c.color} size={32} />
-              <span className="grow ellipsis fn-tx-title">{c.name}</span>
+              <span className="fn-tx-main">
+                <span className="fn-tx-title ellipsis">{c.name}</span>
+                {wordsOf(data.prefs.catWords, c.id).length > 0 && <span className="fn-tx-sub ellipsis">{wordsOf(data.prefs.catWords, c.id).join(', ')}</span>}
+              </span>
               <span className="tiny faint">{usage.get(c.id) ?? 0}</span>
             </button>
             <div className="fn-reorder">
@@ -203,22 +207,41 @@ export function CategoriesSection({ data }: { data: FinanceData }) {
       <button className="btn btn-primary fn-self-start" onClick={() => setEdit('new')}>
         <Plus size={16} /> {t('Новая категория')}
       </button>
-      {edit && <CategorySheet kind={kind} cat={edit === 'new' ? null : edit} used={edit === 'new' ? 0 : (usage.get(edit.id) ?? 0)} onClose={() => setEdit(null)} />}
+      {edit && <CategorySheet data={data} kind={kind} cat={edit === 'new' ? null : edit} used={edit === 'new' ? 0 : (usage.get(edit.id) ?? 0)} onClose={() => setEdit(null)} />}
     </div>
   );
 }
 
-function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Category | null; used: number; onClose: () => void }) {
+function CategorySheet({ data, kind, cat, used, onClose }: { data: FinanceData; kind: CatKind; cat: Category | null; used: number; onClose: () => void }) {
   const [name, setName] = useState(cat?.name ?? '');
   const [emoji, setEmoji] = useState(cat?.emoji ?? '📦');
   const [color, setColor] = useState(() => cat?.color ?? COLORS[Math.floor(Math.random() * COLORS.length)]);
-  const form = JSON.stringify([name, emoji, color]);
+  const [words, setWords] = useState(() => (cat ? wordsOf(data.prefs.catWords, cat.id).join(', ') : ''));
+  const form = JSON.stringify([name, emoji, color, words]);
   const [first] = useState(form);
   const dirty = form !== first;
+  const [id] = useState(() => cat?.id ?? uid());
+  const k = cat?.kind ?? kind;
+  const list = useMemo(() => parseWords(words), [words]);
+  const taken = useMemo(() => takenWords(data.prefs.catWords, data.categories, k, id, list), [data, k, id, list]);
 
   const save = () => {
     if (!name.trim()) return toast(t('Введите название'));
-    saveCategory({ id: cat?.id ?? uid(), name: name.trim(), emoji: emoji || '📦', color, kind: cat?.kind ?? kind });
+    saveCategory({ id, name: name.trim(), emoji: emoji || '📦', color, kind: k });
+    const was = wordsOf(data.prefs.catWords, id);
+    if (JSON.stringify(list) !== JSON.stringify(was)) {
+      setCategoryWords(id, k, list);
+      // новые слова — и для прошлых операций, которые остались без категории; сами не раскладываем, предлагаем
+      const ids = looseFor(financeData()?.transactions ?? [], k, list.filter((w) => !was.includes(w)));
+      if (ids.length)
+        toast(t('Без категории подходят ещё {n} {ops}', { n: ids.length, ops: tn(ids.length, 'операция', 'операции', 'операций') }), {
+          label: t('Отнести сюда'),
+          run: () => {
+            const undo = undoable(() => categorize(ids, id));
+            toast(t('Готово: {n} {ops} — в «{name}»', { n: ids.length, ops: tn(ids.length, 'операция', 'операции', 'операций'), name: name.trim() }), { label: t('Вернуть'), run: undo });
+          },
+        });
+    }
     onClose();
   };
   const remove = async () => {
@@ -253,6 +276,19 @@ function CategorySheet({ kind, cat, used, onClose }: { kind: CatKind; cat: Categ
           <CatIcon emoji={emoji || '📦'} color={color} size={52} />
           <Field label={t('Название')} value={name} onChange={setName} placeholder={t('Название')} autoFocus={!cat} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </div>
+        <Field
+          label={t('Слова')}
+          value={words}
+          onChange={setWords}
+          placeholder={t('Magnum, пекарня, кофе')}
+          hint={
+            taken.length
+              ? t('Сейчас в другой категории: {list}. Перейдут сюда.', { list: taken.map((x) => `${quoted(x.word)} (${x.from.name})`).join(', ') })
+              : t('Операции с этими словами сами попадут в эту категорию. Пишите через запятую.')
+          }
+          autoCapitalize="none"
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+        />
         <div className="kt-field">
           <span className="kt-field-label">{t('Значок')}</span>
           <EmojiPicker value={emoji} onChange={setEmoji} />

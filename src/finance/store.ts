@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { get } from '../store/kv';
 import { blobSync } from '../store/blobSync';
 import { revert } from './undo';
+import { withWords } from './words';
 import { uid } from '../utils/tree';
 import { todayYmd } from '../utils/mapTasks';
 import { toast } from '../store/appStore';
@@ -20,6 +21,7 @@ import {
   type Account,
   type Budget,
   type Category,
+  type CatKind,
   type Debt,
   type DebtPayment,
   type EntityKey,
@@ -388,6 +390,24 @@ export function deleteCategory(id: string) {
         s.updatedAt = now;
       }
     removeWhere(d, 'budgets', (b) => b.categoryId === id);
+  });
+}
+
+/** Слова категории (words.ts): операции с ними попадают в неё сами */
+export function setCategoryWords(catId: string, kind: CatKind, list: string[]) {
+  mutateFinance((d) => {
+    const next = withWords(d.prefs.catWords, d.categories, kind, catId, list);
+    d.prefs = { ...d.prefs, catWords: next, updatedAt: Date.now() };
+  });
+}
+
+/** Поставить категорию нескольким операциям сразу */
+export function categorize(ids: string[], catId: string) {
+  const set = new Set(ids);
+  if (!set.size) return;
+  patchFinance((d) => {
+    const now = Date.now();
+    return { ...d, transactions: d.transactions.map((x) => (set.has(x.id) ? { ...x, categoryId: catId, updatedAt: now } : x)) };
   });
 }
 
