@@ -1,0 +1,167 @@
+[
+ {
+  "name": "00-a",
+  "view": "today",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.empty();",
+  "wait": 200
+ },
+ {
+  "name": "01-new-progress",
+  "view": "progress",
+  "reload": true,
+  "wait": 2500
+ },
+ {
+  "name": "02-new-today",
+  "view": "today",
+  "reload": true,
+  "wait": 2500
+ },
+ {
+  "name": "03-first-flash",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.tasks(1);",
+  "wait": 250
+ },
+ {
+  "name": "04-first-card",
+  "wait": 2600
+ },
+ {
+  "name": "05-third-card",
+  "js": "const c=await import('/scripts/planet/cases.ts');await wait(3000);await c.tasks(2);",
+  "wait": 2600
+ },
+ {
+  "name": "06-three-progress",
+  "view": "progress",
+  "wait": 4200
+ },
+ {
+  "name": "07-undone-same",
+  "js": "const c=await import('/scripts/planet/cases.ts');const q=()=>document.querySelector('.pn-next b').textContent+document.querySelector('.pn-sub').textContent;const was=q();await c.undo();await wait(1500);if(q()!==was)throw new Error('планета изменилась: '+was+' → '+q());",
+  "wait": 300
+ },
+ {
+  "name": "00-b",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.planet(90,{days:30});",
+  "wait": 200
+ },
+ {
+  "name": "08-month-today",
+  "view": "today",
+  "reload": true,
+  "wait": 5000
+ },
+ {
+  "name": "09-month-reveal",
+  "view": "progress",
+  "wait": 2200
+ },
+ {
+  "name": "10-month",
+  "wait": 7000
+ },
+ {
+  "name": "00-c",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.planet(1500,{seed:8,days:365,name:'Терра'});",
+  "wait": 200
+ },
+ {
+  "name": "11-year",
+  "view": "progress",
+  "reload": true,
+  "wait": 15000
+ },
+ {
+  "name": "12-share",
+  "js": "document.querySelector('.pn-row button').click();",
+  "wait": 11000
+ },
+ {
+  "name": "13-share-square",
+  "js": "document.querySelectorAll('.px-body input[type=radio]')[1].click();",
+  "wait": 3500
+ },
+ {
+  "name": "00-d",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.planet(300,{seed:10,weights:{habits:1},seen:true});",
+  "wait": 200
+ },
+ {
+  "name": "14-only-habits",
+  "view": "progress",
+  "reload": true,
+  "wait": 4500
+ },
+ {
+  "name": "00-e",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.planet(300,{seed:7,weights:{focus:1},seen:true});",
+  "wait": 200
+ },
+ {
+  "name": "15-only-focus",
+  "view": "progress",
+  "reload": true,
+  "wait": 4500
+ },
+ {
+  "name": "00-f",
+  "js": "const c=await import('/scripts/planet/cases.ts');await c.planet(500,{seed:17,seen:true});c.away(8);",
+  "wait": 200
+ },
+ {
+  "name": "16-back-night",
+  "view": "today",
+  "reload": true,
+  "wait": 3200
+ },
+ {
+  "name": "17-back-hello",
+  "wait": 1800
+ },
+ {
+  "name": "18-back-progress",
+  "view": "progress",
+  "wait": 600
+ },
+ {
+  "name": "19-back-dawn",
+  "wait": 1600
+ },
+ {
+  "name": "20-back-day",
+  "wait": 6000
+ },
+ {
+  "name": "21-settings",
+  "view": "settings",
+  "js": "[...document.querySelectorAll('button')].find((b)=>b.offsetParent&&/Оформление|Appearance|Aussehen|Apariencia|المظهر/.test(b.textContent))?.click();await wait(900);const r=[...document.querySelectorAll('[role=switch],input[type=checkbox]')];r[Math.min(1,r.length-1)]?.scrollIntoView({block:'center'});",
+  "wait": 700
+ },
+ {
+  "name": "22-off",
+  "js": "const m=await import('/src/planet/pref.ts');m.setPlanetOnToday(false);useApp.getState().go('today');await wait(1200);if(document.querySelector('.pt-btn'))throw new Error('планета не убралась');m.setPlanetOnToday(true);await wait(600);if(!document.querySelector('.pt-btn'))throw new Error('планета не вернулась');m.setPlanetOnToday(false);",
+  "wait": 500
+ },
+ {
+  "name": "00-g",
+  "js": "const c=await import('/scripts/planet/cases.ts');localStorage.removeItem('sm-planet-today');await c.planet(30,{seed:14,name:'Самая далёкая планета дома',seen:true});",
+  "wait": 200
+ },
+ {
+  "name": "23-360-long",
+  "view": "progress",
+  "reload": true,
+  "width": 360,
+  "height": 640,
+  "wait": 4500
+ },
+ {
+  "name": "24-360-today",
+  "view": "today",
+  "reload": true,
+  "width": 360,
+  "height": 640,
+  "wait": 4500
+ }
+]

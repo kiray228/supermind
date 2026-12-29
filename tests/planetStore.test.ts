@@ -60,6 +60,8 @@ test('другой аккаунт на том же устройстве: чуж�
   mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
   const old = stats({ tasks: 5000 });
   S.growPlanet(old);
+  // как при входе: сначала дописать своё, потом убрать данные прошлого человека
+  await S.flushPlanet();
   await kv.delFromSync('planet');
   await S.reloadPlanet(true);
   assert.notEqual(data().seed, 77);

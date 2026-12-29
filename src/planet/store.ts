@@ -49,15 +49,18 @@ function save() {
   timer ??= setTimeout(() => void flushPlanet(), SAVE_MS);
 }
 
+/** Идущая запись: сброс и следующая запись её дожидаются, иначе она вернула бы удалённое */
+let writing: Promise<void> = Promise.resolve();
+
 /** Записать максимум (перед синхронизацией, при уходе из приложения, раз в минуту) */
-export async function flushPlanet() {
+export function flushPlanet(): Promise<void> {
   if (timer) clearTimeout(timer);
   timer = null;
   const { data } = usePlanetStore.getState();
-  if (!unsaved || !data) return;
+  if (!unsaved || !data) return writing;
   unsaved = false;
   // другая вкладка могла записать своё
-  await set(KEY, mergePlanet(data, await get(KEY).catch(() => undefined)));
+  return (writing = writing.then(async () => set(KEY, mergePlanet(data, await get(KEY).catch(() => undefined)))).catch(() => undefined));
 }
 
 /** Перечитать после синхронизации. reset — данные устройства сменились целиком (другой аккаунт, копия) */
@@ -67,6 +70,7 @@ export async function reloadPlanet(reset = false) {
     settledAt = Date.now() + SETTLE_MS;
     setTimeout(() => last && growPlanet(last), SETTLE_MS + 50);
   }
+  await writing;
   const disk = normalizePlanet(await get(KEY).catch(() => undefined));
   const mem = reset ? null : usePlanetStore.getState().data;
   if (disk) usePlanetStore.setState({ data: normalizePlanet(mergePlanet(disk, mem)) });

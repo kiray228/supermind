@@ -12,17 +12,20 @@ export const forget = () => LOCAL.forEach((k) => localStorage.removeItem(k));
 
 /** Пустое приложение */
 export async function empty() {
+  const settings = await kv.get('settings');
   await kv.clear();
+  await kv.set('settings', settings);
   forget();
 }
 
-/** Планета с этим числом дел: weights — доли сфер (по умолчанию всего понемногу) */
-export async function planet(n: number, o: { seed?: number; weights?: Partial<AreaXp>; name?: string; days?: number } = {}) {
+/** Планета с этим числом дел: weights — доли сфер (по умолчанию всего понемногу), seen — её уже видели (без показа роста) */
+export async function planet(n: number, o: { seed?: number; weights?: Partial<AreaXp>; name?: string; days?: number; seen?: boolean } = {}) {
+  await empty();
   const w = { ...noXp(), ...(o.weights ?? EVEN) };
   const sum = Object.values(w).reduce((a, b) => a + b, 0);
   const max = Object.fromEntries(Object.entries(w).map(([a, v]) => [a, Math.round((n * v * DEED[a as keyof AreaXp]) / sum)]));
   await kv.set('planet', { seed: o.seed ?? 3, seedAt: 1, born: addDaysYmd(todayYmd(), 1 - (o.days ?? 42)), ...(o.name ? { name: o.name, nameAt: 1 } : {}), max });
-  forget();
+  if (o.seen) localStorage.setItem('sm-planet-seen', JSON.stringify({ seed: o.seed ?? 3, deeds: Object.fromEntries(Object.entries(max).map(([a, v]) => [a, v / DEED[a as keyof AreaXp]])) }));
 }
 
 /** Сделать n дел сегодня */
@@ -33,6 +36,13 @@ export async function tasks(n: number) {
     const t = m.addTask({ title: ['Полить цветы', 'Ответить на письмо', 'Купить хлеб', 'Позвонить маме', 'Разобрать стол'][i % 5], date: todayYmd() });
     if (t) m.toggleDone(t.id, true);
   }
+  await m.flushTasks();
+}
+
+/** Снять все сегодняшние отметки и удалить задачи */
+export async function undo() {
+  const m = await import('../../src/tasks/store');
+  for (const t of [...(m.useTasks.getState().data?.tasks ?? [])]) if (t.done) m.toggleDone(t.id, true);
   await m.flushTasks();
 }
 
