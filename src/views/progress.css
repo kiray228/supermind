@@ -185,7 +185,7 @@
   .pg-hero { padding: 16px 16px 0; }
   .pg-hero-stats .pg-stat { padding: 10px 6px 11px 12px; }
   .pg-stat-v { font-size: 18px; gap: 3px; }
-  .pg-stat-l { font-size: 12px; hyphens: auto; }
+  .pg-stat-l { font-size: 12px; hyphens: auto; overflow-wrap: anywhere; }
   .pg-achs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 6px; }
   .pg-ach-ic { width: 58px; height: 58px; }
   .pg-ach-title { font-size: 13px; }

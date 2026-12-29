@@ -136,7 +136,7 @@
  {
   "name": "21-settings",
   "view": "settings",
-  "js": "[...document.querySelectorAll('button')].find((b)=>b.offsetParent&&/Оформление|Appearance|Aussehen|Apariencia|المظهر/.test(b.textContent))?.click();await wait(900);const r=[...document.querySelectorAll('[role=switch],input[type=checkbox]')];r[Math.min(1,r.length-1)]?.scrollIntoView({block:'center'});",
+  "js": "[...document.querySelectorAll('button')].find((b)=>b.offsetParent&&/Оформление|Appearance|Darstellung|Apariencia|المظهر/.test(b.textContent))?.click();await wait(900);const r=[...document.querySelectorAll('[role=switch],input[type=checkbox]')];r[Math.min(1,r.length-1)]?.scrollIntoView({block:'center'});",
   "wait": 700
  },
  {
