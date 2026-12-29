@@ -165,7 +165,7 @@ function Hero({ v, p }: { v: PlanetView; p: ProgressStats }) {
         {!caption && (
           <div className="pn-title">
             <button type="button" className="pn-name" onClick={() => void rename(v)} aria-label={t('Имя планеты: {name}. Изменить', { name: v.name })}>
-              <span>{v.name}</span>
+              <span dir="auto">{v.name}</span>
               <PencilSimple size={15} weight="bold" aria-hidden="true" />
             </button>
             <span className="pn-sub">
