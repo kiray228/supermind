@@ -41,7 +41,7 @@ export function mergeValues(key: string, local: unknown, remote: unknown): unkno
 }
 
 /**
- * День целиком — от более свежей версии, но то, о чём она не знает, берём из старой: записи к привычкам и метки
+ * День целиком — от более свежей версии, но то, о чём она не знает, берём из старой: записи к привычкам, сон и метки
  * настроения. Стёртое хранится пустым ('' и []), поэтому не возвращается. Нечего добавить — тот же объект.
  */
 function keepDayNotes(newer: Obj, older: Obj): Obj {
@@ -49,8 +49,12 @@ function keepDayNotes(newer: Obj, older: Obj): Obj {
   const b = isObj(older.habitNotes) ? older.habitNotes : {};
   const lost = Object.keys(b).some((id) => !(id in a));
   const factors = !Array.isArray(newer.factors) && Array.isArray(older.factors);
-  if (!lost && !factors) return newer;
-  return { ...newer, ...(lost ? { habitNotes: { ...b, ...a } } : {}), ...(factors ? { factors: older.factors } : {}) };
+  // сон: отбой записали на одном устройстве, подъём — на другом
+  const sa = isObj(newer.sleep) ? newer.sleep : {};
+  const sb = isObj(older.sleep) ? older.sleep : {};
+  const sleep = Object.keys(sb).some((k) => !(k in sa));
+  if (!lost && !factors && !sleep) return newer;
+  return { ...newer, ...(lost ? { habitNotes: { ...b, ...a } } : {}), ...(factors ? { factors: older.factors } : {}), ...(sleep ? { sleep: { ...sb, ...sa } } : {}) };
 }
 
 /** Звёздочка и папка карты: их ставят в списке, саму карту не меняя */

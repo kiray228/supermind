@@ -18,6 +18,9 @@ import { makeTaskLookup } from '../model';
 import { useTasks } from '../../tasks/store';
 import { nw, t } from '../../i18n/index';
 
+/** Точка держится за слово перед ней: новая строка с точки не начинается */
+const SEP = '\u00a0· ';
+
 /** Строка цели в сгруппированном списке: кольцо прогресса с эмодзи, название, сфера и срок, полоса прогресса.
  *  Ближайший шаг отмечается прямо здесь, число — кнопкой «+1»: заходить в цель не нужно.
  *  Свайп влево — удалить (после вопроса с деревом последствий), долгое нажатие — меню: пополнить, отложить, в архив, удалить */
@@ -75,21 +78,22 @@ export function GoalCard({ goal, area, look, today, hidePeriod }: { goal: Goal; 
           <span className="gl-card-main">
             <span className="gl-card-title">
               {goal.priority > 0 && <span className={'gl-prio p' + goal.priority} aria-hidden />}
-              <span className="ellipsis">{goal.title || t('Без названия')}</span>
+              <span className="gl-card-name">{goal.title || t('Без названия')}</span>
             </span>
+            {/* обычный текст: не хватает места — переносится целиком, а не режется (№35) */}
             <span className="gl-card-meta">
-              {area && <span className="gl-card-area ellipsis">{area.name}</span>}
+              {area && <span className="gl-card-area">{area.name}</span>}
               {!hidePeriod && (
                 <>
-                  {area && <span className="gl-card-sep">·</span>}
-                  <span className="ellipsis gl-card-period">{periodLabel(goal)}</span>
+                  {area && <span className="gl-card-sep">{SEP}</span>}
+                  <span>{periodLabel(goal)}</span>
                 </>
               )}
-              {(area || !hidePeriod) && <span className="gl-card-sep">·</span>}
+              {(area || !hidePeriod) && <span className="gl-card-sep">{SEP}</span>}
               {/* у отложенной и архивной цели срок не «горит» */}
               <span className={'gl-due is-' + (goal.status === 'paused' ? 'paused' : goal.status === 'archived' ? 'none' : dl.state)}>
                 {goal.status === 'paused' ? t('отложена') : goal.status === 'archived' ? t('в архиве') : dl.text}
-              </span>
+              </span>{' '}
               {/* метка-«таблетка»: не хватает места (телефон) — уходит на вторую строку, срок не обрезается */}
               {stalled !== null ? (
                 <span className="gl-pace-tag is-stalled">{t('без движения {days}', { days: nw(stalled, 'день', 'дня', 'дней') })}</span>

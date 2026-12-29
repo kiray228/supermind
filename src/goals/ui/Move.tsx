@@ -101,7 +101,7 @@ export function NextStepAsk({ goal, area, any, ask }: { goal: Goal; area?: LifeA
         <span className="gl-ask-row">
           <button type="button" className="gl-ask-btn" onClick={() => setEdit(true)}>
             <Plus size={15} weight="bold" />
-            <span className="ellipsis">{label}</span>
+            <span>{label}</span>
           </button>
           <button type="button" className="gl-ask-ai" onClick={() => setSplit(true)} aria-label={t('Разбить на шаги')} title={t('Разбить на шаги')}>
             <Sparkle size={17} weight="fill" />

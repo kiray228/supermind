@@ -1,5 +1,5 @@
 /** «Что нового»: главное в каждой версии. Новые версии — сверху. */
-import { Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity, NotebookTabs, FolderTree, PanelLeftClose, ChartPie } from 'lucide-react';
+import { Moon, Heart, Bot, CalendarClock, Cloud, LayoutGrid, Palette, Repeat, Search, Share2, Sparkles, Trophy, Wallet, Wrench, ShieldCheck, Sunrise, Mic, Layers, History, Waypoints, Flame, Hand, ClipboardList, AlarmClock, Undo2, Network, Link2, Download, Brain, AtSign, Copy, Equal, Upload, BookOpenText, Compass, NotebookPen, GraduationCap, Share, Newspaper, Sun, Gauge, MessageCircleQuestion, CloudOff, LayoutTemplate, SquareArrowOutUpRight, BellRing, Target, Timer, Lock, Crosshair, Move, GitMerge, EyeOff, CalendarRange, Fingerprint, ArrowUpDown, Banknote, MonitorSmartphone, Coins, ListChecks, FileInput, Split, CornerDownRight, KeyRound, Keyboard, LifeBuoy, Zap, FileSpreadsheet, Gauge as GaugeIcon, MessagesSquare, Accessibility, Focus, Save, Flag, RefreshCw, Footprints, Kanban, Smartphone, Languages, ScanFace, ScanText, SlidersHorizontal, Users, CheckCircle2, LogIn, Headphones, Ban, Activity, NotebookTabs, FolderTree, PanelLeftClose, ChartPie } from 'lucide-react';
 import { t } from '../i18n/index';
 
 export interface ChangeItem {
@@ -36,6 +36,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       { icon: CalendarClock, title: t('Календарь телефона в обе стороны'), text: t('Задачи попадают в календарь телефона, а правки оттуда возвращаются в задачи. Включается в настройках.') },
       { icon: Save, title: t('С того же места'), text: t('Если телефон закрыл приложение, карта, заметка, цель или задача откроются снова вместе с набранным текстом.') },
       { icon: Sparkles, title: t('ИИ без настройки'), text: t('Свой ключ больше не нужен: встроенный ИИ бесплатный и отвечает на языке приложения. Достаточно войти в аккаунт.') },
+      { icon: Zap, title: t('Задача без названия'), text: t('«Добавить» работает сразу, название можно написать потом. Микрофон теперь рядом с полем и дописывает к тексту.') },
+      { icon: AlarmClock, title: t('Будильник на виду'), text: t('Кнопка «Будильник» есть и в новой задаче, и в карточке. Ближайшее время встанет само, останется поправить.') },
+      { icon: Moon, title: t('Режим сна'), text: t('Напомнит об отбое и разбудит утром. «Ложусь спать» и «Встаю» покажут, сколько вы спите. Раздел «Здоровье и спорт».') },
     ],
   },
   {

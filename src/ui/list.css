@@ -69,3 +69,7 @@
   .ls-field { min-height: 50px; }
   .ls-section { margin-bottom: 32px; }
 }
+
+/* дата и время набора (DateField, TimeField) внутри группы — обычные строки: без своей плашки; раскрытое — с полями группы */
+.ls-group > :is(.kt-tf, .kt-df) .kt-rowv { background: none; border-radius: 0; }
+.ls-group > :is(.kt-tf, .kt-df) > :not(.kt-rowv) { padding-inline: 16px; }

@@ -36,8 +36,8 @@ export function WeekStrip({ data, look, today }: { data: GoalsData; look: TaskLo
           ))}
         </span>
         <span className="gl-week-x">
-          <b className="ellipsis">{title}</b>
-          <small className={'ellipsis' + (overdue || stalled ? ' is-warn' : '')}>{note || (steps ? t('Все цели движутся') : t('Отметьте шаг прямо в списке'))}</small>
+          <b>{title}</b>
+          <small className={overdue || stalled ? 'is-warn' : undefined}>{note || (steps ? t('Все цели движутся') : t('Отметьте шаг прямо в списке'))}</small>
         </span>
         <CaretRight className="gl-week-chev" size={14} weight="bold" />
       </button>
@@ -45,7 +45,7 @@ export function WeekStrip({ data, look, today }: { data: GoalsData; look: TaskLo
         <div className="gl-week-invite">
           <button type="button" onClick={() => openReview(true)}>
             <CalendarCheck size={18} weight="duotone" />
-            <span className="ellipsis">{t('Подвести итоги недели — пара минут')}</span>
+            <span>{t('Подвести итоги недели — пара минут')}</span>
           </button>
           <button type="button" className="gl-wheel-tip-x" onClick={() => snoozeReview()} aria-label={t('Напомнить позже')} title={t('Напомнить позже')}>
             <X size={15} weight="bold" />

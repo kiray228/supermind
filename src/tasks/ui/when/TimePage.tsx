@@ -322,7 +322,6 @@ export function TimePage({ draft, ctx, onChange, busy, mixed }: { draft: WhenDra
             more={draft.reminders.length - 1}
             aria={remsShort(draft.reminders, hasTime)}
             open={view === 'rem'}
-            disabled={!draft.date}
             onClick={() => toggleShelf('rem')}
             onClear={() => onChange(setReminders(draft, []))}
           />

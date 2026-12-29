@@ -191,7 +191,7 @@ export function CalendarCard({ around, today, tasks, starter, goals, onEmpty }: 
     setPick(day === today ? null : day);
   };
   const shift = (dir: number) => setPick((p) => {
-    const next = shiftDay(p ?? today, dir, month);
+    const next = shiftDay(p ?? today, dir, month, today);
     return next === today ? null : next;
   });
   const onTouchStart = (e: RTouchEvent) => {

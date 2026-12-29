@@ -21,7 +21,7 @@ import { hm } from '../../../ui/kit/time/tape';
 import { useShake, useSlideIn } from '../../../ui/kit/time/useMotion';
 import { allDayOffset } from '../../model';
 import { askAlarmPermissions, systemAlarms } from '../../sync';
-import { setAlarm, setReminders, toggleReminder, type WhenCtx, type WhenDraft } from '../../when';
+import { alarmNow, setAlarm, setReminders, toggleReminder, type WhenCtx, type WhenDraft } from '../../when';
 import { remPresets, remShort } from './timeWords';
 import '../../../ui/kit/time/time.css';
 
@@ -44,7 +44,30 @@ export function ReminderShelf({ draft, ctx, onChange }: { draft: WhenDraft; ctx:
   const list = draft.reminders;
   const extra = list.filter((v) => !presets.some((p) => p.v === v));
 
-  if (!draft.date) return <div className="kt-rem"><p className="kt-rep-none">{t('Сначала выберите день')}</p></div>;
+  // будильник виден всегда, даже пока нет ни дня, ни времени: включили — встанет ближайшее время
+  const alarm = (
+    <label className="kt-rem-alarm">
+      <span>
+        {t('Как будильник')}
+        <small>{alarmHint(system)}</small>
+      </span>
+      <Switch
+        checked={!!draft.alarm}
+        label={t('Как будильник')}
+        onChange={(on) => {
+          onChange(on && !draft.date ? alarmNow(draft, ctx) : setAlarm(draft, on, ctx));
+          if (on) void askAlarmPermissions();
+        }}
+      />
+    </label>
+  );
+  if (!draft.date)
+    return (
+      <div className="kt-rem">
+        {alarm}
+        <p className="kt-rep-none">{t('Чтобы выбрать напоминания, сначала выберите день')}</p>
+      </div>
+    );
 
   return (
     <div className="kt-rem">
@@ -79,20 +102,7 @@ export function ReminderShelf({ draft, ctx, onChange }: { draft: WhenDraft; ctx:
           t('Нет напоминаний')
         )}
       </p>
-      <label className="kt-rem-alarm">
-        <span>
-          {t('Как будильник')}
-          <small>{alarmHint(system)}</small>
-        </span>
-        <Switch
-          checked={!!draft.alarm}
-          label={t('Как будильник')}
-          onChange={(on) => {
-            onChange(setAlarm(draft, on, ctx));
-            if (on) void askAlarmPermissions();
-          }}
-        />
-      </label>
+      {alarm}
       {own && <OwnReminder timed={timed} onBack={() => setOwn(false)} onAdd={(v) => (onChange(setReminders(draft, [...list, v])), setOwn(false))} />}
     </div>
   );
