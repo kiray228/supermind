@@ -3,8 +3,8 @@
   "name": "01-categories",
   "view": "finance",
   "reload": true,
-  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const c=cat('Продукт');F.setCategoryWords(c.id,['Magnum','пекарня']);U.setFinTab('more');U.useFinUi.setState({more:'categories'});",
-  "wait": 1500
+  "js": "const F=await import('/src/finance/store.ts');await F.ensureFinance();const U=await import('/src/finance/ui/state.ts');const D=()=>F.useFinance.getState().data;const cat=(n)=>D().categories.find((c)=>c.name.includes(n));const c=cat('Продукт');F.setCategoryWords(c.id,'expense',['Magnum','пекарня']);U.setFinTab('more');U.useFinUi.setState({more:'categories'});",
+  "wait": 2500
  },
  {
   "name": "02-category-words",
@@ -40,7 +40,7 @@
   "view": "calendar",
   "reload": true,
   "js": "const T=await import('/src/tasks/store.ts');await T.ensureTasks();const M=await import('/src/utils/mapTasks.ts');T.mutateTasks((d)=>{const s=(h,m,n,x={})=>({id:'fx'+h+m+Math.random(),start:new Date(new Date().setHours(h,m,0,0)).getTime(),minutes:n,kind:'pomo',...x});const live=d.tasks.find((t)=>!t.done&&!t.deleted);d.focus=[...(d.focus||[]),s(8,0,25),s(8,30,50,{taskId:live?.id}),s(11,15,25,{broken:true}),s(14,0,90,{taskId:live?.id})]});localStorage.setItem('sm-cal-view','day');",
-  "wait": 500
+  "wait": 3000
  },
  {
   "name": "08-calendar-day",
