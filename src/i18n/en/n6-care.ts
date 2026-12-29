@@ -8,7 +8,6 @@ const d: Record<string, string> = {
   "Кнопка «Будильник» есть и в новой задаче, и в карточке. Ближайшее время встанет само, останется поправить.": "The “Alarm” button is now in both the new task and the task card. The nearest time is filled in, so you only need to adjust it.",
   "Режим сна": "Sleep schedule",
   "Напомнит об отбое и разбудит утром. «Ложусь спать» и «Встаю» покажут, сколько вы спите. Раздел «Здоровье и спорт».": "Reminds you at bedtime and wakes you in the morning. “Going to bed” and “I’m up” show how much you sleep. Find it in “Health & fitness”.",
-  "Как пользоваться": "How to use",
   "Будильник": "Alarm",
   "Смена": "Shift",
   "Звонит громко, пока не выключите": "Rings loudly until you turn it off",

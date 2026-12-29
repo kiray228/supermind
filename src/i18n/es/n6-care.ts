@@ -8,7 +8,6 @@ const d: Record<string, string> = {
   "Кнопка «Будильник» есть и в новой задаче, и в карточке. Ближайшее время встанет само, останется поправить.": "El botón “Alarma” está en la tarea nueva y en la ficha. La hora más cercana se pone sola; solo tienes que ajustarla.",
   "Режим сна": "Horario de sueño",
   "Напомнит об отбое и разбудит утром. «Ложусь спать» и «Встаю» покажут, сколько вы спите. Раздел «Здоровье и спорт».": "Te avisa a la hora de dormir y te despierta por la mañana. “Me voy a dormir” y “Ya me levanté” muestran cuánto duermes. Está en “Salud y deporte”.",
-  "Как пользоваться": "Cómo usar la app",
   "Будильник": "Alarma",
   "Смена": "Turno",
   "Звонит громко, пока не выключите": "Suena fuerte hasta que la apagues",

@@ -12,7 +12,7 @@ const d: Record<string, string> = {
   'Ночная': 'Noche',
   'Сутки': '24 horas',
   'Выходной': 'Libre',
-  'Отпуск': 'Vacaciones',
+  'Отпуск@@shift': 'Vacaciones',
   'Больничный': 'Baja médica',
   'По графику': 'Según el horario',
   'Д@@shift': 'D',

@@ -15,7 +15,7 @@ const NAMES: Record<ShiftCode, string> = {
 };
 /** Вид дня: «Дневная», «Сутки», «Отпуск» */
 export function kindName(k: DayKind): string {
-  if (k === 'vac') return t('Отпуск');
+  if (k === 'vac') return t('Отпуск@@shift');
   if (k === 'sick') return t('Больничный');
   if (k === 'plan') return t('По графику');
   return NAMES[k];

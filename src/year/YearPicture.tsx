@@ -13,7 +13,7 @@ import { canShareFile, formatOf, sendYearPicture, styleOf, yearArt } from './pic
 import { planScore, type PlanRow, type YearLook, type YearPlan } from './plan';
 import { saveLook } from './state';
 
-const STYLE_NAME: Record<ArtStyle, string> = { night: t('Созвездие'), dawn: t('Рассвет'), poster: t('Плакат'), ticket: t('Билет') };
+const STYLE_NAME: Record<ArtStyle, string> = { night: t('Созвездие@@style'), dawn: t('Рассвет@@style'), poster: t('Плакат'), ticket: t('Билет') };
 
 /** Холст с картинкой: рисуется в размер экрана, большой рисуем сразу, миниатюры — по очереди, чтобы лист не дёргался */
 function Art({ art, style, format, width, delay }: { art: YearArt; style: ArtStyle; format: ArtFormat; width: number; delay?: number }) {
