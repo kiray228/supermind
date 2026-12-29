@@ -169,7 +169,7 @@ export default function Today() {
 function Starter({ today }: { today: string }) {
   return (
     <div className="td-start">
-      <p>{t('На сегодня задач нет. С чего начнём?')}</p>
+      <p>{t('На сегодня задач нет')}</p>
       <button className="btn btn-primary" onClick={() => openQuickAdd({ hintDate: today })}>
         <CheckCircle size={19} weight="bold" /> {t('Добавить задачу')}
       </button>

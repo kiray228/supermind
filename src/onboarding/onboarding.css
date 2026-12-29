@@ -5,7 +5,9 @@
 }
 /* окно выбора (валюта) и сообщения — поверх знакомства */
 body:has(.ob-root) .modal-backdrop { z-index: 500; }
-body:has(.ob-root) .toast { z-index: 600; }
+body:has(.ob-root) .toast { z-index: 600; bottom: calc(84px + var(--safe-bottom)); }
+/* на «Готово» внизу две кнопки: достижение за первое дело их не закрывает */
+body:has(.ob-done) .toast { bottom: calc(128px + var(--safe-bottom)); }
 /* высота — видимая часть над клавиатурой: главная кнопка всегда под рукой */
 .ob-card {
   position: relative; top: var(--vvt, 0px); display: flex; flex-direction: column; width: 100%; height: var(--vvh, 100vh);
@@ -57,8 +59,13 @@ body:has(.ob-root) .toast { z-index: 600; }
 .ob-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ob-chips .kt-chip { max-width: 100%; }
+/* риска выбора — в поле чипа: ширина не меняется, и соседи не перескакивают */
+.ob-chips .kt-chip-mark { margin-left: -10px; }
+html .ob-page textarea.kt-input { min-height: 148px; resize: none; }
 .ob-sum { display: flex; align-items: center; gap: 10px; }
 html .ob-sum .ob-amount { flex: 1; min-width: 0; height: 72px; padding: 0 18px; border: none; border-radius: 20px; background: var(--well); color: var(--ink); font-size: 34px; font-weight: 700; letter-spacing: -.02em; text-align: left; }
+/* «1 250» справа налево читалось бы «250 1» */
+[dir='rtl'] .ob-sum .ob-amount { direction: ltr; text-align: right; }
 html .ob-sum .ob-amount:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
 .ob-cur { flex: none; min-width: 72px; height: 72px; padding: 0 12px; border: none; border-radius: 20px; background: var(--well); color: var(--ink); font: inherit; font-size: 24px; font-weight: 650; }
 .ob-cur:disabled { color: var(--ink-2); }

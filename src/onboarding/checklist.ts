@@ -18,7 +18,7 @@ export const SHOW_DAYS = 14;
 /** название карты-знакомства (templates.ts): русское или переведённое */
 const WELCOME_TITLES = ['Добро пожаловать', t('Добро пожаловать')];
 
-export type StepId = 'task' | 'habit' | 'map' | 'expense' | 'goal' | 'note' | 'notify';
+export type StepId = 'task' | 'habit' | 'mark' | 'map' | 'expense' | 'goal' | 'note' | 'notify';
 
 /** Что делает нажатие: сразу действие, а не просто раздел (useFirstSteps.ts) */
 export type StepAct = 'task' | 'habit-new' | 'habit-mark' | 'map' | 'expense' | 'goal' | 'note' | 'notify';
@@ -43,16 +43,18 @@ export interface ChecklistInput {
   picks?: Interest[];
 }
 
-const STEP_OF: Record<Interest, StepId> = { tasks: 'task', finance: 'expense', habits: 'habit', goals: 'goal', home: 'map', notes: 'note' };
+/** Привычка продолжается отметкой: завести мало */
+const STEPS_OF: Record<Interest, StepId[]> = { tasks: ['task'], finance: ['expense'], habits: ['habit', 'mark'], goals: ['goal'], home: ['map'], notes: ['note'] };
 /** Шагов вместе с уведомлениями — не больше пяти */
 const STEPS_MAX = 4;
 
 /** Сначала то, что человек выбрал сам, затем дела, привычка и карта; последним — уведомления */
-export const stepIds = (picks: Interest[] = []): StepId[] => [...new Set<StepId>([...picks.map((x) => STEP_OF[x]), 'task', 'habit', 'map'])].slice(0, STEPS_MAX).concat('notify');
+export const stepIds = (picks: Interest[] = []): StepId[] => [...new Set<StepId>([...picks.flatMap((x) => STEPS_OF[x]), 'task', 'habit', 'map'])].slice(0, STEPS_MAX).concat('notify');
 
 export function firstSteps({ tasks, planner, docs, finance, goals, notes, notifications, picks }: ChecklistInput): Step[] {
   const days = Object.values(planner?.days ?? {});
-  const marked = days.some((d) => Array.isArray(d?.habits) && d.habits.length > 0);
+  // у счётчика («стакан воды ×8») отметка — уже первый стакан
+  const marked = days.some((d) => !!d?.habits?.length || Object.values(d?.habitCounts ?? {}).some((n) => n > 0));
   const hasHabit = !!planner?.habits?.some((h) => !h.deleted && !h.archived);
   const all: Record<StepId, Omit<Step, 'id'>> = {
     task: {
@@ -61,9 +63,8 @@ export function firstSteps({ tasks, planner, docs, finance, goals, notes, notifi
       done: !!tasks?.tasks.some((x) => !x.deleted && !!x.date && (x.reminders?.length ?? 0) > 0),
       act: 'task',
     },
-    habit: hasHabit
-      ? { title: t('Отметить привычку'), hint: t('Одна отметка — и серия началась'), done: marked, act: 'habit-mark' }
-      : { title: t('Завести привычку'), hint: t('Выберите готовую — одно касание'), done: marked, act: 'habit-new' },
+    habit: { title: t('Завести привычку'), hint: t('Выберите готовую — одно касание'), done: hasHabit || marked, act: 'habit-new' },
+    mark: { title: t('Отметить привычку'), hint: t('Отметите — и начнётся серия'), done: marked, act: hasHabit ? 'habit-mark' : 'habit-new' },
     map: { title: t('Создать карту'), hint: t('Интеллект-карта для идей или плана'), done: !!docs?.some((d) => !d.trashed && !WELCOME_TITLES.includes(d.title)), act: 'map' },
     expense: { title: t('Записать трату'), hint: t('Сумма и категория — пять секунд'), done: !!finance?.transactions.length, act: 'expense' },
     goal: { title: t('Поставить цель'), hint: t('Хватит названия и первого шага'), done: !!goals?.goals.length, act: 'goal' },

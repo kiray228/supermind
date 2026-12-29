@@ -5,7 +5,8 @@
 }
 .qn::-webkit-scrollbar { display: none; }
 .qn-b {
-  flex: 0 0 auto; min-width: 72px; max-width: 108px; min-height: 70px; padding: 4px 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  /* пятая кнопка видна наполовину: понятно, что ряд листается */
+  flex: 0 0 auto; min-width: calc((100vw - 10px) / 4.55 - 2px); max-width: 112px; min-height: 70px; padding: 4px 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 6px;
   border: none; border-radius: 16px; background: none; color: var(--text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s var(--ease-spring);
 }
 .qn-b:active { transform: scale(.94); }
@@ -14,9 +15,15 @@
 html[data-motion='lite'] .qn-b { transition: none; }
 @media (prefers-reduced-motion: reduce) { .qn-b { transition: none; } }
 
+@media (min-width: 420px) { .qn-b { min-width: calc((100vw - 10px) / 5.55 - 2px); } }
+@media (min-width: 600px) { .qn-b { min-width: 84px; } }
+
 /* настройка: строка раздела с кнопками «выше/ниже» */
 .qn-tools { display: flex; align-items: center; flex-shrink: 0; }
 .qn-tools .icon-btn { width: 44px; height: 44px; background: none; color: var(--text-2); }
 .qn-tools .icon-btn:disabled { opacity: .3; }
 .qn-tools > :last-child { margin-left: 6px; }
+/* на узком экране место нужно названиям */
+.qn-row.ls-row { padding-left: 4px; padding-right: 0; }
+.qn-row .ls-title { font-size: 16px; overflow-wrap: break-word; hyphens: auto; }
 .qn-row.is-off .ls-icon, .qn-row.is-off .ls-title { opacity: .45; }

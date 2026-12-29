@@ -215,7 +215,7 @@ export default function Onboarding({ onStarted, onDone }: { onStarted: () => voi
         <footer className="ob-bottom">
           {step < 2 ? (
             <Button kind="primary" wide busy={busy} disabled={step === 0 ? !picks.length : !ready} onClick={next}>
-              {step === 0 ? t('Дальше') : t('Готово')}
+              {step === 0 ? t('Дальше') : t('Сохранить')}
             </Button>
           ) : ask ? (
             <>

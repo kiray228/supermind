@@ -43,7 +43,7 @@ export function morningPlan(): Remind | null {
   const time = tasksData()?.prefs.briefing ?? '08:00';
   return time ? { kind: 'brief', time } : null;
 }
-const go = (v: 'finance' | 'notes') => () => useApp.getState().go(v);
+const go = (v: 'finance' | 'goals' | 'notes') => () => useApp.getState().go(v);
 
 /** Задача видна на «Сегодня», если она на сегодня или без даты; остальные — в «Ближайших» или во всех */
 function openTaskPlace(x: TaskItem) {
@@ -144,7 +144,7 @@ export async function saveGoal(title: string, step: string, when: When): Promise
     sub: first ? t('Первый шаг: {step}', { step: first }) : undefined,
     emoji: g.emoji,
     remind: (task && taskRemind(task, Date.now())) ?? morningPlan(),
-    open: () => showOnToday('.td-goals'),
+    open: go('goals'),
   };
 }
 
