@@ -28,7 +28,7 @@ const DEV = {
 };
 
 /** Номер снимка на сайте (img/iphone-N.webp, макросы <!--@shot:N--> в build.mjs) */
-export const SITE_INDEX = { map: 1, today: 2, calendar: 3, habits: 4, notes: 5, finance: 6, tasks: 7, matrix: 8, focus: 9, ritual: 10 };
+export const SITE_INDEX = { map: 1, today: 2, calendar: 3, habits: 4, notes: 5, finance: 6, tasks: 7, matrix: 8, focus: 9, ritual: 10, shifts: 11, family: 12 };
 /** Google Play принимает до 8 снимков телефона: без матрицы и календаря (они 9-й и 10-й) */
 const SKIP = { android: new Set(['matrix', 'calendar']) };
 
@@ -223,13 +223,14 @@ try {
       mkdirSync(outDir, { recursive: true });
       for (const f of readdirSync(dir).filter((x) => x.endsWith('.png')).sort()) {
         const scene = f.replace(/^\d+-/, '').replace(/\.png$/, '');
-        if (!CAPTIONS[lang][scene]) continue;
+        if (!CAPTIONS[lang][scene] && !SITE_INDEX[scene]) continue;
         // номер — по порядку магазина, а не по порядку съёмки
         const name = `${String(ORDER.indexOf(scene) + 1).padStart(2, '0')}-${scene}.png`;
         const path = resolve(dir, f);
         const [rawW, rawH] = pngSize(readFileSync(path));
         const img = pathToFileURL(path).href;
-        if (!SKIP[device]?.has(scene)) {
+        // shifts и family — только для сайта: в магазинах их нет
+        if (ORDER.includes(scene) && !SKIP[device]?.has(scene)) {
           await render(framedHtml({ img, rawW, rawH, dev, lang, scene }), dev.canvas[0], dev.canvas[1], join(outDir, name));
           console.log('  ', join(outDir, name));
         }

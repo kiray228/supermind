@@ -133,6 +133,34 @@ const SCENES = {
       }`,
     wait: 2000,
   },
+  // 1.64, только для сайта: месяц календаря со сменами «день, ночь, 48 ч отдыха»
+  shifts: {
+    run: `const { t } = ${M('i18n/index.ts')}; const S = ${M('shifts/store.ts')}; const T = ${M('tasks/store.ts')}; const { todayYmd, addDaysYmd } = ${M('utils/mapTasks.ts')};
+      const { openCalendarAt } = ${M('views/Calendar.tsx')}; const today = todayYmd(); await T.ensureTasks();
+      S.putPlan({ id: 'p1', name: t('Работа'), color: '#3b82f6', cycle: ['d', 'n', 'o', 'o'], start: addDaysYmd(today, -40), hours: {}, remind: [60], createdAt: 1, updatedAt: 1 });
+      openCalendarAt(today, 'month');`,
+    wait: 2500,
+  },
+  // 1.64, только для сайта: «Семейный» бюджет с выдуманными людьми. Общее лежит только в памяти, сервер не спрашивается
+  family: {
+    run: `const { useApp } = ${M('store/appStore.ts')}; const F = ${M('finance/ui/state.ts')}; const G = ${M('together/sync.ts')}; const FS = ${M('finance/store.ts')}; const { todayYmd } = ${M('utils/mapTasks.ts')};
+      useApp.getState().go('finance'); await new Promise(r => setTimeout(r, 1800));
+      const L = localStorage.getItem('sm-lang');
+      const X = ({
+        ru: ['Наша семья', 'Марат', 'Аня', ['Магнум', 'Кроссовки сыну', 'Интернет', 'Такси', 'Рынок', 'Аптека']],
+        en: ['Our family', 'Tom', 'Kate', ['Supermarket', 'Kids’ sneakers', 'Internet', 'Taxi', 'Farmers market', 'Pharmacy']],
+        kk: ['Біздің отбасы', 'Марат', 'Аружан', ['Магнум', 'Балаға кроссовка', 'Интернет', 'Такси', 'Базар', 'Дәріхана']],
+        es: ['Nuestra familia', 'Diego', 'Ana', ['Supermercado', 'Tenis para el niño', 'Internet', 'Taxi', 'Mercado', 'Farmacia']],
+      })[L];
+      const cur = FS.useFinance.getState().data.prefs.mainCurrency; const k = ({ KZT: 100, USD: 0.8, MXN: 8 })[cur] ?? 1; const n = (v) => Math.round(v * k);
+      const month = todayYmd().slice(0, 7); const cats = FS.useFinance.getState().data.categories; const cat = (id) => { const c = cats.find((x) => x.id === id); return c ? { id: c.id, name: c.name, emoji: c.emoji, color: c.color } : undefined; };
+      const tx = [[210, 'c-food', 0, 'me', 27], [120, 'c-kids', 1, 'p2', 26], [60, 'c-mobile', 2, 'me', 24], [25, 'c-transport', 3, 'p2', 23], [145, 'c-food', 4, 'p2', 21], [48, 'c-health', 5, 'me', 19], [265, 'c-food', 0, 'p2', 14], [230, 'c-food', 0, 'me', 7]];
+      const items = { '@meta': { seq: 1, at: 1, v: { name: X[0], currency: cur } }, 'lim:total': { seq: 2, at: 1, v: { limit: n(1600) } }, 'lim:c-food': { seq: 3, at: 1, v: { limit: n(1000), cat: cat('c-food') } } };
+      tx.forEach(([v, c, note, who, d], i) => { items['tx:' + i] = { seq: 10 + i, at: i, author: who, v: { amount: n(v), currency: cur, sum: n(v), in: cur, date: month + '-' + String(d).padStart(2, '0'), note: X[3][note], cat: cat(c), at: i } }; });
+      G.useTogether.setState({ me: 'me', ready: true, spaces: { b1: { id: 'b1', kind: 'budget', owner: true, seq: 30, people: [{ id: 'me', name: X[2], owner: true }, { id: 'p2', name: X[1] }], items } } });
+      F.useFinUi.setState({ tab: 'budget', family: 'b1' });`,
+    wait: 2000,
+  },
   focusplain: {
     run: `const f = ${M('tasks/focusTimer.ts')}; const demo = JSON.parse(localStorage.getItem('sm-demo')); f.setTask(demo.deckId); f.setNoise('rain'); f.stop?.(); const { useApp } = ${M('store/appStore.ts')}; useApp.getState().go('focus');
       await new Promise(r => setTimeout(r, 1200)); document.querySelector('.fx-noise')?.scrollIntoView({ block: 'center' });`,
@@ -227,7 +255,7 @@ async function shootOne(lang, device, scenes, port) {
       const err = await evaluate(`document.querySelector('.view-crash') ? 'crash' : ''`);
       if (err) console.warn(`  ! ${lang}/${device}/${name}: экран ошибки`);
       const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-      const n = String(ORDER.indexOf(name) + 1).padStart(2, '0');
+      const n = String((ORDER.indexOf(name) + 1) || 90).padStart(2, '0');
       const file = join(dir, `${n}-${name}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log('  ', file);
