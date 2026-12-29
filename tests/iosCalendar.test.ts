@@ -293,7 +293,10 @@ describe('повторы в календаре — те же дни, что в S
     assert.equal(year(11, 29, '2027-01-01'), 'FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=29');
     assert.equal(year(11, 31, '2026-12-26'), 'FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=31');
     assert.equal(year(11, 29, '2026-12-29'), 'FREQ=YEARLY', 'не переносили');
-    for (const d of ['2028-02-29', '2027-02-28', '2027-03-03']) assert.equal(year(1, 29, d), 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1', '29 февраля: в обычный год — 28-е');
+    // 29 февраля в обычный год — 28-е; Android от 29-го сам считает только високосные (проверено на эмуляторе)
+    for (const d of ['2028-02-29', '2027-02-28']) assert.equal(year(1, 29, d), 'FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1');
+    assert.equal(year(1, 29, '2027-03-03'), 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1');
+    for (const target of ['ics', 'ios'] as const) assert.equal(seriesOf({ ...moved, repeat: { freq: 'yearly', interval: 2, month: 1, day: 29 } }, '2028-02-29', target)!.rrule, 'FREQ=YEARLY;INTERVAL=2;BYMONTH=2;BYMONTHDAY=-1');
     // 29–31-е: каждому календарю — правило, которое он понимает (проверено на симуляторах)
     const rule = (day: number, date: string, target: 'ics' | 'android' | 'ios') => seriesOf({ ...moved, repeat: { freq: 'monthly', interval: 1, day } }, date, target)!.rrule;
     for (const target of ['ics', 'android', 'ios'] as const) assert.equal(rule(31, '2026-12-14', target), 'FREQ=MONTHLY;BYMONTHDAY=-1');

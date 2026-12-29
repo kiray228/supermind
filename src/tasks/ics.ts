@@ -10,12 +10,16 @@ export type CalendarTarget = 'ics' | 'android' | 'ios';
 /** RRULE (без префикса «RRULE:») для правила повтора */
 export function toRRule(r: RepeatRule, date: string, opts: { allDay?: boolean; done?: number; target?: CalendarTarget } = {}): string | null {
   if (r.fromCompletion) return null;
-  const parts = [`FREQ=${r.freq.toUpperCase()}`];
-  if (r.interval > 1) parts.push(`INTERVAL=${r.interval}`);
+  // Android ведёт ежегодный повтор от 29 февраля только по високосным годам — ему «каждые 12 месяцев, последний день»
+  const leap = r.freq === 'yearly' && r.month === 1 && (r.day ?? 0) > 28;
+  const by12 = leap && opts.target === 'android' && fromYmd(date).getMonth() === 1;
+  const every = by12 ? 12 * Math.max(1, r.interval || 1) : r.interval;
+  const parts = [`FREQ=${by12 ? 'MONTHLY' : r.freq.toUpperCase()}`];
+  if (every > 1) parts.push(`INTERVAL=${every}`);
   if (r.freq === 'yearly' && r.month != null && r.day != null) {
     const d = fromYmd(date);
     // 29 февраля в обычный год — 28-е, как в приложении, а не пропуск года
-    if (r.month === 1 && r.day > 28) parts.push('BYMONTH=2;BYMONTHDAY=-1');
+    if (leap) parts.push(by12 ? 'BYMONTHDAY=-1' : 'BYMONTH=2;BYMONTHDAY=-1');
     // перенесённая ежегодная задача: дата повтора — закреплённые месяц и число
     else if (d.getMonth() !== r.month || d.getDate() !== r.day) parts.push(`BYMONTH=${r.month + 1};BYMONTHDAY=${r.day}`);
   }
