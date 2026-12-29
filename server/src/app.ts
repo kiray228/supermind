@@ -30,7 +30,8 @@ import { body, CORS, HttpError, json, str } from './http.ts';
 import { createSpaces } from './spaces.ts';
 import { ensureSchema, type Row, type Sql } from './sql.ts';
 import { generateVapidKeys, sendPush, type PushResult, type PushSubscription, type VapidKeys } from './webpush.ts';
-import type { NextDueMark, NextDueStore } from './objectStore.ts';
+import type { MarkStore, NextDueMark, NextDueStore } from './objectStore.ts';
+import { createQuiet } from './quiet.ts';
 import { doneMail, envMailer, feedbackMail, replyMail, resetMail, type Mailer } from './mail.ts';
 import { commandPrompt, envAi, envVision, ocrPrompt, parseAiJson, parseOcrText, readOcrImage, type Ai, type Vision } from './ai.ts';
 import { fetchPublicPage, isPublicIp, WebError, type FetchPage } from './web.ts';
@@ -80,6 +81,8 @@ export interface Deps {
   now?: () => number;
   /** Время ближайшего напоминания вне базы: проверка раз в минуту не будит базу зря */
   nextDue?: NextDueStore | null;
+  /** отметки «новостей нет»: пустые опросы отвечаются без базы (см. quiet.ts); null — всегда спрашивать базу */
+  marks?: MarkStore | null;
   /** Отправка писем; null — почта не настроена */
   mail?: Mailer | null;
   /** адрес поддержки (по умолчанию SUPPORT_EMAIL или MAIL_FROM) */
@@ -142,7 +145,7 @@ const KEEP_DAYS = 30;
  * напоминание тогда опоздает, но не пропадёт — отправляются наступившие за последние 6 часов.
  * Ежеминутно базу не трогаем: иначе она не засыпает (бесплатный лимит Neon).
  */
-const NEXT_DUE_SETTLE = 3 * 60_000;
+const NEXT_DUE_SETTLE = 90_000;
 const NEXT_DUE_MAX_AGE = 3 * 3600_000;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -152,6 +155,7 @@ export function createApp(deps: Deps) {
   const now = deps.now ?? Date.now;
   const push = deps.push ?? ((sub, payload, keys) => sendPush(sub, payload, keys, VAPID_SUBJECT));
   const nextDue = deps.nextDue ?? null;
+  const quiet = createQuiet(deps.marks ?? null, now);
   const mail = deps.mail === undefined ? envMailer() : deps.mail;
   /** куда приходят обращения в поддержку */
   const supportTo = deps.supportEmail ?? process.env.SUPPORT_EMAIL ?? process.env.MAIL_FROM ?? '';
@@ -1149,14 +1153,17 @@ export function createApp(deps: Deps) {
     const [id, name] = u[0] as string[];
     // все устройства выходят: пароль сменён
     await sql.query(`DELETE FROM sessions WHERE user_id = $1`, [id]);
+    await quiet.changed(id);
     await sql.query(`DELETE FROM auth_failures WHERE email = $1`, [email]);
     return json({ token: await createSession(id, request), user: { id, email, name } });
   }
 
   async function logout(request: Request) {
-    const auth = request.headers.get('authorization') ?? '';
-    if (auth.toLowerCase().startsWith('bearer '))
-      await sql.query(`DELETE FROM sessions WHERE token_hash = $1`, [tokenHash(auth.slice(7).trim())]);
+    const session = sessionOf(request);
+    if (session) {
+      await sql.query(`DELETE FROM sessions WHERE token_hash = $1`, [session]);
+      await quiet.forget(session);
+    }
     return json({ ok: true });
   }
 
@@ -1173,6 +1180,7 @@ export function createApp(deps: Deps) {
     // остальные устройства выйдут из аккаунта
     const token = tokenHash((request.headers.get('authorization') ?? '').slice(7).trim());
     await sql.query(`DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, [user.id, token]);
+    await quiet.changed(user.id);
     return json({ ok: true });
   }
 
@@ -1189,14 +1197,32 @@ export function createApp(deps: Deps) {
     // общие списки и бюджет остаются тем, с кем он их вёл
     await spaces.handOver(user.id);
     await sql.query(`DELETE FROM users WHERE id = $1`, [user.id]);
+    await quiet.changed(user.id);
     return json({ ok: true });
   }
 
   // ---------- Синхронизация ----------
 
+  /** Хэш токена входа из заголовка; пусто — без входа */
+  const sessionOf = (request: Request) => {
+    const auth = request.headers.get('authorization') ?? '';
+    return auth.toLowerCase().startsWith('bearer ') ? tokenHash(auth.slice(7).trim()) : '';
+  };
+  const sinceOf = (url: URL) => Math.max(0, Number(url.searchParams.get('since') ?? 0) || 0);
+
+  /** Опрос «есть новое?», на который ответ точно «нет»: базу не будим */
+  async function pullQuiet(request: Request, url: URL) {
+    const session = sessionOf(request);
+    const since = sinceOf(url);
+    // since = 0 — первая загрузка; fresh — человек нажал «Синхронизировать»
+    if (!session || !since || url.searchParams.has('fresh')) return null;
+    return (await quiet.nothingNew(session, since)) ? json({ items: [], cursor: since, more: false }) : null;
+  }
+
   async function pull(request: Request, url: URL) {
+    const startedAt = now();
     const user = await userOf(request);
-    const since = Math.max(0, Number(url.searchParams.get('since') ?? 0) || 0);
+    const since = sinceOf(url);
     // сначала размеры, потом значения только выбранных: страница ограничена и числом, и размером
     // (иначе несколько больших карт с фото подряд делали ответ базы неподъёмным, и загрузка застревала навсегда)
     const sizes = await sql.query(
@@ -1223,6 +1249,7 @@ export function createApp(deps: Deps) {
       seq: Number(seq),
     }));
     const cursor = items.length ? items[items.length - 1].seq : since;
+    if (!more && cursor) await quiet.readAll(sessionOf(request), user.id, cursor, startedAt);
     return json({ items, cursor, more });
   }
 
@@ -1339,6 +1366,7 @@ export function createApp(deps: Deps) {
     const base = Math.max(0, Number(b.baseSeq) || 0);
     if (base !== cur.seq) return json({ ok: false, error: 'Карту изменили — обновляю', doc: cur.doc, seq: cur.seq }, 409);
     await autoSnapshot(s.ownerId);
+    await quiet.changed(s.ownerId);
     const rows = await sql.query(
       `WITH u AS (UPDATE users SET kv_seq = coalesce(kv_seq, 0) + 1 WHERE id = $1 RETURNING kv_seq)
        UPDATE kv SET value = $3::jsonb, updated_at = $4, deleted = false, seq = u.kv_seq
@@ -1346,6 +1374,7 @@ export function createApp(deps: Deps) {
        RETURNING kv.seq`,
       [s.ownerId, `doc:${s.docId}`, value, Math.round(Number(doc.updatedAt) || now()), base],
     );
+    await quiet.changed(s.ownerId);
     if (rows[0]) return json({ ok: true, seq: Number(rows[0][0]) });
     // карту изменили, пока здесь правили: свежая версия — клиенту, он сольёт и повторит
     const fresh = await ownerDoc(s.ownerId, s.docId);
@@ -1389,6 +1418,7 @@ export function createApp(deps: Deps) {
    */
   async function pushItems(request: Request) {
     const user = await userOf(request);
+    const announced = quiet.changed(user.id);
     const b = await body<{ items?: { key: string; value: unknown; updatedAt: number; deleted?: boolean; baseSeq?: number }[] }>(
       request,
     );
@@ -1413,6 +1443,7 @@ export function createApp(deps: Deps) {
       if (after > quotaBytes) throw new HttpError(413, 'Место в облаке закончилось — удалите большие карты или фото из заметок');
     }
     if (list.some((x) => Number(x.item.baseSeq) > 0)) await autoSnapshot(user.id);
+    await announced;
     const results: { key: string; ok: boolean; seq?: number }[] = [];
     for (const { item, value } of list) {
       const base = Math.max(0, Number(item.baseSeq) || 0);
@@ -1430,6 +1461,7 @@ export function createApp(deps: Deps) {
       );
       results.push(rows[0] ? { key: item.key, ok: true, seq: Number(rows[0][0]) } : { key: item.key, ok: false });
     }
+    await quiet.changed(user.id);
     return json({ results });
   }
 
@@ -1673,6 +1705,11 @@ export function createApp(deps: Deps) {
       const b = await body<{ invocation_id?: string }>(request);
       if (!id || b.invocation_id !== id) throw new HttpError(401, 'Только для расписания');
       return cron();
+    }
+    // тоже до init(): пустой опрос не будит базу
+    if (m === 'GET' && path === '/sync') {
+      const none = await pullQuiet(request, url);
+      if (none) return none;
     }
     await init();
     if (m === 'POST' && path === '/auth/register') return register(request);
