@@ -9,7 +9,7 @@ import { fmtDate } from '../i18n/dates';
 import { countWords } from '../utils/words';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
-import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, PencilSimpleLine, Plant, Play, Plus, Prohibit, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Trophy } from '@phosphor-icons/react';
+import { CaretDown, Check, Clock, Fire, Minus, MoonStars, NotePencil, Pause, PencilSimpleLine, Plant, Play, Plus, Prohibit, Snowflake, SquaresFour, Sparkle, Sun, SunHorizon, Table, Trophy } from '@phosphor-icons/react';
 import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import type { Icon } from '@phosphor-icons/react';
 import { NEW_HABIT_EVENT } from '../ui/createActions';
@@ -54,6 +54,8 @@ import {
 import type { Streak } from '../habits/model';
 import { dropNewHabit, noteHabitDone, OPEN_HABIT_EVENT } from '../habits/store';
 import { HABIT_LIBRARY, habitFromPreset } from '../habits/library';
+import { saveHabitsTable } from '../habits/saveTable';
+import { Button } from '../ui/kit/Button';
 import { HabitDeleteAsk, HabitDetail, HabitEditor, HabitsList } from '../habits/ui';
 import { NoteLine } from '../habits/sheetParts';
 import { HabitNoteSheet } from '../habits/dayNoteUi';
@@ -572,6 +574,13 @@ export default function Habits() {
                   commit({ ...p, habits: p.habits.map((h) => byId.get(h.id) ?? h) });
                 }}
               />
+              {page === 'mine' && data.habits.some((h) => !h.deleted) && (
+                <div className="hp-table">
+                  <Button kind="quiet" size="m" icon={<Table size={20} weight="duotone" />} onClick={() => void saveHabitsTable(data)}>
+                    {t('Скачать таблицей (CSV)')}
+                  </Button>
+                </div>
+              )}
             </section>
           ) : page === 'day' && habits.length === 0 && quitList.length === 0 ? (
             <>

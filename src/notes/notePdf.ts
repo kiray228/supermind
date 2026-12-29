@@ -22,14 +22,17 @@ export async function notePdf(title: string, blocks: Block[], images: Map<string
   const pages = layoutNote(title, blocks, Object.fromEntries([...images].map(([id, i]) => [id, { w: i.naturalWidth, h: i.naturalHeight }])), measure);
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
   pdf.setProperties({ title, creator: 'SuperMind' });
-  pages.forEach((page, n) => {
+  for (const [n, page] of pages.entries()) {
     if (n) pdf.addPage('a4');
+    // дневник за год — десятки страниц: между ними экран успевает отвечать
+    if (n && n % 4 === 0) await new Promise((r) => setTimeout(r));
     draw(page);
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, PAGE.w * PT, PAGE.h * PT);
     // ссылки остаются ссылками
     for (const it of page)
       if (it.kind === 'line') for (const p of it.pieces) if (p.run.href) pdf.link(p.x * PT, it.y * PT, p.w * PT, it.h * PT, { url: p.run.href });
-  });
+  }
+  canvas.width = canvas.height = 0; // освободить память (важно для iOS)
   return pdf.output('blob');
 
   function draw(page: PaperPage) {

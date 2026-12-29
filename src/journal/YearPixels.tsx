@@ -3,7 +3,7 @@
  * Открывается из «Как прошёл день» (openYearPixels в openers.tsx).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ShareNetwork } from '@phosphor-icons/react';
+import { FilePdf, ShareNetwork } from '@phosphor-icons/react';
 import { CaretLeft, CaretRight } from '../ui/dirIcons';
 import { t } from '../i18n/index';
 import { Sheet } from '../ui/sheet/Sheet';
@@ -15,6 +15,7 @@ import { dailyTitle } from '../notes/dailyCore';
 import { todayYmd } from '../utils/mapTasks';
 import type { PlannerData } from '../types';
 import { loadPlannerData } from './data';
+import { saveDiary } from './DiarySheet';
 import { moodName } from './moods';
 import { factorsOf } from './factors';
 import { factorNames, MoodLinksBlock } from './MoodFactors';
@@ -150,6 +151,10 @@ export function YearPixelsSheet({ year: startYear, onClose }: { year?: number; o
           </span>
         ))}
       </div>
+      <button type="button" className="jr-pixels-btn" onClick={() => void saveDiary(`${year}`)}>
+        <FilePdf size={20} weight="duotone" />
+        {t('Дневник за {year} год в PDF', { year })}
+      </button>
       {planner && <MoodLinksBlock days={planner.days} habits={planner.habits} today={today} />}
     </Sheet>
   );

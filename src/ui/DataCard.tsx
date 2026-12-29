@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClockCounterClockwise, Cloud, DownloadSimple, HardDrives, ShieldCheck, ShieldWarning, Trash, UploadSimple } from '@phosphor-icons/react';
+import { ClockCounterClockwise, Cloud, DownloadSimple, HardDrives, NotePencil, ShieldCheck, ShieldWarning, Table, Trash, UploadSimple } from '@phosphor-icons/react';
 import { cloudSnapshotData, listCloudSnapshots, makeCloudSnapshot, useCloud, type CloudSnapshot } from '../store/cloud';
 import { clear } from '../store/kv';
 import { toast } from '../store/appStore';
@@ -17,6 +17,8 @@ import {
   type SnapshotReason,
 } from '../store/safety';
 import { downloadBlob, pickFile } from '../io/download';
+import { DiarySheet } from '../journal/DiarySheet';
+import { saveHabitsTable } from '../habits/saveTable';
 import { confirmDialog } from './dialogs';
 import { isNative } from '../platform';
 import { IconTile } from './icons';
@@ -38,6 +40,7 @@ export function DataCard() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [diary, setDiary] = useState(false);
 
   const refresh = () => void listSnapshots().then(setLocal).catch(() => {});
   useEffect(() => {
@@ -212,6 +215,12 @@ export function DataCard() {
         <ListRow icon={<IconTile icon={UploadSimple} tone="indigo" size="list" />} title={t('Восстановить из файла')} tone="accent" disabled={busy} onClick={() => void restoreFile()} />
         <ListRow icon={<IconTile icon={Trash} tone="red" size="list" />} title={t('Удалить всё')} tone="danger" onClick={() => void wipe()} />
       </ListSection>
+
+      <ListSection header={t('Почитать и посчитать')} footer={t('Дневник — записи, настроение и заметки дня с фото. Таблица открывается в Excel и Google Таблицах.')}>
+        <ListRow icon={<IconTile icon={NotePencil} tone="violet" size="list" />} title={t('Дневник в PDF')} tone="accent" onClick={() => setDiary(true)} />
+        <ListRow icon={<IconTile icon={Table} tone="green" size="list" />} title={t('Привычки таблицей (CSV)')} tone="accent" disabled={busy} onClick={() => void run(saveHabitsTable)} />
+      </ListSection>
+      {diary && <DiarySheet onClose={() => setDiary(false)} />}
     </>
   );
 }

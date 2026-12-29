@@ -78,6 +78,8 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { page: 'data', title: t('Копии в облаке'), words: 'резервная копия backup бэкап восстановить', need: 'account' },
   { page: 'data', title: t('Скачать копию'), words: 'экспорт файл backup' },
   { page: 'data', title: t('Восстановить из файла'), words: 'импорт копия' },
+  { page: 'data', title: t('Дневник в PDF'), words: 'экспорт скачать записи распечатать журнал' },
+  { page: 'data', title: t('Привычки таблицей (CSV)'), words: 'экспорт скачать excel статистика' },
   { page: 'data', title: t('Удалить всё'), words: 'стереть очистить данные' },
 
   { page: 'about', title: t('Как пользоваться'), words: 'помощь справка подсказки обучение с чего начать' },

@@ -3,6 +3,8 @@
  */
 import { accountMap, categoryMap, r2, sortTx, type Category, type FinanceData, type Transaction } from './model';
 import { wordsCategory } from './words';
+import { csvCell, safeText } from '../io/csvText';
+export { safeText };
 import type { TxDraft } from './store';
 import { t } from '../i18n/index';
 
@@ -294,10 +296,7 @@ export function buildImport(d: FinanceData, rows: string[][], map: ColumnMap, ac
 
 // ---------- Экспорт ----------
 
-const csvCell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const num = (x: number) => String(r2(x)).replace('.', ',');
-/** Текст, который Excel принял бы за формулу («=HYPERLINK(…)» из выписки банка), — с апострофом: покажется как текст */
-export const safeText = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
 
 /** CSV для Excel (разделитель «;», запятая в дробях, BOM) */
 export function exportCsv(d: FinanceData, list: Transaction[] = d.transactions): string {
