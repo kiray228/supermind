@@ -1,6 +1,6 @@
 /**
- * Маленький объект в Neon Object Storage (S3): время ближайшего неотправленного напоминания.
- * Ежеминутная проверка читает его вместо базы — база спит, пока не пора отправлять (бесплатный лимит Neon).
+ * Маленькие отметки в Neon Object Storage (S3), чтобы база спала (бесплатный лимит Neon):
+ * время ближайшего неотправленного напоминания — его читает ежеминутная проверка; «новостей нет» — см. quiet.ts.
  * Подпись запросов — AWS Signature V4, без SDK.
  */
 import { createHash, createHmac } from 'node:crypto';
@@ -35,10 +35,10 @@ export function parseNextDue(text: string): NextDueMark | undefined {
   return Number.isFinite(n) && n > 0 ? { next: n, at } : undefined;
 }
 
-async function s3(method: 'GET' | 'PUT' | 'DELETE', body = ''): Promise<Response> {
+async function s3(method: 'GET' | 'PUT' | 'DELETE', key: string, body = '', timeout = 5000): Promise<Response> {
   const endpoint = process.env.AWS_ENDPOINT_URL_S3!;
   const region = process.env.AWS_REGION || 'us-east-1';
-  const url = new URL(`${endpoint.replace(/\/+$/, '')}/${BUCKET}/${KEY}`);
+  const url = new URL(`${endpoint.replace(/\/+$/, '')}/${BUCKET}/${key}`);
   const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
   const day = amzDate.slice(0, 8);
   const payloadHash = sha256(body);
@@ -53,8 +53,8 @@ async function s3(method: 'GET' | 'PUT' | 'DELETE', body = ''): Promise<Response
   ].join('\n');
   const scope = `${day}/${region}/s3/aws4_request`;
   const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
-  const key = hmac(hmac(hmac(hmac(`AWS4${process.env.AWS_SECRET_ACCESS_KEY}`, day), region), 's3'), 'aws4_request');
-  const signature = createHmac('sha256', key).update(toSign).digest('hex');
+  const signKey = hmac(hmac(hmac(hmac(`AWS4${process.env.AWS_SECRET_ACCESS_KEY}`, day), region), 's3'), 'aws4_request');
+  const signature = createHmac('sha256', signKey).update(toSign).digest('hex');
   return fetch(url, {
     method,
     headers: {
@@ -64,17 +64,46 @@ async function s3(method: 'GET' | 'PUT' | 'DELETE', body = ''): Promise<Response
       ...(method === 'PUT' ? { 'Content-Type': 'text/plain' } : {}),
     },
     body: method === 'PUT' ? body : undefined,
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeout),
   });
+}
+
+export interface MarkStore {
+  /** null — такой отметки нет; undefined — узнать не удалось */
+  get(key: string): Promise<string | null | undefined>;
+  put(key: string, text: string): Promise<boolean>;
+  del(key: string): Promise<boolean>;
+}
+
+const configured = () => !!(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY);
+/** Отметки читаются, пока человек ждёт ответа: медленное хранилище не должно его задерживать */
+const MARK_TIMEOUT = 1500;
+
+/** Отметки по ключам; без хранилища — null (всегда идём в базу) */
+export function s3MarkStore(): MarkStore | null {
+  if (!configured()) return null;
+  return {
+    async get(key) {
+      try {
+        const r = await s3('GET', key, '', MARK_TIMEOUT);
+        if (r.status === 404) return null;
+        return r.ok ? await r.text() : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    put: (key, text) => s3('PUT', key, text, MARK_TIMEOUT).then((r) => r.ok, () => false),
+    del: (key) => s3('DELETE', key, '', MARK_TIMEOUT).then((r) => r.ok, () => false),
+  };
 }
 
 /** Хранилище из переменных окружения Neon Functions; без них — null (всегда проверяем базу) */
 export function s3NextDueStore(): NextDueStore | null {
-  if (!process.env.AWS_ENDPOINT_URL_S3 || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) return null;
+  if (!configured()) return null;
   return {
     async get() {
       try {
-        const r = await s3('GET');
+        const r = await s3('GET', KEY);
         if (!r.ok) return undefined;
         return parseNextDue(await r.text());
       } catch {
@@ -82,9 +111,9 @@ export function s3NextDueStore(): NextDueStore | null {
       }
     },
     async set(value, at) {
-      const del = () => s3('DELETE').then((r) => r.ok, () => false);
+      const del = () => s3('DELETE', KEY).then((r) => r.ok, () => false);
       if (value === undefined) return del();
-      const r = await s3('PUT', `${value === null ? 'none' : Math.round(value)} ${Math.round(at)}`).catch(() => null);
+      const r = await s3('PUT', KEY, `${value === null ? 'none' : Math.round(value)} ${Math.round(at)}`).catch(() => null);
       if (r?.ok) return true;
       // не записалось — удаляем, чтобы проверка шла в базу (лучше разбудить базу, чем пропустить напоминание)
       await del();
