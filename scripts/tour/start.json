@@ -1,0 +1,218 @@
+[
+ {
+  "name": "01-today-row",
+  "view": "today",
+  "reload": true
+ },
+ {
+  "name": "02-row-end",
+  "js": "if(matchMedia('(min-width:761px)').matches)return;const q=document.querySelector('.qn');q.scrollTo({left:document.dir==='rtl'?-9999:9999});const h=q.getBoundingClientRect().height;if(h>84)throw new Error('ряд выше 84: '+h);"
+ },
+ {
+  "name": "03-row-edit",
+  "js": "if(matchMedia('(min-width:761px)').matches)return;const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.qn-b:last-child').click();await until(()=>document.querySelector('.qn-row'));",
+  "wait": 1200
+ },
+ {
+  "name": "04-row-edited",
+  "js": "if(matchMedia('(min-width:761px)').matches)return;const r=()=>document.querySelectorAll('.qn-row');r()[2].querySelectorAll('button')[0].click();await wait(200);r()[0].querySelector('input').click();"
+ },
+ {
+  "name": "05-row-hidden",
+  "js": "if(matchMedia('(min-width:761px)').matches)return;document.querySelectorAll('.ls-switch-row input')[0].click();await wait(300);if(document.querySelector('.qn'))throw new Error('ряд не спрятался');",
+  "wait": 900
+ },
+ {
+  "name": "06-row-back",
+  "view": "today",
+  "reload": true,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};const s=await import('/src/nav/quickNavStore.ts');s.setQuickNav({off:[],order:[],hide:undefined});"
+ },
+ {
+  "name": "07-support",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};(await import('/src/ui/Support.tsx')).openSupport('question');await until(()=>document.querySelector('.hw-entry'));",
+  "wait": 1200
+ },
+ {
+  "name": "08-howto",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.hw-entry').click();await until(()=>document.querySelector('.hw-card'));",
+  "wait": 1200
+ },
+ {
+  "name": "09-howto-end",
+  "js": "document.querySelectorAll('.hw-card')[7].scrollIntoView({block:'end'});"
+ },
+ {
+  "name": "10-look",
+  "view": "settings",
+  "reload": true,
+  "js": "(await import('/src/settings/nav.ts')).openSettings('look');",
+  "wait": 1200
+ },
+ {
+  "name": "11-tasks-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "11-tasks-1-pick",
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[0].click();await wait(150);document.querySelectorAll('.ob-pick')[1].click();await wait(150);document.querySelectorAll('.ob-pick')[2].click();"
+ },
+ {
+  "name": "11-tasks-2-deed",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);document.querySelector('.ob-habit,.ob-chips .kt-chip').click();"
+ },
+ {
+  "name": "11-tasks-3-done",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "11-tasks-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('tasks')).tasks.length===1))throw new Error('запись не сохранилась: tasks');",
+  "wait": 1200
+ },
+ {
+  "name": "12-finance-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "12-finance-1-pick",
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[1].click();await wait(150);"
+ },
+ {
+  "name": "12-finance-2-deed",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);const e=document.querySelector('.ob-amount');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1250');e.dispatchEvent(new Event('input',{bubbles:true}));"
+ },
+ {
+  "name": "12-finance-3-done",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "12-finance-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('finance')).transactions.length===1))throw new Error('запись не сохранилась: finance');",
+  "wait": 1200
+ },
+ {
+  "name": "13-habits-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "13-habits-1-pick",
+  "width": 360,
+  "height": 640,
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[2].click();await wait(150);"
+ },
+ {
+  "name": "13-habits-2-deed",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);document.querySelector('.ob-habit,.ob-chips .kt-chip').click();"
+ },
+ {
+  "name": "13-habits-3-done",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "13-habits-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('planner')).habits.length===1))throw new Error('запись не сохранилась: habits');",
+  "wait": 1200
+ },
+ {
+  "name": "14-goals-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "14-goals-1-pick",
+  "width": 360,
+  "height": 640,
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[3].click();await wait(150);"
+ },
+ {
+  "name": "14-goals-2-deed",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);document.querySelector('.ob-habit,.ob-chips .kt-chip').click();"
+ },
+ {
+  "name": "14-goals-3-done",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "14-goals-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('goals')).goals.length===1&&(await get('tasks')).tasks.length===1))throw new Error('запись не сохранилась: goals');",
+  "wait": 1200
+ },
+ {
+  "name": "15-home-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "15-home-1-pick",
+  "width": 360,
+  "height": 640,
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[4].click();await wait(150);"
+ },
+ {
+  "name": "15-home-2-deed",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);document.querySelector('.ob-habit,.ob-chips .kt-chip').click();"
+ },
+ {
+  "name": "15-home-3-done",
+  "width": 360,
+  "height": 640,
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "15-home-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('docs:index')).length===2))throw new Error('запись не сохранилась: home');",
+  "wait": 1200
+ },
+ {
+  "name": "16-notes-0",
+  "js": "for(const d of await indexedDB.databases()){await new Promise((ok)=>{const r=indexedDB.open(d.name);r.onsuccess=()=>{const b=r.result;const n=[...b.objectStoreNames];if(!n.length){b.close();return ok()}const x=b.transaction(n,'readwrite');n.forEach((s)=>x.objectStore(s).clear());x.oncomplete=x.onerror=()=>{b.close();ok()}};r.onerror=ok})}const keep=['sm-lang','sm-local-only','sm-theme','sm-whatsnew','sm-swipe-hint','sm-nav-hints'];for(const k of Object.keys(localStorage))if(!keep.includes(k))localStorage.removeItem(k);localStorage.setItem('sm-onboarded',String(Date.now()));location.href='/?qa&onboarding=1';",
+  "wait": 7000
+ },
+ {
+  "name": "16-notes-1-pick",
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>document.querySelector('.ob-root'));document.querySelectorAll('.ob-pick')[5].click();await wait(150);"
+ },
+ {
+  "name": "16-notes-2-deed",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-page[data-step=\"1\"]'));await wait(500);document.querySelector('.ob-habit,.ob-chips .kt-chip').click();"
+ },
+ {
+  "name": "16-notes-3-done",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};await until(()=>!document.querySelector('.ob-bottom button').disabled);document.querySelector('.ob-bottom button').click();await until(()=>document.querySelector('.ob-done'));",
+  "wait": 1500
+ },
+ {
+  "name": "16-notes-4-open",
+  "js": "const until=async(f)=>{for(let i=0;i<150;i++){const r=await f();if(r)return r;await wait(100)}throw new Error('не дождались: '+f)};[...document.querySelectorAll('.ob-bottom button')].at(-1).click();await until(()=>!document.querySelector('.ob-root'));await wait(1500);const {get}=await import('/src/store/kv.ts');if(!((await get('notes')).notes.length===1))throw new Error('запись не сохранилась: notes');",
+  "wait": 1200
+ },
+ {
+  "name": "17-second-day",
+  "js": "localStorage.setItem('sm-onboarded',String(Date.now()-864e5));location.href='/?qa';",
+  "wait": 7000
+ },
+ {
+  "name": "18-second-day-today",
+  "view": "today",
+  "js": "const th=localStorage.getItem('sm-theme');if(th)useApp.getState().setSettings({theme:th});await wait(500);"
+ }
+]

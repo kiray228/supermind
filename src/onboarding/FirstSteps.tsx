@@ -6,13 +6,13 @@ import { t } from '../i18n/index';
 import './onboarding.css';
 
 /**
- * compact — день ещё пуст и рядом уже стоят кнопки «Добавить задачу»: видны только заголовок и один следующий шаг
+ * compact — день ещё пуст, рядом уже стоят кнопки «Добавить задачу» и «Завести привычку»: видны только заголовок и один следующий шаг
  */
 export function FirstSteps({ data, compact, onExpand }: { data: FirstStepsCardData; compact: boolean; onExpand: () => void }) {
   const { steps, done, dismiss, pick } = data;
   const left = steps.filter((s) => !s.done);
-  // добавить задачу предлагает кнопка выше — здесь другой шаг, если он есть
-  const shown = compact ? [left.find((s) => s.id !== 'task') ?? left[0]] : steps;
+  // то, что уже предлагают кнопки рядом, не повторяем — здесь другой шаг, если он есть
+  const shown = compact ? [left.find((s) => s.act !== 'task' && s.act !== 'habit-new') ?? left[0]] : steps;
   return (
     <section className="card fs-card" aria-label={t('Первые шаги')}>
       <div className="fs-head">

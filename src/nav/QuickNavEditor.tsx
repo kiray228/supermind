@@ -29,6 +29,7 @@ export default function QuickNavEditor({ onClose }: { onClose: () => void }) {
       title={t('Кнопки на «Сегодня»')}
       onClose={onClose}
       width={480}
+      className="qn-sheet"
       size={prefs.hide ? 'auto' : 'tall'}
       primary={{ label: t('Готово'), onClick: onClose }}
       secondary={{ label: t('По умолчанию'), onClick: () => setQuickNav({ ...QUICK_AUTO, hide: undefined }), disabled: !quickRaw(prefs) }}

@@ -89,6 +89,8 @@ export default function Onboarding({ onStarted, onDone }: { onStarted: () => voi
     go(2);
   };
   const finish = () => {
+    // разрешено раньше — вопроса не будет, только подписка этого браузера на уведомления
+    if (perm === 'granted') void askNotify().catch(() => undefined);
     onDone();
     if (deed) deed.open();
     else useApp.getState().go('today');

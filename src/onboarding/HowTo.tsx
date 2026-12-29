@@ -26,7 +26,7 @@ export function HowToHost({ onAsk }: { onAsk: () => void }) {
     <Sheet title={t('Как пользоваться')} onClose={close} width={680} size="tall" secondary={{ label: t('Задать вопрос'), onClick: () => leave(onAsk) }} primary={{ label: t('Готово'), onClick: close }}>
       <ul className="hw-list">
         {HOW_TIPS.filter((x) => !x.only || x.only === (wide ? 'wide' : 'phone')).map((x) => (
-          <li key={x.id}>
+          <li key={x.id + x.only}>
             <button className="hw-card" onClick={() => leave(x.run)}>
               <TipIcon tip={x} />
               <span className="hw-x">

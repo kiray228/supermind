@@ -7,13 +7,12 @@ import { useNotes } from '../notes/store';
 import { isNative } from '../platform';
 import { toast, useApp } from '../store/appStore';
 import { useTasks, openQuickAdd } from '../tasks/store';
-import { notifyPermission } from '../tasks/sync';
 import { pushSupported } from '../store/push';
 import { ensureProgressSources, useProgressExtra } from '../progress/hooks';
 import { createThing } from '../ui/createActions';
 import { todayYmd } from '../utils/mapTasks';
 import { checklistHidden, firstSteps, hasHistory, hideChecklist, newcomerWindow, type Step } from './checklist';
-import { askNotify, notificationsReady } from './notify';
+import { askNotify, notificationsAllowed, notificationsReady } from './notify';
 import { readPicks } from './picks';
 import { showOnToday } from './reveal';
 import { ONBOARDED_EVENT } from './state';
@@ -57,7 +56,7 @@ export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData |
     const on = () => {
       setWin(readWindow());
       // разрешение могли дать только что, на последнем экране знакомства
-      void notificationsReady().then(setNotify, () => undefined);
+      void notificationsAllowed().then(setNotify, () => undefined);
     };
     window.addEventListener(ONBOARDED_EVENT, on);
     return () => window.removeEventListener(ONBOARDED_EVENT, on);
@@ -88,8 +87,7 @@ export function useFirstSteps(): { newcomer: boolean; card: FirstStepsCardData |
     // iPhone в Safari (не с экрана «Домой») — в настройках подсказка, как включить
     if (!isNative() && !pushSupported()) return openSettings('day');
     if ((await askNotify()) === 'denied') toast(t('Уведомления запрещены — разрешите их в настройках телефона'));
-    // подписка на push оформляется после ответа: разрешение уже есть — шаг пройден
-    setNotify((await notificationsReady()) || (await notifyPermission().catch(() => 'unsupported')) === 'granted');
+    setNotify(await notificationsAllowed());
   };
   const dismiss = () => {
     hideChecklist();

@@ -9,6 +9,9 @@ export async function notificationsReady(): Promise<boolean> {
   return (await notifyPermission().catch(() => 'unsupported')) === 'granted';
 }
 
+/** Разрешение дано; подписка на push может ещё оформляться */
+export const notificationsAllowed = async (): Promise<boolean> => (await notificationsReady()) || (await notifyPermission().catch(() => 'unsupported')) === 'granted';
+
 /** Спросить разрешение (по нажатию). В браузере подписка на push оформляется следом и ждать её не надо */
 export async function askNotify(): Promise<NotifyPermission> {
   const r = await requestNotifyPermission();
