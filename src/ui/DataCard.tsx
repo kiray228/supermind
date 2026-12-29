@@ -216,7 +216,7 @@ export function DataCard() {
         <ListRow icon={<IconTile icon={Trash} tone="red" size="list" />} title={t('Удалить всё')} tone="danger" onClick={() => void wipe()} />
       </ListSection>
 
-      <ListSection header={t('Почитать и посчитать')} footer={t('Дневник — записи, настроение и заметки дня с фото. Таблица открывается в Excel и Google Таблицах.')}>
+      <ListSection header={t('Дневник и привычки')} footer={t('Дневник — записи, настроение и заметки дня с фото. Таблица открывается в Excel и Google Таблицах.')}>
         <ListRow icon={<IconTile icon={NotePencil} tone="violet" size="list" />} title={t('Дневник в PDF')} tone="accent" onClick={() => setDiary(true)} />
         <ListRow icon={<IconTile icon={Table} tone="green" size="list" />} title={t('Привычки таблицей (CSV)')} tone="accent" disabled={busy} onClick={() => void run(saveHabitsTable)} />
       </ListSection>

@@ -81,7 +81,7 @@ export function diaryBlocks(days: Record<string, PlannerDay>, notes: ReadonlyMap
 }
 
 const MONTHS = [t('Январь'), t('Февраль'), t('Март'), t('Апрель'), t('Май'), t('Июнь'), t('Июль'), t('Август'), t('Сентябрь'), t('Октябрь'), t('Ноябрь'), t('Декабрь')];
-const monthTitle = (ym: string) => {
+export const monthTitle = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return monthYear(new Date(y, m - 1, 1), MONTHS[m - 1]);
 };
