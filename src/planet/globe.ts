@@ -463,7 +463,9 @@ export class Globe {
     this.halo.getContext('2d')!.putImageData(img, 0, 0);
   }
 
-  private freshRing() {
+  /** Кольцо под нынешний свет, если оно ещё не готово */
+  freshRing() {
+    if (!this.ringDue) return;
     this.ringDue = false;
     this.ring = this.paintRing();
   }
@@ -568,8 +570,10 @@ export class Globe {
   draw(ctx: CanvasRenderingContext2D, cx: number, cy: number, f: Frame): boolean {
     const { look, R, skin, geo } = this;
     if (!look || !skin || !geo) return false;
-    this.shine(f.day ?? 1);
-    if (this.ringDue) this.freshRing();
+    const day = f.day ?? 1;
+    this.shine(day);
+    // на рассвете тень на кольце догоняет солнце редкими шагами: рисовать кольцо дорого
+    if (!this.ring || day >= 1 || Math.round(day * 40) % 8 === 0) this.freshRing();
     const now = performance.now();
     ctx.save();
     ctx.translate(cx, cy);
@@ -1057,7 +1061,10 @@ export async function growGlobe(look: Look, o: GlobeOptions, { work = 10, pause 
       g.setLook(look);
     }
   }
+  // свет и кольцо — своими шагами, чтобы первый кадр был лёгким
   g.shine(day);
+  await rest(pause);
+  g.freshRing();
   await rest(pause);
   return g;
 }
