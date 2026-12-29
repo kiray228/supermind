@@ -168,6 +168,21 @@ public class SmAlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Страница уведомлений SuperMind в настройках: после отказа система разрешение больше не спрашивает */
+    @PluginMethod
+    public void openNotifySettings(PluginCall call) {
+        try {
+            String pkg = getContext().getPackageName();
+            // Android 7: отдельной страницы уведомлений ещё нет — открываем страницу приложения
+            getActivity().startActivity(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void openFullScreenSettings(PluginCall call) {
         try {

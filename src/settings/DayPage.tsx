@@ -1,6 +1,6 @@
 /** Настройки → «Напоминания и день»: уведомления, напоминания по умолчанию, брифинг, ритуал дня */
 import { useEffect, useState } from 'react';
-import { Alarm, BellRinging, Eye as EyeIcon, SpeakerHigh, SunHorizon } from '@phosphor-icons/react';
+import { Alarm, BellRinging, Eye as EyeIcon, PaperPlaneTilt, SpeakerHigh, SunHorizon } from '@phosphor-icons/react';
 import { isAndroidApp, isNative } from '../platform';
 import { t } from '../i18n/index';
 import { isIOS } from '../io/download';
@@ -14,11 +14,13 @@ import {
   notifyPermission,
   openAlarmFullScreenSettings,
   openExactAlarmSettings,
+  openNotifySettings,
   requestNotifyPermission,
   SPEND_REMINDER_DEFAULT,
   STREAK_SAVER_DEFAULT,
   systemAlarms,
   testAlarm,
+  testNotification,
   type NotifyPermission,
 } from '../tasks/sync';
 import { PushCard } from '../ui/AccountCard';
@@ -52,10 +54,19 @@ export function DayPage() {
 
   useEffect(() => {
     void ensureTasks();
-    void notifyPermission().then(setPerm);
-    void exactAlarmState().then(setExact);
-    void alarmFullScreen().then(setFullScreen);
     void systemAlarms().then(setSystemAlarm);
+    const look = () => {
+      void notifyPermission().then(setPerm);
+      void exactAlarmState().then(setExact);
+      void alarmFullScreen().then(setFullScreen);
+    };
+    look();
+    // вернулись из настроек телефона — показать, что там теперь
+    const back = () => {
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
   }, []);
 
   if (!data) return null;
@@ -96,16 +107,23 @@ export function DayPage() {
           <ListRow
             icon={<IconTile icon={EyeIcon} tone="gray" size="list" />}
             title={t('Уведомления')}
-            subtitle={perm === 'denied' ? t('Включите в настройках телефона или браузера') : undefined}
-            value={perm === 'prompt' ? undefined : PERM_SHORT[perm]}
+            subtitle={perm === 'denied' ? (native ? t('Запрещены') : t('Включите в настройках телефона или браузера')) : undefined}
+            value={perm === 'prompt' || (native && perm === 'denied') ? undefined : PERM_SHORT[perm]}
             trailing={
               perm === 'prompt' ? (
                 <button className="btn btn-sm btn-tinted" onClick={async () => setPerm(await requestNotifyPermission())}>
                   {t('Разрешить')}
                 </button>
+              ) : native && perm === 'denied' ? (
+                <button className="btn btn-sm btn-tinted" onClick={() => void openNotifySettings()}>
+                  {t('Открыть настройки')}
+                </button>
               ) : undefined
             }
           />
+        )}
+        {native && perm === 'granted' && (
+          <ListRow icon={<IconTile icon={PaperPlaneTilt} tone="blue" size="list" />} title={t('Отправить проверочное')} chevron onClick={() => void testNotification()} />
         )}
         {android && exact === 'denied' && (
           <ListRow

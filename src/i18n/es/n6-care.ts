@@ -37,5 +37,6 @@ const d: Record<string, string> = {
   "Выключить будильник": "Desactivar alarma",
   "Будильник {time}": "Alarma {time}",
   "Чтобы выбрать напоминания, сначала выберите день": "Para elegir recordatorios, primero elige un día",
+  "Уведомления работают": "Las notificaciones funcionan",
 };
 export default d;

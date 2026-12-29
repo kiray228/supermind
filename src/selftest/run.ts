@@ -440,6 +440,60 @@ async function firstRun() {
     return `разрешение: ${perm.display}`;
   });
 
+  // iPhone хранит 64 уведомления на приложение: при многих напоминаниях в день пропадали ближайшие
+  await check('уведомления: ближайшие напоминания не вытесняются дальними', async () => {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const { ensureTasks, addTask, trashTask, flushTasks } = await import('../tasks/store');
+    const { syncSoon } = await import('../tasks/sync');
+    const { addDaysYmd, todayYmd } = await import('../utils/mapTasks');
+    const today = todayYmd();
+    const perm = (await LocalNotifications.checkPermissions()).display;
+    if (perm !== 'granted') return `пропущено: разрешение ${perm}`;
+    // что делает сама система, если поставить больше, чем помещается (для журнала)
+    let system = '';
+    if (Capacitor.getPlatform() === 'ios') {
+      const ids = Array.from({ length: 80 }, (_, i) => 980_001 + i);
+      await LocalNotifications.schedule({
+        notifications: ids.map((id, i) => ({ id, title: MARK, body: 'предел', schedule: { at: new Date(Date.now() + (40 + i) * 86_400_000) }, isExactNotification: false })),
+      });
+      await sleep(1500);
+      const kept = (await LocalNotifications.getPending()).notifications.map((n) => Number(n.id)).filter((id) => ids.includes(id)).sort((a, b) => a - b);
+      system = `; из 80 система оставила ${kept.length}: №${(kept[0] ?? 980_000) - 980_000}–${(kept[kept.length - 1] ?? 980_000) - 980_000}`;
+      await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
+    }
+    await ensureTasks();
+    // восемь ежедневных дел с напоминанием: 168 уведомлений на три недели вперёд
+    const day = addDaysYmd(today, 1);
+    const made = Array.from({ length: 8 }, (_, i) =>
+      addTask({ title: `${MARK}: напоминание ${i + 1}`, date: day, time: `${String(9 + i).padStart(2, '0')}:00`, repeat: { freq: 'daily', interval: 1 }, reminders: [0] }),
+    ).filter((t) => t !== null);
+    assert(made.length === 8, 'задачи не создались');
+    const mine = async () =>
+      (await LocalNotifications.getPending()).notifications
+        .map((n) => (n.extra ?? {}) as Record<string, unknown>)
+        .filter((x) => made.some((t) => t.id === x.taskId))
+        .map((x) => `${String(x.date)} ${made.findIndex((t) => t.id === x.taskId)}`);
+    let got: string[] = [];
+    for (let round = 0; round < 2; round++) {
+      syncSoon(0);
+      for (let i = 0; i < 20 && got.length < 40; i++) {
+        await sleep(400);
+        got = await mine();
+      }
+      await sleep(1200);
+      got = await mine();
+    }
+    const total = (await LocalNotifications.getPending()).notifications.length;
+    for (const t of made) trashTask(t.id);
+    await flushTasks();
+    syncSoon(0);
+    const near = [1, 2, 3].flatMap((d) => made.map((_, i) => `${addDaysYmd(today, d)} ${i}`));
+    const lost = near.filter((k) => !got.includes(k));
+    assert(!lost.length, `пропали ближайшие: ${lost.slice(0, 5).join(', ')} (всего стоит ${total}${system})`);
+    if (Capacitor.getPlatform() === 'ios') assert(total <= 64, `в очереди ${total}, а iPhone хранит 64`);
+    return `в очереди ${total}${system}`;
+  }, 60000);
+
   await check('распознавание речи: плагин отвечает', async () => {
     const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
     const { available } = await SpeechRecognition.available();

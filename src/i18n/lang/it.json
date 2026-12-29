@@ -5616,5 +5616,6 @@
 "Перенесено на {date}: {n}":"Spostate al {date}: {n}",
 "Траты из виджета ещё не записаны ({n}): нет счёта в валюте {cur}. Добавьте такой счёт — они запишутся сами":"Spese dal widget non ancora salvate ({n}): non esiste un conto in {cur}. Aggiungine uno e verranno salvate automaticamente",
 "Не всё из виджета удалось сохранить — попробуем ещё раз при следующем открытии":"Alcune modifiche dal widget non sono state salvate: riproveremo alla prossima apertura dell’app",
-"Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».":"Otto brevi consigli: dove toccare per annotare un’attività, una spesa o un’abitudine. “Prova” apre subito il punto giusto. Li trovi in “Altro”."
+"Восемь коротких подсказок: что нажать, чтобы записать дело, трату или привычку. Кнопка «Попробовать» сразу открывает нужное место. Вкладка «Ещё».":"Otto brevi consigli: dove toccare per annotare un’attività, una spesa o un’abitudine. “Prova” apre subito il punto giusto. Li trovi in “Altro”.",
+"Уведомления работают":"Le notifiche funzionano"
 }

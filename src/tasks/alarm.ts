@@ -123,6 +123,8 @@ interface SmAlarmPlugin {
   requestAccess(): Promise<{ state: string }>;
   fullScreenAllowed(): Promise<{ allowed: boolean }>;
   openFullScreenSettings(): Promise<void>;
+  /** Android: страница уведомлений SuperMind в настройках (на iPhone — SmCalendar.openSettings) */
+  openNotifySettings(): Promise<void>;
   addListener(event: 'actions', fn: () => void): Promise<PluginListenerHandle>;
 }
 

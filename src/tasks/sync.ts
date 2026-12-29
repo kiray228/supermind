@@ -9,6 +9,7 @@ import { todayYmd, toYmd, addDaysYmd, fromYmd } from '../utils/mapTasks';
 import { isIOS, downloadText } from '../io/download';
 import { LOCALE, t, tn, nw } from '../i18n/index';
 import { deadlineFires } from './deadline';
+import { nearestThatFit } from './pendingLimit';
 import { dayLabelInline, forMe, isEvent, isLive, isMine, minutesOf, occurrences, reminderFires, startAt, timeOf, whenLabel, type FocusSlot, type TaskItem } from './model';
 import { isTaskEvent, reconcile, type CalIndex, type EventFace, type OwnEvent } from './calendarMatch';
 import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent } from './calendarPull';
@@ -178,15 +179,40 @@ export async function openExactAlarmSettings() {
   await LN.changeExactNotificationSetting().catch(() => {});
 }
 
-/** При первом напоминании — спросить разрешение (по нажатию пользователя) */
-/** quiet — без слов об отказе: на экране уведомление с «Вернуть», его нельзя перебивать */
+/** Страница уведомлений SuperMind в настройках телефона */
+export async function openNotifySettings() {
+  await (isIOSApp() ? SmCalendar.openSettings() : SmAlarm.openNotifySettings()).catch(() => undefined);
+}
+
+/** Сразу показать уведомление: видно, доходят ли они до этого телефона */
+export async function testNotification() {
+  const { LocalNotifications: LN } = await notifications();
+  await LN.schedule({
+    notifications: [{ id: 987653, title: 'SuperMind', body: t('Уведомления работают'), isExactNotification: false, channelId: 'sm-reminders', autoCancel: true }],
+  });
+  toast(t('Отправлено — уведомление придёт через пару секунд'));
+}
+
+const DENIED_TIP = 'sm-notify-denied-tip';
+/** Телефон спрашивает разрешение один раз: дальше уведомления просто не приходят. Напомнить об этом — не чаще раза в три дня */
+function tellDenied() {
+  if (Date.now() - Number(localStorage.getItem(DENIED_TIP) ?? 0) < 3 * 86_400_000) return;
+  localStorage.setItem(DENIED_TIP, String(Date.now()));
+  toast(t('Уведомления запрещены — разрешите их в настройках телефона'), { label: t('Открыть настройки'), run: () => void openNotifySettings() });
+}
+
+/**
+ * При первом напоминании — спросить разрешение (по нажатию пользователя).
+ * quiet — без слов об отказе: на экране уведомление с «Вернуть», его нельзя перебивать
+ */
 export async function askNotifyIfNeeded(quiet = false) {
   const d = tasksData();
   if (!d?.prefs.notify) return;
-  if ((await notifyPermission()) === 'prompt') {
+  const p = await notifyPermission();
+  if (p === 'prompt') {
     const r = await requestNotifyPermission();
     if (r === 'denied' && !quiet) toast(t('Уведомления запрещены — напоминания будут видны только в приложении'));
-  }
+  } else if (p === 'denied' && !quiet && isNative()) tellDenied();
 }
 
 // ================= Расписание напоминаний =================
@@ -813,12 +839,16 @@ async function syncNative() {
   const alarms = planned.filter((p) => p.extra.alarm);
   const left = await syncAlarms(alarms, all.filter((p) => p.extra.alarm && p.at < now + 5000));
   // будильник поставить не удалось (iOS до 26, нет разрешения) — уведомлением, на iPhone — серией громких
-  const want = planned.filter((p) => !p.extra.alarm || left.includes(p));
-  if (isIOSApp() && left.length) {
-    want.push(...ringRepeats(left));
-    want.sort((a, b) => a.at - b.at);
-  }
+  let want = planned.filter((p) => !p.extra.alarm || left.includes(p));
+  if (isIOSApp() && left.length) want.push(...ringRepeats(left));
   const pending = (await LN.getPending()).notifications;
+  if (isIOSApp()) {
+    const stays = (n: { extra?: unknown }) => {
+      const ex = (n.extra ?? {}) as Record<string, unknown>;
+      return !ex.sm || !!ex.snooze;
+    };
+    want = nearestThatFit(want, pending.filter(stays).length);
+  }
   const sig = (p: { title?: string; body?: string; at: number }) => `${p.at}|${p.title}|${p.body}`;
   const wantById = new Map(want.map((w) => [w.id, w]));
   const cancel: { id: number }[] = [];
