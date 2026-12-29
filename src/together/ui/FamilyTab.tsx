@@ -2,7 +2,7 @@
  * «Бюджет» → «Семейный»: общие расходы месяца, лимиты, кто сколько потратил. Сюда попадает только то, что человек
  * сам отметил «В семейный бюджет»; счета, доходы и остальные операции никто не видит.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LockSimple, PencilSimple, Plus, ShoppingCartSimple, Target, UsersThree } from '@phosphor-icons/react';
 import { toast, useApp } from '../../store/appStore';
 import { useCloud } from '../../store/cloud';
@@ -16,7 +16,7 @@ import { CatIcon, DangerLine, dayTitle, Money, MoneyField, Progress, Sheet, Step
 import { openTxSheet, useFinUi } from '../../finance/ui/state';
 import type { Space } from '../core';
 import { budgetCur, budgetName, catKey, familyMonth, TX, type FamilyCat, type FamilyTx } from '../budget';
-import { createBudget, personName, renameBudget, setFamilyLimit, spacesOf, useTogether, useWatch } from '../sync';
+import { createBudget, personName, renameBudget, setFamilyLimit, spacesOf, syncTogether, useTogether, useWatch } from '../sync';
 import { errText } from '../errors';
 import { Avatar, PeopleButton, realName } from './people';
 import { ShareSheet } from './ShareSheet';
@@ -29,6 +29,11 @@ export function FamilyTab({ data }: { data: FinanceData }) {
   const [share, setShare] = useState<string | null>(null);
   const cur = budgets.find((b) => b.id === open) ?? budgets[0];
   useWatch(cur?.id);
+  // бюджет могли открыть на другом устройстве: в фоне об этом почти не спрашиваем, поэтому спросим здесь
+  const none = !cur;
+  useEffect(() => {
+    if (none) void syncTogether('now');
+  }, [none]);
 
   const create = async () => {
     if (!useCloud.getState().account) return useApp.getState().go('settings');

@@ -30,6 +30,8 @@ interface Saved {
   me: string;
   spaces: Record<string, Space>;
   leaving: Leaving[];
+  /** когда последний раз спрашивали сервер: при запуске без общего не спрашиваем зря */
+  checked?: number;
 }
 
 interface State {
@@ -44,10 +46,14 @@ let leaving: Leaving[] = [];
 let epoch = 0;
 /** когда последний раз спрашивали сервер */
 let checked = 0;
+/** Ничего общего нет: списки приходят с личными данными сами, а бюджет, открытый на другом устройстве, найдём за сутки */
+const CHECK_NONE = 24 * 3600_000;
+/** Общее есть, но не открыто на экране: чужие правки — не чаще, чем раз в столько (база сервера успевает уснуть) */
+const CHECK_CLOSED = 5 * 60_000;
 
 const spaces = () => useTogether.getState().spaces;
 const putSpaces = (next: Record<string, Space>) => useTogether.setState({ spaces: next });
-const save = () => set(KEY, { me: useTogether.getState().me, spaces: spaces(), leaving } satisfies Saved);
+const save = () => set(KEY, { me: useTogether.getState().me, spaces: spaces(), leaving, checked } satisfies Saved);
 const status = (e: unknown) => (e as { status?: number })?.status ?? 0;
 
 export const spacesOf = (kind: Space['kind'], all = spaces()) => Object.values(all).filter((s) => s.kind === kind);
@@ -62,12 +68,16 @@ export function personName(s: Space | undefined, id: string | undefined): string
 // ================= Запуск =================
 
 let loadedFor: string | null = null;
+/** после запуска уже обменивались: дальше по расписанию */
+let launched = false;
 async function load(me: string) {
   if (loadedFor === me) return;
   const saved = await get<Saved>(KEY);
   const own = saved?.me === me ? saved : null;
   if (useCloud.getState().account?.user.id !== me) return;
   leaving = own?.leaving ?? [];
+  checked = own?.checked ?? 0;
+  launched = false;
   loadedFor = me;
   setMe(me);
   useTogether.setState({ me, ready: true, spaces: own?.spaces ?? {} });
@@ -213,13 +223,16 @@ async function run(why: Why): Promise<boolean> {
   if (spacesOf('budget').length || why === 'now') await ensureFinance();
   noticeDeleted();
   const known = linkedIds();
-  // ничего общего нет: проверять часто незачем (присоединились на другом устройстве — узнаем при следующем запуске)
-  if (!known.length && !leaving.length && why !== 'now' && Date.now() - checked < 10 * 60_000) return true;
-  // после своей правки — только если есть что отправить
-  if (why === 'edit' && !leaving.length && !Object.values(spaces()).some((s) => pending(s).length)) return true;
+  const age = Date.now() - checked;
+  if (!known.length && !leaving.length && why !== 'now' && age >= 0 && age < CHECK_NONE) return true;
+  // после своей правки и по расписанию — только если есть что отправить
+  const quiet = why === 'edit' || (why === 'after' && launched && !watching && age >= 0 && age < CHECK_CLOSED);
+  if (quiet && !leaving.length && known.every((id) => spaces()[id]) && !Object.values(spaces()).some((s) => pending(s).length)) return true;
   await sayGoodbye();
   for (let round = 0; round < 8; round++) if (!(await exchange())) break;
   checked = Date.now();
+  launched = true;
+  await save();
   return true;
 }
 

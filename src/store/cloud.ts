@@ -8,6 +8,7 @@ import { isObj, mergeValues } from './merge';
 import { mark } from '../perf';
 import { clearAllDirty, dirtyAt, clearDirty, dirtyKeys, get, hasDirty, isSynced, keys, markDirty, onDirty, set, setFromSync, delFromSync, META_KEY } from './kv';
 import { t } from '../i18n/index';
+import { cursorAfterPush } from './cursor';
 
 const PROD_API = 'https://br-soft-term-b1xn6yim-supermind.compute.c-5.eu-central-1.aws.neon.tech';
 /** В режиме разработки можно подключить локальный сервер: localStorage['sm-api'] = 'http://127.0.0.1:8787' */
@@ -289,7 +290,8 @@ export function onAfterSync(fn: () => void) {
   followers.push(fn);
 }
 
-export function syncNow(): Promise<void> {
+/** fresh — человек сам попросил: сервер ответит по базе, а не по отметке «новостей нет» */
+export function syncNow(fresh = false): Promise<void> {
   if (!account) return Promise.resolve();
   if (running) {
     again = true;
@@ -303,7 +305,7 @@ export function syncNow(): Promise<void> {
       await syncGate;
       for (const f of flushers) await f();
       for (let round = 0; round < 4; round++) {
-        await pull(changed);
+        await pull(changed, fresh);
         if (!(await push())) break;
       }
       meta.lastSync = Date.now();
@@ -345,9 +347,9 @@ interface RemoteItem {
   seq: number;
 }
 
-async function pull(changed: Set<string>) {
+async function pull(changed: Set<string>, fresh = false) {
   for (let i = 0; i < 1000; i++) {
-    const r = await api<{ items: RemoteItem[]; cursor: number; more: boolean }>(`/sync?since=${meta.cursor}`);
+    const r = await api<{ items: RemoteItem[]; cursor: number; more: boolean }>(`/sync?since=${meta.cursor}${fresh ? '&fresh=1' : ''}`);
     await dirtyKeys(); // свежие отметки (в том числе других вкладок)
     for (const item of r.items) {
       // своё же отправленное («эхо») — уже здесь
@@ -465,6 +467,7 @@ async function push(): Promise<boolean> {
         await clearDirty(res.key, sent.at);
       } else conflict = true;
     }
+    meta.cursor = cursorAfterPush(meta.cursor, r.results.map((x) => (x.ok ? x.seq : undefined)));
   };
   const send = async () => {
     if (!batch.length) return;

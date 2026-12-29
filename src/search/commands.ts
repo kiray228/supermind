@@ -165,7 +165,7 @@ export function buildCommands(): Entry[] {
         }
         toast(t('Синхронизация…'));
         try {
-          await syncNow();
+          await syncNow(true);
           const st = useCloud.getState().status;
           toast(st === 'offline' ? t('Нет связи — синхронизация позже') : st === 'error' ? t('Не удалось синхронизировать') : t('Синхронизировано'));
         } catch {

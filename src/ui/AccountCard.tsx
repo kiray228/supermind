@@ -78,7 +78,7 @@ export function AccountCard() {
   const sendNow = async () => {
     setSending(true);
     try {
-      await syncNow();
+      await syncNow(true);
       const left = await recount();
       const s = useCloud.getState();
       if (s.status === 'offline') toast(t('Нет интернета — отправим, когда появится связь'));
