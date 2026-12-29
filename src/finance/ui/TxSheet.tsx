@@ -57,6 +57,8 @@ import {
   curSymbol,
   fmtMoney,
   fmtNum,
+  monthDayOf,
+  monthLabel,
   MONTHS,
   r2,
   rateText,
@@ -146,10 +148,8 @@ function rich(template: string, parts: Record<string, ReactNode>): ReactNode[] {
   });
 }
 
-const monthWord = (ymd: string) => {
-  const m = MONTHS[Number(ymd.slice(5, 7)) - 1] ?? '';
-  return lowerDate(m);
-};
+/** «декабрь», а если месяц со дня зарплаты — «25 дек — 24 янв» */
+const monthWord = (ymd: string, day: number) => (day > 1 ? monthLabel(ymd, day) : lowerDate(MONTHS[Number(ymd.slice(5, 7)) - 1] ?? ''));
 
 function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Transaction; preset?: Partial<TxDraft>; accounts: Account[] }) {
   const init = { ...(preset ?? {}), ...(edit ?? {}) };
@@ -494,7 +494,7 @@ function Money({ data, edit, preset, accounts }: { data: FinanceData; edit?: Tra
       return {
         left: (
           <>
-            <b>{name}</b> · {monthWord(date)}
+            <b>{name}</b> · {monthWord(date, monthDayOf(data))}
           </>
         ),
         right:

@@ -1,6 +1,6 @@
 // 1.65: слова категорий, фокус в календаре, дневник в PDF, напоминание у пункта
 const d: Record<string, string> = {
-  "Без категории подходят ещё {n} {ops}": "{n} more {ops} with no category match",
+  "Без категории подходят ещё {n} {ops}": "{n} more uncategorized {ops} match",
   "Отнести сюда": "Move here",
   "Готово: {n} {ops} — в «{name}»": "Done: {n} {ops} moved to “{name}”",
   "Слова": "Words",
