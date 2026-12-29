@@ -124,6 +124,16 @@ export interface Frame {
   day?: number;
 }
 
+/** Первые n мест не ближе far радиан друг к другу */
+function apart<T extends { p: Vec }>(list: T[], n: number, far: number): T[] {
+  const out: T[] = [];
+  for (const x of list) {
+    if (out.length >= n) break;
+    if (out.every((y) => x.p[0] * y.p[0] + x.p[1] * y.p[1] + x.p[2] * y.p[2] < Math.cos(far))) out.push(x);
+  }
+  return out;
+}
+
 /** Поля высот последнего мира: вернулись на экран — считать заново не надо (меньше 1 МБ) */
 const lastGeo = new Map<number, { world: World; geo: Geo }>();
 /** Последний мир: тот же человек видит одну и ту же планету — места гор и деревьев заново не ищутся */
@@ -346,10 +356,13 @@ export class Globe {
     const early = look.s < 3.4;
     w.mountains.slice(0, look.mountains).forEach((m, i) => put(early ? 'crag' : m.v < 0.55 ? 'peak' : 'peak2', m.p, 0.62 + 0.34 * m.k + Math.max(0, look.relief - 0.5) * (0.4 + 0.8 * m.k), 'm' + i));
     w.trees.slice(0, some(look.trees)).forEach((x, i) => put(look.s < 3 ? 'sprout' : x.v < look.bloom ? 'bloom' : x.v > 0.62 || Math.abs(x.p[1]) > 0.6 ? 'fir' : 'oak', x.p, 0.72 + 0.5 * x.k, 't' + i));
-    w.houses.slice(0, some(look.buildings)).forEach((x, i) => {
+    // до посёлка — юрты поодаль друг от друга, дальше на том же месте строится город
+    const camp = look.s < 6.9 && look.buildings < 14;
+    const homes = camp ? apart(w.houses, Math.min(3, look.buildings), 0.17) : w.houses.slice(0, some(look.buildings));
+    homes.forEach((x, i) => {
       const tall = look.city * 1.1 - x.dist * 4.6 + x.v * 0.42;
-      const kind: PropKind = i < 3 && look.s < 6.9 && look.buildings < 14 ? 'hut' : tall > 0.92 ? 'spire' : tall > 0.68 ? 'tower' : tall > 0.42 ? 'block' : 'house';
-      put(kind, x.p, (0.78 + 0.34 * x.k) * (1 + 0.3 * look.city), 'h' + i);
+      const kind: PropKind = camp ? 'hut' : tall > 0.92 ? 'spire' : tall > 0.68 ? 'tower' : tall > 0.42 ? 'block' : 'house';
+      put(kind, x.p, (0.78 + 0.34 * x.k) * (1 + 0.3 * look.city), (camp ? 'u' : 'h') + i);
     });
     w.beacons.slice(0, look.beacons).forEach((x, i) => put('beacon', x.p, 0.9 + 0.25 * x.k, 'b' + i));
     w.rainbows.slice(0, look.rainbows).forEach((x, i) => put('rainbow', x.p, 0.8 + 0.4 * x.k, 'r' + i));
@@ -528,7 +541,8 @@ export class Globe {
     const { look, R, skin, geo } = this;
     if (!look || !skin || !geo) return false;
     // первый рассвет: солнце ещё только выходит из-за края
-    const day = (f.day ?? 1) * (look.s >= 1 ? 0.7 + 0.3 * smooth(1.2, 2, look.s) : 1);
+    // а у ступени светлячков вечер: ночная сторона шире, огоньки видны
+    const day = (f.day ?? 1) * (look.s >= 1 ? 0.7 + 0.3 * smooth(1.2, 2, look.s) - 0.16 * smooth(5.95, 6.1, look.s) * smooth(7.1, 6.95, look.s) : 1);
     if (day !== this.day) {
       this.day = day;
       this.sun = sunAt(day);
@@ -689,14 +703,16 @@ export class Globe {
         k *= 1 + 2.4 * e * e * e + 1.4 * e * e;
       }
       const l = x * sun[0] + y * sun[1] + z * sun[2];
-      const lv = l < -0.06 ? 0 : l < 0.14 ? 1 : l < 0.36 ? 2 : l < 0.66 ? 3 : 4;
+      let lv = l < -0.06 ? 0 : l < 0.14 ? 1 : l < 0.36 ? 2 : l < 0.66 ? 3 : 4;
+      const hut = it.kind === 'hut';
+      if (hut && lv) lv = Math.min(4, lv + 2);
       const img = this.atlas[it.kind][lv];
       // «вверх» — от центра шара, но в середине диска рисунок не ложится плашмя, а стоит
       const uy = y - 0.5 * z;
       const len = Math.hypot(x, uy) || 1;
       const ux = x / len;
       const vy = uy / len;
-      const tall = Math.min(1, 0.36 + len * 0.72);
+      const tall = Math.min(1, (hut ? 0.8 : 0.36) + len * 0.72);
       const [hh, ww] = PROP_SIZE[it.kind];
       const h = hh * R * k * tall;
       const w = ww * R * k;

@@ -16,7 +16,7 @@ export const PROP_SIZE: Record<PropKind, [number, number]> = {
   peak: [0.215, 0.33],
   peak2: [0.175, 0.33],
   crag: [0.16, 0.25],
-  hut: [0.115, 0.13],
+  hut: [0.105, 0.135],
   house: [0.082, 0.078],
   block: [0.118, 0.07],
   tower: [0.185, 0.07],
@@ -161,11 +161,27 @@ const DRAW: Record<PropKind, Draw> = {
   peak: mountain(0.46, [[0.74, 0.6, 0.26], [0.24, 0.5, 0.24], [0.6, 0.76, 0.3], [0.44, 0.98, 0.4]]),
   peak2: mountain(0.4, [[0.8, 0.55, 0.2], [0.28, 0.82, 0.28], [0.58, 0.98, 0.36]]),
   crag: mountain(0, [[0.72, 0.7, 0.27], [0.42, 0.95, 0.4]]),
+  // первое жильё — юрта: белый купол с поясом виден и на маленьком шаре
   hut(ctx, w, h, c, night) {
-    // палатка у огня: первый дом на пустой планете
-    poly(ctx, c([232, 168, 92], 1.05), [w * 0.42, h * 0.16, w * 0.06, h, w * 0.5, h]);
-    poly(ctx, c([200, 120, 70], 0.66), [w * 0.42, h * 0.16, w * 0.5, h, w * 0.84, h]);
-    poly(ctx, night ? WINDOW : c([110, 60, 44], 0.9), [w * 0.34, h * 0.5, w * 0.2, h, w * 0.42, h]);
+    const felt: RGB = [250, 243, 230];
+    const band: RGB = [214, 84, 58];
+    const dome = (fill: string, x0: number, x1: number) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(w * x0, h * 0.58);
+      ctx.quadraticCurveTo(w * (x0 + 0.06), h * 0.24, w * 0.42, h * 0.12);
+      ctx.lineTo(w * 0.58, h * 0.12);
+      ctx.quadraticCurveTo(w * (x1 - 0.06), h * 0.24, w * x1, h * 0.58);
+      ctx.closePath();
+      ctx.fill();
+    };
+    poly(ctx, c(felt, 0.96), [w * 0.07, h * 0.56, w * 0.93, h * 0.56, w * 0.9, h, w * 0.1, h]);
+    poly(ctx, c(felt, 0.7), [w * 0.62, h * 0.56, w * 0.93, h * 0.56, w * 0.9, h, w * 0.62, h]);
+    dome(c(felt, 1.06), 0.03, 0.97);
+    poly(ctx, c(felt, 0.76), [w * 0.6, h * 0.14, w * 0.78, h * 0.27, w * 0.97, h * 0.58, w * 0.66, h * 0.58]);
+    poly(ctx, c(band, 1), [w * 0.05, h * 0.53, w * 0.95, h * 0.53, w * 0.94, h * 0.67, w * 0.06, h * 0.67]);
+    poly(ctx, c([150, 104, 66], 1), [w * 0.4, h * 0.06, w * 0.6, h * 0.06, w * 0.62, h * 0.16, w * 0.38, h * 0.16]);
+    poly(ctx, night ? WINDOW : c([128, 72, 44], 1), [w * 0.32, h * 0.7, w * 0.54, h * 0.7, w * 0.54, h, w * 0.32, h]);
   },
   house(ctx, w, h, c, night) {
     poly(ctx, c(WALL, 1.02), [w * 0.12, h, w * 0.12, h * 0.52, w * 0.6, h * 0.52, w * 0.6, h]);
