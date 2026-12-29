@@ -11,6 +11,8 @@ const sent: { endpoint: string; payload: object }[] = [];
 let next: NextDueMark | undefined;
 let dbCalls = 0;
 const sql = new PgliteSql();
+/** отметки «новостей нет» — как в облаке, но в памяти */
+const marks = new Map<string, string>();
 const counted = { query: (q: string, p?: unknown[]) => (dbCalls++, sql.query(q, p)) };
 const app = createApp({
   sql: counted,
@@ -19,6 +21,7 @@ const app = createApp({
   // письма — в журнал (код восстановления виден в консоли сервера)
   mail: async (m) => void console.log('MAIL →', m.to, '|', m.subject),
   nextDue: { get: async () => next, set: async (v, at) => ((next = v === undefined ? undefined : { next: v, at }), true) },
+  marks: { get: async (k) => marks.get(k) ?? null, put: async (k, v) => (marks.set(k, v), true), del: async (k) => marks.delete(k) },
   push: async (sub, payload) => {
     sent.push({ endpoint: sub.endpoint, payload });
     console.log('PUSH →', JSON.stringify(payload));
