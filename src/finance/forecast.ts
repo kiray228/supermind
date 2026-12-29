@@ -8,11 +8,11 @@ import { addDaysYmd } from '../utils/mapTasks';
 import { subKey } from './subsDetect';
 import {
   accountMap,
-  addMonthsYmd,
   daysBetweenYmd,
   debtLeft,
   monthEnd,
-  monthStart,
+  monthDayOf,
+  shiftMonth,
   r2,
   toMain,
   upcomingPayments,
@@ -195,8 +195,9 @@ export function forecast(d: FinanceData, today: string, skip: ReadonlySet<string
   const top = Math.max(0, ...incomes.map((x) => x.v));
   // мелкое поступление (кэшбэк, проценты) не «зарплата»: оно войдёт в расчёт, но ждём главное
   const next = incomes.find((x) => x.v > 0 && x.v >= top * 0.25)?.p;
-  const eom = monthEnd(today);
-  const to = next ? addDaysYmd(next.date, -1) : daysBetweenYmd(today, eom) >= SHORT_MONTH ? eom : monthEnd(addMonthsYmd(monthStart(today), 1));
+  const md = monthDayOf(d);
+  const eom = monthEnd(today, md);
+  const to = next ? addDaysYmd(next.date, -1) : daysBetweenYmd(today, eom) >= SHORT_MONTH ? eom : monthEnd(shiftMonth(today, 1, md), md);
 
   // что известно заранее
   const events: ForecastEvent[] = [];

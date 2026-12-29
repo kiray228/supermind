@@ -43,13 +43,18 @@ public class FinanceWidget extends AppWidgetProvider {
         JSONObject fin = data != null ? data.optJSONObject("fin") : null;
         String today = SmWidgets.ymd(Calendar.getInstance());
         boolean sameDay = fin != null && today.equals(fin.optString("d"));
-        boolean sameMonth = fin != null && today.substring(0, 7).equals(fin.optString("m"));
+        // месяц со дня зарплаты: ms и me — его первый и последний день; после него суммы с нуля, пока приложение не пришлёт новые
+        String from = fin != null ? fin.optString("ms", "") : "", to = fin != null ? fin.optString("me", "") : "";
+        boolean payday = from.length() == 10 && to.length() == 10;
+        boolean sameMonth = fin != null && (payday ? today.compareTo(to) <= 0 : today.substring(0, 7).equals(fin.optString("m")));
         String zero = fin != null ? fin.optString("zs", "0") : "—";
 
         // траты из виджета, которых ещё нет в данных приложения (отменённой в очереди уже нет)
         BigDecimal addDay = BigDecimal.ZERO, addMonth = BigDecimal.ZERO;
         if (fin != null) {
-            BigDecimal[] add = WidgetCore.spent(TodayWidget.shownActs(ctx, data), today);
+            BigDecimal[] add = payday
+                ? WidgetCore.spent(TodayWidget.shownActs(ctx, data), today, sameMonth ? from : WidgetCore.dayAfter(to), sameMonth ? to : today)
+                : WidgetCore.spent(TodayWidget.shownActs(ctx, data), today);
             addDay = add[0];
             addMonth = add[1];
         }

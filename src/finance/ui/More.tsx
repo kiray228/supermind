@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onBack } from '../../ui/dialogs';
-import { DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, type Icon } from '@phosphor-icons/react';
+import { CalendarBlank, DownloadSimple, FileArrowUp, HandCoins, Repeat, SlidersHorizontal, Tag, type Icon } from '@phosphor-icons/react';
 import { CaretLeft } from '../../ui/dirIcons';
 import { IconTile, type Tone } from '../../ui/icons';
 import { todayYmd } from '../../utils/mapTasks';
 import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
-import { curSymbol, debtTotals, fmtMoney, parseRate, type FinanceData } from '../model';
+import { curSymbol, debtTotals, fmtMoney, monthDayOf, parseRate, type FinanceData } from '../model';
 import { exportCsv } from '../csv';
 import { refreshRates, setFinancePrefs, useFinance } from '../store';
 import { autoRatesOn, RATES_SOURCE, usedCurrencies } from '../rates';
@@ -14,6 +14,7 @@ import { ListRow, ListSection, SwitchRow } from '../../ui/list';
 import { AccountsSection, CategoriesSection } from './Accounts';
 import { SubscriptionsSection } from './Recurring';
 import { ImportCsvSheet } from './ImportCsv';
+import { MonthDaySheet, monthDayText } from './MonthDay';
 import { AmountInput, CurrencySelect } from './common';
 import { setFinTab, useFinUi } from './state';
 import { DEC, LOCALE, t, nw } from '../../i18n/index';
@@ -28,6 +29,7 @@ const SECTIONS: Record<string, string> = {
 export function More({ data }: { data: FinanceData }) {
   const section = useFinUi((s) => s.more);
   const [importing, setImporting] = useState(false);
+  const [monthDay, setMonthDay] = useState(false);
   const open = (more: string) => useFinUi.setState({ more });
 
   // кнопка «Назад» Android / Escape возвращает из подраздела в меню
@@ -83,8 +85,10 @@ export function More({ data }: { data: FinanceData }) {
         <MenuRow icon={FileArrowUp} tone="blue" title={t('Импорт из CSV')} sub={t('Выписка из банка')} onClick={() => setImporting(true)} />
         <MenuRow icon={DownloadSimple} tone="cyan" title={t('Экспорт в CSV')} sub={t('Все операции — для Excel и Google Таблиц')} onClick={exportAll} />
         <MenuRow icon={SlidersHorizontal} tone="gray" title={t('Валюты и курсы')} sub={t('Основная: {cur}', { cur: data.prefs.mainCurrency })} onClick={() => open('settings')} />
+        <MenuRow icon={CalendarBlank} tone="rose" title={t('Месяц начинается')} sub={monthDayText(monthDayOf(data))} onClick={() => setMonthDay(true)} />
       </div>
       <p className="tiny faint fn-pad">{t('Данные финансов хранятся на устройстве и синхронизируются с вашим аккаунтом SuperMind, если он подключён.')}</p>
+      {monthDay && <MonthDaySheet data={data} onClose={() => setMonthDay(false)} />}
       {importing && <ImportCsvSheet data={data} onClose={() => setImporting(false)} />}
     </div>
   );

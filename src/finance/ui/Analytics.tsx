@@ -13,13 +13,18 @@ import {
   daysBetweenYmd,
   daysInMonth,
   fmtMoney,
+  monthDayOf,
   monthEnd,
+  monthLabel,
+  MONTHS_SHORT,
+  monthShort,
   monthStart,
   monthTitle,
-  MONTHS_SHORT,
+  pctText,
   periodRange,
   rangeLabel,
   shiftAnchor,
+  shiftMonth,
   sortTx,
   summarize,
   type CatKind,
@@ -27,7 +32,6 @@ import {
   type PeriodKind,
   type Range,
   type TxType,
-  pctText,
 } from '../model';
 import { runFinanceAi } from '../ai';
 import { worthByMonth } from '../worth';
@@ -43,12 +47,14 @@ export function Analytics({ data }: { data: FinanceData }) {
   const today = useToday();
   const [kind, setKind] = useState<PeriodKind>('month');
   const [anchor, setAnchor] = useState(today);
-  const [custom, setCustom] = useState<Range>({ from: monthStart(today), to: today });
+  // месяц — со дня зарплаты, если он выбран
+  const md = monthDayOf(data);
+  const [custom, setCustom] = useState<Range>({ from: monthStart(today, md), to: today });
   // круг: расходы или доходы по категориям, либо «Оба» — доходы против расходов и итог со знаком
   const [donutKind, setDonutKind] = useState<CatKind | 'both'>('expense');
   const [ai, setAi] = useState(false);
   const main = data.prefs.mainCurrency;
-  const range = kind === 'custom' ? { from: custom.from <= custom.to ? custom.from : custom.to, to: custom.to >= custom.from ? custom.to : custom.from } : periodRange(kind, anchor);
+  const range = kind === 'custom' ? { from: custom.from <= custom.to ? custom.from : custom.to, to: custom.to >= custom.from ? custom.to : custom.from } : periodRange(kind, anchor, md);
   const s = useMemo(() => summarize(data, range), [data, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = useMemo(() => categoryMap(data), [data]);
 
@@ -75,7 +81,10 @@ export function Analytics({ data }: { data: FinanceData }) {
   ];
   const empty = both ? total <= 0 : slices.length === 0;
 
-  const heatMonth = kind === 'month' ? monthStart(anchor) : monthStart(range.to < today ? range.to : today);
+  // «Календарь трат» — всегда обычный месяц, ИИ разбирает тот же месяц, что и бюджет
+  const lastSeen = range.to < today ? range.to : today;
+  const heatMonth = monthStart(kind === 'month' && md === 1 ? anchor : lastSeen);
+  const aiMonth = kind === 'month' ? range.from : monthStart(lastSeen, md);
 
   return (
     <div className="fn-stack">
@@ -100,8 +109,8 @@ export function Analytics({ data }: { data: FinanceData }) {
         ) : (
           <Stepper
             label={rangeLabel(kind, range)}
-            onPrev={() => setAnchor(shiftAnchor(kind, anchor, -1))}
-            onNext={() => setAnchor(shiftAnchor(kind, anchor, 1))}
+            onPrev={() => setAnchor(shiftAnchor(kind, anchor, -1, md))}
+            onNext={() => setAnchor(shiftAnchor(kind, anchor, 1, md))}
             onLabel={range.from <= today && today <= range.to ? undefined : () => setAnchor(today)}
           />
         )}
@@ -181,7 +190,7 @@ export function Analytics({ data }: { data: FinanceData }) {
         )}
       </section>
 
-      <MonthBars data={data} endMonth={monthStart(range.to)} />
+      <MonthBars data={data} endMonth={monthStart(range.to, md)} />
 
       <Worth data={data} today={today} end={range.to} />
 
@@ -192,7 +201,7 @@ export function Analytics({ data }: { data: FinanceData }) {
           <IconTile icon={Sparkle} section="assistant" size="sm" />
           <span className="grow fn-ai-card-text">
             <span className="fn-ai-card-title">{t('ИИ-разбор месяца')}</span>
-            <span className="fn-ai-card-sub">{t('ИИ разберёт траты за {month} и подскажет, где сэкономить.', { month: lowerDate(monthTitle(heatMonth)) })}</span>
+            <span className="fn-ai-card-sub">{t('ИИ разберёт траты за {month} и подскажет, где сэкономить.', { month: lowerDate(monthLabel(aiMonth, md)) })}</span>
           </span>
           <button className="btn btn-sm btn-tinted" onClick={() => setAi(true)}>
             {t('Разобрать@@finance')}
@@ -282,15 +291,16 @@ function Donut({
 function MonthBars({ data, endMonth }: { data: FinanceData; endMonth: string }) {
   const [n, setN] = useState(6);
   const main = data.prefs.mainCurrency;
+  const md = monthDayOf(data);
   const months = useMemo(() => {
     const out: { m: string; inc: number; exp: number }[] = [];
     for (let i = n - 1; i >= 0; i--) {
-      const m = addMonthsYmd(endMonth, -i);
-      const s = summarize(data, { from: m, to: monthEnd(m) });
+      const m = shiftMonth(endMonth, -i, md);
+      const s = summarize(data, { from: m, to: monthEnd(m, md) });
       out.push({ m, inc: s.income, exp: s.expense });
     }
     return out;
-  }, [data, endMonth, n]);
+  }, [data, endMonth, n, md]);
   const max = Math.max(1, ...months.flatMap((x) => [x.inc, x.exp]));
   const W = 600, H = 190, top = 10, bottom = 24;
   const colW = W / months.length;
@@ -321,10 +331,10 @@ function MonthBars({ data, endMonth }: { data: FinanceData; endMonth: string }) 
           return (
             <g key={x.m}>
               <rect x={cx - bw - 1} y={H - bottom - h(x.inc)} width={bw} height={h(x.inc)} rx="4" ry="4" className="fn-bar-inc">
-                <title>{t('{month}: доходы {amount}', { month: monthTitle(x.m), amount: fmtMoney(x.inc, main) })}</title>
+                <title>{t('{month}: доходы {amount}', { month: monthLabel(x.m, md), amount: fmtMoney(x.inc, main) })}</title>
               </rect>
               <rect x={cx + 1} y={H - bottom - h(x.exp)} width={bw} height={h(x.exp)} rx="4" ry="4" className="fn-bar-exp">
-                <title>{t('{month}: расходы {amount}', { month: monthTitle(x.m), amount: fmtMoney(x.exp, main) })}</title>
+                <title>{t('{month}: расходы {amount}', { month: monthLabel(x.m, md), amount: fmtMoney(x.exp, main) })}</title>
               </rect>
             </g>
           );
@@ -332,7 +342,7 @@ function MonthBars({ data, endMonth }: { data: FinanceData; endMonth: string }) 
       </svg>
       <div className="fn-bars-labels" style={{ gridTemplateColumns: `repeat(${months.length}, 1fr)` }}>
         {months.map((x) => (
-          <span key={x.m}>{MONTHS_SHORT[fromYmd(x.m).getMonth()]}</span>
+          <span key={x.m}>{monthShort(x.m, md)}</span>
         ))}
       </div>
       <div className="row tiny muted fn-legend">
@@ -515,7 +525,7 @@ function AiSheet({ data, month, onClose }: { data: FinanceData; month: string; o
 
   return (
     <Sheet
-      title={t('ИИ-разбор: {month}', { month: monthTitle(month) })}
+      title={t('ИИ-разбор: {month}', { month: monthLabel(month, monthDayOf(data)) })}
       onClose={onClose}
       className="fn-ai-sheet"
       width={560}

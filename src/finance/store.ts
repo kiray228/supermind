@@ -14,6 +14,7 @@ import {
   advanceSub,
   budgetAlerts,
   carryPatch,
+  monthDayOf,
   detachTransfers,
   monthKey,
   normalizeFinance,
@@ -440,7 +441,7 @@ export function setBudget(categoryId: string | undefined, limit: number, carry =
     // createdAt сохраняется при правке: от него считаются месяцы «бюджет соблюдён» (у старых записей — updatedAt)
     const createdAt = old ? (old.createdAt ?? old.updatedAt) : Date.now();
     const b: Budget = clean({ ...old, id: old?.id ?? uid(), categoryId, limit: r2(limit), createdAt, updatedAt: 0 });
-    const next = carryPatch(d.prefs.budgetCarry, old ?? b, carry, b.limit, monthKey(todayYmd()));
+    const next = carryPatch(d.prefs.budgetCarry, old ?? b, carry, b.limit, monthKey(todayYmd(), monthDayOf(d)));
     if (next !== d.prefs.budgetCarry) d.prefs = { ...d.prefs, budgetCarry: next, updatedAt: Date.now() };
     upsertIn(d, 'budgets', b);
   });

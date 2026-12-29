@@ -5,12 +5,12 @@ import { downloadText } from '../../io/download';
 import { toast } from '../../store/appStore';
 import {
   accountMap,
-  addMonthsYmd,
   categoryMap,
   fmtMoney,
-  monthEnd,
-  monthStart,
+  monthDayOf,
+  periodRange,
   r2,
+  shiftMonth,
   sortedAccounts,
   sortedCategories,
   sortTx,
@@ -39,14 +39,13 @@ const types: { value: OpsFilter['type']; label: string }[] = [
   { value: 'transfer', label: t('Переводы') },
 ];
 
-export function filterRange(f: OpsFilter, today = todayYmd()): Range | null {
+/** day — с какого числа месяц (monthDayOf) */
+export function filterRange(f: OpsFilter, day = 1, today = todayYmd()): Range | null {
   switch (f.period) {
     case 'month':
-      return { from: monthStart(today), to: monthEnd(today) };
-    case 'prev': {
-      const p = addMonthsYmd(monthStart(today), -1);
-      return { from: p, to: monthEnd(p) };
-    }
+      return periodRange('month', today, day);
+    case 'prev':
+      return periodRange('month', shiftMonth(today, -1, day), day);
     case 'year':
       return { from: today.slice(0, 4) + '-01-01', to: today.slice(0, 4) + '-12-31' };
     case 'custom':
@@ -57,7 +56,7 @@ export function filterRange(f: OpsFilter, today = todayYmd()): Range | null {
 }
 
 export function applyFilter(d: FinanceData, f: OpsFilter): Transaction[] {
-  const r = filterRange(f);
+  const r = filterRange(f, monthDayOf(d));
   const q = f.q.trim().toLowerCase();
   // сумму ищут и так, как она написана на экране: «1 500», «12,5»
   const sum = /^[\d\s.,]+$/.test(q) ? q.replace(/\s/g, '').replace(',', '.') : '';

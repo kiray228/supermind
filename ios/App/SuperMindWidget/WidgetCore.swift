@@ -24,6 +24,20 @@ enum SmDates {
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
+    /// Конец месяца со дня зарплаты на месяц позже — и так, пока в него не попадёт день: «2026-12-24» → «2027-01-24»
+    static func monthLater(_ end: String, past day: String) -> String {
+        guard var p = parts(end) else { return end }
+        let want = p.d
+        var out = end
+        for _ in 0..<600 where out < day {
+            p = p.m == 12 ? (p.y + 1, 1, want) : (p.y, p.m + 1, want)
+            let first = cal.date(from: DateComponents(year: p.y, month: p.m, day: 1, hour: 12))
+            let days = first.flatMap { cal.range(of: .day, in: .month, for: $0)?.count } ?? 28
+            out = String(format: "%04d-%02d-%02d", p.y, p.m, min(want, days))
+        }
+        return out
+    }
+
     static func plus(_ days: Int, _ date: Date) -> Date {
         cal.date(byAdding: .day, value: days, to: date) ?? date.addingTimeInterval(Double(days) * 86_400)
     }
@@ -457,11 +471,15 @@ enum SmOps {
         let m = String(date.prefix(7))
         var month = fin["m"] as? String ?? ""
         var mo = num(fin["mo"])
-        if x > 0, m > month {
+        // месяц со дня зарплаты (me — его последний день): после него суммы с нуля и следующий такой же срок
+        let end = fin["me"] as? String
+        if x > 0, end.map({ date > $0 }) ?? (m > month) {
             month = m
             mo = 0
+            if let end { fin["me"] = SmDates.monthLater(end, past: date) }
         }
-        if m == month {
+        let inMonth = (fin["me"] as? String).map { date <= $0 } ?? (m == month)
+        if inMonth, date >= (fin["ms"] as? String ?? "") {
             mo = Swift.max(0, r2(mo + x))
             fin["m"] = month
             fin["mo"] = mo

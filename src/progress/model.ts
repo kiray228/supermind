@@ -7,7 +7,7 @@ import type { DocMeta, Habit, PlannerData } from '../types';
 import type { TasksData } from '../tasks/model';
 import type { GoalsData } from '../goals/model';
 import type { FinanceData } from '../finance/model';
-import { accountMap, budgetLimits, txMain } from '../finance/model';
+import { accountMap, budgetLimits, monthDayOf, monthEnd, monthKey, monthStart, txMain } from '../finance/model';
 import { t } from '../i18n/index';
 import type { NotesData } from '../notes/model';
 import { bestStreak, freqOf } from '../habits/model';
@@ -385,6 +385,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
   const f = src.finance;
   if (f) {
     const txPerDay = new Map<string, number>();
+    const md = monthDayOf(f);
     const accs = accountMap(f);
     const spent = new Map<string, number>();
     const expenseMonths = new Set<string>();
@@ -401,7 +402,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
       const s0 = tx.createdAt ? startOf(tx.date) : 0;
       if (!tx.createdAt || (tx.createdAt >= s0 - 86400000 && tx.createdAt < s0 + 2 * 86400000)) txPerDay.set(tx.date, (txPerDay.get(tx.date) ?? 0) + 1);
       if (tx.type === 'expense') {
-        const m = tx.date.slice(0, 7);
+        const m = monthKey(tx.date, md);
         const v = txMain(f, tx, accs);
         expenseMonths.add(m);
         spent.set(m, (spent.get(m) ?? 0) + v);
@@ -413,7 +414,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
       add('finance', day, XP.financeDay + Math.min(XP.financeTxCap, n * XP.financeTx));
     }
     // бюджет соблюдён: завершённые месяцы после установки бюджета, траты не превысили лимит
-    const curMonth = today.slice(0, 7);
+    const curMonth = monthKey(today, md);
     const limits = budgetLimits(f, today);
     for (const b of f.budgets) {
       if (!(b.limit > 0)) continue;
@@ -424,7 +425,7 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
         const v = spent.get(b.categoryId ? m + '|' + b.categoryId : m) ?? 0;
         if (v <= limits(b, m).limit) {
           c.budgetMonths++;
-          add('finance', lastDayOfMonth(m), XP.budgetMonth);
+          add('finance', monthEnd(monthStart(m, md), md), XP.budgetMonth);
         }
       }
     }
@@ -490,11 +491,6 @@ export function computeProgress(src: ProgressInput, today: string): ProgressStat
   for (let d = monday; d <= today; d = addDaysYmd(d, 1)) weekXp += dayTotal.get(d) ?? 0;
 
   return { total, byArea, byDay, dayTotal, today, todayXp: dayTotal.get(today) ?? 0, weekXp, level, counters: c, frozen: new Set(st.frozen) };
-}
-
-function lastDayOfMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number);
-  return toYmd(new Date(y, m, 0));
 }
 
 // одна общая «память» на все компоненты: пересчёт только при изменении данных

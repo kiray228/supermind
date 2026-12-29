@@ -3,10 +3,13 @@ package app.twomind.mindmap;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.GregorianCalendar;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -124,6 +127,14 @@ final class WidgetCore {
 
     static boolean isDate(String s) {
         return s != null && s.matches("[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])");
+    }
+
+    /** Следующий день: «2026-12-31» → «2027-01-01» */
+    static String dayAfter(String ymd) {
+        if (!isDate(ymd)) return ymd;
+        GregorianCalendar c = new GregorianCalendar(Integer.parseInt(ymd.substring(0, 4)), Integer.parseInt(ymd.substring(5, 7)) - 1, Integer.parseInt(ymd.substring(8, 10)), 12, 0);
+        c.add(Calendar.DAY_OF_MONTH, 1);
+        return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
     // ---------- Задачи ----------
@@ -375,11 +386,16 @@ final class WidgetCore {
 
     /** Траты из виджета, которых ещё нет в данных приложения: [сегодня, этот месяц] */
     static BigDecimal[] spent(List<Act> shown, String today) {
+        return today.length() < 10 ? new BigDecimal[] { BigDecimal.ZERO, BigDecimal.ZERO } : spent(shown, today, today.substring(0, 8) + "01", today.substring(0, 8) + "31");
+    }
+
+    /** То же, когда месяц начинается со дня зарплаты: from и to — его первый и последний день */
+    static BigDecimal[] spent(List<Act> shown, String today, String from, String to) {
         BigDecimal day = BigDecimal.ZERO, month = BigDecimal.ZERO;
         for (Act a : shown) {
             if (!"add_tx".equals(a.type)) continue;
             double v = a.amount;
-            if (!(v > 0) || v > 1e12 || today.length() < 7 || !a.date.startsWith(today.substring(0, 7))) continue;
+            if (!(v > 0) || v > 1e12 || a.date.compareTo(from) < 0 || a.date.compareTo(to) > 0) continue;
             month = month.add(BigDecimal.valueOf(v));
             if (today.equals(a.date)) day = day.add(BigDecimal.valueOf(v));
         }

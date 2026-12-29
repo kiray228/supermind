@@ -141,6 +141,8 @@ export interface FinancePrefs {
   subsDismissed?: string[];
   /** слова категорий: id категории → «Magnum», «пекарня» — такие операции попадают в неё сами (words.ts) */
   catWords?: Record<string, string[]>;
+  /** с какого числа начинается месяц в финансах (день зарплаты): 2–31, 31 — последний день; нет — с 1-го (monthDayOf) */
+  monthDay?: number;
   updatedAt: number;
 }
 
@@ -467,13 +469,37 @@ export const MONTHS_GEN = [t('января'), t('февраля'), t('марта
 export const MONTHS_SHORT = [t('янв'), t('фев'), t('мар'), t('апр'), t('май@@short'), t('июн'), t('июл'), t('авг'), t('сен'), t('окт'), t('ноя'), t('дек')];
 export const WD_SHORT = [t('вс'), t('пн'), t('вт'), t('ср'), t('чт'), t('пт'), t('сб')];
 
-export const monthKey = (ymd: string) => ymd.slice(0, 7);
-export const monthStart = (ymd: string) => ymd.slice(0, 7) + '-01';
 export function daysInMonth(ymd: string): number {
   const d = fromYmd(ymd);
   return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 }
-export const monthEnd = (ymd: string) => ymd.slice(0, 8) + String(daysInMonth(ymd)).padStart(2, '0');
+
+/**
+ * Месяц в финансах может начинаться со дня зарплаты: с 25-го — это 25 декабря … 24 января. Ключ месяца «2026-12» — по дню,
+ * которым он начался; по ключам хранятся перенос остатка и предупреждения. day = 1 — обычный календарный месяц.
+ * В коротком месяце начало — последний день: с 31-го февраль начинается 28-го.
+ */
+export const monthDayOf = (d: Pick<FinanceData, 'prefs'>): number => {
+  const n = Math.round(Number(d.prefs.monthDay));
+  return n >= 2 && n <= 31 ? n : 1;
+};
+const monthFrom = (key: string, day: number): string => `${key}-${String(day > 28 ? Math.min(day, daysInMonth(`${key}-01`)) : Math.max(1, day)).padStart(2, '0')}`;
+const shiftKey = (key: string, n: number): string => addMonthsYmd(`${key}-01`, n).slice(0, 7);
+
+/** Ключ месяца, в который попадает день; готовый ключ «2026-12» возвращается как есть */
+export function monthKey(ymd: string, day = 1): string {
+  const key = ymd.slice(0, 7);
+  return day <= 1 || ymd.length < 10 || ymd >= monthFrom(key, day) ? key : shiftKey(key, -1);
+}
+export const monthStart = (ymd: string, day = 1): string => monthFrom(monthKey(ymd, day), day);
+export const monthEnd = (ymd: string, day = 1): string =>
+  day <= 1 ? ymd.slice(0, 7) + '-' + String(daysInMonth(ymd)).padStart(2, '0') : addDaysYmd(monthFrom(shiftKey(monthKey(ymd, day), 1), day), -1);
+/** Начало месяца через n месяцев от того, в котором день */
+export const shiftMonth = (ymd: string, n: number, day = 1): string => monthFrom(shiftKey(monthKey(ymd, day), n), day);
+/** «Декабрь» или «25 дек — 24 янв» */
+export const monthLabel = (ymd: string, day = 1): string => (day <= 1 ? monthTitle(ymd) : `${dateShort(monthStart(ymd, day))} — ${dateShort(monthEnd(ymd, day))}`);
+/** Подпись столбика: месяц, на который пришлась большая часть */
+export const monthShort = (ymd: string, day = 1): string => MONTHS_SHORT[fromYmd(day <= 1 ? ymd : addDaysYmd(monthStart(ymd, day), 14)).getMonth()];
 
 /** Сдвиг на n месяцев; day — желаемый день месяца (по умолчанию текущий), с поправкой на длину месяца */
 export function addMonthsYmd(ymd: string, n: number, day?: number): string {
@@ -520,22 +546,23 @@ export interface Range {
   to: string;
 }
 
-export function periodRange(kind: Exclude<PeriodKind, 'custom'>, anchor: string): Range {
-  if (kind === 'month') return { from: monthStart(anchor), to: monthEnd(anchor) };
+/** day — с какого числа месяц (monthDayOf) */
+export function periodRange(kind: Exclude<PeriodKind, 'custom'>, anchor: string, day = 1): Range {
+  if (kind === 'month') return { from: monthStart(anchor, day), to: monthEnd(anchor, day) };
   if (kind === 'year') return { from: anchor.slice(0, 4) + '-01-01', to: anchor.slice(0, 4) + '-12-31' };
   const wd = (fromYmd(anchor).getDay() + 6) % 7; // понедельник — 0
   const from = addDaysYmd(anchor, -wd);
   return { from, to: addDaysYmd(from, 6) };
 }
 
-export function shiftAnchor(kind: Exclude<PeriodKind, 'custom'>, anchor: string, dir: number): string {
+export function shiftAnchor(kind: Exclude<PeriodKind, 'custom'>, anchor: string, dir: number, day = 1): string {
   if (kind === 'week') return addDaysYmd(anchor, 7 * dir);
-  if (kind === 'month') return addMonthsYmd(monthStart(anchor), dir);
+  if (kind === 'month') return shiftMonth(anchor, dir, day);
   return addMonthsYmd(anchor.slice(0, 4) + '-01-01', 12 * dir);
 }
 
 export function rangeLabel(kind: PeriodKind, r: Range): string {
-  if (kind === 'month') return monthTitle(r.from);
+  if (kind === 'month' && r.from.endsWith('-01')) return monthTitle(r.from);
   if (kind === 'year') return r.from.slice(0, 4);
   return `${dateShort(r.from)} — ${dateShort(r.to)}`;
 }
@@ -738,9 +765,11 @@ const nextMonth = (m: string) => (m.slice(5) === '12' ? `${Number(m.slice(0, 4))
  * собираются один раз, поэтому для многих бюджетов и месяцев берите одну функцию на набор данных.
  * Месяц, в котором не записали ни одной операции, пропускается: это перерыв в записях, а не экономия.
  * Будущие месяцы — без переноса: нынешний ещё не закончен.
+ * Месяц — ключ «2026-12» или любой его день; границы — со дня зарплаты, если он выбран (monthDayOf).
  */
 export function budgetLimits(d: FinanceData, today = todayYmd()): (b: Budget, month: string) => BudgetMonth {
   const cfg = d.prefs.budgetCarry ?? {};
+  const day = monthDayOf(d);
   let sums: { used: Set<string>; spent: Map<string, number> } | null = null;
   const load = () => {
     if (sums) return sums;
@@ -748,7 +777,7 @@ export function budgetLimits(d: FinanceData, today = todayYmd()): (b: Budget, mo
     const from = Object.values(cfg).reduce((a, c) => (c.from < a ? c.from : a), '9999-99');
     sums = { used: new Set(), spent: new Map() };
     for (const t of d.transactions) {
-      const m = t.date.slice(0, 7);
+      const m = monthKey(t.date, day);
       if (m < from) continue;
       sums.used.add(m);
       if (t.type !== 'expense') continue;
@@ -759,7 +788,7 @@ export function budgetLimits(d: FinanceData, today = todayYmd()): (b: Budget, mo
     return sums;
   };
   return (b, ymd) => {
-    const month = monthKey(ymd);
+    const month = monthKey(ymd, day);
     const c = cfg[b.id];
     if (!c?.from) return { base: b.limit, carry: 0, limit: b.limit };
     const past = Object.keys(c.was ?? {}).sort();
@@ -769,7 +798,7 @@ export function budgetLimits(d: FinanceData, today = todayYmd()): (b: Budget, mo
     };
     const base = baseAt(month);
     let carry = 0;
-    if (month > c.from && month <= monthKey(today)) {
+    if (month > c.from && month <= monthKey(today, day)) {
       const { used, spent } = load();
       // 600 месяцев — предохранитель от испорченной даты начала
       for (let m = c.from, i = 0; m < month && i < 600; m = nextMonth(m), i++) if (used.has(m)) carry += baseAt(m) - (spent.get(b.categoryId ? `${m}|${b.categoryId}` : m) ?? 0);
@@ -801,11 +830,12 @@ export function carryPatch(all: FinancePrefs['budgetCarry'], b: Budget, on: bool
 }
 
 /** Сколько можно тратить в день до конца месяца (включая сегодня) */
-export function perDayLeft(limit: number, spent: number, today: string, month: string): number | null {
-  if (monthKey(today) !== monthKey(month)) return null;
-  const left = daysInMonth(today) - fromYmd(today).getDate() + 1;
-  return r2(Math.max(0, limit - spent) / Math.max(1, left));
+export function perDayLeft(limit: number, spent: number, today: string, month: string, day = 1): number | null {
+  if (monthKey(today, day) !== monthKey(month, day)) return null;
+  return r2(Math.max(0, limit - spent) / daysLeft(today, day));
 }
+/** Дней до конца месяца, считая сегодня */
+export const daysLeft = (today: string, day = 1): number => Math.max(1, daysBetweenYmd(today, monthEnd(today, day)) + 1);
 
 /** «N в день» словами: без копеек и без завышения — «4 714 ₸», а не «4 714,29 ₸»; мелкие суммы («3,40 $») — как есть */
 export const fmtPerDay = (x: number, cur: string, opts?: { compact?: boolean }): string => fmtMoney(x >= 20 ? Math.floor(x) : x, cur, opts);
@@ -814,13 +844,13 @@ export const fmtPerDay = (x: number, cur: string, opts?: { compact?: boolean }):
  * Предупреждение «потрачено 82% бюджета»: сколько осталось и сколько в день.
  * name — категория (null — общий бюджет). Остаток на день — только если месяц операции текущий
  */
-export function budgetWarnText(name: string | null, spent: number, limit: number, today: string, month: string, cur: string): string {
+export function budgetWarnText(name: string | null, spent: number, limit: number, today: string, month: string, cur: string, day = 1): string {
   const pct = limit > 0 ? Math.min(100, Math.floor((spent / limit) * 100)) : 100;
   const left = fmtMoney(Math.max(0, limit - spent), cur);
-  const perDay = perDayLeft(limit, spent, today, month);
+  const perDay = perDayLeft(limit, spent, today, month, day);
   const who = name ?? t('Бюджет на месяц');
   if (perDay === null) return t('{name}: потрачено {pct}% бюджета — осталось {left}', { name: who, pct, left });
-  const n = daysInMonth(today) - fromYmd(today).getDate() + 1;
+  const n = daysLeft(today, day);
   return t('{name}: потрачено {pct}% бюджета — осталось {left} на {n} {days} (≈{perDay} в день)', {
     name: who,
     pct,
@@ -837,11 +867,12 @@ export function budgetWarnText(name: string | null, spent: number, limit: number
  */
 export function budgetAlerts(d: FinanceData, tx: Transaction, today: string): { text: string | null; warned?: Record<string, string> } {
   if (!d.budgets.length) return { text: null };
-  const r = { from: monthStart(tx.date), to: monthEnd(tx.date) };
+  const day = monthDayOf(d);
+  const r = { from: monthStart(tx.date, day), to: monthEnd(tx.date, day) };
   const before = summarize(d, r);
   const after = summarize({ ...d, transactions: [...d.transactions, tx] }, r);
   const main = d.prefs.mainCurrency;
-  const month = monthKey(tx.date);
+  const month = monthKey(tx.date, day);
   const done = d.prefs.budgetWarned ?? {};
   const warned = { ...done };
   const over: string[] = [];
@@ -860,7 +891,7 @@ export function budgetAlerts(d: FinanceData, tx: Transaction, today: string): { 
       over.push(name ? t('бюджет «{name}» превышен на {amount}', { name, amount }) : t('бюджет на месяц превышен на {amount}', { amount }));
       warned[b.id] = month;
     } else if (lvl === 'warn' && done[b.id] !== month) {
-      warn.push(budgetWarnText(name, now, limit, today, month, main));
+      warn.push(budgetWarnText(name, now, limit, today, month, main, day));
       warned[b.id] = month;
     }
   }

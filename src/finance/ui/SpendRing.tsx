@@ -3,7 +3,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CaretDown, Plus } from '@phosphor-icons/react';
 import { CaretRight } from '../../ui/dirIcons';
-import { categoryMap, fmtMoney, pctText, periodRange, summarize, type FinanceData } from '../model';
+import { categoryMap, fmtMoney, monthDayOf, pctText, periodRange, summarize, type FinanceData } from '../model';
 import { centerFont, ringSlices, sliceLabel, type RingSlice } from '../ringModel';
 import { openTxSheet, showOps } from './state';
 import { useToday } from './common';
@@ -64,7 +64,8 @@ export function SpendRing({ data }: { data: FinanceData }) {
     save(KIND_KEY, k);
   };
   const main = data.prefs.mainCurrency;
-  const range = useMemo(() => periodRange(period, today), [period, today]);
+  const md = monthDayOf(data);
+  const range = useMemo(() => periodRange(period, today, md), [period, today, md]);
   const income = kind === 'income';
   // slices — части кольца (мелкие слиты в «Остальное»), cats — все категории для списка
   const { slices, cats } = useMemo<{ slices: RingSlice[]; cats: RingSlice[] }>(() => {

@@ -3,28 +3,31 @@ import { PencilSimple, Plus, Target } from '@phosphor-icons/react';
 import { toast } from '../../store/appStore';
 import { t } from '../../i18n/index';
 import {
-  addMonthsYmd,
   budgetLevel,
   budgetLimits,
   categoryMap,
   curSymbol,
+  daysLeft,
+  fmtInputNum,
   fmtMoney,
   fmtPerDay,
+  monthDayOf,
   monthEnd,
-  monthKey,
+  monthLabel,
   monthStart,
-  monthTitle,
   parseMoneyInput,
   perDayLeft,
+  shiftMonth,
   sortedCategories,
   summarize,
   totalBudget,
   type BudgetMonth,
   type FinanceData,
-  fmtInputNum
 } from '../model';
 import { removeBudget, setBudget } from '../store';
 import { CatIcon, DangerLine, Money, MoneyField, Progress, Sheet, Stepper, SwitchLine, useToday } from './common';
+import { MonthDaySheet, monthDayText } from './MonthDay';
+import { RowValue } from '../../ui/kit/Field';
 import { Tiles } from '../../ui/kit/Tiles';
 import { Segmented } from '../../ui/kit/Segmented';
 import { FamilyTab } from '../../together/ui/FamilyTab';
@@ -66,14 +69,18 @@ export function BudgetTab({ data }: { data: FinanceData }) {
 
 function OwnBudget({ data }: { data: FinanceData }) {
   const today = useToday();
-  const [month, setMonth] = useState(monthStart(today));
+  // месяц — со дня зарплаты, если он выбран; храним любой день месяца, чтобы смена этого дня не сбила листание
+  const md = monthDayOf(data);
+  const [at, setAt] = useState(today);
+  const month = monthStart(at, md);
+  const end = monthEnd(month, md);
   const [edit, setEdit] = useState<Edit | null>(null);
   const main = data.prefs.mainCurrency;
-  const s = useMemo(() => summarize(data, { from: month, to: monthEnd(month) }), [data, month]);
+  const s = useMemo(() => summarize(data, { from: month, to: end }), [data, month, end]);
   const cats = useMemo(() => categoryMap(data), [data]);
   const tb = totalBudget(data);
-  const isCur = monthKey(month) === monthKey(today);
-  const isPast = month < monthStart(today);
+  const isCur = month === monthStart(today, md);
+  const isPast = end < today;
 
   // лимиты месяца — с переносом остатка (budgetLimits), одни и те же во всём приложении
   const limits = useMemo(() => budgetLimits(data, today), [data, today]);
@@ -91,13 +98,13 @@ function OwnBudget({ data }: { data: FinanceData }) {
     .filter((c) => !catBudgets.some((x) => x.c.id === c.id) && (s.byCat.get(c.id) ?? 0) > 0)
     .sort((a, b) => (s.byCat.get(b.id) ?? 0) - (s.byCat.get(a.id) ?? 0));
 
-  const perDay = tb ? perDayLeft(totalLimit, s.expense, today, month) : null;
-  const leftDays = isCur ? Math.max(1, Number(monthEnd(month).slice(8)) - Number(today.slice(8)) + 1) : 0;
+  const perDay = tb ? perDayLeft(totalLimit, s.expense, today, month, md) : null;
+  const leftDays = isCur ? daysLeft(today, md) : 0;
 
   return (
     <>
-      <Stepper label={monthTitle(month)} onPrev={() => setMonth(addMonthsYmd(month, -1))} onNext={() => setMonth(addMonthsYmd(month, 1))} onLabel={isCur ? undefined : () => setMonth(monthStart(today))} />
-      <RateWarning data={data} range={{ from: month, to: monthEnd(month) }} />
+      <Stepper label={monthLabel(month, md)} onPrev={() => setAt(shiftMonth(month, -1, md))} onNext={() => setAt(shiftMonth(month, 1, md))} onLabel={isCur ? undefined : () => setAt(today)} />
+      <RateWarning data={data} range={{ from: month, to: end }} />
 
       <section className="card fn-panel fn-budget-total">
         <div className="fn-panel-head">
@@ -170,7 +177,7 @@ function OwnBudget({ data }: { data: FinanceData }) {
               <Progress spent={spent} limit={limit} thin />
               <span className="tiny faint">
                 {spent > limit ? t('Перерасход {amount}', { amount: fmtMoney(spent - limit, main) }) : t('Осталось {amount}', { amount: fmtMoney(limit - spent, main) })}
-                {isCur && spent < limit ? t(' · {amount} в день', { amount: fmtPerDay(perDayLeft(limit, spent, today, month) ?? 0, main) }) : ''}
+                {isCur && spent < limit ? t(' · {amount} в день', { amount: fmtPerDay(perDayLeft(limit, spent, today, month, md) ?? 0, main) }) : ''}
               </span>
               {m.carry !== 0 && <span className="tiny faint">{carryText(m, main)}</span>}
             </span>
@@ -187,7 +194,7 @@ function OwnBudget({ data }: { data: FinanceData }) {
           {noLimit.map((c) => (
             <div key={c.id} className="fn-nolimit">
               <span>{c.emoji}</span>
-              <button className="grow ellipsis fn-link-plain" onClick={() => showOps({ categoryId: c.id, period: isCur ? 'month' : 'custom', from: month, to: monthEnd(month) })}>
+              <button className="grow ellipsis fn-link-plain" onClick={() => showOps({ categoryId: c.id, period: isCur ? 'month' : 'custom', from: month, to: end })}>
                 {c.name}
               </button>
               <Money v={s.byCat.get(c.id) ?? 0} cur={main} className="small" />
@@ -214,6 +221,7 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
   const hadCarry = !!existing && !!data.prefs.budgetCarry?.[existing.id];
   const [carry, setCarry] = useState(hadCarry);
   const [start] = useState(JSON.stringify([val, carry]));
+  const [monthDay, setMonthDay] = useState(false);
   const main = data.prefs.mainCurrency;
   const free = sortedCategories(data, 'expense').filter((c) => c.id === catId || !data.budgets.some((b) => b.categoryId === c.id));
   const cat = data.categories.find((c) => c.id === catId);
@@ -275,6 +283,8 @@ function BudgetSheet({ data, edit, spentByCat, onClose }: { data: FinanceData; e
           checked={carry}
           onChange={setCarry}
         />
+        {isTotal && <RowValue label={t('Месяц начинается')} value={monthDayText(monthDayOf(data))} onClick={() => setMonthDay(true)} />}
+        {monthDay && <MonthDaySheet data={data} onClose={() => setMonthDay(false)} />}
         {existing && <DangerLine onClick={drop}>{isTotal ? t('Убрать бюджет') : t('Убрать лимит')}</DangerLine>}
       </div>
     </Sheet>

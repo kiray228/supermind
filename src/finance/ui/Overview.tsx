@@ -11,18 +11,18 @@ import {
   curSymbol,
   fmtMoney,
   fmtPerDay,
-  monthEnd,
-  monthStart,
-  monthTitle,
+  monthDayOf,
+  monthLabel,
   perDayLeft,
+  periodRange,
   sortedAccounts,
   sortTx,
   summarize,
+  toMain,
   totalBudget,
   totalsByCurrency,
   upcomingPayments,
   type FinanceData,
-  toMain
 } from '../model';
 import { paySubscription } from '../store';
 import { ensureGoals, useGoals } from '../../goals/store';
@@ -41,7 +41,8 @@ export function Overview({ data }: { data: FinanceData }) {
   const totals = useMemo(() => totalsByCurrency(data, bal), [data, bal]);
   const conv = convertedTotal(totals, data.prefs);
   const multi = Object.keys(totals).length > 1;
-  const month = useMemo(() => summarize(data, { from: monthStart(today), to: monthEnd(today) }), [data, today]);
+  const md = monthDayOf(data);
+  const month = useMemo(() => summarize(data, periodRange('month', today, md)), [data, today, md]);
   const accs = useMemo(() => accountMap(data), [data]);
   const cats = useMemo(() => categoryMap(data), [data]);
   // последние 6 — одним проходом (сортировать десятки тысяч ради шести незачем)
@@ -126,7 +127,7 @@ export function Overview({ data }: { data: FinanceData }) {
 
       <section className="card fn-panel">
         <div className="fn-panel-head">
-          <h3>{monthTitle(today)}</h3>
+          <h3>{monthLabel(today, md)}</h3>
           <button className="fn-link small" onClick={() => setFinTab('analytics')}>
             {t('Аналитика')} <CaretRight size={13} weight="bold" />
           </button>
@@ -194,7 +195,7 @@ export function Overview({ data }: { data: FinanceData }) {
               </span>
             </div>
             <Progress spent={month.expense} limit={tbLimit} />
-            {tbLimit > month.expense && <div className="small muted">{t('Можно тратить {amount} в день', { amount: fmtPerDay(perDayLeft(tbLimit, month.expense, today, today) ?? 0, main) })}</div>}
+            {tbLimit > month.expense && <div className="small muted">{t('Можно тратить {amount} в день', { amount: fmtPerDay(perDayLeft(tbLimit, month.expense, today, today, md) ?? 0, main) })}</div>}
           </div>
         ) : (
           !catBudgets.length && <p className="small muted fn-m0">{t('Задайте лимит на месяц — приложение подскажет, сколько можно тратить в день.')}</p>

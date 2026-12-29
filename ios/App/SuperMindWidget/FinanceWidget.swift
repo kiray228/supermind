@@ -26,6 +26,8 @@ struct WFinAdd: Codable {
 struct WFin: Codable {
     let d: String
     let m: String
+    /// последний день месяца, если он начинается со дня зарплаты
+    let me: String?
     let cur: String
     let td: Double
     let mo: Double
@@ -97,7 +99,7 @@ struct FinanceHome: View {
     }
     private var day: String { ymd(entry.date) }
     private var sameDay: Bool { fin?.d == day }
-    private var sameMonth: Bool { fin?.m == String(day.prefix(7)) }
+    private var sameMonth: Bool { fin?.me.map { day <= $0 } ?? (fin?.m == String(day.prefix(7))) }
     private var today: String { fin.map { sameDay ? $0.tds : ($0.zs ?? "0") } ?? "—" }
     private var month: String { fin.map { sameMonth ? $0.mos : ($0.zs ?? "0") } ?? "—" }
     private var done: SmUi? { entry.ui?.mode == .done ? entry.ui : nil }

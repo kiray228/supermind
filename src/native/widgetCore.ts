@@ -3,7 +3,7 @@
  * Суммы приходят уже отформатированными (валюта, разряды — как в приложении); день и месяц — чтобы виджет
  * после полуночи не показывал вчерашние траты как сегодняшние.
  */
-import { budgetLevel, fmtMoney, limitOf, monthEnd, monthStart, r2, sortedAccounts, sortedCategories, summarize, totalBudget, type FinanceData } from '../finance/model';
+import { budgetLevel, fmtMoney, limitOf, monthDayOf, monthEnd, monthStart, r2, sortedAccounts, sortedCategories, summarize, totalBudget, type FinanceData } from '../finance/model';
 import { isActive, type TaskItem, type TaskTemplate } from '../tasks/model';
 import { t } from '../i18n/index';
 
@@ -11,6 +11,9 @@ export interface FinanceWidget {
   /** день и месяц, за которые посчитано: «2026-11-19», «2026-11» */
   d: string;
   m: string;
+  /** месяц начинается не с 1-го: его первый и последний день */
+  ms?: string;
+  me?: string;
   /** основная валюта */
   cur: string;
   /** потрачено сегодня и за месяц (числа и строки «12 500 ₸») */
@@ -82,8 +85,11 @@ export function financeWidget(d: FinanceData | null | undefined, today: string):
   if (!d) return null;
   const cur = d.prefs?.mainCurrency || 'KZT';
   const td = r2(summarize(d, { from: today, to: today }).expense);
-  const mo = r2(summarize(d, { from: monthStart(today), to: monthEnd(today) }).expense);
+  const day = monthDayOf(d);
+  const [ms, me] = [monthStart(today, day), monthEnd(today, day)];
+  const mo = r2(summarize(d, { from: ms, to: me }).expense);
   const out: FinanceWidget = { d: today, m: today.slice(0, 7), cur, td, mo, tds: fmtMoney(td, cur), mos: fmtMoney(mo, cur), zs: fmtMoney(0, cur) };
+  if (day > 1) Object.assign(out, { ms, me });
   const b = totalBudget(d);
   if (b && b.limit > 0) {
     // с переносом остатка — то же число, что в «Финансах» и на «Сегодня»

@@ -2,7 +2,7 @@
  * Трата (design-final §7) без DOM: выражение калькулятора ↔ число, что показать на табло,
  * шкала бюджета и остаток на счёте после записи. Проверяется тестами (tests/finTx.test.ts).
  */
-import { categoryBudget, limitOf, monthEnd, monthStart, r2, totalBudget, txMain, type FinanceData, type Transaction, type TxType } from '../model';
+import { categoryBudget, limitOf, monthDayOf, periodRange, r2, totalBudget, txMain, type FinanceData, type Transaction, type TxType } from '../model';
 
 /** Число → выражение калькулятора: 12500.5 → «12500,5»; пусто и ноль — пустая строка */
 export function exprOf(n: number | undefined): string {
@@ -76,8 +76,7 @@ export function gaugeOf(d: FinanceData, p: { type: TxType; categoryId?: string; 
   const own = p.categoryId ? categoryBudget(d, p.categoryId) : undefined;
   const b = own ?? totalBudget(d);
   if (!b || !(b.limit > 0)) return null;
-  const from = monthStart(p.date);
-  const to = monthEnd(p.date);
+  const { from, to } = periodRange('month', p.date, monthDayOf(d));
   let spent = 0;
   for (const x of d.transactions) {
     if (x.type !== 'expense' || x.id === p.editId || x.date < from || x.date > to) continue;

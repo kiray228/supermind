@@ -691,6 +691,12 @@
 .fn-form-stack { display: flex; flex-direction: column; gap: 14px; }
 .fn-form-stack > .fn-grid2 { gap: 14px 12px; }
 .fn-form-stack .fn-muted-p { margin: -6px 0 0; }
+
+/* «Месяц начинается»: числа 1–31, как в календаре */
+.fn-md { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.fn-md button { min-height: 44px; padding: 0; border: none; border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.fn-md button.is-on { background: var(--accent); color: var(--on-accent, #fff); font-weight: 700; }
+@media (hover: hover) { .fn-md button:not(.is-on):hover { background: var(--surface-2); } }
 .fn-swl {
   display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 4px 4px 14px; border-radius: var(--kt-r-field); background: var(--well);
   color: var(--ink); font: 500 16px/20px var(--kt-font); cursor: pointer; -webkit-tap-highlight-color: transparent;

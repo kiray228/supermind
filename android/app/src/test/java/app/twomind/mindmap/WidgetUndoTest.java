@@ -296,6 +296,10 @@ public class WidgetUndoTest {
         BigDecimal[] after = WidgetCore.spent(WidgetCore.undo(q, "t1", OWN), "2026-12-02");
         assertEquals(0, BigDecimal.ZERO.compareTo(after[0]));
         assertEquals(0, new BigDecimal("100.5").compareTo(after[1]));
+        // месяц со дня зарплаты: с 30 ноября по 29 декабря
+        assertEquals(0, new BigDecimal("4428.5").compareTo(WidgetCore.spent(q, "2026-12-02", "2026-11-30", "2026-12-29")[1]));
+        assertEquals("2027-01-01", WidgetCore.dayAfter("2026-12-31"));
+        assertEquals("2028-02-29", WidgetCore.dayAfter("2028-02-28"));
         // мусорные суммы не считаются
         assertEquals(0, BigDecimal.ZERO.compareTo(WidgetCore.spent(Arrays.asList(tx("x", -5, "2026-12-02"), tx("y", Double.NaN, "2026-12-02"), tx("z", 2e12, "2026-12-02")), "2026-12-02")[1]));
     }

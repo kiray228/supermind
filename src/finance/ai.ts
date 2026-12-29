@@ -5,7 +5,8 @@ import { streamText } from '../ai/claude';
 import { inLang } from '../ai/lang';
 import { fromYmd } from '../utils/mapTasks';
 import {
-  addMonthsYmd,
+  shiftMonth,
+  monthDayOf,
   budgetLimits,
   categoryMap,
   debtTotals,
@@ -23,15 +24,16 @@ import {
 export function monthSummaryText(d: FinanceData, anyDayOfMonth: string): string {
   const cur = d.prefs.mainCurrency;
   const m = (x: number) => fmtMoney(x, cur);
-  const r = { from: monthStart(anyDayOfMonth), to: monthEnd(anyDayOfMonth) };
+  const day = monthDayOf(d);
+  const r = { from: monthStart(anyDayOfMonth, day), to: monthEnd(anyDayOfMonth, day) };
   const s = summarize(d, r);
-  const prevDay = addMonthsYmd(r.from, -1);
-  const p = summarize(d, { from: monthStart(prevDay), to: monthEnd(prevDay) });
+  const prevDay = shiftMonth(r.from, -1, day);
+  const p = summarize(d, { from: prevDay, to: monthEnd(prevDay, day) });
   const cats = categoryMap(d);
   const name = (id: string) => (id ? (cats.get(id)?.name ?? 'Без категории') : 'Без категории');
   const lines: string[] = [];
   // monthTitle добавляет год только для прошлых лет — здесь год нужен всегда, без повтора
-  lines.push(`Месяц: ${MONTHS[fromYmd(r.from).getMonth()]} ${r.from.slice(0, 4)} (данные по ${r.to}). Основная валюта: ${cur}.`);
+  lines.push(`Месяц: ${day > 1 ? `с ${r.from}, он начинается со дня зарплаты` : `${MONTHS[fromYmd(r.from).getMonth()]} ${r.from.slice(0, 4)}`} (данные по ${r.to}). Основная валюта: ${cur}.`);
   lines.push(`Доходы: ${m(s.income)}; расходы: ${m(s.expense)}; итог: ${m(s.income - s.expense)}.`);
   lines.push(`Прошлый месяц: доходы ${m(p.income)}, расходы ${m(p.expense)}.`);
   lines.push('Расходы по категориям (этот месяц / прошлый):');

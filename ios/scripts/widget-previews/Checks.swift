@@ -382,6 +382,25 @@ enum Checks {
         equal([fin(box)["d"] as? String, fin(box)["m"] as? String], ["2026-12-01", "2026-12"], "день и месяц в данных")
         equal([box.queue.last?["date"] as? String, box.queue.last?["time"] as? String], ["2026-12-01", "00:30"], "момент записи")
 
+        // месяц со дня зарплаты: 1 декабря — ещё прежний, после последнего дня — с нуля и с новым сроком
+        equal(SmDates.monthLater("2026-12-24", past: "2026-12-25"), "2027-01-24", "следующий срок")
+        equal(SmDates.monthLater("2027-01-30", past: "2027-03-01"), "2027-03-30", "через короткий февраль")
+        var pay = data()
+        var payFin = pay["fin"] as! [String: Any]
+        payFin["ms"] = "2026-11-02"
+        payFin["me"] = "2026-12-01"
+        pay["fin"] = payFin
+        let expense: ([String: Any], String, String) -> [String: Any] = { d, date, uid in
+            var d = d
+            SmOps.apply(["type": "add_tx", "uid": uid, "amount": 7.0, "date": date], to: &d)
+            return d
+        }
+        let same = expense(pay, "2026-12-01", "p1")["fin"] as? [String: Any] ?? [:]
+        equal([num(same["td"]), num(same["mo"])], [7, 9007], "последний день месяца со дня зарплаты")
+        let after = expense(pay, "2026-12-02", "p2")["fin"] as? [String: Any] ?? [:]
+        equal([num(after["td"]), num(after["mo"])], [7, 7], "новый месяц со дня зарплаты")
+        equal(after["me"] as? String, "2027-01-01", "его последний день")
+
         // дробная часть
         var cents = data()
         var f = cents["fin"] as! [String: Any]
