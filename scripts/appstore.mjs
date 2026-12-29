@@ -1,6 +1,7 @@
 // App Store Connect: версия, тексты и скриншоты на всех языках — через API, без браузера.
 //
 //   node scripts/appstore.mjs state                          — что сейчас в App Store (только чтение)
+//   node scripts/appstore.mjs builds                         — последние сборки TestFlight и группы (только чтение)
 //   node scripts/appstore.mjs check 1.63.0                   — тексты и файлы скриншотов на месте (без сети)
 //   node scripts/appstore.mjs prepare 1.63.0                 — черновик версии, тексты на всех языках (без отправки)
 //   node scripts/appstore.mjs shots 1.63.0 [de ja …]         — скриншоты (уже загруженные такие же пропускаются)
@@ -228,9 +229,17 @@ async function state() {
   console.log('страны:', Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', '));
 }
 
-if (['prepare', 'shots', 'submit', 'state'].includes(cmd)) jwt();
-if (cmd !== 'state' && !/^\d+\.\d+\.\d+$/.test(VERSION ?? '')) { console.log('node scripts/appstore.mjs state | check|prepare|shots|submit <версия, например 1.63.0>'); process.exit(1); }
+async function builds() {
+  const r = await api('GET', `/v1/builds?filter[app]=${conf.app}&sort=-uploadedDate&limit=4&include=preReleaseVersion,buildBetaDetail`);
+  const inc = (x, name) => r.included?.find((i) => i.type === x.relationships[name]?.data?.type && i.id === x.relationships[name]?.data?.id)?.attributes;
+  for (const b of r.data) console.log(inc(b, 'preReleaseVersion')?.version, `(${b.attributes.version})`, b.attributes.uploadedDate, b.attributes.processingState, '· тест внутри:', inc(b, 'buildBetaDetail')?.internalBuildState);
+  for (const g of (await api('GET', `/v1/apps/${conf.app}/betaGroups?limit=20`)).data) console.log('группа', g.attributes.name, g.attributes.isInternalGroup ? 'внутренняя' : 'внешняя', g.attributes.hasAccessToAllBuilds ? '· все сборки сразу' : '');
+}
+
+if (['prepare', 'shots', 'submit', 'state', 'builds'].includes(cmd)) jwt();
+if (!['state', 'builds'].includes(cmd) && !/^\d+\.\d+\.\d+$/.test(VERSION ?? '')) { console.log('node scripts/appstore.mjs state | builds | check|prepare|shots|submit <версия, например 1.63.0>'); process.exit(1); }
 if (cmd === 'state') await state();
+else if (cmd === 'builds') await builds();
 else {
   const bad = check();
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
