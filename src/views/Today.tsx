@@ -34,6 +34,8 @@ import { WeekPlanCard } from '../ritual/WeekPlan';
 import { weekPlanOf } from '../ritual/model';
 import { TodayGoals } from '../goals/ui/TodayGoals';
 import { OnThisDayCard } from '../journal/OnThisDay';
+import { YearCard } from '../year/YearCard';
+import { useYearInvite } from '../year/useYear';
 import './today.css';
 import './finance.css';
 
@@ -87,7 +89,10 @@ export default function Today() {
   const money = useMemo(() => (fin ? todayMoney(fin, today) : null), [fin, today]);
   const spent = useMemo(() => (fin ? summarize(fin, { from: today, to: today }).expense : 0), [fin, today]);
   // новичку в пустой день — кнопки; карточка «Первые шаги» тогда свёрнута, чтобы не повторять их
-  const { newcomer, card } = useFirstSteps();
+  const { newcomer, card, settled } = useFirstSteps();
+  // «План на год» в сезон: сверху, а когда там карточка ритуала — ниже, вместо приглашения к плану недели
+  const year = useYearInvite(today, settled && !!planner);
+  const [ritual, setRitual] = useState(false);
   const [dayEmpty, setDayEmpty] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -106,7 +111,8 @@ export default function Today() {
       </div>
       <div className="page-body">
         <div className="td-wrap" ref={wrap}>
-          {!newcomer && <RitualCard planner={planner} today={today} />}
+          {!newcomer && <RitualCard planner={planner} today={today} onShow={setRitual} />}
+          {year && !ritual && <YearCard invite={year} />}
           <CalendarCard
             around={wrap}
             today={today}
@@ -117,7 +123,8 @@ export default function Today() {
           />
           {card && <FirstSteps data={card} compact={dayEmpty && !stepsOpen} onExpand={() => setStepsOpen(true)} />}
           {now && <NowCard task={now} />}
-          {!newcomer && <WeekPlanCard planner={planner} today={today} />}
+          {year && ritual && <YearCard invite={year} />}
+          {!newcomer && <WeekPlanCard planner={planner} today={today} quiet={!!year} />}
           {planner && (habits.length > 0 ? <HabitsRow habits={habits} planner={planner} today={today} /> : <HabitsEmpty none={noHabits} quits={quits} />)}
           {!newcomer && <OnThisDayCard />}
           {fin && money?.used ? (

@@ -13,6 +13,9 @@ import { useSearchUi } from './state';
 import { entry, nav, whenShown, type Entry } from './sources';
 import { openSettings } from '../settings/nav';
 import { SETTINGS_INDEX, SETTINGS_PAGES } from '../settings/pages';
+import { todayYmd } from '../utils/mapTasks';
+import { openYearPlan } from '../year/openers';
+import { planYear } from '../year/plan';
 
 const GO: { view: Exclude<View, 'editor'>; label: string; emoji: string; alias: string }[] = [
   { view: 'today', label: t('Сегодня'), emoji: '☀️', alias: 'день главная план привычки деньги' },
@@ -111,6 +114,14 @@ export function buildCommands(): Entry[] {
         await nav('goals');
         whenShown('.gl-page', () => useSearchUi.setState({ newGoal: true }));
       },
+    }),
+    entry({
+      key: 'c:year-plan',
+      kind: 'cmd',
+      title: t('План на {y}', { y: planYear(todayYmd()) }),
+      emoji: '🌟',
+      body: 'план на год цели слово года новый год картинка',
+      run: () => openYearPlan(),
     }),
     entry({
       key: 'c:new-tx',
