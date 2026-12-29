@@ -55,8 +55,8 @@ export function BudgetTab({ data }: { data: FinanceData }) {
         value={family ? 'family' : 'own'}
         onChange={(v) => useFinUi.setState({ family: v === 'own' ? '' : (spacesOf('budget')[0]?.id ?? 'new') })}
         options={[
-          { value: 'own', label: t('Мой@@budget') },
-          { value: 'family', label: t('Семейный@@budget') },
+          { value: 'own', label: t('Мой') },
+          { value: 'family', label: t('Семейный') },
         ]}
       />
       {family ? <FamilyTab data={data} /> : <OwnBudget data={data} />}

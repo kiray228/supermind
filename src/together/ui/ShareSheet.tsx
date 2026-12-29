@@ -132,7 +132,7 @@ export function ShareSheet({ listId, spaceId, onClose }: { listId?: string; spac
             {people.map((p) => (
               <ListRow
                 key={p.id}
-                icon={<Avatar id={p.id} name={p.name} size={32} />}
+                icon={<Avatar id={p.id} name={p.name} size={32} of={space} />}
                 title={personName(space, p.id)}
                 subtitle={p.owner ? t('Владелец') : undefined}
                 trailing={

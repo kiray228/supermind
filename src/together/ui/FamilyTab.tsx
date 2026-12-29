@@ -78,7 +78,7 @@ function Start({ onCreate }: { onCreate: () => void }) {
           <span>{t('Ваши счета, доходы и остальные операции никто не увидит')}</span>
         </li>
       </ul>
-      <Button wide onClick={onCreate}>
+      <Button kind="primary" wide onClick={onCreate}>
         {t('Создать семейный бюджет')}
       </Button>
       <p className="tiny faint fn-m0">{t('Вас уже пригласили? Просто откройте присланную ссылку.')}</p>
@@ -152,7 +152,7 @@ function Family({ space, data, onPeople }: { space: Space; data: FinanceData; on
               const share = m.total > 0 ? Math.round((p.sum / m.total) * 100) : 0;
               return (
                 <div key={p.id} className="tg-share">
-                  <Avatar id={p.id} name={realName(space, p.id) || personName(space, p.id)} size={30} />
+                  <Avatar id={p.id} name={realName(space, p.id) || personName(space, p.id)} size={30} of={space} />
                   <span className="tg-share-main">
                     <span className="row">
                       <span className="grow ellipsis">{personName(space, p.id)}</span>

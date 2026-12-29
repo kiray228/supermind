@@ -11,7 +11,7 @@
 /* стопка в шапке списка */
 .tg-people { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 6px; border: 0; background: none; color: var(--text-2); cursor: pointer; flex: none; border-radius: 12px; }
 .tg-people > .tg-ava { box-shadow: 0 0 0 2px var(--bg); }
-.tg-people > .tg-ava + .tg-ava { margin-inline-start: -8px; }
+.tg-people > .tg-ava + .tg-ava { margin-inline-start: -5px; }
 .tk-row .tg-ava { align-self: center; }
 
 /* окно «Общий доступ» */
@@ -29,7 +29,7 @@
 .tg-act { border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--danger-ink, var(--danger)); min-height: 44px; padding: 0 6px; cursor: pointer; }
 
 /* «Кто делает» в окне задачи */
-.tg-who { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 6px; }
+.tg-who { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 6px; }
 .tg-who .tg-ava { margin-inline-start: -4px; }
 .tk-nav-shared { flex: none; color: var(--text-3); }
 

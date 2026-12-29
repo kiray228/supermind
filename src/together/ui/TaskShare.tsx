@@ -17,7 +17,7 @@ export function WhoChip({ task, spaceId, open, onOpen, onClear }: { task: TaskIt
     <Chip
       kind={id ? 'value' : 'suggest'}
       selected={open}
-      icon={id ? <Avatar id={id} name={realName(s, id) || who} size={22} /> : <UserCircle aria-hidden="true" />}
+      icon={id ? <Avatar id={id} name={realName(s, id) || who} size={22} of={s} /> : <UserCircle aria-hidden="true" />}
       onClick={onOpen}
       onClear={id ? onClear : undefined}
       clearLabel={t('Делает любой')}
@@ -36,7 +36,7 @@ export function WhoPage({ task, spaceId, onPick }: { task: TaskItem; spaceId: st
         {t('Любой')}
       </Chip>
       {here(s).map((p) => (
-        <Chip key={p.id} selected={task.assignee === p.id} icon={<Avatar id={p.id} name={p.name} size={22} />} onClick={() => onPick(p.id)}>
+        <Chip key={p.id} selected={task.assignee === p.id} icon={<Avatar id={p.id} name={p.name} size={22} of={s} />} onClick={() => onPick(p.id)}>
           {personName(s, p.id)}
         </Chip>
       ))}

@@ -428,9 +428,19 @@ export function initials(name: string): string {
 }
 
 const HUES = [210, 145, 28, 285, 340, 175, 48, 255, 5, 95];
-/** Цвет человека: один и тот же на всех устройствах */
-export function hueOf(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return HUES[h % HUES.length];
+/** Цвет человека: один и тот же на всех устройствах; у людей одного списка (people — по порядку входа) цвета разные */
+export function hueOf(id: string, people: { id: string }[] = []): number {
+  const start = (s: string) => {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h % HUES.length;
+  };
+  const taken = new Set<number>();
+  for (const p of people) {
+    let i = start(p.id);
+    if (taken.size < HUES.length) while (taken.has(i)) i = (i + 1) % HUES.length;
+    if (p.id === id) return HUES[i];
+    taken.add(i);
+  }
+  return HUES[start(id)];
 }
