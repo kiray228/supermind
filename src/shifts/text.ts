@@ -7,20 +7,21 @@ import type { DayKind, DayShift, PresetId, ShiftAlert, ShiftBook, ShiftCode, Wor
 import { blockOf, hoursText, nextShift, PRESETS, rangeOn, runningShift, shiftOn } from './model';
 
 const NAMES: Record<ShiftCode, string> = {
-  d: t('Дневная@@shift'),
-  e: t('Вечерняя@@shift'),
-  n: t('Ночная@@shift'),
-  f: t('Сутки@@shift'),
-  o: t('Выходной@@shift'),
+  d: t('Дневная'),
+  e: t('Вечерняя'),
+  n: t('Ночная'),
+  f: t('Сутки'),
+  o: t('Выходной'),
 };
 /** Вид дня: «Дневная», «Сутки», «Отпуск» */
 export function kindName(k: DayKind): string {
-  if (k === 'vac') return t('Отпуск@@shift');
-  if (k === 'sick') return t('Больничный@@shift');
+  if (k === 'vac') return t('Отпуск');
+  if (k === 'sick') return t('Больничный');
   if (k === 'plan') return t('По графику');
   return NAMES[k];
 }
 
+/** Переводчику: первые буквы (или короткие знаки) слов «дневная», «вечерняя», «ночная», «сутки», «отпуск», «больничный» — все разные */
 const LETTERS: Record<ShiftCode | 'vac' | 'sick', string> = {
   d: t('Д@@shift'),
   e: t('В@@shift'),
@@ -68,7 +69,7 @@ export function dayStateText(s: DayShift): string {
 
 const TOMORROW: Record<WorkCode, (time: string) => string> = {
   d: (time) => t('завтра смена с {time}', { time }),
-  e: () => t('завтра в вечер'),
+  e: () => t('завтра вечерняя смена'),
   n: () => t('завтра в ночь'),
   f: () => t('завтра сутки'),
 };

@@ -85,7 +85,7 @@ export function ShiftDaySheet({ book, date, onClose, onAll }: { book: ShiftBook;
             {to >= from && <div className="hgf-hint">{nw(daysBetween(from, to) + 1, 'день', 'дня', 'дней')}</div>}
           </>
         )}
-        <div className="hgf-hint">{t('Меняется только этот выбор, остальной график не сдвигается.')}</div>
+        <div className="hgf-hint">{t('Остальные дни графика не сдвинутся.')}</div>
       </div>
     </Sheet>
   );

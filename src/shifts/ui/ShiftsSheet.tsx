@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fmtMoney } from '../../finance/model';
 import { FormLabel, SwitchLine } from '../../habits/sheetParts';
 import { monthYear } from '../../i18n/dates';
-import { t } from '../../i18n/index';
+import { t, tn } from '../../i18n/index';
 import { daysBetween, durationLabel, mondayOf, MONTHS } from '../../tasks/model';
 import { exportShiftsIcs } from '../../tasks/sync';
 import { CaretLeft, CaretRight } from '../../ui/dirIcons';
@@ -51,7 +51,7 @@ export function ShiftsSheet({ books, id, date, onSelect, onClose }: { books: Shi
         <div style={planColor(book.color)}>
           {books.length > 1 && (
             <div className="shf-plans">
-              <ChipRow label={t('График')}>
+              <ChipRow label={t('График смен')}>
                 {books.map((b) => (
                   <Chip key={b.id} selected={b.id === book.id} icon={<i className="shf-dot" style={planColor(b.color)} aria-hidden="true" />} onClick={() => onSelect(b.id)}>
                     {b.name}
@@ -86,13 +86,14 @@ export function ShiftsSheet({ books, id, date, onSelect, onClose }: { books: Shi
             <Button kind="quiet" size="m" icon={<CaretRight size={20} weight="bold" />} label={t('Следующий месяц')} onClick={() => setMonth(shiftMonth(month, 1))} />
           </div>
           <ShiftGrid book={book} from={from} weeks={weeks} month={month} label={t('Дни месяца')} onPick={(d) => openShiftDay(book.id, d)} />
-          <div className="hgf-hint">{t('Коснитесь дня, чтобы отметить подмену, отпуск или больничный. Остальные дни не сдвинутся.')}</div>
+          <div className="hgf-hint">{t('Коснитесь дня, чтобы отметить подмену, отпуск или больничный.')}</div>
 
           <div className="shf-sum">
-            <Cell value={String(sum.shifts)} label={t('смены в месяце')} />
-            <Cell value={durationLabel(Math.round(sum.minutes))} label={t('всего часов')} />
-            {sum.nights > 0 && <Cell value={String(sum.nights)} label={t('ночных')} />}
-            {sum.vac + sum.sick > 0 && <Cell value={String(sum.vac + sum.sick)} label={sum.sick ? (sum.vac ? t('отпуск и больничный, дней') : t('больничный, дней')) : t('отпуск, дней')} />}
+            <Cell value={sum.shifts} label={tn(sum.shifts, 'смена', 'смены', 'смен')} />
+            <Cell value={durationLabel(Math.round(sum.minutes))} label={t('за месяц')} />
+            {sum.nights > 0 && <Cell value={sum.nights} label={tn(sum.nights, 'ночная', 'ночные', 'ночных')} />}
+            {sum.vac > 0 && <Cell value={sum.vac} label={tn(sum.vac, 'день отпуска', 'дня отпуска', 'дней отпуска')} />}
+            {sum.sick > 0 && <Cell value={sum.sick} label={tn(sum.sick, 'день больничного', 'дня больничного', 'дней больничного')} />}
             {sum.pay !== undefined && <Cell wide value={fmtMoney(sum.pay, book.rate!.cur)} label={t('примерно за месяц')} />}
           </div>
 
@@ -116,7 +117,7 @@ export function ShiftsSheet({ books, id, date, onSelect, onClose }: { books: Shi
   );
 }
 
-function Cell({ value, label, wide }: { value: string; label: string; wide?: boolean }) {
+function Cell({ value, label, wide }: { value: string | number; label: string; wide?: boolean }) {
   return (
     <div className={wide ? 'is-wide' : undefined}>
       <b>{value}</b>

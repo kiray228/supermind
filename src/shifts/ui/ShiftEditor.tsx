@@ -261,7 +261,7 @@ export function ShiftEditor({ plan, onClose, onSaved }: { plan?: ShiftPlan; onCl
               <TimeField label={t('Накануне в')} value={d.eve} onChange={(v) => v && up({ eve: v })} />
             </div>
           )}
-          {!!d.remind?.length && <SwitchLine label={t('Как будильник')} sub={t('Звонит, пока не выключите. Вечером накануне — обычное уведомление')} checked={!!d.alarm} onChange={(on) => up({ alarm: on })} />}
+          {!!d.remind?.length && <SwitchLine label={t('Как будильник')} sub={t('Звонит, пока не выключите')} checked={!!d.alarm} onChange={(on) => up({ alarm: on })} />}
 
           <FormLabel>{t('В планах дня')}</FormLabel>
           <SwitchLine label={t('Смена занимает моё время')} sub={t('«Разложить по времени» не поставит дела на часы смены')} checked={d.busy !== false} onChange={(on) => up({ busy: on ? undefined : false })} />

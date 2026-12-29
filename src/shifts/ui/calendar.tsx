@@ -46,7 +46,7 @@ function pill(b: ShiftBook, date: string): { k: Kind; text: string; busy: boolea
   const s = shiftOn(b, date);
   const tail = piecesOn(b, date).find((p) => p.tail);
   const own = s.state === 'work' ? hoursText(s.hours!) : s.state === 'none' ? '' : kindName(s.state === 'off' ? 'o' : s.state);
-  const text = [tail ? t('до {time}', { time: endText(tail.end) }) : '', own].filter(Boolean).join(' · ');
+  const text = [tail ? t('до {time}@@shift', { time: endText(tail.end) }) : '', own].filter(Boolean).join(' · ');
   return text ? { k: markOf(s) ?? tail?.code ?? 'o', text, busy: s.state !== 'off' || !!tail } : null;
 }
 

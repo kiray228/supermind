@@ -15,7 +15,7 @@ import { deletedByHand, GONE_WAIT_MS, pullPatch, writtenBody, type RemoteEvent }
 import { buildIcs, seriesOf, taskDescription, utcStamp } from './ics';
 import { primeAlarmAudio, RING_SOUND, ringWeb, SmAlarm, stopWeb, type NativeAlarm } from './alarm';
 import { completeOccurrence, getTask, openTask, restoreTask, tasksData, trashTask, updateTask, useTasks } from './store';
-import { momentOf, shiftAlerts, shiftBooks, shiftOn, shownBooks, type ShiftBook, type ShiftData } from '../shifts/model';
+import { shiftAlerts, shiftBooks, shiftOn, shownBooks, type ShiftBook, type ShiftData } from '../shifts/model';
 import { alertBody, alertTitle, dayStateText } from '../shifts/text';
 import * as hm from '../habits/model';
 import { quitStats, slipOn } from '../habits/quit';
